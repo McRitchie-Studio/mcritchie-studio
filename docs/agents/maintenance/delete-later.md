@@ -84,3 +84,99 @@ This ledger tracks files and directories that look removable once replacement do
 
 <!-- agent-worktree remove 2026-06-25 -->
 | `/Users/alex/projects/mcritchie-studio/.worktrees/task-intelligence-dashboard` | worktree | Hidden worktree; branch `feat/task-intelligence-dashboard` is clean and HEAD 97f9bd0 is contained in origin/release. | Removed with `bin/agent-worktree remove mcritchie-studio task-intelligence-dashboard --yes` during approved lifecycle cleanup. | removed 2026-06-25 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/auto-record-deploy-lane-intents` | worktree | Hidden worktree; branch `feat/auto-record-deploy-lane-intents` is clean and HEAD 5ad09d8 is contained in origin/release; health down, Redis DB 17, database mcritchie_studio_development_auto_record_deploy_lane_intents:missing. | Removed with `bin/agent-worktree remove mcritchie-studio auto-record-deploy-lane-intents --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/autocommit-release-artifacts` | worktree | Hidden worktree; branch `feat/autocommit-release-artifacts` is clean and HEAD a8d8c77 is contained in origin/release; health down, Redis DB 10, database mcritchie_studio_development_autocommit_release_artifacts:missing. | Removed with `bin/agent-worktree remove mcritchie-studio autocommit-release-artifacts --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/blocked-task-websocket` | worktree | Hidden worktree; branch `feat/blocked-task-websocket` is clean and HEAD 46b0225 is contained in origin/release; health up, Redis DB 29, database mcritchie_studio_development_blocked_task_websocket:ok. | Removed with `bin/agent-worktree remove mcritchie-studio blocked-task-websocket --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/cap-session-concurrency` | worktree | Hidden worktree; branch `feat/cap-session-concurrency` is clean and HEAD 95b9810 is contained in origin/release; health down, Redis DB 15, database mcritchie_studio_development_cap_session_concurrency:missing. | Removed with `bin/agent-worktree remove mcritchie-studio cap-session-concurrency --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/close-handoff-label-gap` | worktree | Hidden worktree; branch `feat/close-handoff-label-gap` is clean and HEAD 349a574 is contained in origin/release; health down, Redis DB 16, database mcritchie_studio_development_close_handoff_label_gap:missing. | Removed with `bin/agent-worktree remove mcritchie-studio close-handoff-label-gap --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/codex-mascot-kickoff` | worktree | Hidden worktree; branch `feat/codex-mascot-kickoff` is clean and HEAD 1be2f45 is contained in origin/release; health down, Redis DB 34, database mcritchie_studio_development_codex_mascot_kickoff:missing. | Removed with `bin/agent-worktree remove mcritchie-studio codex-mascot-kickoff --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/codex-session-mascots` | worktree | Hidden worktree; branch `feat/codex-session-mascots` is clean and HEAD 0ba907b is contained in origin/release; health up, Redis DB 23, database mcritchie_studio_development_codex_session_mascots:ok. | Removed with `bin/agent-worktree remove mcritchie-studio codex-session-mascots --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/commit-backlogged-retros` | worktree | Hidden worktree; branch `feat/commit-backlogged-retros` is clean and HEAD 023fa8e is contained in origin/release; health down, Redis DB 9, database mcritchie_studio_development_commit_backlogged_retros:missing. | Removed with `bin/agent-worktree remove mcritchie-studio commit-backlogged-retros --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/cross-llm-docs-audit` | worktree | Hidden worktree; branch `feat/cross-llm-docs-audit` is clean and HEAD 50ffe9b is contained in origin/release; health down, Redis DB 20, database mcritchie_studio_development_cross_llm_docs_audit:missing. | Removed with `bin/agent-worktree remove mcritchie-studio cross-llm-docs-audit --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/docs-gate-cleanup` | worktree | Hidden worktree; branch `feat/docs-gate-cleanup` is clean and HEAD 86659ab is contained in origin/release; health down, Redis DB 22, database mcritchie_studio_development_docs_gate_cleanup:missing. | Removed with `bin/agent-worktree remove mcritchie-studio docs-gate-cleanup --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/live-animate-release-deploy` | worktree | Hidden worktree; branch `feat/live-animate-release-deploy` is clean and HEAD a007c27 is contained in origin/release; health up, Redis DB 14, database mcritchie_studio_development_live_animate_release_deploy:ok. | Removed with `bin/agent-worktree remove mcritchie-studio live-animate-release-deploy --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/managed-codex-mascot` | worktree | Hidden worktree; branch `feat/managed-codex-mascot` is clean and HEAD 00e1583 is contained in origin/release; health down, Redis DB 9, database mcritchie_studio_development_managed_codex_mascot:missing. | Removed with `bin/agent-worktree remove mcritchie-studio managed-codex-mascot --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/prune-cached-commit-observations` | worktree | Hidden worktree; branch `feat/prune-cached-commit-observations` is clean and HEAD 879ff3c is contained in origin/release; health down, Redis DB 11, database mcritchie_studio_development_prune_cached_commit_observations:ok. | Removed with `bin/agent-worktree remove mcritchie-studio prune-cached-commit-observations --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/release-autonomy-cleanup` | worktree | Hidden worktree; branch `feat/release-autonomy-cleanup` is clean and HEAD 654590b is contained in origin/release; health up, Redis DB 26, database mcritchie_studio_development_release_autonomy_cleanup:ok. | Removed with `bin/agent-worktree remove mcritchie-studio release-autonomy-cleanup --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/release-progress-tracker` | worktree | Hidden worktree; branch `feat/release-progress-tracker` is clean and HEAD 5fdfad2 is contained in origin/release; health up, Redis DB 31, database mcritchie_studio_development_release_progress_tracker:ok. | Removed with `bin/agent-worktree remove mcritchie-studio release-progress-tracker --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/seed-usage-baseline-at-create` | worktree | Hidden worktree; branch `feat/seed-usage-baseline-at-create` is clean and HEAD 5fc851b is contained in origin/release; health down, Redis DB 19, database mcritchie_studio_development_seed_usage_baseline_at_create:missing. | Removed with `bin/agent-worktree remove mcritchie-studio seed-usage-baseline-at-create --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/shared-wrap-skill` | worktree | Hidden worktree; branch `feat/shared-wrap-skill` is clean and HEAD c2707cd is contained in origin/release; health down, Redis DB 25, database mcritchie_studio_development_shared_wrap_skill:missing. | Removed with `bin/agent-worktree remove mcritchie-studio shared-wrap-skill --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/skip-self-claim-on-create` | worktree | Hidden worktree; branch `feat/skip-self-claim-on-create` is clean and HEAD 27a800e is contained in origin/release; health down, Redis DB 18, database mcritchie_studio_development_skip_self_claim_on_create:missing. | Removed with `bin/agent-worktree remove mcritchie-studio skip-self-claim-on-create --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/task-card-comment-layout` | worktree | Hidden worktree; branch `feat/task-card-comment-layout` is clean and HEAD 2a9ac9f is contained in origin/release; health up, Redis DB 27, database mcritchie_studio_development_task_card_comment_layout:ok. | Removed with `bin/agent-worktree remove mcritchie-studio task-card-comment-layout --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/task-slug-row` | worktree | Hidden worktree; branch `feat/task-slug-row` is clean and HEAD 7da5d84 is contained in origin/release; health up, Redis DB 21, database mcritchie_studio_development_task_slug_row:ok. | Removed with `bin/agent-worktree remove mcritchie-studio task-slug-row --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/timeline-sizing-strip` | worktree | Hidden worktree; branch `feat/timeline-sizing-strip` is clean and HEAD 0bf30ef is contained in origin/release; health down, Redis DB 12, database mcritchie_studio_development_timeline_sizing_strip:ok. | Removed with `bin/agent-worktree remove mcritchie-studio timeline-sizing-strip --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/worktree-hygiene-cleanup` | worktree | Hidden worktree; branch `feat/worktree-hygiene-cleanup` is clean and HEAD fca07ed is contained in origin/release; health down, Redis DB 28, database mcritchie_studio_development_worktree_hygiene_cleanup:missing. | Removed with `bin/agent-worktree remove mcritchie-studio worktree-hygiene-cleanup --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/turf-monster/.worktrees/buy-usdc-account-buttons` | worktree | Hidden worktree; branch `feat/buy-usdc-account-buttons` is clean and HEAD bd03c73 is contained in origin/release; health up, Redis DB 13, database turf_monster_development_buy_usdc_account_buttons:ok. | Removed with `bin/agent-worktree remove turf-monster buy-usdc-account-buttons --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/add-session-preflight` | worktree | Hidden worktree; branch `feat/add-session-preflight` is clean and HEAD a973ae1 is contained in origin/release; health down, Redis DB 36, database mcritchie_studio_development_add_session_preflight:missing. | Removed with `bin/agent-worktree remove mcritchie-studio add-session-preflight --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/blocked-websocket-refresh` | worktree | Hidden worktree; branch `feat/blocked-websocket-refresh` is clean and HEAD 91853f6 is contained in origin/release; health up, Redis DB 33, database mcritchie_studio_development_blocked_websocket_refresh:ok. | Removed with `bin/agent-worktree remove mcritchie-studio blocked-websocket-refresh --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/center-timeline-card-layout` | worktree | Hidden worktree; branch `feat/center-timeline-card-layout` is clean and HEAD d409e0e is contained in origin/release; health up, Redis DB 12, database mcritchie_studio_development_center_timeline_card_layout:ok. | Removed with `bin/agent-worktree remove mcritchie-studio center-timeline-card-layout --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/fix-live-timeline-stage-badge` | worktree | Hidden worktree; branch `feat/fix-live-timeline-stage-badge` is clean and HEAD 1df7558 is contained in origin/release; health up, Redis DB 11, database mcritchie_studio_development_fix_live_timeline_stage_badge:ok. | Removed with `bin/agent-worktree remove mcritchie-studio fix-live-timeline-stage-badge --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/production-smoke-seal-agent` | worktree | Hidden worktree; branch `feat/production-smoke-seal-agent` is clean and HEAD ade9ad5 is contained in origin/release; health down, Redis DB 13, database mcritchie_studio_development_production_smoke_seal_agent:missing. | Removed with `bin/agent-worktree remove mcritchie-studio production-smoke-seal-agent --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/release-progress-labels` | worktree | Hidden worktree; branch `feat/release-progress-labels` is clean and HEAD be99795 is contained in origin/release; health up, Redis DB 32, database mcritchie_studio_development_release_progress_labels:ok. | Removed with `bin/agent-worktree remove mcritchie-studio release-progress-labels --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/release-task-stack-row` | worktree | Hidden worktree; branch `feat/release-task-stack-row` is clean and HEAD c397a36 is contained in origin/release; health up, Redis DB 24, database mcritchie_studio_development_release_task_stack_row:ok. | Removed with `bin/agent-worktree remove mcritchie-studio release-task-stack-row --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/reviewer-roles-primary-light` | worktree | Hidden worktree; branch `feat/reviewer-roles-primary-light` is clean and HEAD 6f92fee is contained in origin/release; health down, Redis DB 15, database mcritchie_studio_development_reviewer_roles_primary_light:missing. | Removed with `bin/agent-worktree remove mcritchie-studio reviewer-roles-primary-light --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
+
+<!-- agent-worktree remove 2026-06-26 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/save-codex-stage-usage` | worktree | Hidden worktree; branch `feat/save-codex-stage-usage` is clean and HEAD 873893d is contained in origin/release; health up, Redis DB 10, database mcritchie_studio_development_save_codex_stage_usage:ok. | Removed with `bin/agent-worktree remove mcritchie-studio save-codex-stage-usage --yes` during approved lifecycle cleanup. | removed 2026-06-26 |
