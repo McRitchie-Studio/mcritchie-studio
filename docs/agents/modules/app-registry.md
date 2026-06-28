@@ -26,18 +26,41 @@ Codex sessions expose a SessionStart payload; `bin/install-agent-docs` keeps
 Codex's footer configured with the built-in `thread-title` item and installs a
 managed `SessionStart` hook to `bin/codex-session-title`. That hook resolves the
 same marker on startup/resume, mirrors it into Codex's persisted local thread
-title, and stays silent on success. Codex CLI 0.142.3 renders SessionStart
-`additionalContext` as visible `hook context`, so the hook does not use it for
-mascot identity. The live footer also keeps the thread name in memory after
-session configuration; a SQLite title update does not repaint that
-already-running footer. Use `/rename <marker>` in the TUI, or a
-`thread/name/set` app-server call against the same active session, when the live
-footer itself must change immediately. A resumed session reloads the persisted
-title and should show the Pokémon marker. When `/etc/codex/requirements.toml` is
-not writable, the installer stages the managed requirements block under
-`~/.codex/`, prints the admin install note, and installs a user-level
-`~/.codex/hooks.json` fallback so organic sessions still get a mascot on machines
-without the managed file.
+title, and stays silent on success by default. Stock Codex CLI 0.142.3 renders
+SessionStart `additionalContext` as visible `hook context`, so the hook does not
+use it for mascot identity. Stock 0.142.3 also keeps the live footer thread name
+in memory after session configuration; a SQLite title update does not repaint
+that already-running footer, although resume reloads the persisted title and
+shows the Pokémon marker.
+
+For local Codex installs patched with the McRitchie `SessionStart.threadName`
+runtime hook (`docs/agents/patches/codex-0.142.3-session-start-thread-name.patch`),
+enable live fresh-session repainting by creating:
+
+```bash
+touch ~/.codex/mcritchie-live-thread-title.enabled
+```
+
+With that sentinel present, `bin/codex-session-title` emits:
+
+```json
+{"hookSpecificOutput":{"hookEventName":"SessionStart","threadName":"<marker>"}}
+```
+
+The patched runtime normalizes and persists that name through Codex's thread
+store, records the same marker as hidden developer context for the first model
+turn, then sends a silent live `ThreadNameUpdated` event so the footer repaints
+without adding hook context or rename history to the transcript. Remove the
+sentinel to fall back to stock-compatible silent persistence:
+
+```bash
+rm -f ~/.codex/mcritchie-live-thread-title.enabled
+```
+
+When `/etc/codex/requirements.toml` is not writable, the installer stages the
+managed requirements block under `~/.codex/`, prints the admin install note, and
+installs a user-level `~/.codex/hooks.json` fallback so organic sessions still
+get a mascot on machines without the managed file.
 
 Run the kickoff wrapper manually only when you want to force or inspect the
 current marker:
@@ -71,11 +94,12 @@ bin/session-kickoff pokemon  # return to the Pokémon
 | Turf Monster | active satellite | 3100 | 3100-3199 | Managed by `bin/ecosystem-build` |
 | Tax Studio | planned satellite | 3200 | 3200-3299 | Keep reserved unless the app is deliberately dropped |
 | Chain Ops | planned satellite | 3300 | 3300-3399 | Solana environment control plane; v1 localnet utility |
-| 📇 Rolio | unmanaged candidate | 3020 today | 3400-3499 if promoted | Standalone/client app; promote deliberately — see the onboarding SOP |
+| 📇 Rolio | release-managed standalone | 3020 today | 3400-3499 if promoted | In `release_repos.yml` + `qa_environments.yml`; not a satellite |
 
 Do not reuse `3200-3299` or `3300-3399` for Rolio while Tax Studio and Chain Ops
-remain planned. If Rolio joins the managed stack, move it to `3400` as its
-primary port and add it to `config/satellites.yml`.
+remain planned. Rolio is release-managed for Heroku deploys now, but if it joins
+the managed satellite stack later, move it to `3400` as its primary port and add
+it to `config/satellites.yml`.
 
 ## Lifecycle Status
 
@@ -83,6 +107,9 @@ primary port and add it to `config/satellites.yml`.
   shows it in satellite links.
 - `planned`: the app has a reserved block and durable metadata, but the
   ecosystem build and hub UI ignore it.
+- `release-managed standalone`: the app is not a Studio Engine satellite, but
+  the release conductor knows its QA/prod deploy targets through
+  `config/release_repos.yml` and `config/qa_environments.yml`.
 - Unmanaged candidate: the app may exist locally, but it is not part of the
   rebuild contract. Keep app-specific docs in that repo and avoid adding it to
   shared automation until it is promoted.
@@ -92,11 +119,14 @@ primary port and add it to `config/satellites.yml`.
 An app starts life in one of two **tiers** (full decision table:
 [`../system/new-app-onboarding-sop.md`](../system/new-app-onboarding-sop.md)):
 
-- **Standalone / client app** — its own repo, **no `studio-engine`**, PRs into
-  `main`, lite DoR, owns its runtime + deploy, eventual handoff to a client. It
-  uses the studio task board + worktrees + process but is **never** added to
-  `config/satellites.yml`. It lives here as an **unmanaged candidate** so the
-  decision is recorded, not re-litigated. Rolio (📇) is the reference case.
+- **Standalone / client app** — its own repo, **no `studio-engine`**, lite DoR,
+  owns its runtime + deploy, eventual handoff to a client. It uses the studio
+  task board + worktrees + process but is **never** added to
+  `config/satellites.yml` until deliberately promoted.
+- **Release-managed standalone** — same runtime independence as standalone, but
+  hosted QA/prod are operated by the release conductor. Rolio (📇) is the
+  reference case: PRs target the persistent `release` branch, QA deploys through
+  `bin/qa-server`, and production ship uses `bin/release ship`.
 - **Managed satellite** — registered in `config/satellites.yml`, persistent
   `release` branch, studio infra (`studio-engine` + SSO), Avi QA, full
   `bin/dor-check`, studio DevOps owns the deploy.
@@ -122,9 +152,9 @@ bin/register-satellite --list
 bin/register-satellite \
   --slug rolio \
   --display-name Rolio \
-  --port 3300 \
+  --port 3400 \
   --heroku-app rolio \
-  --production-url https://rolio.mcritchie.studio \
+  --production-url https://rolio-prod-82e96784b462.herokuapp.com \
   --description "Relationship operating workspace" \
   --dry-run
 ```
