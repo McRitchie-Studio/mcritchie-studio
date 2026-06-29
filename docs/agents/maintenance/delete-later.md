@@ -84,3 +84,30 @@ This ledger tracks files and directories that look removable once replacement do
 
 <!-- agent-worktree remove 2026-06-25 -->
 | `/Users/alex/projects/mcritchie-studio/.worktrees/task-intelligence-dashboard` | worktree | Hidden worktree; branch `feat/task-intelligence-dashboard` is clean and HEAD 97f9bd0 is contained in origin/release. | Removed with `bin/agent-worktree remove mcritchie-studio task-intelligence-dashboard --yes` during approved lifecycle cleanup. | removed 2026-06-25 |
+
+<!-- agent-worktree remove 2026-06-28 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/agent-runtime-modularization` | worktree | Hidden worktree; branch `feat/agent-runtime-modularization` is clean and HEAD 664da98 is contained in origin/release; health down, Redis DB 11, database mcritchie_studio_development_agent_runtime_modularization:missing. | Removed with `bin/agent-worktree remove mcritchie-studio agent-runtime-modularization --yes` during approved lifecycle cleanup. | removed 2026-06-28 |
+
+<!-- agent-worktree remove 2026-06-28 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/live-feature-footer` | worktree | Hidden worktree; branch `feat/live-feature-footer` is clean and HEAD 44569a2 is contained in origin/release; health down, Redis DB 28, database mcritchie_studio_development_live_feature_footer:missing. | Removed with `bin/agent-worktree remove mcritchie-studio live-feature-footer --yes` during approved lifecycle cleanup. | removed 2026-06-28 |
+
+<!-- agent-worktree remove 2026-06-28 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/polish-rolio-card-copy` | worktree | Hidden worktree; branch `feat/polish-rolio-card-copy` is clean and HEAD 947e948 is contained in origin/release; health up, Redis DB 15, database mcritchie_studio_development_polish_rolio_card_copy:ok. | Removed with `bin/agent-worktree remove mcritchie-studio polish-rolio-card-copy --yes` during approved lifecycle cleanup. | removed 2026-06-28 |
+
+<!-- agent-worktree remove 2026-06-28 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/release-runtime-merge-polish` | worktree | Hidden worktree; branch `feat/release-runtime-merge-polish` is clean and HEAD f47e3b8 is contained in origin/release; health down, Redis DB 13, database mcritchie_studio_development_release_runtime_merge_polish:missing. | Removed with `bin/agent-worktree remove mcritchie-studio release-runtime-merge-polish --yes` during approved lifecycle cleanup. | removed 2026-06-28 |
+
+<!-- agent-worktree remove 2026-06-28 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/suite-consistency-cleanup` | worktree | Hidden worktree; branch `feat/suite-consistency-cleanup` is clean and HEAD f21a275 is contained in origin/release; health up, Redis DB 17, database mcritchie_studio_development_suite_consistency_cleanup:ok. | Removed with `bin/agent-worktree remove mcritchie-studio suite-consistency-cleanup --yes` during approved lifecycle cleanup. | removed 2026-06-28 |
+
+<!-- agent-worktree remove 2026-06-28 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/tasks-button-deployments` | worktree | Hidden worktree; branch `feat/tasks-button-deployments` is clean and HEAD 15d5e62 is contained in origin/release; health up, Redis DB 27, database mcritchie_studio_development_tasks_button_deployments:ok. | Removed with `bin/agent-worktree remove mcritchie-studio tasks-button-deployments --yes` during approved lifecycle cleanup. | removed 2026-06-28 |
+
+<!-- agent-worktree remove 2026-06-28 -->
+| `/Users/alex/projects/rolio/.worktrees/rolio-add-notes` | worktree | Hidden worktree; branch `feat/rolio-add-notes` is clean and HEAD 1009e2a is contained in origin/release; health missing-env, Redis DB , database unknown. | Removed with `bin/agent-worktree remove rolio rolio-add-notes --yes` during approved lifecycle cleanup. | removed 2026-06-28 |
+
+<!-- agent-worktree remove 2026-06-28 -->
+| `/Users/alex/projects/rolio/.worktrees/rolio-prompts` | worktree | Hidden worktree; branch `feat/rolio-prompts` is clean and HEAD 5fcc78c is contained in origin/release; health missing-env, Redis DB , database unknown. | Removed with `bin/agent-worktree remove rolio rolio-prompts --yes` during approved lifecycle cleanup. | removed 2026-06-28 |
+
+<!-- agent-worktree remove 2026-06-28 -->
+| `/Users/alex/projects/rolio/.worktrees/rolio-rails-8-1-upgrade` | worktree | Hidden worktree; branch `feat/rolio-rails-8-1-upgrade` is clean and HEAD 4d9d207 is contained in origin/release; health missing-env, Redis DB , database unknown. | Removed with `bin/agent-worktree remove rolio rolio-rails-8-1-upgrade --yes` during approved lifecycle cleanup. | removed 2026-06-28 |
