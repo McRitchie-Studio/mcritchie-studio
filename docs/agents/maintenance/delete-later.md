@@ -150,3 +150,9 @@ This ledger tracks files and directories that look removable once replacement do
 
 <!-- agent-worktree remove 2026-07-01 -->
 | `/Users/alex/projects/mcritchie-studio/.worktrees/modular-pr-review-sop` | worktree | Hidden worktree; branch `feat/modular-pr-review-sop` is clean and HEAD 24c2009 is contained in origin/release; health down, Redis DB 13, database mcritchie_studio_development_modular_pr_review_sop:missing. | Removed with `bin/agent-worktree remove mcritchie-studio modular-pr-review-sop --yes` during approved lifecycle cleanup. | removed 2026-07-01 |
+
+<!-- agent-worktree remove 2026-07-02 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/composable-deploy-launcher-set` | worktree | Hidden worktree; branch `feat/composable-deploy-launcher-set` is clean and HEAD 5d2b433 is contained in origin/release; health up, Redis DB 9, database mcritchie_studio_development_composable_deploy_launcher_set:missing. | Removed with `bin/agent-worktree remove mcritchie-studio composable-deploy-launcher-set --yes` during approved lifecycle cleanup. | removed 2026-07-02 |
+
+<!-- agent-worktree remove 2026-07-02 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/stage-change-status-badge` | worktree | Hidden worktree; branch `feat/stage-change-status-badge` is clean and HEAD 985ec09 is contained in origin/release; health down, Redis DB 12, database mcritchie_studio_development_stage_change_status_badge:ok. | Removed with `bin/agent-worktree remove mcritchie-studio stage-change-status-badge --yes` during approved lifecycle cleanup. | removed 2026-07-02 |
