@@ -150,3 +150,6 @@ This ledger tracks files and directories that look removable once replacement do
 
 <!-- agent-worktree remove 2026-07-01 -->
 | `/Users/alex/projects/mcritchie-studio/.worktrees/modular-pr-review-sop` | worktree | Hidden worktree; branch `feat/modular-pr-review-sop` is clean and HEAD 24c2009 is contained in origin/release; health down, Redis DB 13, database mcritchie_studio_development_modular_pr_review_sop:missing. | Removed with `bin/agent-worktree remove mcritchie-studio modular-pr-review-sop --yes` during approved lifecycle cleanup. | removed 2026-07-01 |
+
+<!-- agent-worktree remove 2026-07-02 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/heartbeat-attribution-and-launchers` | worktree | Hidden worktree; branch `feat/heartbeat-attribution-and-launchers` is clean and HEAD 09fbe6b is contained in origin/release; health down, Redis DB 13, database mcritchie_studio_development_heartbeat_attribution_and_b7449b66:ok. | Removed with `bin/agent-worktree remove mcritchie-studio heartbeat-attribution-and-launchers --yes` during approved lifecycle cleanup. | removed 2026-07-02 |
