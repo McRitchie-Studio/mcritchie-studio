@@ -69,7 +69,7 @@ class DeploymentsBroadcasterTest < ActiveSupport::TestCase
     assert_equal "dropzone-designed", streams.first["target"]
   end
 
-  test "a task leaving the board (→ archived) REMOVES its card" do
+  test "a task leaving the board (→ archived) REMOVES its card with a mist exit hint" do
     task = built_submitted_task
     task.update!(stage: "archived")
     event = task.task_events.transitions.last
@@ -79,6 +79,7 @@ class DeploymentsBroadcasterTest < ActiveSupport::TestCase
     assert_equal 1, streams.size
     assert_equal "remove", streams.first["action"]
     assert_equal "card-#{task.slug}", streams.first["target"]
+    assert_equal "mist", streams.first["data-exit-fx"]
   end
 
   test "a building→blocked transition REMOVES then PREPENDS into the Building column" do
@@ -146,6 +147,7 @@ class DeploymentsBroadcasterTest < ActiveSupport::TestCase
     assert_equal 1, streams.size
     assert_equal "remove", streams.first["action"]
     assert_equal "card-some-slug", streams.first["target"]
+    assert_nil streams.first["data-exit-fx"]
   end
 
   test "[unit] task_removed is guarded — a dead cable can't break the destroy" do

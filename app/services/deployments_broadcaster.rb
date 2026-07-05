@@ -99,7 +99,14 @@ class DeploymentsBroadcaster
   end
 
   def remove_card
-    Turbo::StreamsChannel.broadcast_remove_to(STREAM, target: card_id)
+    if archive_removal?
+      Turbo::StreamsChannel.broadcast_stream_to(
+        STREAM,
+        content: turbo_stream_action_tag(:remove, target: card_id, data: { exit_fx: "mist" })
+      )
+    else
+      Turbo::StreamsChannel.broadcast_remove_to(STREAM, target: card_id)
+    end
   end
 
   def move_card
@@ -136,6 +143,10 @@ class DeploymentsBroadcaster
 
   def new_card?
     @event.transition? && @event.from_stage.nil?
+  end
+
+  def archive_removal?
+    @task.stage == "archived"
   end
 
   # The same locals the board loop renders the card with — the deploy-board variant.
