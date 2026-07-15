@@ -617,7 +617,7 @@ This ledger tracks files and directories that look removable once replacement do
 | `/Users/alex/projects/mcritchie-studio/.worktrees/wire-pretooluse-capture-hook` | worktree | Hidden worktree; branch `feat/wire-pretooluse-capture-hook` is clean and HEAD e3dac59a is contained in origin/release; health down, Redis DB 33, database mcritchie_studio_development_wire_pretooluse_capture_hook:missing. | Removed with `bin/agent-worktree remove mcritchie-studio wire-pretooluse-capture-hook --yes` during approved lifecycle cleanup. | removed 2026-07-10 |
 
 <!-- agent-worktree remove 2026-07-12 -->
-| `/Users/alex/projects/mcritchie-studio/.worktrees/_gate` | worktree | Hidden worktree; branch `` is clean and HEAD 963453dd is contained in origin/release; health missing-env, Redis DB , database unknown. | Removed with `bin/agent-worktree remove mcritchie-studio _gate --yes` during approved lifecycle cleanup. | removed 2026-07-12 |
+| `/Users/alex/projects/mcritchie-studio/.worktrees/_gate` | worktree | Hidden worktree; branch `` is clean and HEAD f60b1a9b is contained in origin/release; health missing-env, Redis DB , database unknown. | Removed with `bin/agent-worktree remove mcritchie-studio _gate --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
 
 <!-- agent-worktree remove 2026-07-12 -->
 | `/Users/alex/projects/mcritchie-studio/.worktrees/activities-admin-sidebar-link` | worktree | Hidden worktree; branch `feat/activities-admin-sidebar-link` is clean and HEAD 7d9670a3 is contained in origin/release; health up, Redis DB 45, database mcritchie_studio_development_activities_admin_sidebar_link:ok. | Removed with `bin/agent-worktree remove mcritchie-studio activities-admin-sidebar-link --yes` during approved lifecycle cleanup. | removed 2026-07-12 |
@@ -669,3 +669,33 @@ This ledger tracks files and directories that look removable once replacement do
 
 <!-- agent-worktree remove 2026-07-12 -->
 | `/Users/alex/projects/rolio/.worktrees/rolio-copy-grammar-fixes` | worktree | Hidden worktree; branch `feat/rolio-copy-grammar-fixes` is clean and HEAD bfc7c8b is contained in origin/release; health up, Redis DB 36, database unknown. | Removed with `bin/agent-worktree remove rolio rolio-copy-grammar-fixes --yes` during approved lifecycle cleanup. | removed 2026-07-12 |
+
+<!-- agent-worktree remove 2026-07-14 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/_ship` | worktree | Hidden worktree; branch `` is clean and HEAD f60b1a9b is contained in origin/release; health missing-env, Redis DB , database unknown. | Removed with `bin/agent-worktree remove mcritchie-studio _ship --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
+
+<!-- agent-worktree remove 2026-07-14 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/add-pokedex-collection-grid` | worktree | Hidden worktree; branch `feat/add-pokedex-collection-grid` is clean and HEAD 87e17376 is contained in origin/release; health up, Redis DB 59, database mcritchie_studio_development_add_pokedex_collection_grid:ok. | Removed with `bin/agent-worktree remove mcritchie-studio add-pokedex-collection-grid --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
+
+<!-- agent-worktree remove 2026-07-14 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/backport-ci-guard-rungs` | worktree | Hidden worktree; branch `feat/backport-ci-guard-rungs` is clean and HEAD eff5d107 is contained in origin/release; health down, Redis DB 63, database mcritchie_studio_development_backport_ci_guard_rungs:missing. | Removed with `bin/agent-worktree remove mcritchie-studio backport-ci-guard-rungs --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
+
+<!-- agent-worktree remove 2026-07-14 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/cert-refuses-dirty-tree` | worktree | Hidden worktree; branch `feat/cert-refuses-dirty-tree` is clean and HEAD dd993b55 is contained in origin/release; health down, Redis DB 18, database mcritchie_studio_development_cert_refuses_dirty_tree:missing. | Removed with `bin/agent-worktree remove mcritchie-studio cert-refuses-dirty-tree --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
+
+<!-- agent-worktree remove 2026-07-14 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/corrupt-claim-withhold-reason` | worktree | Hidden worktree; branch `feat/corrupt-claim-withhold-reason` is clean and HEAD c51bda7d is contained in origin/release; health missing-env, Redis DB , database unknown. | Removed with `bin/agent-worktree remove mcritchie-studio corrupt-claim-withhold-reason --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
+
+<!-- agent-worktree remove 2026-07-14 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/dor-check-misses-rolio-ci` | worktree | Hidden worktree; branch `feat/dor-check-misses-rolio-ci` is clean and HEAD 914bb46e is contained in origin/release; health down, Redis DB 62, database mcritchie_studio_development_dor_check_misses_rolio_ci:missing. | Removed with `bin/agent-worktree remove mcritchie-studio dor-check-misses-rolio-ci --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
+
+<!-- agent-worktree remove 2026-07-14 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/e2e-seed-poisons-test-db` | worktree | Hidden worktree; branch `feat/e2e-seed-poisons-test-db` is clean and HEAD 016117a9 is contained in origin/release; health down, Redis DB 15, database mcritchie_studio_development_e2e_seed_poisons_test_db:missing. | Removed with `bin/agent-worktree remove mcritchie-studio e2e-seed-poisons-test-db --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
+
+<!-- agent-worktree remove 2026-07-14 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/e2e-tiers-are-decorative` | worktree | Hidden worktree; branch `feat/e2e-tiers-are-decorative` is clean and HEAD dd7ed9cd is contained in origin/release; health missing-env, Redis DB , database unknown. | Removed with `bin/agent-worktree remove mcritchie-studio e2e-tiers-are-decorative --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
+
+<!-- agent-worktree remove 2026-07-14 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/purge-guard-bricks-gate-workspace` | worktree | Hidden worktree; branch `feat/purge-guard-bricks-gate-workspace` is clean and HEAD 4a4408b5 is contained in origin/release; health down, Redis DB 27, database mcritchie_studio_development_purge_guard_bricks_gate_workspace:missing. | Removed with `bin/agent-worktree remove mcritchie-studio purge-guard-bricks-gate-workspace --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
+
+<!-- agent-worktree remove 2026-07-14 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/session-env-test-poisons-release` | worktree | Hidden worktree; branch `feat/session-env-test-poisons-release` is clean and HEAD 1ff8a2e6 is contained in origin/release; health down, Redis DB 28, database mcritchie_studio_development_session_env_test_poisons_release:missing. | Removed with `bin/agent-worktree remove mcritchie-studio session-env-test-poisons-release --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
