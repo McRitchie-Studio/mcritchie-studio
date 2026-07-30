@@ -671,7 +671,7 @@ This ledger tracks files and directories that look removable once replacement do
 | `/Users/alex/projects/rolio/.worktrees/rolio-copy-grammar-fixes` | worktree | Hidden worktree; branch `feat/rolio-copy-grammar-fixes` is clean and HEAD bfc7c8b is contained in origin/release; health up, Redis DB 36, database unknown. | Removed with `bin/agent-worktree remove rolio rolio-copy-grammar-fixes --yes` during approved lifecycle cleanup. | removed 2026-07-12 |
 
 <!-- agent-worktree remove 2026-07-14 -->
-| `/Users/alex/projects/mcritchie-studio/.worktrees/_ship` | worktree | Hidden worktree; branch `` is clean and HEAD 7e023827 is contained in origin/release; health missing-env, Redis DB , database unknown. | Removed with `bin/agent-worktree remove mcritchie-studio _ship --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
+| `/Users/alex/projects/mcritchie-studio/.worktrees/_ship` | worktree | Hidden worktree; branch `` is clean and HEAD 9a8dc1a6 is contained in origin/accepted; health missing-env, Redis DB , database unknown. | Removed with `bin/agent-worktree remove mcritchie-studio _ship --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
 
 <!-- agent-worktree remove 2026-07-14 -->
 | `/Users/alex/projects/mcritchie-studio/.worktrees/build-assets-on-worktree-bringup` | worktree | Hidden worktree; branch `feat/build-assets-on-worktree-bringup` is clean and HEAD cdff8264 is contained in origin/release; health down, Redis DB 25, database mcritchie_studio_development_build_assets_on_worktree_bringup:missing. | Removed with `bin/agent-worktree remove mcritchie-studio build-assets-on-worktree-bringup --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
@@ -761,7 +761,7 @@ This ledger tracks files and directories that look removable once replacement do
 | `/Users/alex/projects/turf-monster/.worktrees/_gate` | worktree | Hidden worktree; branch `` is clean and HEAD acd30ec is contained in origin/release; health missing-env, Redis DB , database unknown. | Removed with `bin/agent-worktree remove turf-monster _gate --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
 
 <!-- agent-worktree remove 2026-07-14 -->
-| `/Users/alex/projects/turf-monster/.worktrees/_ship` | worktree | Hidden worktree; branch `` is clean and HEAD acd30ec is contained in origin/release; health missing-env, Redis DB , database unknown. | Removed with `bin/agent-worktree remove turf-monster _ship --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
+| `/Users/alex/projects/turf-monster/.worktrees/_ship` | worktree | Hidden worktree; branch `` is clean and HEAD 2ae2159 is contained in origin/accepted; health missing-env, Redis DB , database unknown. | Removed with `bin/agent-worktree remove turf-monster _ship --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
 
 <!-- agent-worktree remove 2026-07-14 -->
 | `/Users/alex/projects/turf-monster/.worktrees/ci-on-satellite-release` | worktree | Hidden worktree; branch `feat/ci-on-satellite-release` is clean and HEAD e50e42f is contained in origin/release; health down, Redis DB 48, database turf_monster_development_ci_on_satellite_release:missing. | Removed with `bin/agent-worktree remove turf-monster ci-on-satellite-release --yes` during approved lifecycle cleanup. | removed 2026-07-14 |
@@ -792,3 +792,57 @@ This ledger tracks files and directories that look removable once replacement do
 
 <!-- manual remove 2026-07-14 — reclaim gate REFUSED; removed by hand after preserving the commits -->
 | `/Users/alex/projects/mcritchie-studio/.worktrees/avi-heartbeat-release-fix` | worktree | Detached HEAD, no branch, no board task, no PR. Held 3 commits (c0cdba03) introducing a 557-line `bin/avi-heartbeat` + a 299-line test. `bin/agent-worktree remove` REFUSED it ("branch content is not represented on origin/release") — correctly, since the commits were reachable only from this worktree. VERIFIED SUPERSEDED: that command was the old PR-review supervisor; `origin/release:bin/avi-heartbeat` is now a 5-line legacy shim that `exec`s `bin/pr-review`, because the launcher vocabulary split heartbeats (recipes) from acts (SOPs). The 299-line test tested a command that no longer exists. | Commits preserved as tag `archive/avi-heartbeat-release-fix` (pushed to origin, GC-safe), THEN removed with `git worktree remove --force`. The reclaim gate cannot see a tag, so it kept refusing; the tag satisfies its actual concern. | removed 2026-07-14 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/adopt-engine-profile-leveling` | worktree | Hidden worktree; branch `feat/adopt-engine-profile-leveling` is clean and HEAD dc15e1c2 is contained in origin/accepted; health down, Redis DB 33, database mcritchie_studio_development_adopt_engine_profile_leveling:ok. | Removed with `bin/agent-worktree remove mcritchie-studio adopt-engine-profile-leveling --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/adopt-engine-turbo-nav-fix` | worktree | Hidden worktree; branch `feat/adopt-engine-turbo-nav-fix` is clean and HEAD 2ad95474 is contained in origin/accepted; health down, Redis DB 38, database mcritchie_studio_development_adopt_engine_turbo_nav_fix:missing. | Removed with `bin/agent-worktree remove mcritchie-studio adopt-engine-turbo-nav-fix --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/adopt-engine-web3-entry-flows` | worktree | Hidden worktree; branch `feat/adopt-engine-web3-entry-flows-ms` is clean and HEAD 95697eff is contained in origin/accepted; health up, Redis DB 47, database mcritchie_studio_development_adopt_engine_web3_entry_flows:ok. | Removed with `bin/agent-worktree remove mcritchie-studio adopt-engine-web3-entry-flows --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/make-review-gate-gem-aware` | worktree | Hidden worktree; branch `feat/make-review-gate-gem-aware` is clean and HEAD 9d6350cc is contained in origin/accepted; health down, Redis DB 34, database mcritchie_studio_development_make_review_gate_gem_aware:missing. | Removed with `bin/agent-worktree remove mcritchie-studio make-review-gate-gem-aware --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/preflight-works-from-satellites` | worktree | Hidden worktree; branch `feat/preflight-works-from-satellites` is clean and HEAD 60b1f9b9 is contained in origin/accepted; health down, Redis DB 36, database mcritchie_studio_development_preflight_works_from_satellites:missing. | Removed with `bin/agent-worktree remove mcritchie-studio preflight-works-from-satellites --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/rebase-tasks-board-on-primitive` | worktree | Hidden worktree; branch `feat/rebase-tasks-board-on-primitive` is clean and HEAD b6940448 is contained in origin/accepted; health down, Redis DB 44, database mcritchie_studio_development_rebase_tasks_board_on_primitive:missing. | Removed with `bin/agent-worktree remove mcritchie-studio rebase-tasks-board-on-primitive --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/smooth-page-load-transitions` | worktree | Hidden worktree; branch `feat/smooth-page-load-transitions` is clean and HEAD 3ae21d38 is contained in origin/accepted; health up, Redis DB 15, database mcritchie_studio_development_smooth_page_load_transitions:ok. | Removed with `bin/agent-worktree remove mcritchie-studio smooth-page-load-transitions --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/studio-adopts-engine-smooth-load` | worktree | Hidden worktree; branch `feat/studio-adopts-engine-smooth-load` is clean and HEAD 28ee59ee is contained in origin/accepted; health up, Redis DB 27, database mcritchie_studio_development_studio_adopts_engine_smooth_load:ok. | Removed with `bin/agent-worktree remove mcritchie-studio studio-adopts-engine-smooth-load --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/turf-monster/.worktrees/adopt-engine-nav-fix-tm` | worktree | Hidden worktree; branch `feat/adopt-engine-nav-fix-tm` is clean and HEAD e4c5ff6 is contained in origin/accepted; health down, Redis DB 41, database turf_monster_development_adopt_engine_nav_fix_tm:missing. | Removed with `bin/agent-worktree remove turf-monster adopt-engine-nav-fix-tm --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/turf-monster/.worktrees/adopt-engine-profile-leveling-tm` | worktree | Hidden worktree; branch `feat/adopt-engine-profile-leveling-tm` is clean and HEAD 9f08cdd is contained in origin/accepted; health down, Redis DB 29, database turf_monster_development_adopt_engine_profile_leveling_tm:ok. | Removed with `bin/agent-worktree remove turf-monster adopt-engine-profile-leveling-tm --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/turf-monster/.worktrees/adopt-engine-web3-entry-flows` | worktree | Hidden worktree; branch `feat/adopt-engine-web3-entry-flows` is clean and HEAD 5718d08 is contained in origin/accepted; health up, Redis DB 48, database turf_monster_development_adopt_engine_web3_entry_flows:ok. | Removed with `bin/agent-worktree remove turf-monster adopt-engine-web3-entry-flows --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/turf-monster/.worktrees/fix-invisible-entry-count` | worktree | Hidden worktree; branch `feat/fix-invisible-entry-count` is clean and HEAD 6dcfb20 is contained in origin/accepted; health up, Redis DB 43, database turf_monster_development_fix_invisible_entry_count:ok. | Removed with `bin/agent-worktree remove turf-monster fix-invisible-entry-count --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/turf-monster/.worktrees/harden-coinflow-settlement-guards` | worktree | Hidden worktree; branch `feat/harden-coinflow-settlement-guards` is clean and HEAD a5115db is contained in origin/accepted; health down, Redis DB 37, database turf_monster_development_harden_coinflow_settlement_guards:missing. | Removed with `bin/agent-worktree remove turf-monster harden-coinflow-settlement-guards --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/turf-monster/.worktrees/reconcile-stuck-pending-deposits` | worktree | Hidden worktree; branch `feat/reconcile-stuck-pending-deposits` is clean and HEAD 089a9df is contained in origin/accepted; health down, Redis DB 46, database turf_monster_development_reconcile_stuck_pending_deposits:missing. | Removed with `bin/agent-worktree remove turf-monster reconcile-stuck-pending-deposits --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/turf-monster/.worktrees/send-coinflow-chargeback-data` | worktree | Hidden worktree; branch `feat/send-coinflow-chargeback-data` is clean and HEAD 714a4f6 is contained in origin/accepted; health up, Redis DB 11, database turf_monster_development_send_coinflow_chargeback_data:ok. | Removed with `bin/agent-worktree remove turf-monster send-coinflow-chargeback-data --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/turf-monster/.worktrees/turf-monster-smooth-load` | worktree | Hidden worktree; branch `feat/turf-monster-smooth-load` is clean and HEAD f0f357c is contained in origin/accepted; health up, Redis DB 23, database turf_monster_development_turf_monster_smooth_load:ok. | Removed with `bin/agent-worktree remove turf-monster turf-monster-smooth-load --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/turf-monster/.worktrees/unify-buy-page-payment-cards` | worktree | Hidden worktree; branch `feat/unify-buy-page-payment-cards` is clean and HEAD 88896f5 is contained in origin/accepted; health up, Redis DB 12, database turf_monster_development_unify_buy_page_payment_cards:ok. | Removed with `bin/agent-worktree remove turf-monster unify-buy-page-payment-cards --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
+
+<!-- agent-worktree remove 2026-07-29 -->
+| `/Users/alex/projects/mcritchie-studio/.worktrees/rebase-depth-chart-board` | worktree | Hidden worktree; branch `feat/rebase-depth-chart-board` is clean and HEAD fdc310ef is contained in origin/accepted; health up, Redis DB 23, database mcritchie_studio_development_rebase_depth_chart_board:ok. | Removed with `bin/agent-worktree remove mcritchie-studio rebase-depth-chart-board --yes` during approved lifecycle cleanup. | removed 2026-07-29 |
