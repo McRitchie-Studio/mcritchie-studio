@@ -73,7 +73,23 @@
 # the MERGED tree with the lister rather than keeping either side of the conflict —
 # 107+1+2+2 = 112. Picking a side here silently un-counts another PR's specs, which is
 # exactly what this file exists to make impossible.)
-total_specs: 112
+#
+# 112 -> 114: the `accepted` CI-health strip on /deployments (board-shows-accepted-state).
+# Two specs — the strip renders with a legible state per repo, and it sits ABOVE the
+# release dashboard grid.
+#
+# THE SECOND ONE IS GEOMETRY ON PURPOSE. The placement was the task's actual design
+# decision: `accepted` health is a fact BEFORE any release candidate exists, so mixing it
+# into the candidate grid mixes grains. Ordering is something a reader experiences, and
+# markup assertions cannot see it — a partial rendered in the wrong place still renders.
+#
+# NEITHER ASSERTS A COLOUR, deliberately. The state comes from ingested
+# GithubWorkflowRun rows, which differ per environment; a spec expecting
+# "turf-monster is green" would be asserting the fixture and would red-seal a ship the
+# moment the seed or the real branch disagreed. The colour-per-state mapping is covered
+# where it is deterministic (test/views/accepted_health_strip_test.rb) and the
+# ingested-row chain in test/integration/accepted_health_strip_test.rb.
+total_specs: 114
 
 # Of those, the ones already RED on an untouched `release` checkout the day this lane was
 # switched on — tagged ` @quarantine` in their title and excluded by the CI command. A hole
@@ -108,7 +124,7 @@ quarantined: 15
 # (total 110 -> 112, executed 92 -> 94). Neither side's number is right on the merged tree.
 # Resolved from the INVARIANT — total_specs - quarantined - and re-derived with the lister
 # above: 112 - 15 = 97. Taking either side would have un-counted the other PR's work.
-executed: 97
+executed: 99
 
 # The ONE sanctioned exclusion. bin/e2e-executed-set-check refuses any executed spec whose
 # title carries this tag, and test/lib/ci_workflow_triggers_test.rb pins the CI command to

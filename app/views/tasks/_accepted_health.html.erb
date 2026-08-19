@@ -1,0 +1,68 @@
+<%# The `accepted` branch's CI health, per repo — the state that exists BEFORE any
+    release does.
+
+    WHY IT IS HERE AND NOT IN THE RELEASE GRID BELOW. Every card in that grid
+    describes a RELEASE CANDIDATE, and a candidate is not born until qa-release
+    begins assembling. This is a fact about `accepted` whether or not a release
+    exists, so putting it among those cards would mix grains — the same category
+    error as keying the sweep off the stage instead of the merged stamp. It sits
+    ABOVE them because that is the order things actually happen in.
+
+    WHAT IT IS FOR. bin/release refuses to promote a red `accepted`, and before
+    this strip that refusal was the FIRST time anyone heard about it — mid-sweep,
+    with the conductor already committed. The verdict was readable the whole time
+    (Ci::BranchGate, backed by ingested webhook rows); nothing displayed it.
+
+    THREE STATES, NOT TWO. `none` — nothing ingested for that branch — is drawn
+    as its own thing rather than folded into green, because a repo that never
+    certifies `accepted` would otherwise be indistinguishable from a healthy one.
+    That is exactly the silence the branch gate exists to end.
+
+    Locals: rows (Array<Ci::AcceptedHealth::Row>).
+%>
+<% summary = Ci::AcceptedHealth.summary(rows) %>
+<div class="card p-4 mb-6" data-test="accepted-health" data-accepted-summary="<%= summary %>">
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="text-sm font-bold text-heading whitespace-nowrap">accepted</span>
+      <span class="text-xs text-muted whitespace-nowrap">CI health, before any release</span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 min-w-0">
+      <% rows.each do |row| %>
+        <%# The dot carries the state for anyone who can see it; the title and the
+            screen-reader text carry it for everyone else. A colour alone is not a
+            status. %>
+        <span class="inline-flex items-center gap-1.5 rounded border border-subtle px-2 py-1"
+              data-accepted-repo="<%= row.repo %>"
+              data-accepted-state="<%= row.state %>"
+              title="<%= row.repo %>: accepted is <%= row.state %><%= " (#{row.sha.to_s.first(9)})" if row.sha.present? %>">
+          <span class="inline-block rounded-full <%= row.green? ? "bg-green-500" : row.red? ? "bg-red-500" : "bg-slate-400" %>"
+                style="width: 8px; height: 8px;" aria-hidden="true"></span>
+          <span class="text-xs text-body whitespace-nowrap"><%= row.repo %></span>
+          <span class="sr-only"><%= row.state %></span>
+        </span>
+      <% end %>
+    </div>
+  </div>
+
+  <% unwired = Ci::AcceptedHealth.unwired %>
+  <% if unwired.any? %>
+    <%# Named rather than hidden: a repo that LOST its workflow would otherwise
+        look exactly like one that was never in the list. %>
+    <p class="text-xs text-muted mt-2">
+      no CI workflow declared, so no verdict is possible:
+      <%= unwired.to_sentence %>
+    </p>
+  <% end %>
+
+  <% if summary == :red %>
+    <%# Named, not merely coloured: the operator's next question is always WHICH,
+        and a sweep started now would abort on exactly these. %>
+    <p class="text-xs text-red-400 mt-2">
+      <%= rows.select(&:red?).map(&:repo).to_sentence %>
+      <%= "is".pluralize(rows.count(&:red?) > 1 ? 2 : 1) %> RED on accepted —
+      <code>bin/release prepare</code> will refuse to promote until it is green.
+    </p>
+  <% end %>
+</div>

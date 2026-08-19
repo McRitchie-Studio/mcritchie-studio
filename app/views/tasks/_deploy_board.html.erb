@@ -456,6 +456,11 @@ document.addEventListener('turbo:before-cache', function() {
   </div>
 
   <% if show_release_modules %>
+    <%# BEFORE the release grid, because `accepted` health is a fact that exists
+        before any release candidate does — see the partial for why it does not
+        belong among those cards. %>
+    <%= render "accepted_health", rows: Ci::AcceptedHealth.rows %>
+
     <!-- Deployment dashboard: a 2×2 card grid — Next Release + Last Release on the top row, Heartbeats + DevOps (WIP + release durations) on the bottom row. -->
     <div class="grid min-w-0 grid-cols-1 gap-4 mb-6 items-stretch xl:grid-cols-2" data-test="release-dashboard-grid">
       <%= render "current_release", release: current_release, card_class: "h-full min-w-0" %>
