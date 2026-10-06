@@ -40,8 +40,9 @@ test("operator opens the look dropdown, previews a look, and generates a new one
   // The keyboard steps below must not race the pointer. The click scrolled the card into
   // view, so the sticky navbar compacts (~32 px) and the page slides up under the parked
   // pointer, leaving it over the first row; Chromium then sends that row a late, trusted
-  // mouseenter, and its `lookActive = i` overwrites whatever ArrowDown, End or Enter just
-  // chose. Park the pointer off the card so only the keys drive the highlight.
+  // mouseenter. Rows now take the highlight on mousemove only (hoverRow), which a page
+  // sliding under a still pointer does not send, so the park is belt and braces: it keeps
+  // the keys the only thing driving the highlight here.
   await page.mouse.move(0, 0);
   const rows = picker.locator("[data-test='look-option']");
   await expect(rows.locator("[data-test='look-option-name']")).toHaveText(["Home Orange", "Away White", "Alternate Blue"]);
@@ -103,6 +104,62 @@ test("operator opens the look dropdown, previews a look, and generates a new one
   await picker.locator("[data-test='look-cast']").click();
   await expect(picker.locator("[data-test='recast-label']")).toHaveText(`Demo Winger Delta > ${name}`);
   await expect(picker.locator("[data-test='look-cast']")).toBeHidden();
+});
+
+test("arrow keys keep the highlight under a resting pointer while the list scrolls, and a pointer move still takes it", async ({ page }) => {
+  // Eight more looks than the seed gives Demo Winger Delta, so the list passes max-h-80 and
+  // scrolls. They go in twice: into the card's own state, and into every poll of the looks
+  // endpoint (the seeded building look keeps the card polling, and a poll replaces the rows).
+  const pad = (rows) => rows.concat(Array.from({ length: 8 }, (_, k) => ({
+    ...rows.find((row) => row.descriptor === "Away White"), slug: `look-pad-${k}`, descriptor: `Pad ${k}`, default: false,
+  })));
+  await page.route("**/recast_athletes/demo-winger-delta/looks.json", async (route) => {
+    await route.fulfill({ json: pad(await (await route.fetch()).json()) });
+  });
+  await loginWithMagicLink(page, "alex@test.com");
+  await page.goto(VIDEO);
+
+  const picker = recast(page, 2);
+  const root = picker.locator("[data-test='recast-looks']");
+  const seeded = await root.evaluate((el) => JSON.parse(JSON.stringify(window.Alpine.$data(el).athlete.looks)));
+  await root.evaluate((el, looks) => { window.Alpine.$data(el).athlete.looks = looks; }, pad(seeded));
+  const trigger = picker.locator("[data-test='look-trigger']");
+  const list = picker.locator("[data-test='look-list']");
+  const rows = list.locator("[role='option']");
+  await trigger.click();
+  await expect(rows).toHaveCount(seeded.length + 8 + 1);
+  await expect(list).toBeVisible();
+  await expect.poll(() => list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+
+  // Rest the pointer on the list's second row. Hovering it takes the highlight, as it should.
+  await page.mouse.move(0, 0);
+  const box = await rows.nth(1).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(trigger).toHaveAttribute("aria-activedescendant", "look-option-2-1");
+
+  // Now only the keys. Each ArrowDown past the fold scrolls a new row under the still pointer;
+  // Chromium sends it mouseenter (no mousemove), which must not move the highlight. Wait for
+  // the scroll and two frames, so a hover the scroll set off has landed before the check.
+  const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  for (let i = 2; i <= 10; i += 1) {
+    await page.keyboard.press("ArrowDown");
+    await expect(rows.nth(i)).toBeInViewport({ ratio: 0.9 });
+    await settle();
+    await expect(trigger).toHaveAttribute("aria-activedescendant", `look-option-2-${i}`);
+    await expect(rows.nth(i)).toHaveClass(/bg-surface-alt/);
+  }
+  expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+
+  // A real pointer move still takes the highlight: onto the row now under it, then another.
+  await page.mouse.move(box.x + box.width / 2 + 4, box.y + box.height / 2);
+  const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest("[role='option']").id,
+                                    { x: box.x + box.width / 2 + 4, y: box.y + box.height / 2 });
+  await expect(trigger).toHaveAttribute("aria-activedescendant", under);
+  expect(under).not.toBe("look-option-2-9");
+  const other = await rows.nth(9).boundingBox();
+  await page.mouse.move(other.x + other.width / 2, other.y + other.height / 2);
+  await expect(trigger).toHaveAttribute("aria-activedescendant", "look-option-2-9");
+  await page.keyboard.press("Escape");
 });
 
 test("a building look repaints in place when the poll says its sheet is ready, and an image that fails falls back to the placeholder", async ({ page }) => {

@@ -115,6 +115,10 @@
           if (row) row.scrollIntoView({ block: "nearest" });
         }));
       },
+      // The pointer takes the highlight only by moving. An arrow key that scrolls the list
+      // slides rows under a resting pointer, and Chromium sends them mouseenter but no
+      // mousemove, so a mouseenter handler would steal the row the key just chose.
+      hoverRow(i) { if (i !== this.lookActive) this.lookActive = i; },
       pickRow(i) {
         this.closeList(); this.$refs.lookTrigger.focus();
         if (i >= this.looks.length) return this.startGenerate();

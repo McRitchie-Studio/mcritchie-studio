@@ -145,6 +145,21 @@ class MusicVideoPerformerViewTest < ActionView::TestCase
     end
   end
 
+  # The list scrolls (max-h-80) once an athlete has about six looks, and an arrow key that
+  # scrolls it slides new rows under a resting pointer. Chromium sends those rows mouseover
+  # and mouseenter but no mousemove, so a row that took the highlight on mouseenter stole it
+  # from the key. Only a real pointer move may take it. e2e/music_video_look_picker.spec.js
+  # proves the behaviour in the browser; this pins the wiring on both kinds of row.
+  test "a look row takes the highlight on a pointer move, never on mouseenter" do
+    render_card
+
+    rows = css_select("#look-list-2 [role='option']")
+    assert_equal %w[look-option look-generate-option], rows.map { |row| row["data-test"] }
+    rows.each { |row| assert_nil row["@mouseenter"], "#{row['data-test']} must not take the highlight on mouseenter" }
+    assert_equal "hoverRow(i)", rows.first["@mousemove"]
+    assert_equal "hoverRow(looks.length)", rows.last["@mousemove"]
+  end
+
   test "the generate form posts the athlete and a look name to the card's own action" do
     render_card
 
