@@ -85,30 +85,19 @@ The heartbeat and `bin/agent-inbox` speak to the board `ATOMIC_CAPTURE_URL`
 names (default `https://mcritchie.studio`), authenticated as the rest of the
 agent CLI is (`bin/lib/agent_api.rb`).
 
-## Alex's setup (once)
+## Setup
 
-Nothing reads Discord until these are done. The code ships inert.
+Nothing reads Discord until the bot exists. The code ships inert.
 
-1. In the Discord developer portal, create an application named
-   `McRitchie Agents` and add a **Bot** to it.
-2. On the Bot page, turn on the **Message Content Intent** (privileged). Without
-   it, the bot reads every message with empty content.
-3. Under OAuth2 → URL Generator, pick scope `bot` and the permissions **View
-   Channels**, **Read Message History**, **Send Messages** and **Send Messages in
-   Threads**. Open the URL and invite the bot to the McRitchie server.
-4. In the server, create a channel such as `#agent-desk` and two **mentionable**
-   roles, `@Avi` and `@Xan`. Assign nobody; they exist to be mentioned. If the
-   channel is private, add the bot to it.
-5. Reset the bot token and file it in 1Password as `discord.agents.bot`
-   (vault `studio-agents`), field `bot-token`
-   ([`credential-inventory.md`](../modules/credential-inventory.md)).
-6. With Developer Mode on (User Settings → Advanced), copy and send us the
-   **server (guild) id**, the **channel id**, the **@Avi and @Xan role ids**, and
-   the **bot's user id**.
-
-We then fill `config/agent_routes.yml` with those ids (a small PR) and set
-`DISCORD_AGENT_BOT_TOKEN` on Heroku from the 1Password item. The poll starts on
-the next minute.
+- **The bot (once) and each client's invite**: Steffon's
+  [`discord-bot-setup`](../agents/steffon/sops/discord-bot-setup.md). It creates
+  the `McRitchie Agents` application, turns on the Message Content Intent, files
+  the token as `discord.agents.bot`, and routes each client's IDs into
+  `config/agent_routes.yml`.
+- **The client's own half** (server, `#agents` channel, mentionable roles,
+  Developer Mode, the IDs): the public guide at `/integrations/discord`
+  (`app/views/integrations/discord.html.erb`). Our own server follows it too; its
+  channel is `#agent-desk` and its roles are `@Avi` and `@Xan`.
 
 ## Test protocol
 
