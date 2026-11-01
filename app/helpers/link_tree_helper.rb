@@ -1,6 +1,8 @@
 # The link sidebar, /links and /admin/links, built from the navigation registry
 # (config/navigation.yml). An entry shows when its page is public or the viewer
 # is an admin, so a section holding only admin pages never reaches a visitor.
+# The admin sections live on /admin/links; the sidebar carries one Admin link
+# to it.
 module LinkTreeHelper
   # The general sections, then the satellite apps.
   def public_link_sections
@@ -24,14 +26,30 @@ module LinkTreeHelper
     sections
   end
 
+  # Every admin destination, by section: the page /admin/links draws.
   def admin_link_sections
     registry_link_sections(:admin)
   end
 
+  # The admin sections fold into one sidebar link to /admin/links (task
+  # combine-admin-sidebar-links-into-a-single-admin-page). Its section keeps
+  # `admin: true`: that flag is how the engine knows this sidebar is the admin
+  # menu (studio_sidebar_replaces_admin_menu?), so the navbar's admin dropdown
+  # stays suppressed and the Geo signpost stays here.
+  ADMIN_ENTRY_SECTION = "Manage".freeze
+  ADMIN_ENTRY_PAGE = :admin_links
+
   def sidebar_link_sections
     sections = public_link_sections
-    sections = admin_link_sections.map { |section| section.merge(admin: true) } + sections if admin?
+    sections = admin_entry_sections + sections if admin?
     visitor_link_sections + owner_link_sections + sections
+  end
+
+  # The admin's one sidebar entry: a section holding the Admin link alone.
+  def admin_entry_sections
+    page = Navigation.page(ADMIN_ENTRY_PAGE)
+    [ { title: ADMIN_ENTRY_SECTION, admin: true,
+        links: [ { label: page.label, href: page.path(self), emoji: page.emoji, hover_emoji: page.hover_emoji, desc: page.desc } ] } ]
   end
 
   # A signed-out visitor's way in, first in the sidebar. The navbar keeps only

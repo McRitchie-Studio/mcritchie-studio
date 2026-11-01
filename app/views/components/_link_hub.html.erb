@@ -3,6 +3,7 @@
     title    - String, page heading
     subtitle - String, sub line (optional)
     sections - Array of { title:, links: [ { label:, href:, emoji:, desc:, featured:, target: } ] }
+    jump_nav - true to lead with a row of links to each section (optional)
   Passed as explicit locals (never a block), so it is safe in this shared partial.
 %>
 <div class="max-w-5xl mx-auto px-4 py-10">
@@ -11,12 +12,21 @@
     <% if local_assigns[:subtitle].present? %>
       <p class="text-secondary mt-1"><%= subtitle %></p>
     <% end %>
+    <% if local_assigns[:jump_nav] && sections.size > 1 %>
+      <nav aria-label="Sections" class="mt-4 flex flex-wrap gap-2" data-test="link-hub-jump">
+        <% sections.each do |section| %>
+          <a href="#<%= "links-#{section[:title].parameterize}" %>"
+             class="px-3 py-1 rounded-full border border-subtle bg-surface-alt text-xs font-mono uppercase tracking-wider text-secondary hover:text-primary hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition"><%= section[:title] %></a>
+        <% end %>
+      </nav>
+    <% end %>
   </header>
 
   <div class="space-y-10">
     <% sections.each do |section| %>
-      <section>
-        <h2 class="text-xs font-mono uppercase tracking-wider text-muted mb-3"><%= section[:title] %></h2>
+      <% heading_id = "links-#{section[:title].parameterize}" %>
+      <section aria-labelledby="<%= heading_id %>">
+        <h2 id="<%= heading_id %>" class="text-xs font-mono uppercase tracking-wider text-muted mb-3 scroll-mt-24"><%= section[:title] %></h2>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <% section[:links].each do |link| %>
             <% box = link[:featured] ? "border-primary/40 bg-primary/5" : "border-subtle bg-surface-alt" %>

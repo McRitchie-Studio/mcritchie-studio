@@ -17,8 +17,10 @@
 #             args      positional arguments for the route helper.
 #             label, emoji, hover_emoji, desc   how a nav shows the page.
 #
-# sidebar   The link sidebar's sections, in order. group: admin sections lead for
-#           an admin and fill /admin/links; group: general sections fill /links.
+# sidebar   The link sidebar's sections, in order. group: admin sections fill
+#           /admin/links, and an admin's sidebar leads with the one Admin link
+#           that opens it (LinkTreeHelper::ADMIN_ENTRY); group: general sections
+#           fill /links and the rest of the sidebar.
 #           An entry shows when its page is public or the viewer is an admin, and
 #           a section with no visible entry is dropped.
 #
@@ -102,6 +104,10 @@ pages:
   docs:   { page: "docs#index",   audience: admin, label: Docs, emoji: "📚", hover_emoji: "🔎", desc: Documentation }
 
   # ── Site administration ──────────────────────────────────────────────────
+  # The one admin entry in the link sidebar: it opens /admin/links, which lists
+  # every page of the admin sidebar sections below, by section
+  # (task combine-admin-sidebar-links-into-a-single-admin-page).
+  admin_links:        { page: "admin/links#index",            audience: admin, label: Admin, emoji: "🛠️", hover_emoji: "🧭", desc: "Every admin page, by section" }
   admin_dashboard:    { page: "admin/dashboard#show",         audience: admin, label: Admin dashboard, emoji: "📊", hover_emoji: "🔬", desc: Users + request logs }
   deployments:        { page: "tasks#deployments",            audience: admin, label: Deployments, emoji: "🚀", hover_emoji: "📦", desc: Deploy lane board }
   admin_theme:        { page: "theme_settings#edit",          audience: admin, label: Theme, emoji: "🎨", hover_emoji: "🌓", desc: Palette + dark mode }

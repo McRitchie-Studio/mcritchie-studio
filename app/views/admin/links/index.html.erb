@@ -1,4 +1,9 @@
+<%# The admin page: the one sidebar Admin link opens it (task
+    combine-admin-sidebar-links-into-a-single-admin-page). It lists every
+    admin sidebar section from config/navigation.yml, with a jump row so a
+    phone reaches a lower section without scrolling past the rest. %>
 <%= render "components/link_hub",
-      title: "Admin Links",
-      subtitle: "Operator + admin destinations.",
-      sections: admin_link_sections %>
+      title: "Admin",
+      subtitle: "Every admin page, by section.",
+      sections: admin_link_sections,
+      jump_nav: true %>
