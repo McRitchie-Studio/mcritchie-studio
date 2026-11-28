@@ -49,7 +49,8 @@
       <% if @alert.error_log_slug.present? %>
         <dt class="text-secondary">App error log</dt>
         <dd class="sm:col-span-2">
-          <% if (url = @alert.app_error_log_url) %><%= link_to @alert.error_log_slug, url, class: "link", rel: "noopener" %><% else %><%= @alert.error_log_slug %><% end %>
+          <span class="font-mono text-xs"><%= @alert.error_log_slug %></span>
+          <% if (url = @alert.app_error_log_url) %><span class="block text-muted text-xs break-all" data-test="error-alert-app-log"><%= url %></span><% end %>
         </dd>
       <% end %>
       <dt class="text-secondary">Fingerprint</dt><dd class="sm:col-span-2 font-mono text-xs"><%= @alert.alert_fingerprint %></dd>
