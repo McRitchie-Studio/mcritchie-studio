@@ -533,6 +533,20 @@ def proposal(d, out):
         para(doc, title, size=26, colour=col["primary"], after=6, line=1.05)
         p = para(doc, after=18); p.add_run().add_picture(mark(), width=Inches(0.6))
 
+    def sign_lines(signers, labels):
+        """A signature block per signer, side by side: the signer's name over ruled lines. One signer takes the full width."""
+        if len(signers) == 1:
+            cells = [table(1, 1, [BODY_W * 0.62], rules=False).rows[0].cells[0]]
+        else:
+            gap = 0.5; w = (BODY_W - gap * (len(signers) - 1)) / len(signers)
+            widths = [w if i % 2 == 0 else gap for i in range(len(signers) * 2 - 1)]
+            cells = table(1, len(widths), widths, rules=False).rows[0].cells[::2]
+        for cell, who in zip(cells, signers):
+            run(first(cell), who.upper(), size=8, bold=True, colour=col["primary"], track=2)
+            for label in labels:
+                p = para(cell, before=26, after=2); border(p._p.get_or_add_pPr(), ["bottom"], colour="#9AA5B1")
+                para(cell, label, size=7.5, colour=col["grey"], after=0, track=1)
+
     def page_break():
         p = doc.add_paragraph(); p.paragraph_format.space_after = Pt(0); p.add_run().add_break(WD_BREAK.PAGE)
 
@@ -556,7 +570,7 @@ def proposal(d, out):
     hl, hr = ht.rows[0].cells
     first(hl).add_run().add_picture(img["logo"], height=Inches(0.26))
     p = first(hr); p.alignment = WD_ALIGN_PARAGRAPH.RIGHT; hr.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-    fields(p, f"PROPOSAL  [{d['cover']['number']}]", size=7.5, colour=col["grey"])
+    fields(p, d.get("header") or f"PROPOSAL  [{d['cover']['number']}]", size=7.5, colour=col["grey"])
     for c in (hl, hr): cell_pad(c, 0.04); cell_rule(c, "bottom", HAIR, 4)
     sec.header.paragraphs[0].paragraph_format.space_after = Pt(0)
     fp = sec.footer.paragraphs[0]; fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -609,22 +623,33 @@ def proposal(d, out):
     # ---- Cover
     p = para(doc, after=0); p.add_run().add_picture(img["logo"], height=Inches(0.42))
     para(doc, after=24)
+    cv = d["cover"]
+    cover_label = cv.get("label", "PROPOSAL")
+    cover_title = cv.get("title", "[Project name]")
+    cover_sub = cv.get("subtitle", "Prepared for [Company]")
     def cover_words(over):
-        over(para(doc, "PROPOSAL", size=9, bold=True, colour=col["accent"], track=4, before=46, after=6))
-        over(fields(para(doc, after=4, line=1.0), "[Project name]", size=32, colour="#FFFFFF"))
-        over(fields(para(doc, after=0), "Prepared for [Company]", size=13, colour="#DCE3EA"))
+        over(para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, before=46, after=6))
+        over(fields(para(doc, after=4, line=1.0), cover_title, size=32, colour="#FFFFFF"))
+        over(fields(para(doc, after=0), cover_sub, size=13, colour="#DCE3EA"))
         return 96
     hero(img["cover"], 4.7, cover_words, d.get("focus", {}).get("cover", 0.5))
-    cv = d["cover"]
     para(doc, after=10)
-    meta = table(2, 4, [BODY_W / 4] * 4)
-    labels = ("PREPARED FOR", "PROPOSAL NO.", "DATE", "PREPARED BY")
-    values = ("[Contact name], [Company]", f"[{cv['number']}]", "[Month D, YYYY]", "[Your name]")
+    meta_pairs = cv.get("meta") or [["PREPARED FOR", "[Contact name], [Company]"], ["PROPOSAL NO.", f"[{cv['number']}]"],
+                                    ["DATE", "[Month D, YYYY]"], ["PREPARED BY", "[Your name]"]]
+    labels, values = [m[0] for m in meta_pairs], [m[1] for m in meta_pairs]
+    meta = table(2, len(meta_pairs), [BODY_W / len(meta_pairs)] * len(meta_pairs))
     for i, (lab, val) in enumerate(zip(labels, values)):
         top, bottom = meta.rows[0].cells[i], meta.rows[1].cells[i]
         cell_pad(top, 0.1, 0.0); cell_pad(bottom, 0.02, 0.0)
         run(first(top), lab, size=7, bold=True, colour=col["grey"], track=1.5)
         fields(first(bottom), val, size=9.5)
+
+    kind = d.get("kind", "proposal")
+    if kind != "proposal":
+        SECTIONS[kind](d, locals())
+        doc.save(out)
+        print(f"wrote {out} ({kind})")
+        return
 
     # ---- 01 About us
     page_break(); section_hero(1, "about", img["about"], 3.4, d.get("focus", {}).get("about", 0.5))
@@ -765,18 +790,116 @@ def proposal(d, out):
     page_break(); opener(n, "acceptance")
     fields(para(doc, after=28, line=1.4), "By signing below, the Client accepts this proposal ([Proposal no.]) for [Project name] in the amount of [$0]"
            + (", and the Terms of Service." if acc["terms"] else "."), size=10.5)
-    t = table(1, 3, [(BODY_W - 0.5) / 2, 0.5, (BODY_W - 0.5) / 2], rules=False)
-    for cell, who in ((t.rows[0].cells[0], "CLIENT"), (t.rows[0].cells[2], d["legal_name"].upper())):
-        run(first(cell), who, size=8, bold=True, colour=col["primary"], track=2)
-        for label in ("Signature", "Name", "Title", "Date"):
-            p = para(cell, before=26, after=2); border(p._p.get_or_add_pPr(), ["bottom"], colour="#9AA5B1")
-            para(cell, label, size=7.5, colour=col["grey"], after=0, track=1)
+    signers = acc.get("signers") or ["CLIENT", d["legal_name"].upper()]
+    sign_lines(signers, ("Signature", "Printed name", "Title", "Company", "Date") if len(signers) == 1 else ("Signature", "Name", "Title", "Date"))
     if acc.get("email"): para(doc, f"Please return a signed copy to {acc['email']}.", size=9, colour=col["grey"], before=30)
 
     doc.save(out)
     print(f"wrote {out} (proposal, {len(d['details'])} detail rows)")
 
 
+def _doc_tools(k):
+    """The shared drawing helpers of a document (proposal()'s locals), plus a sub-heading and a ruled grid."""
+    doc, col, para, fields, run, table, first, cell_pad = (k[n] for n in ("doc", "col", "para", "fields", "run", "table", "first", "cell_pad"))
+    from docx.shared import Pt
+
+    def sub(t, before=12):
+        return para(doc, t.upper(), size=8, bold=True, colour=col["primary"], track=2, before=before, after=4)
+
+    def bullets(items, size=10):
+        for item in items:
+            p = doc.add_paragraph(style="List Bullet"); p.paragraph_format.space_after = Pt(3); p.paragraph_format.line_spacing = 1.3
+            fields(p, item, size=size)
+
+    def grid(heads, rows, widths):
+        """A ruled table: a small grey caps head row, then rows whose [bracketed] parts are fields."""
+        t = table(0, len(heads), widths)
+        cells = t.add_row().cells
+        for c, h, w in zip(cells, heads, widths):
+            c.width = k["Inches"](w); cell_pad(c, 0.06)
+            run(first(c), h.upper(), size=7, bold=True, colour=col["grey"], track=1.5)
+        for row in rows:
+            cells = t.add_row().cells
+            for c, v, w in zip(cells, row, widths):
+                c.width = k["Inches"](w); cell_pad(c, 0.09)
+                fields(first(c), v, size=9.5)
+        return t
+
+    return sub, bullets, grid
+
+
+def _process_sections(d, k):
+    """A Process Standard (lib/marketing_kit/process_standard_template.rb): what the process is for, who does what,
+    how to stay safe, what it needs, the steps, how it is checked, what is kept, and who approved it."""
+    doc, col, para, fields, opener, page_break, sign_lines, BODY_W = (k[n] for n in (
+        "doc", "col", "para", "fields", "opener", "page_break", "sign_lines", "BODY_W"))
+    sub, bullets, grid = _doc_tools(k)
+    P = d["process"]
+    W = BODY_W
+
+    page_break(); opener(1, "purpose")
+    sub("Purpose", before=0); fields(para(doc, after=6, line=1.4), P["purpose"], size=10.5)
+    sub("In scope"); bullets(P["in_scope"])
+    sub("Out of scope"); bullets(P["out_of_scope"])
+    para(doc, after=14)
+    opener(2, "roles")
+    grid(["Role", "Who", "Responsibility"], P["roles"], [1.5, 1.6, W - 3.1])
+
+    page_break(); opener(3, "safety")
+    sub("Hazards", before=0); bullets(P["hazards"])
+    sub("Required PPE"); bullets(["☐  " + x for x in P["ppe"]])
+    para(doc, after=14)
+    opener(4, "materials")
+    grid(["Item", "Specification", "Qty"], P["materials"], [2.2, W - 3.0, 0.8])
+
+    page_break(); opener(5, "procedure")
+    grid(["#", "Step", "Who", "✓"], [[str(i), step, who, "☐"] for i, (step, who) in enumerate(P["steps"], start=1)],
+         [0.4, W - 2.3, 1.4, 0.5])
+    para(doc, P["steps_note"], size=8, colour=col["grey"], before=8)
+
+    page_break(); opener(6, "quality")
+    for title, text in P["quality"]:
+        sub(title, before=6); fields(para(doc, after=6, line=1.4), text, size=10)
+    para(doc, after=14)
+    opener(7, "records")
+    grid(["Record", "Where it is filed", "Kept for"], P["records"], [2.2, W - 3.4, 1.2])
+    sub("References"); bullets(P["references"])
+
+    page_break(); opener(8, "revision")
+    grid(["Rev", "Date", "Change", "By"], P["revisions"], [0.5, 1.2, W - 3.0, 1.3])
+    sub("Approval", before=20)
+    fields(para(doc, after=10, line=1.4), P["approval_line"], size=10)
+    sign_lines(P["approvers"], ("Signature", "Name", "Date"))
+
+
+def _general_sections(d, k):
+    """A general document (lib/marketing_kit/general_doc_template.rb): a plain section, a section that opens on a
+    photo, and a closing with the contact line; every word a field to replace."""
+    doc, col, para, fields, opener, page_break, section_hero, img = (k[n] for n in (
+        "doc", "col", "para", "fields", "opener", "page_break", "section_hero", "img"))
+    sub, bullets, grid = _doc_tools(k)
+    G = d["general"]
+    W = k["BODY_W"]
+
+    page_break(); opener(1, "first")
+    for t in G["lead"]: fields(para(doc, after=10, line=1.45), t, size=11)
+    sub("[Subheading]"); fields(para(doc, after=6, line=1.4), G["body"], size=10)
+    bullets(G["points"])
+
+    page_break(); section_hero(2, "second", img["about"], 3.2, d.get("focus", {}).get("about", 0.5))
+    fields(para(doc, after=10, line=1.45), G["body"], size=10.5)
+    sub("[Table title]"); grid(["[Column]", "[Column]", "[Column]"], [["[Item]", "[Detail]", "[Value]"]] * 3, [W / 3] * 3)
+
+    page_break(); opener(3, "third")
+    for t in G["lead"]: fields(para(doc, after=10, line=1.45), t, size=11)
+    if G.get("contact"):
+        p = para(doc, G["contact"], size=9.5, colour=col["primary"], align="center", before=30, track=1)
+        k["border"](p._p.get_or_add_pPr(), ["top"])
+
+
+SECTIONS = {"process": _process_sections, "general": _general_sections}
+
+
 if __name__ == "__main__":
     kind, payload, out = sys.argv[1:4]
-    {"slides": slides, "tracker": tracker, "sheet": sheet, "proposal": proposal}[kind](json.load(open(payload)), out)
+    {"slides": slides, "tracker": tracker, "sheet": sheet, "proposal": proposal, "document": proposal}[kind](json.load(open(payload)), out)
