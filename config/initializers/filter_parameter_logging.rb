@@ -14,6 +14,11 @@ Rails.application.config.filter_parameters += [
   # mask every other `message` param and, through filter_attributes, every
   # model's `message` column in an inspect. ContactSubmission filters its own.
   /\Acontact_submission\.(phone|message)\z/,
+  # An app's error alert (POST /api/v1/error_alerts): its message, backtrace and
+  # context stay out of the request log under the JSON wrapper key. The engine
+  # already scrubs addresses and tokens from them before they leave the app, and
+  # the signature rides in a header, which is never a param.
+  /\Aerror_alert\.(message|backtrace|context|mail_transport)\z/,
   # A fact's value, nested (`fact.value`) and at the top level of a facts API
   # request. Scoped to that controller: a bare :value would mask every `value`
   # param. Fact filters its own column. The lambda below can only rewrite a

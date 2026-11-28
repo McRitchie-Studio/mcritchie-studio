@@ -1,0 +1,70 @@
+<%# /admin/error_alerts/:id: one alert in words (ErrorAlerts::Explainer): what failed, where, when, how many times, the likely fix; the raw details below. The Discord post links here. %>
+<% content_for(:title, @words.headline) %>
+<section class="max-w-4xl mx-auto px-4 py-10 space-y-6" data-test="error-alert-page">
+  <%= render "studio/page_header", title: @words.headline, crumbs: studio_crumbs(parent: :admin_error_alerts) %>
+
+  <div class="flex flex-wrap gap-2 text-sm">
+    <span class="badge text-xs <%= @alert.front_door? ? 'bg-danger/10 text-danger-ink border-danger/40' : 'bg-warning/10 text-warning-ink border-warning/40' %>" data-test="error-alert-kind"><%= @alert.front_door? ? "Front door" : "Error" %></span>
+    <span class="badge text-xs bg-surface-alt text-muted border-subtle"><%= @alert.app_name %></span>
+    <span class="badge text-xs bg-surface-alt text-muted border-subtle"><%= @alert.category.tr("_", " ") %></span>
+  </div>
+
+  <div class="card p-6 space-y-5">
+    <div>
+      <h2 class="text-sm font-semibold text-secondary uppercase tracking-wide">What failed</h2>
+      <p class="text-body mt-1" data-test="error-alert-what"><%= @words.what_failed %></p>
+    </div>
+    <div>
+      <h2 class="text-sm font-semibold text-secondary uppercase tracking-wide">When</h2>
+      <p class="text-body mt-1">First seen <%= @words.stamp(@alert.first_seen_at) %>; last seen <%= @words.stamp(@alert.last_seen_at) %>.</p>
+    </div>
+    <% if @words.where.present? %>
+      <div>
+        <h2 class="text-sm font-semibold text-secondary uppercase tracking-wide">Which request</h2>
+        <p class="text-body mt-1 font-mono text-xs break-all" data-test="error-alert-where"><%= @words.where %></p>
+      </div>
+    <% end %>
+    <div>
+      <h2 class="text-sm font-semibold text-secondary uppercase tracking-wide">How many times</h2>
+      <p class="text-body mt-1" data-test="error-alert-times"><%= @words.times %>. Discord was told <%= pluralize(@alert.posts_count, "time") %>.</p>
+      <% if @alert.last_post_error.present? %>
+        <p class="text-warning-ink text-sm mt-1" data-test="error-alert-post-error">Last Discord post failed: <%= @alert.last_post_error %></p>
+      <% end %>
+    </div>
+    <div>
+      <h2 class="text-sm font-semibold text-secondary uppercase tracking-wide">Likely fix</h2>
+      <p class="text-body mt-1" data-test="error-alert-fix"><%= @words.likely_fix %></p>
+    </div>
+  </div>
+
+  <div class="card p-6 space-y-4" data-test="error-alert-raw">
+    <h2 class="text-lg font-semibold text-heading">Raw details</h2>
+    <dl class="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 text-sm">
+      <dt class="text-secondary">Error class</dt><dd class="sm:col-span-2 font-mono text-xs break-all"><%= @alert.error_class %></dd>
+      <dt class="text-secondary">Message</dt><dd class="sm:col-span-2 font-mono text-xs break-all whitespace-pre-wrap"><%= @alert.message.presence || "—" %></dd>
+      <dt class="text-secondary">Environment</dt><dd class="sm:col-span-2"><%= @alert.environment.presence || "—" %> · engine <%= @alert.engine_version.presence || "unknown" %></dd>
+      <% if @alert.mail_transport.present? %>
+        <dt class="text-secondary">Mail transport</dt><dd class="sm:col-span-2 font-mono text-xs"><%= @alert.mail_transport.map { |k, v| "#{k}=#{v}" }.join(" · ") %></dd>
+      <% end %>
+      <% if @alert.error_log_slug.present? %>
+        <dt class="text-secondary">App error log</dt>
+        <dd class="sm:col-span-2">
+          <% if (url = @alert.app_error_log_url) %><%= link_to @alert.error_log_slug, url, class: "link", rel: "noopener" %><% else %><%= @alert.error_log_slug %><% end %>
+        </dd>
+      <% end %>
+      <dt class="text-secondary">Fingerprint</dt><dd class="sm:col-span-2 font-mono text-xs"><%= @alert.alert_fingerprint %></dd>
+    </dl>
+    <% if @alert.context.present? %>
+      <div>
+        <h3 class="text-sm font-semibold text-secondary">Context</h3>
+        <pre class="mt-1 text-xs font-mono bg-inset rounded p-3 overflow-x-auto"><%= JSON.pretty_generate(@alert.context) %></pre>
+      </div>
+    <% end %>
+    <% if @alert.backtrace.present? %>
+      <div>
+        <h3 class="text-sm font-semibold text-secondary">Backtrace</h3>
+        <pre class="mt-1 text-xs font-mono bg-inset rounded p-3 overflow-x-auto" data-test="error-alert-backtrace"><%= @alert.backtrace.join("\n") %></pre>
+      </div>
+    <% end %>
+  </div>
+</section>
