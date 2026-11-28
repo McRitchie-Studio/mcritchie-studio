@@ -48,6 +48,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Client pipeline (an owner's sanitized view of their app's tasks by lane; building lanes per tier, enforced on the claim) | `mcritchie-studio/docs/agents/system/client-pipeline.md` |
 | Client build launcher (every /build app's automatic first version: the Mac service, the sandboxed builder, the stage flow, install) | `mcritchie-studio/docs/agents/system/client-build-launcher.md` |
 | Daily app report (the 07:00 Denver CTO summary of every app's health, in Discord; `HEALTH_TOKEN_<SLUG>`) | `mcritchie-studio/docs/agents/system/daily-app-report.md` |
+| Error alerts (every app's errors in Discord, front-door failures first; the hourly front-door probe) | `mcritchie-studio/docs/agents/system/error-alerts.md` |
 | Modular PR review SOP | `mcritchie-studio/docs/agents/modules/pr-review-sop.md` |
 | Zap protocol (small mid-cycle fixes, no new task) | `mcritchie-studio/docs/agents/modules/zap-protocol.md` |
 | Pokémon builder soul (the general builder every task is built by) | `mcritchie-studio/docs/agents/agents/pokemon/role.md` |

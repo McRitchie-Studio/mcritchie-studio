@@ -502,6 +502,9 @@ Rails.application.routes.draw do
     # (docs/agents/system/report-destinations.md).
     # The hub's CSP violation reports, top offenders first (CspReport).
     get "csp_reports", to: "csp_reports#index", as: :csp_reports
+    # Every app's error alerts, and one alert explained in words (the Discord
+    # post links here). Admin::ErrorAlertsController.
+    resources :error_alerts, only: [:index, :show]
     # Alex's upgrade proposals, waiting for the owner (AgentProposals::Upgrade).
     get "upgrade_proposals", to: "upgrade_proposals#index", as: :upgrade_proposals
     post "upgrade_proposals/:id/approve", to: "upgrade_proposals#approve", as: :approve_upgrade_proposal
@@ -850,6 +853,9 @@ Rails.application.routes.draw do
       post   "agent_login_requests/:slug/code", to: "agent_login_requests#code"
       post   "agent_login_requests/:slug/collect", to: "agent_login_requests#collect"
       post "release_notes", to: "release_notes#create"
+      # One app's signed error alert (studio-engine Studio::ErrorAlerts), verified
+      # with its HEALTH_TOKEN_<SLUG>. Api::V1::ErrorAlertsController.
+      post "error_alerts", to: "error_alerts#create", as: :error_alerts
       # Finished-game push from turf-monster (Nfl::LiveScores::PollCycle#finalise).
       # Creates the Content idea a faceless recap video is built from. Idempotent:
       # 201 when this call created the recap, 200 when it already existed.

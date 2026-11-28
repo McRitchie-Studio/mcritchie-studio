@@ -1,0 +1,50 @@
+<%# /admin/error_alerts: every app's error alerts (ErrorAlert) for a window of 1, 7 or 30 days, front-door alerts first. Each row links to the alert in words. %>
+<% content_for(:title, "Error alerts") %>
+<% stamp = ->(time) { time.in_time_zone("America/Denver").strftime("%b %-d, %-l:%M %p") } %>
+<section class="max-w-6xl mx-auto px-4 py-10 space-y-6" data-test="error-alerts-page">
+  <%= render "studio/page_header", title: "Error alerts", crumbs: studio_crumbs(:admin_error_alerts) %>
+  <p class="text-secondary">
+    Errors every app reported, newest first. A front-door alert means the way in is broken: sign-in emails, sign-in itself, or the login page.
+    Discord hears about each alert at most once an hour; the counts here are live.
+  </p>
+
+  <div class="flex flex-wrap items-center gap-2" data-test="error-alerts-window">
+    <% Admin::ErrorAlertsController::WINDOWS.each_key do |days| %>
+      <%= link_to "#{days} day#{'s' unless days == '1'}", admin_error_alerts_path(days: days),
+                  class: "btn btn-sm #{days == @window_key ? 'btn-primary' : 'btn-secondary'}",
+                  aria: { current: (days == @window_key ? "page" : nil) } %>
+    <% end %>
+  </div>
+
+  <% [ [ "Front door", @front_door, "front-door" ], [ "Other errors", @errors, "other" ] ].each do |title, alerts, key| %>
+    <div class="space-y-2" data-test="error-alerts-<%= key %>">
+      <h2 class="text-lg font-semibold text-heading"><%= title %> <span class="text-muted text-sm font-normal">(<%= alerts.size %>)</span></h2>
+      <% if alerts.empty? %>
+        <div class="card p-6 text-body">Nothing in this window.</div>
+      <% else %>
+        <div class="card overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="text-left text-secondary">
+              <tr>
+                <th class="p-3 font-semibold">What happened</th>
+                <th class="p-3 font-semibold">App</th>
+                <th class="p-3 font-semibold">Count</th>
+                <th class="p-3 font-semibold">Last seen</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% alerts.each do |alert| %>
+                <tr class="border-t border-subtle align-top" data-test="error-alert-row">
+                  <td class="p-3 text-body"><%= link_to alert.explanation.headline, admin_error_alert_path(alert), class: "link" %></td>
+                  <td class="p-3 text-body whitespace-nowrap"><%= alert.app_name %></td>
+                  <td class="p-3 tabular-nums text-heading font-semibold"><%= number_with_delimiter(alert.occurrences) %></td>
+                  <td class="p-3 whitespace-nowrap text-muted"><%= stamp.(alert.last_seen_at) %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</section>

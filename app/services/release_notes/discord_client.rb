@@ -36,11 +36,14 @@ module ReleaseNotes
     # Discord embed hashes), or both. At least one must be present — the caller
     # (ReleaseNotes::Formatter#discord_payload) splats one or the other in. A
     # payload over Discord's limits is delivered as several messages (.messages).
-    def self.deliver(content: nil, embeds: nil, webhook_url: nil)
+    #
+    # `allowed_mentions` (a Discord allowed_mentions object) rides on every
+    # message when given; without it a webhook parses every mention in content.
+    def self.deliver(content: nil, embeds: nil, webhook_url: nil, allowed_mentions: nil)
       webhook_url = webhook_url.presence || self.webhook_url
       raise MissingWebhook, "Release notes webhook is not configured" if webhook_url.blank?
 
-      new(webhook_url).deliver(content: content, embeds: embeds)
+      new(webhook_url).deliver(content: content, embeds: embeds, allowed_mentions: allowed_mentions)
     end
 
     # The release-notes webhook, else the deploy webhook (config/agent_media.yml
@@ -63,17 +66,19 @@ module ReleaseNotes
     # message on (so the header reads before the cards), at most EMBEDS_PER_MESSAGE
     # and EMBED_CHARS_PER_MESSAGE per message. Each embed is clipped to its own
     # field limits first.
-    def self.messages(content: nil, embeds: nil)
+    def self.messages(content: nil, embeds: nil, allowed_mentions: nil)
       bodies = split_content(content.to_s).map { |chunk| { content: chunk } }
       batches = batch_embeds(Array(embeds).map { |embed| clip_embed(embed) })
-      return bodies if batches.empty?
-
-      if bodies.empty?
-        bodies << { embeds: batches.shift }
-      else
-        bodies.last[:embeds] = batches.shift
+      unless batches.empty?
+        if bodies.empty?
+          bodies << { embeds: batches.shift }
+        else
+          bodies.last[:embeds] = batches.shift
+        end
+        bodies.concat(batches.map { |batch| { embeds: batch } })
       end
-      bodies.concat(batches.map { |batch| { embeds: batch } })
+      bodies.each { |body| body[:allowed_mentions] = allowed_mentions } if allowed_mentions
+      bodies
     end
 
     def self.split_content(text)
@@ -154,8 +159,8 @@ module ReleaseNotes
     # POST each message in order. A failure raises DeliveryError naming the HTTP
     # status, Discord's own error body, and which message failed — the real cause,
     # for the caller to print. Messages before it have already been posted.
-    def deliver(content: nil, embeds: nil)
-      bodies = self.class.messages(content: content, embeds: embeds)
+    def deliver(content: nil, embeds: nil, allowed_mentions: nil)
+      bodies = self.class.messages(content: content, embeds: embeds, allowed_mentions: allowed_mentions)
       response = nil
       bodies.each_with_index do |body, index|
         response = post(body)
