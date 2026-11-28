@@ -26,6 +26,14 @@ class LocalReviewLinkTest < ActiveSupport::TestCase
     assert_equal "/admin/style", query["return_to"], "the page under review must ride along"
   end
 
+  test "[unit] json_for is the same mint, answered as JSON (the Magic Link card's fetch)" do
+    url = URI.parse(LocalReviewLink.json_for(local_url: "http://localhost:3111/admin/style"))
+
+    assert_equal [ "localhost", 3111, "/_studio/local_review.json" ], [ url.host, url.port, url.path ]
+    assert_equal "/admin/style", Rack::Utils.parse_query(url.query)["return_to"]
+    assert_nil LocalReviewLink.json_for(local_url: "https://qa.mcritchie.studio/x"), "loopback only, like #for"
+  end
+
   # The property, asserted as a property rather than as "the email key is
   # absent": NOTHING in this URL may look like an address, whatever it is named.
   # A rename of the parameter must not quietly restore the leak.

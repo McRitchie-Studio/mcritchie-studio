@@ -26,7 +26,7 @@ class ContentSecurityPolicyTest < ActionDispatch::IntegrationTest
       "img-src 'self' data: blob: https:",
       "media-src 'self' blob: https://assets.mcritchie.studio https://*.r2.cloudflarestorage.com",
       "font-src 'self' data:",
-      "connect-src 'self' ws://www.example.com https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.6/ https://huggingface.co https://*.hf.co",
+      "connect-src 'self' ws://www.example.com https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.6/ https://huggingface.co https://*.hf.co http://localhost:* http://127.0.0.1:*",
       "frame-src 'self' https://calendar.google.com https://docs.google.com",
       "worker-src 'self' blob:",
       "object-src 'none'",

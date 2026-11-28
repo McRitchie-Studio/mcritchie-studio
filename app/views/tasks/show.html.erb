@@ -232,11 +232,56 @@
                 in. The local server mints a single-use magic link
                 (TasksController#local_review), signs them in, and lands them on the
                 demo page. The Local URL card keeps the raw URL for copying. %>
+            <%# MINT shows the real link: the browser asks the local server for a fresh
+                single-use token (studio-engine GET /_studio/local_review.json, read
+                through its CORS grant) and the card prints the whole URL, the token
+                included, with Copy and its expiry. The board cannot mint it itself: only
+                the local server can sign someone into the local server. When the mint
+                cannot be read (the desk server is down, or its engine predates the JSON
+                answer), the card says so and the hop link below still works. %>
             <% if key == "local" && magic_link %>
-              <div class="bg-surface rounded p-2" data-test="task-magic-link-card">
-                <p class="text-3xs text-muted uppercase tracking-wide">Magic Link</p>
+              <% mint_json = LocalReviewLink.json_for(local_url: @task.devops_url("local")) %>
+              <div class="bg-surface rounded p-2 min-w-0" data-test="task-magic-link-card"
+                   x-data="{ url: null, expires: null, error: null, busy: false, copied: false,
+                             async mint() {
+                               this.busy = true; this.error = null; this.copied = false;
+                               try {
+                                 const res = await fetch(this.$root.dataset.mint, { headers: { Accept: 'application/json' } });
+                                 if (!res.ok) throw new Error(res.status);
+                                 const body = await res.json();
+                                 this.url = body.url;
+                                 this.expires = body.expires_at ? new Date(body.expires_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null;
+                               } catch (e) {
+                                 this.url = null;
+                                 this.error = 'Could not mint from the local server. Is it running? Use the hop link below.';
+                               } finally { this.busy = false; }
+                             },
+                             async copy() {
+                               try { await navigator.clipboard.writeText(this.url); this.copied = true; } catch (e) {}
+                             } }"
+                   data-mint="<%= mint_json %>">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-3xs text-muted uppercase tracking-wide">Magic Link</p>
+                  <% if mint_json %>
+                    <button type="button" class="text-2xs font-semibold text-primary hover:underline disabled:opacity-50"
+                            data-test="task-magic-link-mint" x-on:click="mint()" x-bind:disabled="busy"
+                            x-text="busy ? 'Minting…' : (url ? 'Mint another' : 'Mint link')">Mint link</button>
+                  <% end %>
+                </div>
+                <template x-if="url">
+                  <div class="mt-0.5" data-test="task-magic-link-minted">
+                    <a x-bind:href="url" x-text="url" target="_blank" rel="noopener"
+                       class="block font-mono text-sm text-primary break-all hover:underline" data-test="task-magic-link-url"></a>
+                    <div class="mt-1 flex items-center gap-2 text-2xs text-muted">
+                      <button type="button" class="font-semibold text-primary hover:underline" data-test="task-magic-link-copy"
+                              x-on:click="copy()" x-text="copied ? 'Copied' : 'Copy'">Copy</button>
+                      <span x-show="expires" x-text="'Single use · expires ' + expires"></span>
+                    </div>
+                  </div>
+                </template>
+                <p x-show="error" x-text="error" class="mt-0.5 text-2xs text-danger" data-test="task-magic-link-error"></p>
                 <%= link_to "Open the demo signed in", local_review_task_path(@task.slug),
-                            class: "text-primary text-sm font-semibold hover:underline",
+                            class: "mt-1 inline-block text-xs text-secondary hover:underline",
                             target: "_blank", rel: "noopener", data: { test: "task-local-magic-link", turbo: false } %>
               </div>
             <% end %>
