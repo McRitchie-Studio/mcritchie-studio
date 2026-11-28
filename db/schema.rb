@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1639,6 +1639,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_190000) do
     t.string "variant", default: "default", null: false
     t.index ["app", "email_key", "variant"], name: "index_email_image_briefs_on_app_and_email_key_and_variant", unique: true
     t.index ["slug"], name: "index_email_image_briefs_on_slug", unique: true
+  end
+
+  create_table "error_alerts", force: :cascade do |t|
+    t.string "alert_fingerprint", null: false
+    t.string "app_slug", null: false
+    t.jsonb "backtrace", default: [], null: false
+    t.string "category", null: false
+    t.jsonb "context", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.string "engine_version"
+    t.string "environment"
+    t.string "error_class", null: false
+    t.string "error_log_slug"
+    t.datetime "first_seen_at", null: false
+    t.integer "hour_occurrences", default: 0, null: false
+    t.datetime "hour_started_at"
+    t.string "kind", null: false
+    t.string "last_post_error"
+    t.datetime "last_posted_at"
+    t.datetime "last_seen_at", null: false
+    t.jsonb "mail_transport"
+    t.text "message"
+    t.integer "occurrences", default: 0, null: false
+    t.integer "posts_count", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.index ["app_slug", "alert_fingerprint"], name: "index_error_alerts_on_app_slug_and_alert_fingerprint", unique: true
+    t.index ["last_seen_at"], name: "index_error_alerts_on_last_seen_at"
   end
 
   create_table "error_logs", force: :cascade do |t|
