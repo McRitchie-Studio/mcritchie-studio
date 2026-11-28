@@ -217,24 +217,29 @@
           </div>
         </div>
 
-        <div class="grid md:grid-cols-3 gap-3 mb-3">
+        <% magic_link = @task.devops_url("local").present? %>
+        <div class="grid <%= magic_link ? "md:grid-cols-4" : "md:grid-cols-3" %> gap-3 mb-3">
           <% [["Local", "local"], ["QA", "qa"], ["Production", "production"]].each do |label, key| %>
             <div class="bg-surface rounded p-2">
               <p class="text-3xs text-muted uppercase tracking-wide"><%= label %> URL</p>
               <% if (url = @task.devops_url(key)) %>
                 <%= safe_link_to url, url, class: "text-primary text-sm break-all hover:underline", target: "_blank", rel: "noopener" %>
-                <%# The operator's one-click way in: the local server mints a single-use
-                    magic link (TasksController#local_review), signs them in, and lands
-                    them on this page. The raw URL above stays for copying. %>
-                <% if key == "local" %>
-                  <%= link_to "Magic Link", local_review_task_path(@task.slug),
-                              class: "mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline",
-                              target: "_blank", rel: "noopener", data: { test: "task-local-magic-link", turbo: false } %>
-                <% end %>
               <% else %>
                 <p class="text-heading text-sm mt-0.5">—</p>
               <% end %>
             </div>
+            <%# THE MAGIC LINK CARD, beside the Local URL: the operator's one-click way
+                in. The local server mints a single-use magic link
+                (TasksController#local_review), signs them in, and lands them on the
+                demo page. The Local URL card keeps the raw URL for copying. %>
+            <% if key == "local" && magic_link %>
+              <div class="bg-surface rounded p-2" data-test="task-magic-link-card">
+                <p class="text-3xs text-muted uppercase tracking-wide">Magic Link</p>
+                <%= link_to "Open the demo signed in", local_review_task_path(@task.slug),
+                            class: "text-primary text-sm font-semibold hover:underline",
+                            target: "_blank", rel: "noopener", data: { test: "task-local-magic-link", turbo: false } %>
+              </div>
+            <% end %>
           <% end %>
         </div>
 
