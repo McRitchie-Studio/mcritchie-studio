@@ -70,11 +70,11 @@
     <div class="empty-state text-muted" data-test="alt-clips-empty">This alt video has no clips: its source had no chunks when it was built.</div>
   <% end %>
 
-  <%# Said only when fresh links could not be had: the session ended, or the server did not answer. It is fixed to the bottom of the window, so while it shows a spacer of its height under the clips keeps the last clip's buttons clear of it. "Could not be fetched" can be closed (the next refresh says so again if it fails again); "session ended" stays until the session is back. Sign in again opens a new tab: this page keeps its place, and when this tab is looked at again signedLinks asks for the links once more, which clears this and reloads the players. %>
+  <%# Said only when fresh links could not be had: the session ended, or the server did not answer. It is fixed to the bottom of the window, so while it shows a spacer of its height under the clips keeps the last clip's buttons clear of it. "Could not be fetched" can be closed (the next refresh says so again if it fails again); "session ended" stays until the session is back. Sign in again opens a new tab: this page keeps its place, and when this tab is looked at again signedLinks asks for the links once more, which clears this and reloads the players. The banner and its spacer are shown and hidden by a :hidden binding, not x-show: the state can flip refreshing, failed, refreshing within one frame (a refresh fails and woke() asks again), and x-show, which defers each hide to the next frame on a promise it keeps on the element, drops the second hide of a frame, leaving the banner on screen over fresh links. A binding applies each word as it comes. %>
   <div x-data="{ state: '', closed: false, get shown() { return this.state === 'signin' || (this.state === 'failed' && !this.closed) } }"
        @signed-links.window="state = $event.detail.state; closed = false">
-    <div x-show="shown" x-cloak class="h-36 sm:h-24" aria-hidden="true" data-test="links-status-spacer"></div>
-    <div x-show="shown" x-cloak
+    <div :hidden="!shown" x-cloak class="h-36 sm:h-24" aria-hidden="true" data-test="links-status-spacer"></div>
+    <div :hidden="!shown" x-cloak
          class="fixed bottom-4 inset-x-4 z-[var(--z-alert)] mx-auto max-w-xl rounded-lg bg-surface p-3 text-sm text-warning-ink border border-warning/40 shadow-lg flex items-start gap-3"
          role="status" data-test="links-status" :data-state="state">
       <span x-show="state === 'signin'" class="min-w-0 flex-1" data-test="links-status-signin">

@@ -508,3 +508,38 @@ test("a refresh that goes unanswered says so, can be closed, and says so again t
   await expect(expired.first()).toBeHidden();
   await expect(expired.last()).toBeHidden();
 });
+
+// The banner follows the last word on the links, however fast it comes. A refresh
+// that fails, then a woke() that asks again, says refreshing, failed, refreshing
+// within one frame. x-show defers each hide to the next frame on a promise kept on
+// the element; a second hide in that frame overwrites it, so the show between them
+// wins and the banner stays over fresh links (CI run 46163503146). Staged with the
+// page's own say(), a microtask apart, inside one frame.
+test("the links banner hides when the page flips refreshing, failed, refreshing within one frame", async ({ page }) => {
+  await page.goto(STITCH_DEMO);
+  const banner = page.locator("[data-test='links-status']");
+  const spacer = page.locator("[data-test='links-status-spacer']");
+  await expect(banner).toBeHidden();
+
+  await page.evaluate(() => window.signedLinks.say("failed"));
+  await expect(banner).toBeVisible();
+  await expect(spacer).toBeVisible();
+
+  await page.evaluate(async () => {
+    const tick = () => new Promise((resolve) => queueMicrotask(resolve));
+    for (const state of ["refreshing", "failed", "refreshing"]) {
+      window.signedLinks.say(state);
+      await tick(); await tick();
+    }
+    // Let every frame the toggles asked for run.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await expect(banner).toHaveAttribute("data-state", "refreshing");
+  await expect(banner).toBeHidden();
+  await expect(spacer).toBeHidden();
+
+  await page.evaluate(() => window.signedLinks.say("fresh"));
+  await expect(banner).toHaveAttribute("data-state", "fresh");
+  await expect(banner).toBeHidden();
+  await expect(spacer).toBeHidden();
+});
