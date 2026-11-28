@@ -69,7 +69,8 @@ class LinkTreeHelperTest < ActiveSupport::TestCase
               [ "Broadcasts", "/broadcasts" ], [ "Contacts", "/contacts" ], [ "Email analytics", "/broadcasts/analytics" ],
               [ "Error logs", "/error_logs" ], [ "TikTok connection", "/admin/tiktok" ], [ "Google connection", "/admin/google" ],
               [ "Fathom connection", "/admin/fathom" ], [ "Egnyte connection", "/admin/egnyte" ], [ "Microsoft 365 connection", "/admin/msgraph" ], [ "QuickBooks connection", "/admin/quickbooks" ], [ "Agent inbox", "/admin/agent_messages" ],
-              [ "Report destinations", "/admin/report_destinations" ], [ "CSP reports", "/admin/csp_reports" ],
+              [ "Report destinations", "/admin/report_destinations" ], [ "Error alerts", "/admin/error_alerts" ],
+              [ "CSP reports", "/admin/csp_reports" ],
               [ "Upgrade proposals", "/admin/upgrade_proposals" ],
               [ "Teams", "/teams" ], [ "People", "/people" ], [ "Builders", "/builders" ], [ "Docs", "/docs" ],
               [ "AI Builder Multiple", "/admin/ai_builder_multiple" ], [ "News workflow", "/news/workflow" ],
@@ -434,6 +435,7 @@ class LinkTreeHelperTest < ActiveSupport::TestCase
   def error_logs_path = "/error_logs"
   def admin_agent_messages_path = "/admin/agent_messages"
   def admin_report_destinations_path = "/admin/report_destinations"
+  def admin_error_alerts_path = "/admin/error_alerts"
   def admin_csp_reports_path = "/admin/csp_reports"
   def admin_upgrade_proposals_path = "/admin/upgrade_proposals"
   # The engine's _link_sidebar draws the header (link-sidebar-section-headers, its own

@@ -35,7 +35,10 @@ class SlugCensus
                                                "row exists; release slugs never change",
     "app_credentials.app_slug" => "a satellite that calls a hub API (alex.build) need not have an App row on the " \
                                   "board; what its credential reaches is config/agent_routes.yml `web: apps:`, " \
-                                  "keyed by the same slug (AppCredential)"
+                                  "keyed by the same slug (AppCredential)",
+    "error_alerts.app_slug" => "an alert names the AppCatalog slug its HEALTH_TOKEN_<SLUG> signature verified " \
+                               "(or the probe's catalog entry); an app need not have an App row on the board " \
+                               "to be alerted on (ErrorAlert)"
   }.freeze
 
   Row = Struct.new(:table, :column, :target_table, :target_column, :via, :total, :filled, :orphans, :samples,
