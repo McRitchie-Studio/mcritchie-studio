@@ -7,7 +7,7 @@ require_relative "../support/marketing_kit_fixtures"
 # [unit] MarketingKit::ProposalTemplate (task cw-proposal-page-layout): the Proposal is a Word file Drive converts to
 # a Google Doc, because Drive's HTML import drops page breaks. The payload carries every word: detail rows with one
 # pricing row holding the breakdown, the client logos image when the spec names one, the brand's terms only when the
-# spec has them, and the signature block. The drawn file has one section per page and the two-tone bar in its header
+# spec has them, and the Client's signature block. The drawn file has one section per page and the two-tone bar in its header
 # and footer.
 class MarketingKitProposalTemplateTest < ActiveSupport::TestCase
   include MarketingKitFixtures
