@@ -71,6 +71,6 @@ test("a mint the local server cannot answer says so and keeps the hop link", asy
   await card.locator("[data-test='task-magic-link-mint']").click();
 
   await expect(card.locator("[data-test='task-magic-link-error']")).toContainText("Could not mint");
-  await expect(card.locator("[data-test='task-magic-link-url']")).toHaveCount(0);
+  await expect(card.locator("[data-test='task-magic-link-minted']")).toBeHidden();
   await expect(card.locator("[data-test='task-local-magic-link']")).toBeVisible();
 });
