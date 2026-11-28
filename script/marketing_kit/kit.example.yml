@@ -121,6 +121,8 @@ proposal:                              # every key optional; generic placeholder
 #   ppe: [Safety glasses, Gloves]      # hazards, ppe, materials, steps ([step, who]), quality, records, references,
 #                                      # revisions, approvers; photo slot process_cover
 # general_template.dark: true          # also builds '<SHORT> Doc Template (Dark)' (photo slots general_cover, general_band)
+# template_versions: { proposal: V1.0, proposal_dark: V1.0, process: V1.0, doc: V1.0, slides: V1.0, sheet: V1.0 }
+#                                      # a version tag in each template's name: '<name> · V1.0'; bump it on a change
 # proposal.signers: [Client, Ridgeline Fabrication LLC]  # who signs the acceptance page; default the client alone
 
 slides:                                # every key optional; [bracketed] placeholders fill the gaps

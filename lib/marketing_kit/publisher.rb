@@ -101,6 +101,7 @@ module MarketingKit
       parent = folder(entry[:folder])
       path = [entry[:folder].presence, entry[:name]].compact.join("/")
       hits = children(parent, entry[:name]).reject { |f| f.mime_type == FOLDER }
+      hits = rename_versioned(entry, parent, path) if hits.empty?
       hits = rename_legacy(entry, parent, path) if hits.empty?
       return note(:ambiguous, path) if hits.size > 1
       return upload(entry, parent, path) if hits.empty?
@@ -115,12 +116,29 @@ module MarketingKit
       replace(entry, existing, path)
     end
 
+    # A template under another version of its name ("CW Proposal Template · V1.0" when the spec now says V1.1, or no
+    # tag at all) is renamed in place to the new one, so its links and gallery entry keep working, and then treated
+    # as the existing file. Two such files are left for a person to merge.
+    def rename_versioned(entry, parent, path)
+      base = Layout.untagged(entry[:name])
+      return [] if parent.nil?
+
+      olds = @drive.paged(query: "'#{q(parent)}' in parents and name contains '#{q(base)}' and trashed = false").to_a
+                   .reject { |f| f.mime_type == FOLDER || f.name == entry[:name] }
+                   .select { |f| Layout.untagged(f.name) == base }
+      return [] unless olds.one?
+
+      note(:rename, "#{[entry[:folder].presence, olds.first.name].compact.join('/')} → #{entry[:name]}", olds.first.id)
+      @drive.files_update(olds.first.id, name: entry[:name]) unless @dry_run
+      olds
+    end
+
     # A template still under its pre-ruling name ("MS Template — General" for
     # "MS Doc Template") is renamed in place, so its links and any template
     # gallery entry keep working, and then treated as the existing file. Two
     # files under the old name are left for a person to merge.
     def rename_legacy(entry, parent, path)
-      legacy = Layout.legacy_template_name(entry[:name]) or return []
+      legacy = Layout.legacy_template_name(Layout.untagged(entry[:name])) or return []
       olds = children(parent, legacy).reject { |f| f.mime_type == FOLDER }
       return [] unless olds.one?
 

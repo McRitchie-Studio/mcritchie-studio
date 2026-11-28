@@ -52,6 +52,12 @@ module MarketingKit
 
     def add(local, name, folder, kind, type, about) = entries << Entry.new(local, name, folder, kind, type, about)
 
+    # A template's name in Drive: its name, then " · <version>" when the spec gives that template a version.
+    def tagged(name, key, tone = :light)
+      version = spec.template_version(key, dark: tone == :dark)
+      version ? "#{name}#{Layout::VERSION_SEPARATOR}#{version}" : name
+    end
+
     def write(dir, name, body) = File.join(out, dir, "#{name}.html").tap { |p| File.write(p, body) }
 
     def kit_docs
@@ -63,7 +69,7 @@ module MarketingKit
 
     def templates
       t = DocTemplates.new(spec)
-      add(write("templates", t.general_name, t.general), t.general_name, Layout::TEMPLATES, "doc", "Template",
+      add(write("templates", t.general_name, t.general), tagged(t.general_name, :doc), Layout::TEMPLATES, "doc", "Template",
           "General branded document: logo, title, photo, sections, call-to-action button, footer. File, then Make a copy")
       return unless @office
 
@@ -71,27 +77,27 @@ module MarketingKit
       tones = spec.proposal[:dark] ? %i[light dark] : %i[light]
       tones.each do |tone|
         pr = ProposalTemplate.new(spec, tone: tone)
-        add(o.write_proposal(File.join(out, "templates", "#{pr.name}.docx"), tone: tone), pr.name, Layout::TEMPLATES, "word", "Template",
+        add(o.write_proposal(File.join(out, "templates", "#{pr.name}.docx"), tone: tone), tagged(pr.name, :proposal, tone), Layout::TEMPLATES, "word", "Template",
             "Customer proposal#{', dark (for screens; print the light one)' if tone == :dark}, one section per page: cover, about us, " \
             "details, investment, clients, why us, terms, signatures. Fill the orange [fields]")
       end
       if spec.process_standard
         (spec.process_standard[:dark] ? %i[light dark] : %i[light]).each do |tone|
           ps = ProcessStandardTemplate.new(spec, tone: tone)
-          add(o.write_document(File.join(out, "templates", "#{ps.name}.docx"), ps), ps.name, Layout::TEMPLATES, "word", "Template",
+          add(o.write_document(File.join(out, "templates", "#{ps.name}.docx"), ps), tagged(ps.name, :process, tone), Layout::TEMPLATES, "word", "Template",
               "Process standard#{', dark' if tone == :dark}: purpose, roles, safety and PPE, materials, the steps, quality, records, " \
               "revision and sign-off. Fill the orange [fields]")
         end
       end
       if spec.general_template[:dark]
         gd = GeneralDocTemplate.new(spec, tone: :dark)
-        add(o.write_document(File.join(out, "templates", "#{gd.name}.docx"), gd), gd.name, Layout::TEMPLATES, "word", "Template",
+        add(o.write_document(File.join(out, "templates", "#{gd.name}.docx"), gd), tagged(gd.name, :doc, :dark), Layout::TEMPLATES, "word", "Template",
             "General document, dark: photo cover, sections, a photo section and a closing. Fill the orange [fields]")
       end
-      add(o.write_slides(File.join(out, "templates", "#{o.slides_name}.pptx")), o.slides_name, Layout::TEMPLATES, "slides", "Template",
+      add(o.write_slides(File.join(out, "templates", "#{o.slides_name}.pptx")), tagged(o.slides_name, :slides), Layout::TEMPLATES, "slides", "Template",
           "12-slide branded deck. Duplicate the slides you need; right-click a photo, then Replace image")
       sheet = SheetTemplate.new(spec)
-      add(o.write_sheet(File.join(out, "templates", "#{sheet.name}.xlsx")), sheet.name, Layout::TEMPLATES, "sheet", "Template",
+      add(o.write_sheet(File.join(out, "templates", "#{sheet.name}.xlsx")), tagged(sheet.name, :sheet), Layout::TEMPLATES, "sheet", "Template",
           "Branded spreadsheet: icon and title, variables, a three-section table head, frozen head and item column. File, then Make a copy")
     end
 

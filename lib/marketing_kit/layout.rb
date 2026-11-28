@@ -40,6 +40,13 @@ module MarketingKit
 
     def self.template_name(short, kind) = "#{short} #{TEMPLATE_KINDS.fetch(kind)} Template"
 
+    # Between a template's name and its version tag: "CW Proposal Template (Dark) · V1.0".
+    VERSION_SEPARATOR = " · "
+    VERSION_TAG = /#{Regexp.escape(VERSION_SEPARATOR)}V[0-9][0-9A-Za-z.]*\z/
+
+    # A name without its version tag: "CW Proposal Template (Dark) · V1.0" → "CW Proposal Template (Dark)".
+    def self.untagged(name) = name.sub(VERSION_TAG, "")
+
     # The name a template carried before that ruling ("MS Template — General"),
     # which the publisher renames in place so links and gallery entries survive.
     LEGACY_KIND = { "Doc" => "General", "Proposal" => "Proposal", "Slides" => "Slides", "Sheet" => "Sheet", "Process Standard" => "Process Standard" }.freeze
