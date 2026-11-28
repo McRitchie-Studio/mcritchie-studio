@@ -69,6 +69,14 @@ module MarketingKit
     def proposal = data[:proposal] || {}
     # The Process Standard template's words, or nil: a kit builds the template only when its spec has this section.
     def process_standard = data[:process_standard]
+
+    # A template's version tag, from template_versions (Alex McRitchie 2026-11-28: "make all the versions with a V1.0
+    # as we can iterate"): keyed by template, a dark one by its own key (proposal_dark) or else its kind's. Nil when the
+    # spec sets none, and the name stays untagged.
+    def template_version(key, dark: false)
+      versions = data[:template_versions] || {}
+      (dark && versions[:"#{key}_dark"]) || versions[key.to_sym]
+    end
     def tracker = data[:tracker] || {}
     # The Sheet template's options: sections (three swatch names or palette keys) picks its head colours,
     # title (a swatch name or key) its title colour, icon (light or dark) which icon it shows, and

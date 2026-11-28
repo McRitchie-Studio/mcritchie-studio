@@ -120,4 +120,15 @@ class MarketingKitSpecTest < ActiveSupport::TestCase
     end
   end
 
+  # [unit] template_version (task versioned-kit-template-names): by key, a dark key over its kind's, nil without.
+  test "template_version reads a template's tag, the dark key first, and nil when the spec sets none" do
+    load_kit(edit: ->(d) { d["template_versions"] = { "proposal" => "V1.0", "proposal_dark" => "V1.1" } }) do |spec|
+      assert_equal "V1.0", spec.template_version(:proposal)
+      assert_equal "V1.1", spec.template_version(:proposal, dark: true)
+      assert_nil spec.template_version(:sheet)
+    end
+    load_kit { |spec| assert_nil spec.template_version(:doc) }
+    assert_equal "CW Proposal Template (Dark)", MarketingKit::Layout.untagged("CW Proposal Template (Dark) · V1.0")
+    assert_equal "CW Doc Template", MarketingKit::Layout.untagged("CW Doc Template")
+  end
 end
