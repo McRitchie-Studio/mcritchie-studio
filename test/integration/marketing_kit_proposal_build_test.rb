@@ -54,6 +54,20 @@ class MarketingKitProposalBuildTest < ActiveSupport::TestCase
     end
   end
 
+  test "a spec with process_standard and general_template.dark builds those templates too" do
+    edit = ->(d) { d["process_standard"] = { "dark" => true }; d["general_template"]["dark"] = true }
+    with_kit(edit: edit) do |path|
+      Dir.glob(File.join(File.dirname(path), "{logos/png,photos}/*")).each { |f| File.binwrite(f, PNG) }
+      spec = MarketingKit::Spec.load(path)
+      MarketingKit::Office.stub(:new, proposal_only(spec)) do
+        Dir.mktmpdir do |out|
+          names = MarketingKit::Build.new(spec, out: out, pdf: false).run.entries.select { |e| e.kind == "word" }.map(&:name)
+          assert_equal ["RF Proposal Template", "RF Process Standard Template", "RF Process Standard Template (Dark)", "RF Doc Template (Dark)"], names
+        end
+      end
+    end
+  end
+
   private
 
   # The real Office for the proposal; stand-ins for the Slides, Sheet and tracker writers.
@@ -64,6 +78,7 @@ class MarketingKitProposalBuildTest < ActiveSupport::TestCase
       %i[write_slides write_sheet].each { |m| define_method(m) { |p| File.write(p, "x") && p } }
       define_method(:write_tracker) { |_inventory, p| File.write(p, "x") && p }
       define_method(:write_proposal) { |p, tone: :light| real.write_proposal(p, tone: tone) }
+      define_method(:write_document) { |p, template| real.write_document(p, template) }
     end.new
   end
 end

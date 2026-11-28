@@ -1,0 +1,50 @@
+# frozen_string_literal: true
+
+module MarketingKit
+  # What every Word-file template of a kit shares (task cw-process-standard-template): the tone (light, or dark on the
+  # brand's dark colour, Alex McRitchie 2026-11-27), the colours and the logo it draws with, and its name. Drive's HTML
+  # import drops page breaks, headers and footers, so these templates are Word files Drive converts to Google Docs,
+  # drawn by script/marketing_kit/office.py. Ruby decides every word and colour; the script only lays them out. A value
+  # in [brackets] is a field the person filling it in replaces, drawn in the accent colour.
+  class WordTemplate
+    INK = "#1F2933"
+    GREY = "#6B7785"
+    LINE = "#C9D6E3"
+    DARK = { ink: "#DCE3EA", grey: "#8E9DAE", hair: "#24364A" }.freeze
+    TONES = %i[light dark].freeze
+
+    def initialize(spec, tone: :light)
+      raise Error, "unknown #{self.class.name.demodulize} tone #{tone.inspect}" unless TONES.include?(tone)
+
+      @spec = spec
+      @tone = tone
+    end
+
+    def dark? = @tone == :dark
+
+    # "<SHORT> <Kind> Template", and " (Dark)" for the dark tone.
+    def name = "#{Layout.template_name(@spec.short, self.class::KIND)}#{' (Dark)' if dark?}"
+
+    private
+
+    def c(key) = @spec.colour(key)
+
+    # The parts every document payload carries; the dark tone swaps the page, the colours and the logo.
+    def frame(images)
+      base = { font: @spec.fonts[:family], legal_name: @spec.legal_name,
+               colours: { primary: c(:primary), accent: c(:accent), dark: c(:dark), ink: INK, grey: GREY, line: LINE, white: "#FFFFFF" },
+               images: { logo: @spec.logo_png(:horizontal, :light), icon: @spec.logo_png(:icon, :light) }.merge(images) }
+      return base unless dark?
+
+      base.merge(page: c(:dark), hair: DARK[:hair],
+                 colours: base[:colours].merge(primary: "#FFFFFF", accent: c(:accent_on_dark), ink: DARK[:ink], grey: DARK[:grey]),
+                 images: base[:images].merge(logo: @spec.logo_png(:horizontal, :dark)))
+    end
+
+    # Where each opening photo's crop sits: 0 keeps its top (or left), 1 its bottom.
+    def focus(given, keys)
+      given ||= {}
+      keys.to_h { |k| [k, Float(given.fetch(k, 0.5)).clamp(0.0, 1.0)] }
+    end
+  end
+end
