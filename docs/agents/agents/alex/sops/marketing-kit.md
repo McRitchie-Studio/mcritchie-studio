@@ -235,7 +235,9 @@ What a publish does to what is already there:
 on 2026-11-25, then redrawn quieter at Alex McRitchie's request ("a bit more
 elegant", 2026-11-27). It has one section per page: cover, about us, details,
 investment (the pricing), clients, why choose us, terms of service, then
-acceptance with a signature line for each party. Each section opens with a
+acceptance with one signature block, the Client's: the brand does not sign
+the template (Alex McRitchie, 2026-11-28), and the block is wide enough for
+Google Docs eSignature fields. Each section opens with a
 small numbered label in the accent, a large title in the primary colour and a
 short accent rule. Rules are hairlines; the accent marks only labels, that rule
 and the fields. Every page after the cover carries the horizontal logo and the

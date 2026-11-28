@@ -4,7 +4,8 @@ module MarketingKit
   # The Proposal template (task cw-proposal-page-layout; Alex McRitchie 2026-11-27, from Commercial Welding's IPA-ENG
   # proposal, then redrawn quieter: "a bit more elegant"): one section per page, each opened by a numbered label and
   # a title; a running header with the logo; details, then an investment page pricing the job by category with
-  # sub-items; the client logos; and a signature page after the terms.
+  # sub-items; the client logos; and a signature page for the Client alone after the terms
+  # (task proposal-client-only-signature).
   #
   # Drive's HTML import drops page breaks, headers and footers, so this template is a Word file that Drive converts to a
   # Google Doc, drawn by script/marketing_kit/office.py (`proposal`). Ruby decides every word and colour here; the
@@ -44,7 +45,6 @@ module MarketingKit
         font: @spec.fonts[:family],
         colours: { primary: c(:primary), accent: c(:accent), dark: c(:dark), ink: INK, grey: GREY, line: LINE, white: "#FFFFFF" },
         images: images(pr),
-        legal_name: @spec.legal_name,
         headings: headings(pr),
         focus: photo_focus(pr),
         tagline: @spec.tagline.delete_suffix(".").upcase,

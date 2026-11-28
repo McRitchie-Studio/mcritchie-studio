@@ -418,7 +418,7 @@ def proposal(d, out):
     """The Proposal template (lib/marketing_kit/proposal_template.rb), as a Word file Drive converts to a Google Doc.
 
     Letter pages with one section each: cover, about us, details, investment, clients, why choose us, terms, and the
-    signature page. The cover, about us and why choose us open on a photo shaded in the dark colour and floated behind
+    Client's signature page. The cover, about us and why choose us open on a photo shaded in the dark colour and floated behind
     the text, with the section's label, title and one line over it (`focus` places each crop). The dark tone (payload
     `page`) colours every page. Quiet by design: white space, hairline rules, the primary colour for titles and the accent only for
     small marks (section labels, a short rule, fields). Every page after the cover carries the horizontal logo and the
@@ -765,12 +765,13 @@ def proposal(d, out):
     page_break(); opener(n, "acceptance")
     fields(para(doc, after=28, line=1.4), "By signing below, the Client accepts this proposal ([Proposal no.]) for [Project name] in the amount of [$0]"
            + (", and the Terms of Service." if acc["terms"] else "."), size=10.5)
-    t = table(1, 3, [(BODY_W - 0.5) / 2, 0.5, (BODY_W - 0.5) / 2], rules=False)
-    for cell, who in ((t.rows[0].cells[0], "CLIENT"), (t.rows[0].cells[2], d["legal_name"].upper())):
-        run(first(cell), who, size=8, bold=True, colour=col["primary"], track=2)
-        for label in ("Signature", "Name", "Title", "Date"):
-            p = para(cell, before=26, after=2); border(p._p.get_or_add_pPr(), ["bottom"], colour="#9AA5B1")
-            para(cell, label, size=7.5, colour=col["grey"], after=0, track=1)
+    # The Client signs alone (Alex McRitchie 2026-11-28: "just client signature"). One left-aligned column, 60% of the
+    # body, so each line holds a Google Docs eSignature field; the signature line has extra height above it.
+    cell = table(1, 1, [round(BODY_W * 0.6, 2)], rules=False).rows[0].cells[0]
+    run(first(cell), "CLIENT", size=8, bold=True, colour=col["primary"], track=2)
+    for label in ("Signature", "Name", "Title", "Date"):
+        p = para(cell, before=40 if label == "Signature" else 28, after=2); border(p._p.get_or_add_pPr(), ["bottom"], colour="#9AA5B1")
+        para(cell, label, size=7.5, colour=col["grey"], after=0, track=1)
     if acc.get("email"): para(doc, f"Please return a signed copy to {acc['email']}.", size=9, colour=col["grey"], before=30)
 
     doc.save(out)
