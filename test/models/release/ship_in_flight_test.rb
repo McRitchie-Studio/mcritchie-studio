@@ -52,6 +52,15 @@ class Release::ShipInFlightTest < ActiveSupport::TestCase
     assert_equal :stalled, outcome, "a stopped ship leaves a release a self-healing prepare may re-run on"
   end
 
+  test "[unit] an unreadable claim read mid-wait keeps waiting, never reads as a stopped ship" do
+    reads = Array.new(10) { { "release" => RELEASE } }
+    (outcome, _detect), sleeps = run_wait(reads, [ :unreadable, :unreadable, LIVE.merge("live" => false) ])
+    assert_equal [ :stalled, [ 60, 60 ] ], [ outcome, sleeps ], "only the readable lapse after two failed reads stops it"
+
+    (outcome, _detect), = run_wait(reads, Array.new(10) { :unreadable }, wait_seconds: 120)
+    assert_equal :timeout, outcome, "a board that stays unreadable refuses at the deadline"
+  end
+
   test "[unit] wait returns :timeout while the ship is still running at the deadline" do
     reads = Array.new(10) { { "release" => RELEASE } }
     (outcome, _detect), sleeps = run_wait(reads, Array.new(10) { LIVE }, wait_seconds: 120)

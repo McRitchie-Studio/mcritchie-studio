@@ -61,7 +61,10 @@ class Release
         detect = read.call
         active = detect["release"]
         return [:cleared, detect] if active.nil? || active["slug"] != slug
-        return [:stalled, detect] if reason(active, holder.call(slug)).nil?
+        # Mid-wait a ship WAS seen live, so an unreadable claim read is not a stop:
+        # keep waiting (the fail-open stays at entry only).
+        claim = holder.call(slug)
+        return [:stalled, detect] if claim != :unreadable && reason(active, claim).nil?
         return [:timeout, detect] if clock.call >= deadline
 
         sleeper.call(poll_seconds)
