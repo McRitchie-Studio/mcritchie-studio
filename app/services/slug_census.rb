@@ -38,9 +38,7 @@ class SlugCensus
                                   "keyed by the same slug (AppCredential)",
     "error_alerts.app_slug" => "an alert names the AppCatalog slug its HEALTH_TOKEN_<SLUG> signature verified " \
                                "(or the probe's catalog entry); an app need not have an App row on the board " \
-                               "to be alerted on (ErrorAlert)",
-    "error_alerts.error_log_slug" => "names the ErrorLog row in the SATELLITE's own database, not the hub's " \
-                                     "error_logs (ErrorAlert#app_error_log_url)"
+                               "to be alerted on (ErrorAlert)"
   }.freeze
 
   Row = Struct.new(:table, :column, :target_table, :target_column, :via, :total, :filled, :orphans, :samples,

@@ -78,7 +78,7 @@ class ErrorAlert < ApplicationRecord
       mail_transport: payload["mail_transport"].is_a?(Hash) ? payload["mail_transport"].slice("configured", "transport", "delivery_method") : nil,
       engine_version: payload["engine_version"].to_s.first(40).presence,
       environment: payload["environment"].to_s.first(40).presence,
-      error_log_slug: payload["error_log_slug"].to_s.first(80).presence
+      source_error_log: payload["error_log_slug"].to_s.first(80).presence
     }.merge(category_fields(payload))
   end
 
@@ -108,9 +108,9 @@ class ErrorAlert < ApplicationRecord
   # The app's own ErrorLog row, on the app (studio-engine's /error_logs/:id).
   def app_error_log_url
     base = app_entry&.production_url
-    return nil if base.blank? || error_log_slug.blank?
+    return nil if base.blank? || source_error_log.blank?
 
-    "#{base.chomp('/')}/error_logs/#{error_log_slug}"
+    "#{base.chomp('/')}/error_logs/#{source_error_log}"
   end
 
   def explanation = ErrorAlerts::Explainer.new(self)

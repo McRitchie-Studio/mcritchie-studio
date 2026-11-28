@@ -18,7 +18,8 @@ class CreateErrorAlerts < ActiveRecord::Migration[8.1]
       t.jsonb :mail_transport
       t.string :engine_version
       t.string :environment
-      t.string :error_log_slug
+      # The ErrorLog row in the app's OWN database (its slug there), not a hub key.
+      t.string :source_error_log
       t.integer :occurrences, null: false, default: 0
       t.integer :hour_occurrences, null: false, default: 0
       t.datetime :hour_started_at

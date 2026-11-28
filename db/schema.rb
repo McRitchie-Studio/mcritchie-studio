@@ -1651,7 +1651,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.string "engine_version"
     t.string "environment"
     t.string "error_class", null: false
-    t.string "error_log_slug"
     t.datetime "first_seen_at", null: false
     t.integer "hour_occurrences", default: 0, null: false
     t.datetime "hour_started_at"
@@ -1663,6 +1662,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.text "message"
     t.integer "occurrences", default: 0, null: false
     t.integer "posts_count", default: 0, null: false
+    t.string "source_error_log"
     t.datetime "updated_at", null: false
     t.index ["app_slug", "alert_fingerprint"], name: "index_error_alerts_on_app_slug_and_alert_fingerprint", unique: true
     t.index ["last_seen_at"], name: "index_error_alerts_on_last_seen_at"

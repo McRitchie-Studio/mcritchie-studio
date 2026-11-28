@@ -46,10 +46,10 @@
       <% if @alert.mail_transport.present? %>
         <dt class="text-secondary">Mail transport</dt><dd class="sm:col-span-2 font-mono text-xs"><%= @alert.mail_transport.map { |k, v| "#{k}=#{v}" }.join(" · ") %></dd>
       <% end %>
-      <% if @alert.error_log_slug.present? %>
+      <% if @alert.source_error_log.present? %>
         <dt class="text-secondary">App error log</dt>
         <dd class="sm:col-span-2">
-          <span class="font-mono text-xs"><%= @alert.error_log_slug %></span>
+          <span class="font-mono text-xs"><%= @alert.source_error_log %></span>
           <% if (url = @alert.app_error_log_url) %><span class="block text-muted text-xs break-all" data-test="error-alert-app-log"><%= url %></span><% end %>
         </dd>
       <% end %>
