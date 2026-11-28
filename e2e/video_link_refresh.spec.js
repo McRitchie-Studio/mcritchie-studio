@@ -508,3 +508,43 @@ test("a refresh that goes unanswered says so, can be closed, and says so again t
   await expect(expired.first()).toBeHidden();
   await expect(expired.last()).toBeHidden();
 });
+
+// The banner follows the last word on the links, however fast the words come.
+// A refresh that fails while the server is still down can be followed, in one
+// frame, by a woke() that asks again: the page then says refreshing, failed,
+// refreshing in a row, each a microtask apart. Alpine's x-show defers a hide
+// to the next frame and hands it a promise it keeps on the element; a second
+// hide in the same frame overwrites that promise, the first hide's frame takes
+// it, and the second hide finds nothing to run, while the show between them
+// lands after the first. The banner then stays on screen over a page whose
+// links are fresh (CI run 46163503146: data-state "fresh", banner visible).
+// The sequence is staged with the page's own say(), the microtask gaps the
+// promise chain gives it, all inside one frame.
+test("the links banner hides when the page flips refreshing, failed, refreshing within one frame", async ({ page }) => {
+  await page.goto(STITCH_DEMO);
+  const banner = page.locator("[data-test='links-status']");
+  const spacer = page.locator("[data-test='links-status-spacer']");
+  await expect(banner).toBeHidden();
+
+  await page.evaluate(() => window.signedLinks.say("failed"));
+  await expect(banner).toBeVisible();
+  await expect(spacer).toBeVisible();
+
+  await page.evaluate(async () => {
+    const tick = () => new Promise((resolve) => queueMicrotask(resolve));
+    for (const state of ["refreshing", "failed", "refreshing"]) {
+      window.signedLinks.say(state);
+      await tick(); await tick();
+    }
+    // Let every frame the toggles asked for run.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await expect(banner).toHaveAttribute("data-state", "refreshing");
+  await expect(banner).toBeHidden();
+  await expect(spacer).toBeHidden();
+
+  await page.evaluate(() => window.signedLinks.say("fresh"));
+  await expect(banner).toHaveAttribute("data-state", "fresh");
+  await expect(banner).toBeHidden();
+  await expect(spacer).toBeHidden();
+});
