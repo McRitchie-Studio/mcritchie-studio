@@ -509,17 +509,12 @@ test("a refresh that goes unanswered says so, can be closed, and says so again t
   await expect(expired.last()).toBeHidden();
 });
 
-// The banner follows the last word on the links, however fast the words come.
-// A refresh that fails while the server is still down can be followed, in one
-// frame, by a woke() that asks again: the page then says refreshing, failed,
-// refreshing in a row, each a microtask apart. Alpine's x-show defers a hide
-// to the next frame and hands it a promise it keeps on the element; a second
-// hide in the same frame overwrites that promise, the first hide's frame takes
-// it, and the second hide finds nothing to run, while the show between them
-// lands after the first. The banner then stays on screen over a page whose
-// links are fresh (CI run 46163503146: data-state "fresh", banner visible).
-// The sequence is staged with the page's own say(), the microtask gaps the
-// promise chain gives it, all inside one frame.
+// The banner follows the last word on the links, however fast it comes. A refresh
+// that fails, then a woke() that asks again, says refreshing, failed, refreshing
+// within one frame. x-show defers each hide to the next frame on a promise kept on
+// the element; a second hide in that frame overwrites it, so the show between them
+// wins and the banner stays over fresh links (CI run 46163503146). Staged with the
+// page's own say(), a microtask apart, inside one frame.
 test("the links banner hides when the page flips refreshing, failed, refreshing within one frame", async ({ page }) => {
   await page.goto(STITCH_DEMO);
   const banner = page.locator("[data-test='links-status']");
