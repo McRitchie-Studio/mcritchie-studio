@@ -73,7 +73,7 @@ without an engine bump in every app.
 
 `front_door_probe` in `config/recurring.yml` (production) runs
 `FrontDoorProbeJob` at minute 17 of every hour, on the hub's Solid Queue
-scheduler, because the client apps run no worker. For each live studio-engine app
+scheduler, because the client apps run no worker. For each active or delinquent studio-engine app (showcase apps skipped: Eco pool)
 with a production URL (`ErrorAlerts::FrontDoorProbe.apps`):
 
 | Check | Green | Red (a front-door alert) | Unknown (no alert) |

@@ -6,7 +6,7 @@
 #   in-process the hub's own ErrorLog rows arrive through the engine's
 #             Studio.error_alerts_sink (config/initializers/error_alerts.rb).
 #   probe     FrontDoorProbeJob, hourly, raises login_page_down and
-#             mail_transport_missing for each live engine app.
+#             mail_transport_missing for each active engine app.
 #   post      ErrorAlertNotifyJob posts the Discord message (ErrorAlerts::Discord)
 #             at most once an hour per alert, with a link to /admin/error_alerts/:id.
 module ErrorAlerts

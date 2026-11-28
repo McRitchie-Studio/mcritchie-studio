@@ -19,7 +19,7 @@ module ErrorAlerts
   # A red check is an ErrorAlert like any other (ErrorAlerts.ingest), so it is
   # deduped the same way: one Discord post an hour while it stays red.
   #
-  # Every live engine app is checked, the unannounced ones too: the alerts lane is
+  # Every active or delinquent engine app is checked, the unannounced ones too: the alerts lane is
   # an internal channel, never a public post (AppCatalog::UNANNOUNCED governs
   # public posts).
   class FrontDoorProbe

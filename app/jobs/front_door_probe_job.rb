@@ -1,4 +1,4 @@
-# The hourly front-door check (config/recurring.yml, production): every live
+# The hourly front-door check (config/recurring.yml, production): every active
 # studio-engine app's sign-in page and mail transport (ErrorAlerts::FrontDoorProbe).
 # A red check is an ErrorAlert, posted to Discord at most once an hour while it
 # stays red. Runs on the hub's Solid Queue scheduler, because the client apps
