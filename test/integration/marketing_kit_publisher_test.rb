@@ -333,6 +333,14 @@ class MarketingKitPublisherTest < ActiveSupport::TestCase
           assert_equal id, drive.find("RF Doc Template · V1.0").sole.id
         end
       end
+      drive.find("RF Doc Template · V1.0").sole.name = "RF Template — General" # a pre-ruling name on a versioned kit
+      with_kit(edit: ->(d) { d["template_versions"] = { "doc" => "V1.1" } }) do |path|
+        Dir.mktmpdir do |out3|
+          MarketingKit::Build.new(MarketingKit::Spec.load(path), out: out3, pdf: false, office: false).run
+          publish(MarketingKit::Spec.load(path), out3, drive)
+          assert_equal id, drive.find("RF Doc Template · V1.1").sole.id, "the legacy name renames in place too"
+        end
+      end
     end
   end
 end

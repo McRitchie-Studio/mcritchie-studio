@@ -138,7 +138,7 @@ module MarketingKit
     # gallery entry keep working, and then treated as the existing file. Two
     # files under the old name are left for a person to merge.
     def rename_legacy(entry, parent, path)
-      legacy = Layout.legacy_template_name(entry[:name]) or return []
+      legacy = Layout.legacy_template_name(Layout.untagged(entry[:name])) or return []
       olds = children(parent, legacy).reject { |f| f.mime_type == FOLDER }
       return [] unless olds.one?
 
