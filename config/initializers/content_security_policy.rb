@@ -44,7 +44,9 @@
 #                the voice row's model download on /profile: transformers.js's
 #                WebAssembly from its jsDelivr package path, and the speaker model
 #                from huggingface.co, which redirects to *.hf.co. script-src
-#                names that same package path for the runtime itself.
+#                names that same package path for the runtime itself. And the
+#                task page's Magic Link card, which mints from the operator's local
+#                server: http://localhost:* and http://127.0.0.1:* (LOCAL_DESKS).
 #   frame-src    'self' (the broadcast and email-image previews), Google
 #                Calendar (the booking popup, Studio.booking_url) and
 #                docs.google.com, the Google Picker's own frame.
@@ -81,6 +83,10 @@ module HubCsp
   TRANSFORMERS_JS = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.6/".freeze
   HUGGING_FACE = "https://huggingface.co".freeze
   HUGGING_FACE_FILES = "https://*.hf.co".freeze
+  # The task page's Magic Link card mints from the operator's LOCAL server
+  # (studio-engine GET /_studio/local_review.json) and shows the link it got back:
+  # a fetch from the board to a loopback desk port. Loopback only, any port.
+  LOCAL_DESKS = [ "http://localhost:*", "http://127.0.0.1:*" ].freeze
 
   # Inline scripts that run on EVERY page from the layout body, allowed by their
   # SHA-256 as well as (where we control the tag) the nonce. Why a hash too: a Turbo
@@ -140,7 +146,8 @@ Rails.application.configure do
     policy.img_src         :self, :data, :blob, :https
     policy.media_src(*HubCsp.media_sources)
     policy.font_src        :self, :data
-    policy.connect_src     :self, HubCsp::CABLE_ORIGIN, HubCsp::TRANSFORMERS_JS, HubCsp::HUGGING_FACE, HubCsp::HUGGING_FACE_FILES
+    policy.connect_src     :self, HubCsp::CABLE_ORIGIN, HubCsp::TRANSFORMERS_JS, HubCsp::HUGGING_FACE, HubCsp::HUGGING_FACE_FILES,
+                           *HubCsp::LOCAL_DESKS
     policy.frame_src       :self, HubCsp::GOOGLE_CALENDAR, HubCsp::GOOGLE_PICKER_FRAME
     policy.worker_src      :self, :blob
     policy.object_src      :none

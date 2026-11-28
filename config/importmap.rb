@@ -40,6 +40,7 @@ pin "voice_chat"
 pin "dreams_filter"
 # The /books purpose field, shown only for a distribution (app/views/books/index.html.erb).
 pin "books_purpose"
+pin "magic_link_card"
 # Build My App's launch panel (app/views/build/_launch.html.erb).
 pin "build_launch"
 # Turbo Stream action that opens an engine modal (BuildController#sign_in_to_launch).

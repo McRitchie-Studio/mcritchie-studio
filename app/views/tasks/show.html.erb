@@ -217,7 +217,8 @@
           </div>
         </div>
 
-        <div class="grid md:grid-cols-3 gap-3 mb-3">
+        <% magic_link = @task.devops_url("local").present? %>
+        <div class="grid <%= magic_link ? "md:grid-cols-4" : "md:grid-cols-3" %> gap-3 mb-3">
           <% [["Local", "local"], ["QA", "qa"], ["Production", "production"]].each do |label, key| %>
             <div class="bg-surface rounded p-2">
               <p class="text-3xs text-muted uppercase tracking-wide"><%= label %> URL</p>
@@ -227,6 +228,44 @@
                 <p class="text-heading text-sm mt-0.5">—</p>
               <% end %>
             </div>
+            <%# THE MAGIC LINK CARD, beside the Local URL: the operator's one-click way
+                in. The local server mints a single-use magic link
+                (TasksController#local_review), signs them in, and lands them on the
+                demo page. The Local URL card keeps the raw URL for copying. %>
+            <%# MINT shows the real link (app/javascript/magic_link_card.js): the browser
+                asks the local server for a fresh single-use token (studio-engine
+                GET /_studio/local_review.json, read through its CORS grant) and the card
+                prints the whole URL, the token included, with Copy and its expiry. The
+                board cannot mint it itself: only the local server can sign someone into
+                the local server. When the mint cannot be read (the desk server is down,
+                or its engine predates the JSON answer), the card says so and the hop
+                link below still works. %>
+            <% if key == "local" && magic_link %>
+              <% mint_json = LocalReviewLink.json_for(local_url: @task.devops_url("local")) %>
+              <div class="bg-surface rounded p-2 min-w-0" data-test="task-magic-link-card"
+                   data-magic-link-card data-mint="<%= mint_json %>">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-3xs text-muted uppercase tracking-wide">Magic Link</p>
+                  <% if mint_json %>
+                    <button type="button" class="text-2xs font-semibold text-primary hover:underline disabled:opacity-50"
+                            data-test="task-magic-link-mint" data-magic-link-mint>Mint link</button>
+                  <% end %>
+                </div>
+                <div class="mt-0.5" data-test="task-magic-link-minted" data-magic-link-minted hidden>
+                  <a target="_blank" rel="noopener" class="block font-mono text-sm text-primary break-all hover:underline"
+                     data-test="task-magic-link-url" data-magic-link-url></a>
+                  <div class="mt-1 flex items-center gap-2 text-2xs text-muted">
+                    <button type="button" class="font-semibold text-primary hover:underline"
+                            data-test="task-magic-link-copy" data-magic-link-copy>Copy</button>
+                    <span data-magic-link-expires></span>
+                  </div>
+                </div>
+                <p class="mt-0.5 text-2xs text-danger" data-test="task-magic-link-error" data-magic-link-error hidden></p>
+                <%= link_to "Open the demo signed in", local_review_task_path(@task.slug),
+                            class: "mt-1 inline-block text-xs text-secondary hover:underline",
+                            target: "_blank", rel: "noopener", data: { test: "task-local-magic-link", turbo: false } %>
+              </div>
+            <% end %>
           <% end %>
         </div>
 

@@ -950,6 +950,40 @@ class Release
       end
     end
 
+    # THE QA START — the one call that says "Avi is QA-ing this release now".
+    # `bin/release prepare` fires it the moment the sweep has recorded the members,
+    # BEFORE the pre-QA gate, the gem publish and the QA deploy. Those steps can wait
+    # an hour on CI, and until 2026-11-27 the crew intent waited behind them: the
+    # cards showed no QA crew for the whole wait.
+    #
+    # It does, for `release`:
+    #   1. stamps the conductor session's mascot (the Next card's face);
+    #   2. records Avi's QA intent on every member (record_deploy_intents!), so each
+    #      card's crew shows him live;
+    #   3. pushes the Releases card and the app ladder (DeploymentsBroadcaster), so
+    #      the Next half shows the open candidate at once.
+    # Idempotent: the mascot stamp and the intents reuse what is there, so a re-run
+    # adds nothing. Returns { "slug", "state", "members", "intents" }, or nil when
+    # `release` is nil or not active (a shipped release is never QA-started).
+    def start_qa!(release, actor: DEPLOY_LANE_ACTORS["assembled"])
+      return nil unless release&.active?
+
+      stamp_session_mascot(release)
+      intents = record_deploy_intents!(release, to_stage: "assembled", actor: actor)
+      broadcast_qa_start
+      { "slug" => release.slug, "state" => release.state,
+        "members" => release.ordered_members.size, "intents" => intents.size }
+    end
+
+    # Seam: the board push, isolated so a unit test can count it. Never raises:
+    # Studio::Cable.safe_broadcast swallows a cable failure, and a missing
+    # broadcaster (a stripped-down runner) is a no-op.
+    def broadcast_qa_start
+      DeploymentsBroadcaster.app_ladder if defined?(DeploymentsBroadcaster)
+    rescue StandardError => e
+      Rails.logger.warn("[release-qa-start] broadcast failed (non-fatal): #{e.class}: #{e.message}")
+    end
+
     # Record a [post-deploy] outcome line on a member task's devops.checks_run —
     # the audit trail for the command the release pipeline ran on the deployed app
     # (`bin/release prepare` → QA app, `ship` → prod app). IDEMPOTENT: a re-run

@@ -27,6 +27,8 @@ import "agent_setups"
 import "dreams_filter"
 // The /books purpose field, shown and submitted only while a distribution is picked: delegated, inert elsewhere.
 import "books_purpose"
+// The task page's Magic Link card: Mint fetches a fresh link from the local server and shows it whole; delegated, inert elsewhere.
+import "magic_link_card"
 // The /build gallery's hover loops: delegated, inert elsewhere.
 import "gallery_motion"
 // Build My App's launch panel: the three steps, then the CTO's chat (a custom element, inert elsewhere).

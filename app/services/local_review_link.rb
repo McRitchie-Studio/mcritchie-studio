@@ -37,16 +37,22 @@ class LocalReviewLink
     # would be published on a public page; and there is no signed-in user to
     # read one from. The LOCAL stack names its own reviewer instead
     # (Studio.local_review_email, else its first admin — studio-engine >= 0.36.0).
-    def for(local_url:)
+    def for(local_url:, json: false)
       uri = parse(local_url)
       return nil if uri.nil?
 
       mint = uri.dup
-      mint.path = MINT_PATH
+      mint.path = json ? "#{MINT_PATH}.json" : MINT_PATH
       mint.query = URI.encode_www_form({ return_to: return_path(uri) }.compact_blank)
       mint.fragment = nil
       mint.to_s
     end
+
+    # The same mint answered as JSON ({ url, expires_at }; studio-engine >= the
+    # release carrying task local-review-json-mint): the task page's Magic Link
+    # card fetches it from the operator's browser and SHOWS the minted link.
+    # nil exactly when #for is nil (blank, unparseable or not loopback).
+    def json_for(local_url:) = self.for(local_url: local_url, json: true)
 
     # The page under review, as the same-origin path the mint endpoint will hand
     # back to the sign-in link. Query survives (a demo URL may be filtered);

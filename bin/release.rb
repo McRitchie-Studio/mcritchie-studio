@@ -227,6 +227,7 @@ require_relative "../app/models/release/merge_plan"
 # Rails-free.
 require_relative "../app/models/release/trains"
 require_relative "../app/models/release/sweep_plan"
+require_relative "../app/models/release/ship_in_flight" # prepare never sweeps onto a release being shipped
 require_relative "../app/models/release/preflight" # every read-only refusal, before prepare's first write
 # PromotePlan decides fast-forward or batch PR for the promote, the carry of
 # `release` back onto `accepted`, and which branch a consumer lock bump lands on.
@@ -3914,6 +3915,54 @@ end
 SWEPT_SHAS_KEY = "swept_shas"
 RECORDED_SWEPT_SHAS_RUBY = "(r.respond_to?(:metadata) ? (r.metadata || {})[#{SWEPT_SHAS_KEY.inspect}] : nil) || {}"
 
+# prepare's guard against the 2026-11-27 race (Release::ShipInFlight): the active
+# release has a LIVE `deployer` claim, so another session is shipping it, and a sweep
+# would add new members to a release that is about to be stamped shipped. Wait for the
+# ship to finish, then return the fresh detect read (the next sweep opens a new
+# candidate). A ship that stops mid-way lapses its claim, and prepare continues on that
+# release as a normal self-healing re-run. Refuse, before any write, at the deadline.
+# RELEASE_SHIP_WAIT (seconds, default 2700) bounds the wait; 0 refuses at once.
+def wait_for_ship_in_flight!(detect, task_slugs)
+  active = detect["release"]
+  holder = ->(rel_slug) { ReleaseClaimCli.new(out: StringIO.new, err: StringIO.new).holder(rel_slug, "deployer") }
+  return detect if DRY || active.nil?
+
+  why = Release::ShipInFlight.reason(active, holder.call(active["slug"]))
+  return detect unless why
+
+  wait = ENV.fetch("RELEASE_SHIP_WAIT", Release::ShipInFlight::DEFAULT_WAIT_SECONDS.to_s).to_i
+  say("  ⏳ #{active['slug']} is shipping — #{why}. prepare never sweeps onto a release being shipped; " \
+      "waiting up to #{wait / 60} min for it to ship, then opening a fresh candidate.")
+  outcome, fresh = Release::ShipInFlight.wait(
+    slug: active["slug"], holder: holder, wait_seconds: wait,
+    read: -> { conductor(sweep_detect_ruby(task_slugs), read_only: true) },
+    clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }, sleeper: ->(sec) { sleep(sec) }
+  )
+  case outcome
+  when :cleared
+    say("  ✓ #{active['slug']} left the active states — this prepare sweeps onto a fresh candidate.")
+  when :stalled
+    say("  ⚠ #{active['slug']}'s deployer claim lapsed (its ship stopped) — continuing on it as a self-healing re-run.")
+  else
+    abort!("#{active['slug']} is still shipping after #{wait / 60} min — nothing was swept, promoted or deployed. " \
+           "Re-run `bin/release prepare` once it ships (RELEASE_SHIP_WAIT widens the wait).")
+  end
+  fresh
+end
+
+# The QA START snippet (Release::Conductor.start_qa!): mascot, Avi's crew intent on
+# every member, and the Releases card push, the moment the sweep has recorded the
+# members. INLINE fallback on purpose: the conductor runs the DEPLOYED hub, and the
+# hub that ships this change does not have start_qa! yet, so an older board records
+# the crew intent the way step 5b always did.
+def start_qa_ruby(rel_slug)
+  "r = Release.find_by(slug: #{rel_slug.inspect}); " \
+    "out = if Release::Conductor.respond_to?(:start_qa!); Release::Conductor.start_qa!(r, actor: 'avi'); " \
+    "elsif r; n = Release::Conductor.record_deploy_intents!(r, to_stage: 'assembled', actor: 'avi'); " \
+    "{ slug: r.slug, intents: n.size }; end; " \
+    "puts((out || {}).to_json)"
+end
+
 def batch_sweep_with_plan_ruby(slugs, release_slug = nil, swept_shas: {}, lock_only: [])
   open_ruby = release_slug ? "Release.open!(slug: #{release_slug.inspect}#{train_kwarg}) if #{rel_current}.nil?; " : ""
   # The lock-only engine apps ride the same transaction: recorded on the release
@@ -5673,6 +5722,9 @@ def prepare
   #    morning cycle of 2026-11-10 met the first only at 3a, after its claim.
   step("record (read-only): Release::Conductor.sweep_candidates + screen")
   detect = conductor(sweep_detect_ruby(task_slugs), read_only: true)
+  # 0a. NEVER SWEEP ONTO A RELEASE BEING SHIPPED (Release::ShipInFlight). Before every
+  #     write and before the preflight reads the candidates, so a wait re-reads them.
+  detect = wait_for_ship_in_flight!(detect, task_slugs)
   release_preflight!(detect)
 
   # LOCAL PRESENCE — the twin of the board `assembler` claim taken further down, and it
@@ -6048,6 +6100,15 @@ def prepare
   gem_groups = repos.select { |g| g["kind"] == "gem" }
   say("  release #{rel_slug} (#{result['state']}) · #{repos.size} repo(s): #{app_groups.size} app, #{gem_groups.size} gem")
 
+  # 3a'. QA START (Release::Conductor.start_qa!) — the moment the members are on the
+  #      record, before the stale-tree gate, the gem publish and the pre-QA gate, which
+  #      can wait an hour on CI. Avi joins every member's crew and the Releases card's
+  #      Next half shows the candidate at once. A board WRITE: under --dry-run the
+  #      conductor prints the plan and writes nothing. BEST-EFFORT, like the crew
+  #      ticker it replaces: a failed write warns and the prepare continues.
+  step("record: QA start — Avi on the crew, the Next release card updated")
+  record_deploy_intent("QA start", start_qa_ruby(rel_slug))
+
   # 3b. STALE-TREE GATE — the deploy half's entry condition, and the one check
   #     that makes this command's own `✓ Assembled` a true sentence. The promote
   #     at step 4 is driven by BOARD STAMPS, so a commit that reached `accepted`
@@ -6167,24 +6228,8 @@ def prepare
   pre_qa_gate(app_groups, rel_slug, gem_groups: gem_groups)
   prune_lock_only!(rel_slug, app_groups, repos)
 
-  # 5b. Record the Avi assembled QA intent for every member so /deployments shows
-  #     him QA-ing the RC live the moment the deploy half starts — the Deploy mirror
-  #     of bin/reviewer-select's review intent (no more hand-run `bin/task intent
-  #     --to assembled --actor avi`). Swept members are still `reviewed` (the
-  #     flip waits for QA-green), so record_deploy_intents! records the plain
-  #     toward-`assembled` intent, superseded when qa_green! lands the flip; an
-  #     already-`assembled` member (straggler/re-run) gets the qa-marked
-  #     toward-`shipped` intent instead (see Release::Conductor#record_qa_intent).
-  #     Append-only + idempotent. A board WRITE → suppressed in --dry-run
-  #     (conductor prints the plan). BEST-EFFORT (record_deploy_intent): this
-  #     cosmetic ticker write must never abort the QA deploy on a transient
-  #     prod-board failure — it warns and continues.
-  step("record: Avi assembled QA intent (live crew ticker)")
-  record_deploy_intent(
-    "Avi assembled QA intent",
-    "r = #{rel_current}; n = Release::Conductor.record_deploy_intents!(r, to_stage: 'assembled', actor: 'avi'); " \
-    "puts({ intent: 'assembled', actor: 'avi', members: n.size }.to_json)"
-  )
+  # 5b. (The Avi assembled QA intent moved up to the QA start, step 3a'. It is
+  #     idempotent, so a self-healing re-run that swept nothing still records it there.)
 
   time_step("qa_deploy")
   # 6. Per-app: deploy origin/release to that app's QA. The branch is populated

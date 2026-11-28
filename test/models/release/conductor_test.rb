@@ -1627,6 +1627,45 @@ class Release::ConductorTest < ActiveSupport::TestCase
     assert_equal "avi", pending.reload.open_intent_for("assembled").actor
   end
 
+  # --- start_qa! (the QA start: one call, fired the moment the sweep records) -------
+
+  test "[unit] start_qa! puts Avi on every member's crew and pushes the Releases card" do
+    alpha = reviewed_task("qa start alpha")
+    beta = reviewed_task("qa start beta")
+    rel = Release::Conductor.sweep!(alpha)
+    Release::Conductor.sweep!(beta)
+    pushes = 0
+
+    Release::Conductor.stub(:broadcast_qa_start, -> { pushes += 1 }) do
+      out = Release::Conductor.start_qa!(rel.reload)
+      assert_equal({ "slug" => rel.slug, "state" => rel.state, "members" => 2, "intents" => 2 }, out)
+    end
+
+    [ alpha, beta ].each do |task|
+      assert_equal "avi", task.reload.open_intent_for("assembled")&.actor, "#{task.slug} shows Avi QA-ing it"
+    end
+    assert_equal 1, pushes, "the Next card is pushed once"
+  end
+
+  test "[unit] start_qa! is idempotent: a re-run adds no second intent" do
+    member = reviewed_task("qa start rerun")
+    rel = Release::Conductor.sweep!(member)
+
+    Release::Conductor.stub(:broadcast_qa_start, nil) do
+      2.times { Release::Conductor.start_qa!(rel.reload) }
+    end
+
+    assert_equal 1, member.reload.task_events.intents.where(to_stage: "assembled").count
+  end
+
+  test "[unit] start_qa! never QA-starts a release that is no longer active" do
+    rel = Release::Conductor.sweep!(reviewed_task("qa start shipped"))
+    rel.update_columns(state: "shipped")
+
+    assert_nil Release::Conductor.start_qa!(rel.reload)
+    assert_nil Release::Conductor.start_qa!(nil)
+  end
+
   test "record_deploy_intents! is idempotent — a re-run reuses the open intent, never stacks" do
     rel = green_release_with(reviewed_task)
     member = rel.tasks.first
