@@ -209,6 +209,18 @@ bills_depth_chart = DepthChart.create!(team_slug: coach_team.slug, slug: "#{coac
   )
 end
 
+# Magic Link demo: a task with a local demo URL, so the task page's Local URL tile
+# shows its Magic Link (e2e/task_local_magic_link.spec.js). The port is a loopback
+# one nothing listens on: the spec reads the hop's redirect, never follows it.
+Task.create!(
+  title: "Magic link demo",
+  slug: "magic-link-demo",
+  stage: "building",
+  priority: 2,
+  metadata: { "devops" => { "kind" => "feature", "repositories" => ["mcritchie-studio"],
+                            "local_url" => "http://localhost:4504/client-logos/kie.svg" } }
+)
+
 # Stage-change timeline demo: one task walked through a full lifecycle, carrying
 # the per-transition usage agents report. Drives the Stage Timeline section on
 # the task show page — durations are measured server-side, model/tokens/cost are
