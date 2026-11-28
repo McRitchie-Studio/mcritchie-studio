@@ -83,9 +83,9 @@ module ErrorAlerts
       refused = @alert.error_class.to_s.include?("ECONNREFUSED") || @alert.message.to_s.match?(/localhost|port 25|127\.0\.0\.1/)
       transport = @alert.mail_transport.to_h
       if @alert.category == "mail_transport_missing" || refused || transport["configured"] == false
-        "Set RESEND_API_KEY on the app (`heroku config:set RESEND_API_KEY=... -a #{heroku_app}`, the key from " \
-          "1Password), then restart it. With no key, Studio::MailTransport leaves Rails on SMTP at localhost:25, " \
-          "which refuses every message."
+        "Set RESEND_API_KEY on #{heroku_app}: pipe the key from 1Password into " \
+          "`bin/heroku-secret-set #{heroku_app} RESEND_API_KEY` (never on the command line), then restart it. " \
+          "With no key, Studio::MailTransport leaves Rails on SMTP at localhost:25, which refuses every message."
       else
         "The transport is set (#{transport['transport'].presence || 'unknown'}), so the provider refused the mail. " \
           "Check the Resend dashboard for the sending domain and the API key's status, then send a test magic link."
