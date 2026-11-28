@@ -308,6 +308,19 @@ its link and gallery entry survive. A copy made from the gallery takes the
 template's name, so every copy shows which version it came from. A kit with no
 `template_versions` keeps its names unchanged.
 
+## Full-bleed covers and dark-first decks
+
+- **`document_cover: full_bleed`** gives every Word document (proposal,
+  process standard, Doc) a cover photo that runs flush to the page's top, left
+  and right edges, shaded in the dark colour, with the white logo on it and the
+  document's label and title lower down. The details row sits under the photo.
+  Without the key, covers stay inside the margins as before.
+- **`slides.dark: true`** draws every slide of the deck on the dark colour,
+  with light text, lighter panels and the white logo in the footer.
+- Alex McRitchie, 2026-11-28: docs and slides are dark first, and the Sheet
+  stays light. Generated documents, such as a proposal filled in for a client,
+  start from the dark template.
+
 ## The Sheet template
 
 `<SHORT> Sheet Template` is the kit's standard spreadsheet
