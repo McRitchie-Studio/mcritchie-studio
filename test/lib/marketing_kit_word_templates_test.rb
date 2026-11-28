@@ -51,7 +51,7 @@ class MarketingKitWordTemplatesTest < ActiveSupport::TestCase
     end
   end
 
-  test "the proposal takes its signers from the spec; none given keeps both parties" do
+  test "the proposal takes its signers from the spec; none given leaves the drawer its client-only default" do
     load_kit(edit: ->(d) { d["proposal"]["signers"] = ["Client"] }) do |spec|
       assert_equal ["Client"], MarketingKit::ProposalTemplate.new(spec).payload.dig(:acceptance, :signers)
     end
