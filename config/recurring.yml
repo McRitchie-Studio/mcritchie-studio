@@ -57,6 +57,16 @@ production:
     class: DailyAppReportJob
     schedule: "0 7 * * * America/Denver"
     args: []
+  # The front door, hourly: every live studio-engine app's sign-in page answers
+  # 200 and its mail transport is configured (the app's word, from
+  # /_studio/health_report with HEALTH_TOKEN_<SLUG>). A red check is an
+  # ErrorAlert, posted on the alerts Discord lane at most once an hour while it
+  # stays red. Here because the client apps run no worker. See FrontDoorProbeJob
+  # and docs/agents/system/error-alerts.md.
+  front_door_probe:
+    class: FrontDoorProbeJob
+    schedule: "17 * * * * America/Denver"
+    args: []
   # /contact submissions the bot check flagged in the last day, in one email to
   # Alex McRitchie; nothing on a quiet day. See ContactFlaggedDigestJob.
   contact_flagged_digest:
