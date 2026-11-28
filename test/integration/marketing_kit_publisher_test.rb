@@ -33,6 +33,8 @@ class MarketingKitPublisherTest < ActiveSupport::TestCase
     def paged(query:)
       if (m = query.match(/\A'(.+)' in parents and name = '(.+)' and trashed = false\z/))
         nodes.select { |n| !n.trashed && n.parents.include?(m[1]) && n.name == unq(m[2]) }
+      elsif (m = query.match(/\A'(.+)' in parents and name contains '(.+)' and trashed = false\z/))
+        nodes.select { |n| !n.trashed && n.parents.include?(m[1]) && n.name.include?(unq(m[2])) }
       elsif (m = query.match(/\Aname = '(.+)' and mimeType = '(.+)' and trashed = false\z/))
         nodes.select { |n| !n.trashed && n.name == unq(m[1]) && n.mime_type == m[2] }
       else
@@ -290,6 +292,47 @@ class MarketingKitPublisherTest < ActiveSupport::TestCase
       2.times { drive.files_create(name: spec.root_name, parents: [], mime_type: MarketingKit::Publisher::FOLDER) }
       error = assert_raises(MarketingKit::Error) { publish(spec, out, drive) }
       assert_match(/set drive.root_id/, error.message)
+    end
+  end
+
+  # [integration] Versioned template names (task versioned-kit-template-names): a version bump renames the template
+  # in place, so its link and gallery entry survive; a kit without template_versions keeps today's names.
+  test "a template's version tag rides its name, and a version bump renames the same file in place" do
+    edit = ->(d) { d["template_versions"] = { "doc" => "V1.0" } }
+    bumped = ->(d) { d["template_versions"] = { "doc" => "V1.1" } }
+    load_kit(edit: edit) do |spec|
+      Dir.mktmpdir do |out|
+        MarketingKit::Build.new(spec, out: out, pdf: false, office: false).run
+        drive = FakeDrive.new
+        publish(spec, out, drive)
+        id = drive.find("RF Doc Template · V1.0").sole.id
+        with_kit(edit: bumped) do |path|
+          spec2 = MarketingKit::Spec.load(path)
+          Dir.mktmpdir do |out2|
+            MarketingKit::Build.new(spec2, out: out2, pdf: false, office: false).run
+            result = publish(spec2, out2, drive)
+            assert_equal id, drive.find("RF Doc Template · V1.1").sole.id, "the same file, renamed"
+            assert_empty drive.find("RF Doc Template · V1.0")
+            assert(result.results.any? { |r| r.action == :rename && r.path.include?("V1.0 → RF Doc Template · V1.1") })
+          end
+        end
+      end
+    end
+  end
+
+  test "an untagged template is renamed in place when its kit starts versioning" do
+    with_built_kit do |spec, out|
+      drive = FakeDrive.new
+      publish(spec, out, drive)
+      id = drive.find("RF Doc Template").sole.id
+      with_kit(edit: ->(d) { d["template_versions"] = { "doc" => "V1.0" } }) do |path|
+        spec2 = MarketingKit::Spec.load(path)
+        Dir.mktmpdir do |out2|
+          MarketingKit::Build.new(spec2, out: out2, pdf: false, office: false).run
+          publish(spec2, out2, drive)
+          assert_equal id, drive.find("RF Doc Template · V1.0").sole.id
+        end
+      end
     end
   end
 end
