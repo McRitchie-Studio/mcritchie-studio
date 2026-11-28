@@ -15,6 +15,12 @@ class FrontDoorProbeJobTest < ActiveJob::TestCase
     JSON.generate(body)
   end
 
+  test "[unit] the probe skips showcase apps, which run on the shared Eco pool" do
+    statuses = ErrorAlerts::FrontDoorProbe.apps.map(&:status).uniq
+    assert_empty statuses - %w[active delinquent]
+    assert AppCatalog.apps.any? { |app| app.engine && app.status == "showcase" }, "catalog has an engine showcase app to skip"
+  end
+
   test "[integration] the probe is scheduled hourly in production" do
     entry = YAML.load_file(Rails.root.join("config/recurring.yml")).dig("production", "front_door_probe")
 

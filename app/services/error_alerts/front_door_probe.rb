@@ -32,8 +32,12 @@ module ErrorAlerts
       def red? = state == :red
     end
 
+    # Showcase apps are left out: they share the Eco pool, an hourly GET keeps a
+    # dyno awake, and a spent pool 503s /login, which would ping all month-end.
+    PROBED_STATUSES = %w[active delinquent].freeze
+
     def self.apps
-      AppCatalog.apps.select { |app| app.engine && app.live? && app.production_url.present? }
+      AppCatalog.apps.select { |app| app.engine && PROBED_STATUSES.include?(app.status) && app.production_url.present? }
     end
 
     def initialize(fetcher: DailyAppReport::Fetcher.new, env: ENV, now: Time.current)
