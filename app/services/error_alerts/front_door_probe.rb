@@ -64,7 +64,7 @@ module ErrorAlerts
 
       body = @fetcher.fetch(app.production_url, token: token, ending: DailyAppReport.window_end(@now))
       body.is_a?(Hash) && body["front_door"].is_a?(Hash) ? body["front_door"] : {}
-    rescue DailyAppReport::Fetcher::Error, StandardError => e
+    rescue StandardError => e
       Rails.logger.info("[front-door-probe] #{app.slug} health unreadable: #{e.class}")
       {}
     end
