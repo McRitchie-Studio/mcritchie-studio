@@ -33,13 +33,25 @@ module MarketingKit
     def frame(images)
       base = { font: @spec.fonts[:family], legal_name: @spec.legal_name,
                colours: { primary: c(:primary), accent: c(:accent), dark: c(:dark), ink: INK, grey: GREY, line: LINE, white: "#FFFFFF" },
-               images: { logo: @spec.logo_png(:horizontal, :light), icon: @spec.logo_png(:icon, :light) }.merge(images) }
+               images: { logo: @spec.logo_png(:horizontal, :light), icon: @spec.logo_png(:icon, :light) }.merge(images).merge(cover_logo_image) }
+                   .merge(cover_style)
       return base unless dark?
 
       base.merge(page: c(:dark), hair: DARK[:hair],
                  colours: base[:colours].merge(primary: "#FFFFFF", accent: c(:accent_on_dark), ink: DARK[:ink], grey: DARK[:grey]),
                  images: base[:images].merge(logo: @spec.logo_png(:horizontal, :dark)))
     end
+
+    # document_cover: full_bleed (Alex McRitchie 2026-11-28): the cover photo runs to the page's top, left and right
+    # edges with the white logo on it. Nothing is added for the default cover, so its payload is unchanged.
+    def cover_style
+      return {} unless @spec.data[:document_cover].to_s == "full_bleed"
+
+      { full_bleed: true }
+    end
+
+    # The white logo for a full-bleed cover: the photo under it is always shaded dark.
+    def cover_logo_image = cover_style.any? ? { cover_logo: @spec.logo_png(:horizontal, :dark) } : {}
 
     # Where each opening photo's crop sits: 0 keeps its top (or left), 1 its bottom.
     def focus(given, keys)

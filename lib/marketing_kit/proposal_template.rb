@@ -42,6 +42,7 @@ module MarketingKit
         acceptance: { email: @spec.contact[:proposals_email] || @spec.contact[:email], terms: pr[:terms_of_service].present?,
                       signers: pr[:signers].presence && Array(pr[:signers]).map(&:to_s) }
       }
+      base = base.merge(cover_style).merge(images: base[:images].merge(cover_logo_image))
       dark? ? darken(base, pr) : base
     end
 
