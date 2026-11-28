@@ -1,0 +1,108 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "zip"
+require_relative "../support/marketing_kit_fixtures"
+
+# [unit] The Word-file templates beside the proposal (task cw-process-standard-template): the Process Standard and the
+# general Doc (Dark). Each payload carries its kind, cover words, details row and sections; the tone and the name come
+# from WordTemplate; the spec may replace any process list.
+class MarketingKitWordTemplatesTest < ActiveSupport::TestCase
+  include MarketingKitFixtures
+
+  test "the process standard payload carries its cover, header, headings and every section, as fields by default" do
+    load_kit do |spec|
+      t = MarketingKit::ProcessStandardTemplate.new(spec)
+      p = t.payload
+      assert_equal "RF Process Standard Template", t.name
+      assert_equal "process", p[:kind]
+      assert_equal "PROCESS STANDARD  [RF-PS-000]", p[:header]
+      assert_equal ["PROCESS NO.", "OWNER", "EFFECTIVE", "REVISION"], p.dig(:cover, :meta).map(&:first)
+      assert_equal %i[purpose roles safety materials procedure quality records revision], p[:headings].keys
+      assert_equal 6, p.dig(:process, :steps).size
+      assert_equal %w[Author Reviewer Approver], p.dig(:process, :approvers)
+      assert(p.dig(:process, :ppe).all? { |x| x.start_with?("[") }, "the default PPE is fields to fill")
+    end
+  end
+
+  test "the spec replaces a process list, and the dark tone darkens it under its own name" do
+    edit = ->(d) { d["process_standard"] = { "ppe" => ["Welding helmet"], "number_format" => "RF-SOP-000", "dark" => true } }
+    load_kit(edit: edit) do |spec|
+      dark = MarketingKit::ProcessStandardTemplate.new(spec, tone: :dark)
+      p = dark.payload
+      assert_equal ["Welding helmet"], p.dig(:process, :ppe)
+      assert_equal "PROCESS STANDARD  [RF-SOP-000]", p[:header]
+      assert_equal "RF Process Standard Template (Dark)", dark.name
+      assert_equal spec.colour(:dark), p[:page]
+      assert_equal spec.logo_png(:horizontal, :dark), p.dig(:images, :logo)
+      assert_raises(MarketingKit::Error) { MarketingKit::ProcessStandardTemplate.new(spec, tone: :sepia) }
+    end
+  end
+
+  test "the general Doc (Dark) is every word a field, named as the kit's Doc template in the dark tone" do
+    load_kit do |spec|
+      t = MarketingKit::GeneralDocTemplate.new(spec, tone: :dark)
+      p = t.payload
+      assert_equal "RF Doc Template (Dark)", t.name
+      assert_equal "general", p[:kind]
+      assert_equal "[Document title]", p.dig(:cover, :title)
+      assert_equal %i[first second third], p[:headings].keys
+      assert_includes p.dig(:general, :contact), "ridgeline.example"
+    end
+  end
+
+  test "the proposal takes its signers from the spec; none given leaves the drawer its client-only default" do
+    load_kit(edit: ->(d) { d["proposal"]["signers"] = ["Client"] }) do |spec|
+      assert_equal ["Client"], MarketingKit::ProposalTemplate.new(spec).payload.dig(:acceptance, :signers)
+    end
+    load_kit { |spec| assert_nil MarketingKit::ProposalTemplate.new(spec).payload.dig(:acceptance, :signers) }
+  end
+end
+
+# [component] office.py draws the process standard and the general Doc through the shared document drawer: the
+# page breaks, the running header's words, the procedure grid, and a client-only signature block on the proposal.
+class MarketingKitWordTemplatesDocxTest < ActiveSupport::TestCase
+  include MarketingKitFixtures
+
+  PNG = Base64.decode64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+
+  def drawn(edit: nil)
+    with_kit(edit: edit) do |path|
+      Dir.glob(File.join(File.dirname(path), "{logos/png,photos}/*")).each { |f| File.binwrite(f, PNG) }
+      spec = MarketingKit::Spec.load(path)
+      yield spec, MarketingKit::Office.new(spec), File.dirname(path)
+    end
+  end
+
+  def xml(file) = Zip::File.open(file) { |z| z.read("word/document.xml").force_encoding("UTF-8") }
+
+  test "the process standard has six pages, its header words and a numbered, checkable procedure" do
+    drawn do |spec, office, dir|
+      out = office.write_document(File.join(dir, "ps.docx"), MarketingKit::ProcessStandardTemplate.new(spec))
+      doc = xml(out)
+      assert_equal 5, doc.scan('w:type="page"').size, "cover, then five pages"
+      %w[PURPOSE ROLES PROCEDURE QUALITY REVISION].each { |t| assert_includes doc, t }
+      assert_equal 6, doc.scan("☐").size - MarketingKit::ProcessStandardTemplate::DEFAULTS[:ppe].size, "a check box per step"
+      header = Zip::File.open(out) { |z| z.entries.map(&:name).grep(%r{\Aword/header\d*\.xml\z}).map { |n| z.read(n) }.join }
+      assert_includes header, "PROCESS STANDARD"
+    end
+  end
+
+  test "the general Doc (Dark) has a dark page and a photo opener" do
+    drawn do |spec, office, dir|
+      doc = xml(office.write_document(File.join(dir, "gd.docx"), MarketingKit::GeneralDocTemplate.new(spec, tone: :dark)))
+      assert_includes doc, "<w:background"
+      assert_equal 2, doc.scan('behindDoc="1"').size, "the cover and the second section open on a photo"
+      assert_includes doc, "[Document title]"
+    end
+  end
+
+  test "a client-only proposal signs once, with the company line" do
+    drawn(edit: ->(d) { d["proposal"]["signers"] = ["Client"] }) do |_spec, office, dir|
+      doc = xml(office.write_proposal(File.join(dir, "p.docx")))
+      assert_includes doc, ">CLIENT<"
+      assert_includes doc, ">Company<"
+      refute_includes doc, ">RIDGELINE FABRICATION<", "no second signer"
+    end
+  end
+end

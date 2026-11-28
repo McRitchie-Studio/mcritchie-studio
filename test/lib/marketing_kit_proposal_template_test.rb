@@ -181,7 +181,7 @@ class MarketingKitProposalDocxTest < ActiveSupport::TestCase
 
   # Task proposal-client-only-signature (Alex McRitchie 2026-11-28: "lets make this just client signature, remove the
   # commercial welding signature"): the acceptance page has one block, the Client's, in both tones.
-  test "the acceptance page carries one Client signature block and no block for the brand, in both tones" do
+  test "with no signers in the spec, the acceptance page carries one Client block and none for the brand, in both tones" do
     with_kit do |path|
       dir = File.dirname(path)
       Dir.glob(File.join(dir, "{logos/png,photos}/*")).each { |f| File.binwrite(f, PNG) }
@@ -193,11 +193,12 @@ class MarketingKitProposalDocxTest < ActiveSupport::TestCase
         page = xml.split('w:type="page"').last
         assert_includes page, ">CLIENT<", "#{tone}: the Client block is on the acceptance page"
         refute page.include?(spec.legal_name.upcase), "#{tone}: no signature block for #{spec.legal_name}"
-        %w[Signature Name Title Date].each do |label|
+        ["Signature", "Printed name", "Title", "Company", "Date"].each do |label|
           assert_equal 1, page.scan(">#{label}<").size, "#{tone}: one #{label} line"
         end
         assert_equal 1, page.scan("<w:tbl>").size, "#{tone}: one signature table"
         assert_equal 1, page.scan("<w:gridCol ").size, "#{tone}: the table is a single column"
+        assert_equal 1, page.scan('w:before="800"').size, "#{tone}: the signature line stands taller (40pt) for an eSignature field"
       end
     end
   end

@@ -29,7 +29,7 @@ knows one kit can find their way round any other:
 | 01 Brand | Brand Guide · Logos (SVG for print and web, PNG for Office and social) · Kit source (the spec and its doc fragments) |
 | 02 Photography | Every approved photo, named `<SHORT>_photo_<name>.jpg` |
 | 03 Messaging · 04 Sales Collateral | Docs the brand writes itself (`docs:` in the spec) |
-| 05 Templates | `<SHORT> Doc Template`, `<SHORT> Proposal Template`, `<SHORT> Slides Template`, `<SHORT> Sheet Template` |
+| 05 Templates | `<SHORT> Doc Template`, `<SHORT> Proposal Template`, `<SHORT> Process Standard Template`, `<SHORT> Slides Template`, `<SHORT> Sheet Template`, and the (Dark) ones a spec asks for |
 | 06 Archive | Superseded files: move, never delete |
 
 ## Rules that hold for every brand
@@ -235,9 +235,9 @@ What a publish does to what is already there:
 on 2026-11-25, then redrawn quieter at Alex McRitchie's request ("a bit more
 elegant", 2026-11-27). It has one section per page: cover, about us, details,
 investment (the pricing), clients, why choose us, terms of service, then
-acceptance with one signature block, the Client's: the brand does not sign
-the template (Alex McRitchie, 2026-11-28), and the block is wide enough for
-Google Docs eSignature fields. Each section opens with a
+acceptance with one signature block, the Client's, unless `proposal.signers`
+names more: the brand does not sign by default (Alex McRitchie, 2026-11-28),
+and the block is wide enough for Google Docs eSignature fields. Each section opens with a
 small numbered label in the accent, a large title in the primary colour and a
 short accent rule. Rules are hairlines; the accent marks only labels, that rule
 and the fields. Every page after the cover carries the horizontal logo and the
@@ -273,6 +273,27 @@ Doc. Like the Slides and Sheet templates, it is built only with Office on.
 - **Claims:** `proposal.certifications_field` puts a field on the about page for a
   claim to confirm on each proposal, such as an ownership certification. Do not
   write such a claim into the template as fixed text.
+
+## The Process Standard and the dark Doc template
+
+Two more Word-file templates use the proposal's look and drawer
+(`lib/marketing_kit/word_template.rb`, task `cw-process-standard-template`):
+
+- **`<SHORT> Process Standard Template`** is built when the spec has a
+  `process_standard:` section, and `dark: true` adds the Dark one. It is the
+  document a team fills in to write down how a job is done (Alex McRitchie,
+  2026-11-28). It has a photo cover with the process name and a details row
+  (process no., owner, effective date, revision). Then come purpose and scope,
+  roles, safety and PPE, materials, the numbered procedure with a check box per
+  step, quality and acceptance, records and references, and the revision
+  history with sign-off for the author, reviewer and approver. Every default is
+  a `[field]`. The spec replaces any list, such as a shop's own `ppe`.
+- **`<SHORT> Doc Template (Dark)`** is built when `general_template.dark` is
+  true: a photo cover, a plain section, a section that opens on a photo, and a
+  closing with the contact line. The light Doc template stays the HTML one.
+- **`proposal.signers`** sets who signs the acceptance page. The default is the
+  client alone: one block, wide enough for Google eSignature. Name more signers
+  (`[Client, Ridgeline Fabrication LLC]`) to set the blocks side by side.
 
 ## The Sheet template
 

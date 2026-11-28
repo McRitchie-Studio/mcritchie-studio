@@ -11,10 +11,8 @@ module MarketingKit
   # Google Doc, drawn by script/marketing_kit/office.py (`proposal`). Ruby decides every word and colour here; the
   # script only lays them out. A value in [brackets] is a field the person filling it in replaces, drawn in the accent
   # colour; a value with no brackets at all is one whole field.
-  class ProposalTemplate
-    INK = "#1F2933"
-    GREY = "#6B7785"
-    LINE = "#C9D6E3"
+  class ProposalTemplate < WordTemplate
+    KIND = :proposal
 
     DEFAULT_DETAILS = [["Project", "Project name and site address"], ["Location", "In shop / In field"],
                        ["Scope / Pricing", "Describe the work in one line: what, how many people, how long"],
@@ -23,21 +21,7 @@ module MarketingKit
                        ["Payment terms", ["[Deposit / progress billing / due on receipt]"]]].freeze
     DEFAULT_BREAKDOWN = [{ category: "Materials", items: [] }, { category: "Labor", items: [] }, { category: "Equipment and supplies", items: [] }].freeze
 
-    # The dark tone (Alex McRitchie, 2026-11-27): the same pages on the brand's dark colour, titles in white, the
-    # on-dark accent and the dark horizontal logo. A kit builds it
-    # beside the light one when its spec sets proposal.dark.
-    DARK = { ink: "#DCE3EA", grey: "#8E9DAE", hair: "#24364A" }.freeze
-
-    def initialize(spec, tone: :light)
-      raise Error, "unknown proposal tone #{tone.inspect}" unless %i[light dark].include?(tone)
-
-      @spec = spec
-      @tone = tone
-    end
-
-    def dark? = @tone == :dark
-
-    def name = dark? ? "#{Layout.template_name(@spec.short, :proposal)} (Dark)" : Layout.template_name(@spec.short, :proposal)
+    # The dark tone (WordTemplate) is built beside the light one when the spec sets proposal.dark.
 
     def payload
       pr = @spec.proposal
@@ -55,14 +39,13 @@ module MarketingKit
         clients: { names: Array(pr[:clients]), note: pr[:clients_note] },
         why: { columns: Array(pr[:why]).first(2), contact: contact },
         terms: pr[:terms_of_service] && { intro: Array(pr.dig(:terms_of_service, :intro)), items: Array(pr.dig(:terms_of_service, :items)) },
-        acceptance: { email: @spec.contact[:proposals_email] || @spec.contact[:email], terms: pr[:terms_of_service].present? }
+        acceptance: { email: @spec.contact[:proposals_email] || @spec.contact[:email], terms: pr[:terms_of_service].present?,
+                      signers: pr[:signers].presence && Array(pr[:signers]).map(&:to_s) }
       }
       dark? ? darken(base, pr) : base
     end
 
     private
-
-    def c(key) = @spec.colour(key)
 
     def darken(base, pr)
       base.merge(page: c(:dark), hair: DARK[:hair],
@@ -100,10 +83,7 @@ module MarketingKit
     # Where each opening photo's crop sits: 0 keeps its top (or left), 1 its bottom (proposal.photo_focus).
     PHOTOS = %i[cover about why].freeze
 
-    def photo_focus(pr)
-      given = pr[:photo_focus] || {}
-      PHOTOS.to_h { |k| [k, Float(given.fetch(k, 0.5)).clamp(0.0, 1.0)] }
-    end
+    def photo_focus(pr) = focus(pr[:photo_focus], PHOTOS)
 
     def cover(pr)
       { credentials: pr[:credentials_line]&.upcase, certifications: pr[:certifications_field],

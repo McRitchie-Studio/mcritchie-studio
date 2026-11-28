@@ -75,6 +75,19 @@ module MarketingKit
             "Customer proposal#{', dark (for screens; print the light one)' if tone == :dark}, one section per page: cover, about us, " \
             "details, investment, clients, why us, terms, signatures. Fill the orange [fields]")
       end
+      if spec.process_standard
+        (spec.process_standard[:dark] ? %i[light dark] : %i[light]).each do |tone|
+          ps = ProcessStandardTemplate.new(spec, tone: tone)
+          add(o.write_document(File.join(out, "templates", "#{ps.name}.docx"), ps), ps.name, Layout::TEMPLATES, "word", "Template",
+              "Process standard#{', dark' if tone == :dark}: purpose, roles, safety and PPE, materials, the steps, quality, records, " \
+              "revision and sign-off. Fill the orange [fields]")
+        end
+      end
+      if spec.general_template[:dark]
+        gd = GeneralDocTemplate.new(spec, tone: :dark)
+        add(o.write_document(File.join(out, "templates", "#{gd.name}.docx"), gd), gd.name, Layout::TEMPLATES, "word", "Template",
+            "General document, dark: photo cover, sections, a photo section and a closing. Fill the orange [fields]")
+      end
       add(o.write_slides(File.join(out, "templates", "#{o.slides_name}.pptx")), o.slides_name, Layout::TEMPLATES, "slides", "Template",
           "12-slide branded deck. Duplicate the slides you need; right-click a photo, then Replace image")
       sheet = SheetTemplate.new(spec)

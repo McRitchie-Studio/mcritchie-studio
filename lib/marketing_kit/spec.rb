@@ -29,7 +29,7 @@ module MarketingKit
     LOGO_TYPES = %i[full horizontal icon].freeze
     REQUIRED_PNGS = [[:full, :light], [:full, :dark], [:horizontal, :light], [:horizontal, :dark], [:icon, :light]].freeze
     PHOTO_SLOTS = %i[cover guidelines_cover template_hero template_band proposal_cover proposal_about proposal_why
-                     slide_cover slide_half slide_full slide_spot slide_quote].freeze
+                     process_cover general_cover general_band slide_cover slide_half slide_full slide_spot slide_quote].freeze
 
     attr_reader :path, :data, :root
 
@@ -67,6 +67,8 @@ module MarketingKit
     def slides = data[:slides] || {}
     def general_template = data[:general_template] || {}
     def proposal = data[:proposal] || {}
+    # The Process Standard template's words, or nil: a kit builds the template only when its spec has this section.
+    def process_standard = data[:process_standard]
     def tracker = data[:tracker] || {}
     # The Sheet template's options: sections (three swatch names or palette keys) picks its head colours,
     # title (a swatch name or key) its title colour, icon (light or dark) which icon it shows, and
