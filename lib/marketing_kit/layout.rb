@@ -26,7 +26,7 @@ module MarketingKit
       PHOTOS => "Approved photographs",
       MESSAGING => "Company descriptions, taglines, services, proof points, contact block",
       COLLATERAL => "Capabilities statements and other sales pieces",
-      TEMPLATES => "Doc, Proposal, Process Standard, Slides and Sheet templates (File, then Make a copy)",
+      TEMPLATES => "Doc, Proposal, Process Standard, Rate Sheet, Slides and Sheet templates (File, then Make a copy)",
       ARCHIVE => "Superseded files. Move, never delete"
     }.freeze
 
@@ -36,7 +36,7 @@ module MarketingKit
     # MI Doc Template, CW Proposal Template), so anyone in the organisation,
     # person or agent, reads what it is from the name alone. Alex McRitchie's
     # naming ruling, 2026-11-10.
-    TEMPLATE_KINDS = { doc: "Doc", proposal: "Proposal", slides: "Slides", sheet: "Sheet", process: "Process Standard" }.freeze
+    TEMPLATE_KINDS = { doc: "Doc", proposal: "Proposal", slides: "Slides", sheet: "Sheet", process: "Process Standard", rates: "Rate Sheet" }.freeze
 
     def self.template_name(short, kind) = "#{short} #{TEMPLATE_KINDS.fetch(kind)} Template"
 
@@ -49,7 +49,7 @@ module MarketingKit
 
     # The name a template carried before that ruling ("MS Template — General"),
     # which the publisher renames in place so links and gallery entries survive.
-    LEGACY_KIND = { "Doc" => "General", "Proposal" => "Proposal", "Slides" => "Slides", "Sheet" => "Sheet", "Process Standard" => "Process Standard" }.freeze
+    LEGACY_KIND = { "Doc" => "General", "Proposal" => "Proposal", "Slides" => "Slides", "Sheet" => "Sheet", "Process Standard" => "Process Standard", "Rate Sheet" => "Rate Sheet" }.freeze
 
     def self.legacy_template_name(name)
       m = name.match(/\A(\w+) (#{TEMPLATE_KINDS.values.join('|')}) Template\z/) or return nil

@@ -53,6 +53,16 @@ module MarketingKit
     # The white logo for a full-bleed cover: the photo under it is always shaded dark.
     def cover_logo_image = cover_style.any? ? { cover_logo: @spec.logo_png(:horizontal, :dark) } : {}
 
+    # The brand's terms page, shared by the proposal and the rate sheet: a lead, the terms in titled groups (flat
+    # items make one untitled group) and an optional closing line; nil when the spec has no terms.
+    def terms(tos)
+      return unless tos
+
+      groups = Array(tos[:groups]).map { |g| { title: g[:title], items: Array(g[:items]) } }
+      groups = [{ title: nil, items: Array(tos[:items]) }] if groups.empty?
+      { intro: Array(tos[:intro]), groups: groups.reject { |g| g[:items].empty? }, closing: tos[:closing] }
+    end
+
     # Where each opening photo's crop sits: 0 keeps its top (or left), 1 its bottom.
     def focus(given, keys)
       given ||= {}

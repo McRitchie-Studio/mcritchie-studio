@@ -49,14 +49,6 @@ module MarketingKit
 
     private
 
-    # The terms page: a lead, the terms in titled groups (flat items make one untitled group) and an optional closing line.
-    def terms(tos)
-      return unless tos
-      groups = Array(tos[:groups]).map { |g| { title: g[:title], items: Array(g[:items]) } }
-      groups = [{ title: nil, items: Array(tos[:items]) }] if groups.empty?
-      { intro: Array(tos[:intro]), groups: groups.reject { |g| g[:items].empty? }, closing: tos[:closing] }
-    end
-
     def darken(base, pr)
       base.merge(page: c(:dark), hair: DARK[:hair],
                  colours: base[:colours].merge(primary: "#FFFFFF", accent: c(:accent_on_dark), ink: DARK[:ink], grey: DARK[:grey]),

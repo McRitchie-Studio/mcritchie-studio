@@ -69,6 +69,8 @@ module MarketingKit
     def proposal = data[:proposal] || {}
     # The Process Standard template's words, or nil: a kit builds the template only when its spec has this section.
     def process_standard = data[:process_standard]
+    # The Rate Sheet template's rates, or nil: a kit builds the template only when its spec has this section.
+    def rate_sheet = data[:rate_sheet]
 
     # A template's version tag, from template_versions (Alex McRitchie 2026-11-28: "make all the versions with a V1.0
     # as we can iterate"): keyed by template, a dark one by its own key (proposal_dark) or else its kind's. Nil when the

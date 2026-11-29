@@ -51,6 +51,44 @@ class MarketingKitWordTemplatesTest < ActiveSupport::TestCase
     end
   end
 
+  test "the rate sheet is every rate a field by default, with no cover and the brand's terms" do
+    terms = ->(d) { d["rate_sheet"] = {}; d["proposal"]["terms_of_service"] = { "items" => [["Payment", "Due on receipt."]] } }
+    load_kit(edit: terms) do |spec|
+      t = MarketingKit::RateSheetTemplate.new(spec)
+      p = t.payload
+      assert_equal "RF Rate Sheet Template", t.name
+      assert_equal "rates", p[:kind]
+      assert p[:no_cover]
+      assert_equal "RATE SHEET  [Effective Month D, YYYY]", p[:header]
+      assert_equal ["Rate sheet", "[Year] Rate Sheet"], p.dig(:headings, :rates)
+      assert(p.dig(:rates, :sections).flat_map { |s| s[:rows].flatten }.all? { |v| v.include?("[") }, "every default rate is a field")
+      assert_equal [["Payment", "Due on receipt."]], p.dig(:terms, :groups, 0, :items), "the proposal's terms by default"
+    end
+  end
+
+  test "the spec's rates split at | into a rate and its small line, and its own terms win; dark: true names the Dark one" do
+    edit = ->(d) {
+      d["proposal"]["terms_of_service"] = { "items" => [["Payment", "Due on receipt."]] }
+      d["rate_sheet"] = { "dark" => true, "title" => "2026 Rate Sheet", "effective" => "January 1, 2026",
+                          "terms_of_service" => { "intro" => ["Work orders too."], "items" => [["Services", "As ordered."]] },
+                          "sections" => [{ "title" => "Labor", "heads" => ["Service", "Hourly rate|Weekdays"],
+                                           "rows" => [["Welding", "$130 | 10 hours a day"]], "notes" => ["Two-hour minimum."] }] }
+    }
+    load_kit(edit: edit) do |spec|
+      dark = MarketingKit::RateSheetTemplate.new(spec, tone: :dark)
+      p = dark.payload
+      assert_equal "RF Rate Sheet Template (Dark)", dark.name
+      assert_equal spec.colour(:dark), p[:page]
+      s = p.dig(:rates, :sections).first
+      assert_equal [["Service"], ["Hourly rate", "Weekdays"]], s[:heads]
+      assert_equal [[["Welding"], ["$130", "10 hours a day"]]], s[:rows]
+      assert_equal ["Two-hour minimum."], s[:notes]
+      assert_equal "RATE SHEET  [Effective January 1, 2026]", p[:header]
+      assert_equal ["Work orders too."], p.dig(:terms, :intro)
+      assert_equal "Services", p.dig(:terms, :groups, 0, :items, 0, 0)
+    end
+  end
+
   test "the proposal takes its signers from the spec; none given leaves the drawer its client-only default" do
     load_kit(edit: ->(d) { d["proposal"]["signers"] = ["Client"] }) do |spec|
       assert_equal ["Client"], MarketingKit::ProposalTemplate.new(spec).payload.dig(:acceptance, :signers)
@@ -94,6 +132,22 @@ class MarketingKitWordTemplatesDocxTest < ActiveSupport::TestCase
       assert_includes doc, "<w:background"
       assert_equal 2, doc.scan('behindDoc="1"').size, "the cover and the second section open on a photo"
       assert_includes doc, "[Document title]"
+    end
+  end
+
+  test "the rate sheet has no cover: its rates, then the terms on a page of their own" do
+    edit = ->(d) {
+      d["proposal"]["terms_of_service"] = { "items" => [["Payment", "Due on receipt."]], "closing" => "Thank you." }
+      d["rate_sheet"] = { "sections" => [{ "title" => "Labor", "heads" => ["Service", "Rate|Weekdays"], "rows" => [["Welding", "$130|per hour"]],
+                                           "notes" => ["Two-hour minimum."] }] }
+    }
+    drawn(edit: edit) do |spec, office, dir|
+      out = office.write_document(File.join(dir, "rs.docx"), MarketingKit::RateSheetTemplate.new(spec))
+      doc = xml(out)
+      assert_equal 1, doc.scan('w:type="page"').size, "one break: the rates, then the terms"
+      refute_includes doc, 'behindDoc="1"', "no cover photo"
+      ["LABOR", ">Welding<", ">$130<", ">per hour<", "Two-hour minimum.", "TERMS OF SERVICE", ">PAYMENT<", ">Thank you.<"].each { |t| assert_includes doc, t }
+      refute_includes doc, "w:titlePg", "the first page carries the running header"
     end
   end
 

@@ -540,7 +540,7 @@ def proposal(d, out):
     def opener(n, key):
         """A section opens with a small numbered label in the accent, a large title in the primary and a short rule."""
         label, title = H[key][:2]
-        para(doc, f"{n:02d}   {label.upper()}", size=8.5, bold=True, colour=col["accent"], track=2.5, after=4)
+        para(doc, f"{n:02d}   {label.upper()}" if n else label.upper(), size=8.5, bold=True, colour=col["accent"], track=2.5, after=4)
         para(doc, title, size=26, colour=col["primary"], after=6, line=1.05)
         p = para(doc, after=18); p.add_run().add_picture(mark(), width=Inches(0.6))
 
@@ -639,7 +639,46 @@ def proposal(d, out):
             return 40 + 16 + 36 + (18 if blurb else 0) + 20  # the words' height (one line of blurb), in points, and slack
         hero(path, h_in, words, focus)
 
-    # ---- Cover
+    # ---- Terms of service: a lead, then each group under a small rule-topped label, its terms numbered straight through
+    # and split down two columns, and the closing line centred at the foot.
+    def draw_terms(terms, n):
+        """The terms page, on a page of its own; returns its closing line (None without one) for the next break."""
+        terms_end = None
+        if not terms: return None
+        page_break(); opener(n, "terms")
+        for t_ in terms["intro"]: para(doc, t_, size=8, colour=col["grey"], after=2, line=1.2)
+        k_ = 0
+        half = (BODY_W - 0.3) / 2
+        for g in terms["groups"]:
+            if g.get("title"):
+                p = para(doc, g["title"].upper(), size=7.5, bold=True, colour=col["accent"], track=2, before=6, after=2)
+                p.paragraph_format.keep_with_next = True
+                border(p._p.get_or_add_pPr(), ["bottom"], colour=col["line"])
+            # Split where the left column holds about half the words, so the two columns end near level.
+            items = g["items"]; sizes = [len(k) + len(v) + 90 for k, v in items]; total, run_, cut = sum(sizes), 0, 0
+            while cut < len(items) - 1 and run_ + sizes[cut] / 2 < total / 2: run_ += sizes[cut]; cut += 1
+            cut = cut or len(items)  # a lone term reads from the left column, not the right
+            t = table(1, 3, [half, 0.3, half], rules=False)
+            for cell, chunk in ((t.rows[0].cells[0], items[:cut]), (t.rows[0].cells[2], items[cut:])):
+                for i, (k, v) in enumerate(chunk):
+                    k_ += 1
+                    p = first(cell) if i == 0 else cell.add_paragraph()
+                    f = p.paragraph_format; f.space_before, f.space_after, f.line_spacing = Pt(3 if i else 1), Pt(0), 1.05
+                    run(p, f"{k_:02d}  ", size=7.5, bold=True, colour=col["accent"]); run(p, k.upper(), size=7.5, bold=True, colour=col["primary"], track=1)
+                    q = cell.add_paragraph(); g_ = q.paragraph_format; g_.space_before, g_.space_after, g_.line_spacing = Pt(1), Pt(0), 1.08
+                    run(q, v, size=7.25, colour=col["ink"])
+        if terms.get("closing"):
+            p = terms_end = para(doc, terms["closing"], size=8.5, colour=col["primary"], align="center", before=6, track=1)
+            border(p._p.get_or_add_pPr(), ["top"])
+        return terms_end
+
+    # ---- Cover (a rate sheet has none: its first page is the rates, under the running header)
+    if d.get("no_cover"):
+        sec.different_first_page_header_footer = False
+        SECTIONS[d["kind"]](d, locals())
+        doc.save(out)
+        print(f"wrote {out} ({d['kind']})")
+        return
     cv = d["cover"]
     if not d.get("full_bleed"):
         p = para(doc, after=0); p.add_run().add_picture(img["logo"], height=Inches(0.42))
@@ -805,35 +844,8 @@ def proposal(d, out):
             p = para(doc, why["contact"], size=9.5, colour=col["primary"], align="center", before=10, track=1)
             border(p._p.get_or_add_pPr(), ["top"])
 
-    # ---- Terms of service: a lead, then each group under a small rule-topped label, its terms numbered straight through
-    # and split down two columns, and the closing line centred at the foot.
-    terms, terms_end = d.get("terms"), None
-    if terms:
-        page_break(); opener(n, "terms"); n += 1
-        for t_ in terms["intro"]: para(doc, t_, size=8, colour=col["grey"], after=2, line=1.2)
-        k_ = 0
-        half = (BODY_W - 0.3) / 2
-        for g in terms["groups"]:
-            if g.get("title"):
-                p = para(doc, g["title"].upper(), size=7.5, bold=True, colour=col["accent"], track=2, before=6, after=2)
-                p.paragraph_format.keep_with_next = True
-                border(p._p.get_or_add_pPr(), ["bottom"], colour=col["line"])
-            # Split where the left column holds about half the words, so the two columns end near level.
-            items = g["items"]; sizes = [len(k) + len(v) + 90 for k, v in items]; total, run_, cut = sum(sizes), 0, 0
-            while cut < len(items) - 1 and run_ + sizes[cut] / 2 < total / 2: run_ += sizes[cut]; cut += 1
-            cut = cut or len(items)  # a lone term reads from the left column, not the right
-            t = table(1, 3, [half, 0.3, half], rules=False)
-            for cell, chunk in ((t.rows[0].cells[0], items[:cut]), (t.rows[0].cells[2], items[cut:])):
-                for i, (k, v) in enumerate(chunk):
-                    k_ += 1
-                    p = first(cell) if i == 0 else cell.add_paragraph()
-                    f = p.paragraph_format; f.space_before, f.space_after, f.line_spacing = Pt(3 if i else 1), Pt(0), 1.05
-                    run(p, f"{k_:02d}  ", size=7.5, bold=True, colour=col["accent"]); run(p, k.upper(), size=7.5, bold=True, colour=col["primary"], track=1)
-                    q = cell.add_paragraph(); g_ = q.paragraph_format; g_.space_before, g_.space_after, g_.line_spacing = Pt(1), Pt(0), 1.08
-                    run(q, v, size=7.25, colour=col["ink"])
-        if terms.get("closing"):
-            p = terms_end = para(doc, terms["closing"], size=8.5, colour=col["primary"], align="center", before=6, track=1)
-            border(p._p.get_or_add_pPr(), ["top"])
+    terms_end = draw_terms(d.get("terms"), n)
+    if d.get("terms"): n += 1
 
     # ---- Acceptance
     acc = d["acceptance"]
@@ -948,7 +960,61 @@ def _general_sections(d, k):
         k["border"](p._p.get_or_add_pPr(), ["top"])
 
 
-SECTIONS = {"process": _process_sections, "general": _general_sections}
+def _rates_sections(d, k):
+    """A rate sheet (lib/marketing_kit/rate_sheet_template.rb): the rates on page one, as titled tables whose rates may
+    carry a small second line, with a note line under each; the contact line; then the brand's terms on page two."""
+    doc, col, para, fields, run, table, first, cell_pad, opener, border, BODY_W = (k[n] for n in (
+        "doc", "col", "para", "fields", "run", "table", "first", "cell_pad", "opener", "border", "BODY_W"))
+    from docx.shared import Pt
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    R = d["rates"]
+    W = BODY_W
+
+    opener(None, "rates")
+    p = fields(para(doc, after=0, line=1.2), R["subtitle"], size=12, colour=col["ink"])
+    fields(p, f"      Effective [{R['effective']}]", size=8.5, colour=col["grey"])
+
+    def lines(cell, parts, size, colour, bold=False, align=None, head=False):
+        p = first(cell)
+        if align: p.alignment = align
+        if head: run(p, parts[0].upper(), size=7, bold=True, colour=col["grey"], track=1.5)
+        else: fields(p, parts[0], size=size, colour=colour, bold=bold)
+        for extra in parts[1:]:
+            q = cell.add_paragraph(); q.paragraph_format.space_after = Pt(0)
+            if align: q.alignment = align
+            fields(q, extra, size=6.5 if head else 7.5, colour=col["grey"])
+
+    for sct in R["sections"]:
+        p = para(doc, sct["title"].upper(), size=7.5, bold=True, colour=col["accent"], track=2, before=10, after=1)
+        p.paragraph_format.keep_with_next = True
+        n = max(len(sct["heads"]), max((len(r) for r in sct["rows"]), default=1))
+        rate_w = 1.75 if n > 2 else 2.0
+        widths = [W - rate_w * (n - 1)] + [rate_w] * (n - 1)
+        t = table(0, n, widths)
+        if sct["heads"]:
+            cells = t.add_row().cells
+            for i, (c, w) in enumerate(zip(cells, widths)):
+                c.width = k["Inches"](w); cell_pad(c, 0.03)
+                if i < len(sct["heads"]):
+                    lines(c, sct["heads"][i], 7, col["grey"], align=None if i == 0 else WD_ALIGN_PARAGRAPH.CENTER, head=True)
+        for row in sct["rows"]:
+            cells = t.add_row().cells
+            for i, (c, w) in enumerate(zip(cells, widths)):
+                c.width = k["Inches"](w); cell_pad(c, 0.045)
+                if i < len(row):
+                    if i == 0: lines(c, row[i], 9.5, col["ink"])
+                    else: lines(c, row[i], 10, col["primary"], bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
+        for note in sct["notes"]:
+            fields(para(doc, before=3, after=0, line=1.15), note, size=8, colour=col["grey"])
+
+    if R.get("contact"):
+        p = para(doc, R["contact"], size=9, colour=col["primary"], align="center", before=12, track=1)
+        border(p._p.get_or_add_pPr(), ["top"])
+
+    k["draw_terms"](d.get("terms"), None)
+
+
+SECTIONS = {"process": _process_sections, "general": _general_sections, "rates": _rates_sections}
 
 
 if __name__ == "__main__":
