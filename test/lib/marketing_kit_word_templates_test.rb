@@ -265,6 +265,49 @@ class MarketingKitWordTemplatesDocxTest < ActiveSupport::TestCase
     end
   end
 
+  test "a letter is a form with no heading: date, address, pairs and a one-row acceptance line" do
+    letter = { title: "Job Offer Letter", heading: false, blocks: [
+      { para: "[Month D, YYYY]" }, { address: ["[Employee name]", "[City, State ZIP]"] },
+      { pairs: [["Position", "[Welding tech]"], ["Pay", ["[$XX.00] an hour", "Paid on Fridays"]]] },
+      { sign: ["I accept the offer of employment:"], labels: ["Print name", "Signature", "Date"] }
+    ] }
+    load_kit do |spec|
+      p = MarketingKit::FormTemplate.new(spec, letter).payload
+      refute p.dig(:form, :heading)
+      assert_equal %w[para address pairs sign], p.dig(:form, :blocks).map { |b| b[:type] }
+      assert_equal ["Pay", ["[$XX.00] an hour", "Paid on Fridays"]], p.dig(:form, :blocks, 2, :pairs, 1), "a value may be several lines"
+      assert_equal ["Print name", "Signature", "Date"], p.dig(:form, :blocks, 3, :labels)
+    end
+    drawn do |spec, office, dir|
+      doc = xml(office.write_document(File.join(dir, "offer.docx"), MarketingKit::FormTemplate.new(spec, letter)))
+      refute_includes doc, ">Job Offer Letter<", "no title at the top of a letter"
+      ["[Employee name]", ">Position<", "Paid on Fridays", "I accept the offer of employment:", "PRINT NAME", "SIGNATURE"].each { |w| assert_includes doc, w }
+    end
+  end
+
+  test "a checklist puts a box before every item, two columns, kept on one page" do
+    form = { title: "Termination Checklist", blocks: [{ checklist: "Termination items", note: "Return these first.", items: ["Truck keys", "Gas card", "Uniform"] }] }
+    drawn do |spec, office, dir|
+      doc = xml(office.write_document(File.join(dir, "tc.docx"), MarketingKit::FormTemplate.new(spec, form)))
+      assert_equal 3, doc.scan("☐").size
+      ["TERMINATION ITEMS", "Return these first.", ">Truck keys<", ">Uniform<", "<w:cantSplit/>"].each { |w| assert_includes doc, w }
+    end
+  end
+
+  test "a form refuses a kind's name, a bad version, two kinds in a block and widths that miss the heads" do
+    load_kit do |spec|
+      payload_of = ->(f) { MarketingKit::FormTemplate.new(spec, f).payload }
+      assert_raises(MarketingKit::Error) { MarketingKit::FormTemplate.new(spec, { title: "Proposal" }) }
+      assert_raises(MarketingKit::Error) { MarketingKit::FormTemplate.new(spec, { title: "X", version: 1.0 }) }
+      assert_raises(MarketingKit::Error) { payload_of.call({ title: "X", blocks: ["box"] }) }
+      assert_raises(MarketingKit::Error) { payload_of.call({ title: "X", blocks: [{ box: "A", total: "B" }] }) }
+      assert_raises(MarketingKit::Error) { payload_of.call({ title: "X", blocks: [{ table: { heads: %w[A B], widths: [1] } }] }) }
+      assert_raises(MarketingKit::Error) { payload_of.call({ title: "X", blocks: [{ terms: true }] }) }
+      assert_equal ["box"], payload_of.call({ title: "X", blocks: [{ box: "A" }, { page_break: false }, { terms: false }] })
+        .dig(:form, :blocks).map { |b| b[:type] }, "page_break: false and terms: false draw nothing"
+    end
+  end
+
   test "a form block needs a known kind, and an empty field is one empty part" do
     load_kit do |spec|
       assert_raises(MarketingKit::Error) { MarketingKit::FormTemplate.new(spec, { title: "X", blocks: [{ widget: 1 }] }).payload }

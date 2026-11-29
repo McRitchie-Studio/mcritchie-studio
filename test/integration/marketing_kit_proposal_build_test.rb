@@ -59,7 +59,9 @@ class MarketingKitProposalBuildTest < ActiveSupport::TestCase
       d["process_standard"] = { "dark" => true }; d["general_template"]["dark"] = true; d["rate_sheet"] = { "dark" => true }
       d["services_agreement"] = {}; d["terms_document"] = {}
       d["proposal"]["terms_of_service"] = { "items" => [["Payment", "Due on receipt."]] }
-      d["forms"] = [{ "title" => "Material Procurement Form", "version" => "V1.0" }]
+      d["forms"] = [{ "title" => "Material Procurement Form", "version" => "V1.0" },
+                    { "title" => "Job Offer Letter", "heading" => false,
+                      "blocks" => [{ "para" => "Dear [Name]:" }, { "pairs" => [["Position", "Welder"]] }, { "sign" => ["I accept:"], "labels" => %w[Name Date] }] }]
     }
     with_kit(edit: edit) do |path|
       Dir.glob(File.join(File.dirname(path), "{logos/png,photos}/*")).each { |f| File.binwrite(f, PNG) }
@@ -74,7 +76,9 @@ class MarketingKitProposalBuildTest < ActiveSupport::TestCase
           assert_equal ["RF Proposal Template", "RF Process Standard Template", "RF Process Standard Template (Dark)",
                         "RF Rate Sheet Template", "RF Rate Sheet Template (Dark)",
                         "RF Services Agreement Template", "RF Terms of Service Template",
-                        "RF Material Procurement Form Template · V1.0", "RF Doc Template (Dark)"], names
+                        "RF Material Procurement Form Template · V1.0", "RF Job Offer Letter Template", "RF Doc Template (Dark)"], names
+          letter = xml.call("RF Job Offer Letter Template")
+          ["Dear ", ">Position<", "I accept:"].each { |w| assert_includes letter, w, "the letter's blocks reach the built file" }
         end
       end
     end
