@@ -107,6 +107,9 @@ bin/mail desk --since 7d            # the queue: id, Denver time, source, status
 bin/mail desk <id> --save <dir>     # one item's body; --save writes its raw .eml and every attachment
 ```
 
+Commercial Welding's Outlook mailboxes (amcritchie@ and accounting@) are read
+with `bin/outlook`, not `bin/mail`: see [`outlook`](outlook.md).
+
 **`bin/mail` is THE way to read an item.** Do not hand-write `heroku run … rails
 runner` one-liners: each verb is one read-only `heroku run`, and `--save`
 defaults to `$TMPDIR/mail/desk-<id>`. On a quarantined item it prints the

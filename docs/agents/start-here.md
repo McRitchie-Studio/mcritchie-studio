@@ -182,6 +182,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | `form-fill` (complete an application from records, ask only what they cannot answer) | `mcritchie-studio/docs/agents/modules/form-fill.md` |
 | `gmail-capture` (read-only mailbox pull into the desk queue) | `mcritchie-studio/docs/agents/modules/gmail-capture.md` |
 | `knowledge-capture` (team@, intake protocol, sweep) | `mcritchie-studio/docs/agents/modules/knowledge-capture.md` |
+| `outlook` (read amcritchie@ and accounting@commercialweldingusa.com with bin/outlook; the Entra app, consent, rotation and the mailbox scope) | `mcritchie-studio/docs/agents/modules/outlook.md` |
 | `plain-technical-english` (STE-80: write every agent reply in plain technical English, about 80% of ASD-STE100) | `mcritchie-studio/docs/agents/modules/plain-technical-english.md` |
 | `process-backlog` (groom designed, build four wide) | `mcritchie-studio/docs/agents/modules/process-backlog.md` |
 | `secret-cache` (read, refresh, forget and recover cached expiring credentials; 1Password is the fallback) | `mcritchie-studio/docs/agents/modules/secret-cache.md` |
