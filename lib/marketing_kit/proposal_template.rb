@@ -5,7 +5,8 @@ module MarketingKit
   # proposal, then redrawn quieter: "a bit more elegant"): one section per page, each opened by a numbered label and
   # a title; a running header with the logo; details, then an investment page pricing the job by category with
   # sub-items; the client logos; and a signature page for the Client alone after the terms
-  # (task proposal-client-only-signature).
+  # (task proposal-client-only-signature). The terms fit one page: a lead, titled groups numbered straight through in
+  # two columns, and a closing line (task proposal-terms-page-cleanup; Alex McRitchie 2026-11-28: "clean up this page").
   #
   # Drive's HTML import drops page breaks, headers and footers, so this template is a Word file that Drive converts to a
   # Google Doc, drawn by script/marketing_kit/office.py (`proposal`). Ruby decides every word and colour here; the
@@ -38,7 +39,7 @@ module MarketingKit
         details: details(pr),
         clients: { names: Array(pr[:clients]), note: pr[:clients_note] },
         why: { columns: Array(pr[:why]).first(2), contact: contact },
-        terms: pr[:terms_of_service] && { intro: Array(pr.dig(:terms_of_service, :intro)), items: Array(pr.dig(:terms_of_service, :items)) },
+        terms: terms(pr[:terms_of_service]),
         acceptance: { email: @spec.contact[:proposals_email] || @spec.contact[:email], terms: pr[:terms_of_service].present?,
                       signers: pr[:signers].presence && Array(pr[:signers]).map(&:to_s) }
       }
@@ -47,6 +48,14 @@ module MarketingKit
     end
 
     private
+
+    # The terms page: a lead, the terms in titled groups (flat items make one untitled group) and an optional closing line.
+    def terms(tos)
+      return unless tos
+      groups = Array(tos[:groups]).map { |g| { title: g[:title], items: Array(g[:items]) } }
+      groups = [{ title: nil, items: Array(tos[:items]) }] if groups.empty?
+      { intro: Array(tos[:intro]), groups: groups.reject { |g| g[:items].empty? }, closing: tos[:closing] }
+    end
 
     def darken(base, pr)
       base.merge(page: c(:dark), hair: DARK[:hair],

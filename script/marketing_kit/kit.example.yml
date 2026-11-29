@@ -114,7 +114,9 @@ proposal:                              # every key optional; generic placeholder
   #   on the about page: the body's one-tone logo when given, a green tick, the credential and who holds it;
   #   credentials_line is the plain-text fallback
   # certifications_field: an about-page field for claims to confirm per proposal   motto: text   number_format: RF-YYYY-000
-  # terms_of_service: { intro: [paragraphs], items: [[title, text], …] }   the brand's own terms, verbatim
+  # terms_of_service: { intro: [paragraphs], groups: [{title: Payment, items: [[title, text], …]}, …], closing: line }
+  #   the brand's own terms, verbatim; one page, numbered straight through in two columns; flat items: [[title, text], …]
+  #   still work as one untitled group
 
 # process_standard:                    # present = build '<SHORT> Process Standard Template'; dark: true adds the Dark one
 #   number_format: RF-PS-000           # any process list replaces its [field] default: in_scope, out_of_scope, roles,
