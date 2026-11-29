@@ -73,12 +73,16 @@ class ReleasePresenceIntegrationTest < Minitest::Test
   def await_own_exit(pid, timeout: BOOT_TIMEOUT)
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
     loop do
-      row = ProcessTable.process_table.find { |p| p[:pid] == pid }
-      return if row.nil? || row[:state].to_s.start_with?("Z")
-      return if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      return if exited?(pid) || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
 
       sleep 0.05
     end
+  end
+
+  # Exited, unreaped: the row reads `Z` (raw state, so `Z+`/`Zs` on Linux too) or is gone.
+  def exited?(pid)
+    row = ProcessTable.process_table.find { |p| p[:pid] == pid }
+    row.nil? || row[:state].to_s.start_with?("Z")
   end
 
   # A distinct stderr log per stand-in, so a boot failure is READABLE instead of
@@ -109,6 +113,8 @@ class ReleasePresenceIntegrationTest < Minitest::Test
       # :dead IS FINAL: no subject the claim names is alive, and a recycled pid grades
       # :recycled, never :live. So the wait ends on the child's state, not on the clock.
       break if verdict == :dead || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      # And a child that exited WITHOUT publishing (a boot crash) can never publish now.
+      break if mine.nil? && exited?(pid)
 
       sleep 0.05
     end
@@ -301,7 +307,8 @@ class ReleasePresenceIntegrationTest < Minitest::Test
   # leaves exactly what a SIGKILLed one leaves — a marker on disk and a corpse — which is
   # why a file-counting wait returned it happily and let the ambiguity surface three
   # assertions later as a wrong number. The wait must refuse it HERE, and say which of
-  # the two things went wrong.
+  # the two things went wrong. NO SHORT BOUND HERE: a 1.0s one raced the child's Ruby boot
+  # on CI (NEVER LANDED, state R); the harness waits on the child's exit instead.
   def test_control_a_conductor_that_dies_after_publishing_fails_the_wait_loudly
     with_store do |store, root|
       error = assert_raises(Minitest::Assertion) do
