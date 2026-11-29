@@ -193,6 +193,8 @@ class MarketingKitProposalDocxTest < ActiveSupport::TestCase
       assert_includes xml, ">Total<"
       assert_includes xml, ">MONEY<", "a group draws its title in capitals"
       assert_includes xml, ">PAYMENT<", "and each term its title"
+      terms_cells = xml.scan(%r{<w:tbl>.*?</w:tbl>}m).find { |t| t.include?(">PAYMENT<") }.scan(%r{<w:tc>.*?</w:tc>}m)
+      assert_includes terms_cells.first, ">PAYMENT<", "a group of one term fills the left column"
       assert_includes xml, ">Thank you.<", "the closing line closes the terms page"
       assert_includes xml, "w:titlePg", "the cover has its own (empty) header and footer"
       parts = Zip::File.open(out) { |z| z.entries.map(&:name).grep(%r{\Aword/(header|footer)\d*\.xml\z}).map { |n| z.read(n) } }

@@ -821,6 +821,7 @@ def proposal(d, out):
             # Split where the left column holds about half the words, so the two columns end near level.
             items = g["items"]; sizes = [len(k) + len(v) + 90 for k, v in items]; total, run_, cut = sum(sizes), 0, 0
             while cut < len(items) - 1 and run_ + sizes[cut] / 2 < total / 2: run_ += sizes[cut]; cut += 1
+            cut = cut or len(items)  # a lone term reads from the left column, not the right
             t = table(1, 3, [half, 0.3, half], rules=False)
             for cell, chunk in ((t.rows[0].cells[0], items[:cut]), (t.rows[0].cells[2], items[cut:])):
                 for i, (k, v) in enumerate(chunk):
