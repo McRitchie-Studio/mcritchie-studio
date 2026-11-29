@@ -202,8 +202,10 @@ class ProposalConfirmAppOwnerTest < ActiveSupport::TestCase
 
       client = AgentMailbox::Audience.new(role: "client", client_domain: key)
       offered = registry.catalog(domain["soul"], audience: client).map { |e| [ e["kind"], e["capability"] ] }
-      assert_equal [ %w[change task] ], offered,
-                   "#{key}: a client's catalog grew; decide whether its owner may confirm it (ProposalConfirm::OWNER_KINDS)"
+      # An internal domain (owner_desk) is never a client's: it offers a client nothing.
+      expected = domain["internal"] == true ? [] : [ %w[change task] ]
+      assert_equal expected, offered,
+                   "#{key}: a client's catalog changed; decide whether its owner may confirm it (ProposalConfirm::OWNER_KINDS)"
     end
     assert_equal %w[change], AgentMessages::ProposalConfirm::OWNER_KINDS
   end
