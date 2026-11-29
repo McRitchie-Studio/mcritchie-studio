@@ -102,7 +102,7 @@ module MarketingKit
        ["All photos", Layout::PHOTOS],
        ["Company descriptions, services, proof points", Layout::MESSAGING],
        ["Capabilities and sales pieces", Layout::COLLATERAL],
-       ["Doc, Proposal, Process Standard, Rate Sheet, Slides and Sheet templates", "#{Layout::TEMPLATES} (File › Make a copy)"],
+       ["Doc, Proposal, Process Standard, Rate Sheet, Services Agreement, Terms of Service, Slides and Sheet templates", "#{Layout::TEMPLATES} (File › Make a copy)"],
        ["Ideas and requests", "Marketing Kit Tracker › Backlog"]]
     end
 

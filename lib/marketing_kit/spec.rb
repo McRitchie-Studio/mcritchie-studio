@@ -71,6 +71,11 @@ module MarketingKit
     def process_standard = data[:process_standard]
     # The Rate Sheet template's rates, or nil: a kit builds the template only when its spec has this section.
     def rate_sheet = data[:rate_sheet]
+    # The Services Agreement and Terms of Service templates' words, or nil: each is built only when its section is present.
+    def services_agreement = data[:services_agreement]
+    def terms_document = data[:terms_document]
+    # The form templates (FormTemplate): one per entry, each with a title.
+    def forms = Array(data[:forms])
 
     # A template's version tag, from template_versions (Alex McRitchie 2026-11-28: "make all the versions with a V1.0
     # as we can iterate"): keyed by template, a dark one by its own key (proposal_dark) or else its kind's. Nil when the

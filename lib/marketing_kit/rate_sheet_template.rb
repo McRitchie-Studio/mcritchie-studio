@@ -53,7 +53,8 @@ module MarketingKit
     end
 
     # "$130|10 hours a day" draws as the rate with a small grey line under it.
-    def lines(value) = value.to_s.split("|").map(&:strip)
+    # An empty value is one empty line, never none: the drawer reads line 0 of every cell (Carl's note on the rate sheet).
+    def lines(value) = value.to_s.split("|").map(&:strip).presence || [""]
 
     # The proposal's contact line: phone | email.
     def contact = [@spec.contact[:phone], @spec.contact[:proposals_email] || @spec.contact[:email]].compact.join(" | ").presence
