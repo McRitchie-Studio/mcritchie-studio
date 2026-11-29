@@ -23,7 +23,7 @@ module AgentProposals
   # The proposal is an AgentProposal row (kind `upgrade`, capability `tier`). The
   # thread's newest one reaches Alex's next answer from code as the bundle's
   # packages.upgrade.open (open_json: tier, billing, app, and waiting, approved,
-  # declined or expired), since Alex's chat has no proposal catalog to carry it.
+  # declined or expired), since Alex's catalog (owner_desk) is the owner's alone and a client's chat has none.
   # When the owner settles it, Alex says so in the thread (post_outcome!). It lives TTL (14 days), and a
   # newer one in the thread supersedes it. No word in a thread settles it
   # (AgentProposal.word_settled), and AgentProposalJob never runs it.

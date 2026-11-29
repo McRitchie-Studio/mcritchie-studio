@@ -27,8 +27,8 @@ class AgentDomainRegistryTest < ActiveSupport::TestCase
     assert_equal "mcritchie_studio", @registry.front_door("avi")["key"], "Avi, the studio's CTO, is its front door"
     assert_equal "Avi", @registry.reply_name("avi")
     assert_equal "turf_monster", @registry.front_door("turf_monster")["key"]
-    assert_nil @registry.front_door("alex"), "alex answers for the studio domain as a helper, not its front door"
-    assert_nil @registry.reply_name("alex")
+    assert_equal "owner_desk", @registry.front_door("alex")["key"], "alex fronts only the owner's own chat actions"
+    assert_nil @registry.reply_name("alex"), "his replies stay unsigned"
     assert_equal "mcritchie_studio", @registry.domain_key_for("alex"), "the DOMAIN layer mapping still loads"
     assert_equal "Turf", @registry.reply_name("turf_monster")
     assert_includes @registry.shapes, "backend", "shapes come from config/feature_shapes.yml"
@@ -39,7 +39,10 @@ class AgentDomainRegistryTest < ActiveSupport::TestCase
     turf = @registry.catalog("turf_monster", audience: @owner).map { |c| c["capability"] }
     assert_equal %w[board_status recently_shipped release_status usage task], avi
     assert_equal %w[signups_and_errors usage contests cancel_contest create_contest task], turf
-    assert_empty @registry.catalog("alex", audience: @owner), "alex has no catalog"
+    assert_equal %w[board_status magic_link_delivery mint_magic_link task],
+                 @registry.catalog("alex", audience: @owner).map { |c| c["capability"] }, "the owner's chat actions"
+    assert_empty @registry.catalog("alex", audience: @team), "anyone but the owner sees no alex catalog"
+    assert_empty @registry.catalog("alex", audience: Audience.new(role: "client", client_domain: "mcritchie_studio"))
     assert_equal %w[board_status recently_shipped release_status usage task],
                  @registry.catalog("avi", audience: @team).map { |c| c["capability"] }
     assert_equal %w[usage task], @registry.catalog("turf_monster", audience: @team).map { |c| c["capability"] },
@@ -62,7 +65,7 @@ class AgentDomainRegistryTest < ActiveSupport::TestCase
     refute @registry.validate(soul: "avi", audience: Audience.new(role: "client", client_domain: "mcritchie_studio"),
                               proposal: ask("release_status")).ok?, "a client may not ask it"
     refute @registry.validate(soul: "alex", audience: @owner, proposal: ask("release_status")).ok?,
-           "alex proposes nothing"
+           "alex proposes only his own catalog"
   end
 
   def test_a_valid_ask_is_normalized_with_its_default
@@ -158,6 +161,31 @@ class AgentDomainRegistryTest < ActiveSupport::TestCase
     assert_equal({ "week" => 10, "weeks" => 3, "season" => "regular", "contest_type" => "medium" }, created.proposal["params"])
     refute @registry.validate(soul: "turf_monster", audience: @owner, proposal: operate("create_contest", { "week" => 10, "weeks" => 4 })).ok?
     refute @registry.validate(soul: "turf_monster", audience: @owner, proposal: operate("create_contest", { "weeks" => 2 })).ok?
+  end
+
+  # [unit] task owner-chat-actions-for-alex: Alex's catalog is the owner's alone.
+  def test_alex_owner_actions_are_owner_only_and_bounded
+    minted = @registry.validate(soul: "alex", audience: @owner, proposal: operate("mint_magic_link", {}))
+    assert minted.ok?, minted.reason
+    assert_equal({ "app_host" => "mcritchie.studio" }, minted.proposal["params"])
+    assert_equal "owner_desk", minted.proposal["domain"]
+    refute @registry.validate(soul: "alex", audience: @owner, proposal: operate("mint_magic_link", { "app_host" => "turf.monster" })).ok?,
+           "only the hub mints"
+    refute @registry.validate(soul: "alex", audience: @owner, proposal: operate("mint_magic_link", { "email" => "x@y.z" })).ok?,
+           "the recipient is never a param: the link goes to the owner's own address"
+
+    delivery = @registry.validate(soul: "alex", audience: @owner, proposal: ask("magic_link_delivery", { "email" => "a@b.co" }))
+    assert delivery.ok?, delivery.reason
+    refute @registry.validate(soul: "alex", audience: @owner, proposal: ask("magic_link_delivery")).ok?, "email is required"
+    assert @registry.validate(soul: "alex", audience: @owner, proposal: change).ok?
+    assert @registry.validate(soul: "alex", audience: @owner, proposal: ask("board_status")).ok?
+
+    [ @team, @public, Audience.new(role: "client", client_domain: "mcritchie_studio") ].each do |audience|
+      [ operate("mint_magic_link", {}), ask("magic_link_delivery", { "email" => "a@b.co" }), change, ask("board_status") ].each do |proposal|
+        refute @registry.validate(soul: "alex", audience: audience, proposal: proposal).ok?, "#{audience.label}: #{proposal['capability']}"
+      end
+    end
+    refute_includes AgentPerson.client_domains, "owner_desk", "no client is ever placed in the owner desk"
   end
 
   def test_every_operate_entry_names_a_known_operation

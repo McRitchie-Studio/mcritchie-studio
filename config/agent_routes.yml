@@ -45,7 +45,8 @@ discord:
         avi:
           roles: []
           users: ["1560516264378507334"]   # @Avi (bot user)
-        # Alex stays routed for Alex McRitchie as a helper; he has no catalog.
+        # Alex: a helper to everyone, and the front door of Alex McRitchie's own
+        # chat actions (config/agent_domains.yml owner_desk), offered only to him.
         alex:
           roles: []
           users: ["1481150857809760399"]   # the bot user itself (@Alex in Discord)
