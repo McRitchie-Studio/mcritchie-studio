@@ -140,7 +140,10 @@ Capabilities Statement, are HTML fragments in `docs/`, listed under `docs:`. Use
 plain tags (`h1`, `h2`, `h3`, `p`, `ul`, `li`, `table`, `b`) and the styler
 brands them. Put the brand's own terms of service in
 `proposal.terms_of_service`, word for word, and only if the owner gave them to
-you.
+you. Group them under short titles (`groups:`, each with `title` and `items`)
+and add a `closing` line when the owner has one; the page numbers the terms
+straight through in two columns and must fit on one page, so render it and
+check before you publish.
 
 The Sheet template's head colours come from the palette too: `primary`,
 `accent`, then the first other swatch that carries white text. A brand whose

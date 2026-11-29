@@ -559,8 +559,9 @@ def proposal(d, out):
                 p = para(cell, before=40 if label == "Signature" else 26, after=2); border(p._p.get_or_add_pPr(), ["bottom"], colour="#9AA5B1")
                 para(cell, label, size=7.5, colour=col["grey"], after=0, track=1)
 
-    def page_break():
-        p = doc.add_paragraph(); p.paragraph_format.space_after = Pt(0); p.add_run().add_break(WD_BREAK.PAGE)
+    def page_break(on=None):
+        """A page break in its own paragraph, or at the end of `on` when a full page leaves no room for one more line."""
+        p = on or doc.add_paragraph(); p.paragraph_format.space_after = Pt(0); p.add_run().add_break(WD_BREAK.PAGE)
 
     doc = Document()
     if d.get("page"):
@@ -804,19 +805,38 @@ def proposal(d, out):
             p = para(doc, why["contact"], size=9.5, colour=col["primary"], align="center", before=10, track=1)
             border(p._p.get_or_add_pPr(), ["top"])
 
-    # ---- Terms of service
-    terms = d.get("terms")
+    # ---- Terms of service: a lead, then each group under a small rule-topped label, its terms numbered straight through
+    # and split down two columns, and the closing line centred at the foot.
+    terms, terms_end = d.get("terms"), None
     if terms:
         page_break(); opener(n, "terms"); n += 1
-        for t_ in terms["intro"]: para(doc, t_, size=8, colour=col["grey"], after=4, line=1.2)
-        for k, v in terms["items"]:
-            p = doc.add_paragraph(style="List Number"); f = p.paragraph_format
-            f.space_after, f.line_spacing = Pt(2), 1.15
-            run(p, f"{k}. ", size=8, bold=True, colour=col["ink"]); run(p, v, size=8, colour=col["ink"])
+        for t_ in terms["intro"]: para(doc, t_, size=8, colour=col["grey"], after=2, line=1.2)
+        k_ = 0
+        half = (BODY_W - 0.3) / 2
+        for g in terms["groups"]:
+            if g.get("title"):
+                p = para(doc, g["title"].upper(), size=7.5, bold=True, colour=col["accent"], track=2, before=6, after=2)
+                p.paragraph_format.keep_with_next = True
+                border(p._p.get_or_add_pPr(), ["bottom"], colour=col["line"])
+            # Split where the left column holds about half the words, so the two columns end near level.
+            items = g["items"]; sizes = [len(k) + len(v) + 90 for k, v in items]; total, run_, cut = sum(sizes), 0, 0
+            while cut < len(items) - 1 and run_ + sizes[cut] / 2 < total / 2: run_ += sizes[cut]; cut += 1
+            t = table(1, 3, [half, 0.3, half], rules=False)
+            for cell, chunk in ((t.rows[0].cells[0], items[:cut]), (t.rows[0].cells[2], items[cut:])):
+                for i, (k, v) in enumerate(chunk):
+                    k_ += 1
+                    p = first(cell) if i == 0 else cell.add_paragraph()
+                    f = p.paragraph_format; f.space_before, f.space_after, f.line_spacing = Pt(3 if i else 1), Pt(0), 1.05
+                    run(p, f"{k_:02d}  ", size=7.5, bold=True, colour=col["accent"]); run(p, k.upper(), size=7.5, bold=True, colour=col["primary"], track=1)
+                    q = cell.add_paragraph(); g_ = q.paragraph_format; g_.space_before, g_.space_after, g_.line_spacing = Pt(1), Pt(0), 1.08
+                    run(q, v, size=7.25, colour=col["ink"])
+        if terms.get("closing"):
+            p = terms_end = para(doc, terms["closing"], size=8.5, colour=col["primary"], align="center", before=6, track=1)
+            border(p._p.get_or_add_pPr(), ["top"])
 
     # ---- Acceptance
     acc = d["acceptance"]
-    page_break(); opener(n, "acceptance")
+    page_break(on=terms_end); opener(n, "acceptance")  # the terms fill their page, so the break rides their closing line
     fields(para(doc, after=28, line=1.4), "By signing below, the Client accepts this proposal ([Proposal no.]) for [Project name] in the amount of [$0]"
            + (", and the Terms of Service." if acc["terms"] else "."), size=10.5)
     # The Client signs alone unless the spec names more signers (Alex McRitchie 2026-11-28: "just client signature").
