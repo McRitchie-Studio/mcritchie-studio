@@ -59,8 +59,26 @@ class ReleasePresenceIntegrationTest < Minitest::Test
     RB
     log = conductor_log(store, kind)
     pid = Process.spawn(RbConfig.ruby, "-e", script, out: File::NULL, err: [log, "w"])
+    await_own_exit(pid) if die_after_publish
     await_live_claim(pid, store, kind: kind, timeout: timeout, log: log)
     pid
+  end
+
+  # A DYING PUBLISHER IS SET UP ON ITS OWN SIGNAL, NOT ON A WINDOW. The child's exit is the
+  # readiness signal: once its `ps` row reads `Z` it has published and died, so the wait below
+  # meets the finished state. Unreaped on purpose, so the `Z` row stays for the message.
+  # Without it the control raced twice: a 1.0s window against a Ruby boot that CI starved past
+  # it (NEVER LANDED, state R), and a marker read in the instant between publish and `exit!`.
+  # History: task ci-cause-mcritchie-studio-releasepresenceintegrationtest.
+  def await_own_exit(pid, timeout: BOOT_TIMEOUT)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+    loop do
+      row = ProcessTable.process_table.find { |p| p[:pid] == pid }
+      return if row.nil? || row[:state].to_s.start_with?("Z")
+      return if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+
+      sleep 0.05
+    end
   end
 
   # A distinct stderr log per stand-in, so a boot failure is READABLE instead of
@@ -86,8 +104,11 @@ class ReleasePresenceIntegrationTest < Minitest::Test
       mine = claim_files(store).find { |f| File.basename(f).end_with?(suffix) }
       # A bare parse, for the reason `claim_files` states: the writer publishes through a
       # dotfile sibling, so nothing this glob returns is ever mid-write.
-      return pid if mine && grade(JSON.parse(File.read(mine))) == :live
-      break if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      verdict = mine && grade(JSON.parse(File.read(mine)))
+      return pid if verdict == :live
+      # :dead IS FINAL: no subject the claim names is alive, and a recycled pid grades
+      # :recycled, never :live. So the wait ends on the child's state, not on the clock.
+      break if verdict == :dead || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
 
       sleep 0.05
     end
@@ -285,7 +306,7 @@ class ReleasePresenceIntegrationTest < Minitest::Test
     with_store do |store, root|
       error = assert_raises(Minitest::Assertion) do
         spawn_conductor(store, root, kind: "sweep", lane: "release:prepare",
-                        die_after_publish: true, timeout: 1.0)
+                        die_after_publish: true)
       end
 
       assert_match(/never published a claim the real reader grades :live/, error.message)
@@ -300,6 +321,25 @@ class ReleasePresenceIntegrationTest < Minitest::Test
                    "and the Z state is the tell the comment above promises. Without this the " \
                    "grade carried the claim alone, and the grade is true of ANY published " \
                    "marker once its writer has been killed")
+    end
+  end
+
+  # THE CI RED, MADE DETERMINISTIC. A dying publisher whose boot outlasts the live-wait bound
+  # must still be named "published and then died". The old control waited 1.0s from spawn;
+  # CI starved the child's Ruby boot past that, and it read NEVER LANDED, state R. A 1.5s
+  # boot delay reproduces that on any box, so this is red against a wall-clock wait.
+  # History: task ci-cause-mcritchie-studio-releasepresenceintegrationtest.
+  def test_control_a_slow_booting_dead_publisher_is_never_misnamed_unpublished
+    with_store do |store, root|
+      error = assert_raises(Minitest::Assertion) do
+        spawn_conductor(store, root, kind: "sweep", lane: "release:prepare",
+                        boot_delay: 1.5, die_after_publish: true, timeout: 1.0)
+      end
+
+      assert_match(/its own marker: .*\.presence-sweep-\d+ — graded dead/, error.message,
+                   "a slow boot is not 'never published': the verdict rests on the child's " \
+                   "own state, never on how long it took to start")
+      assert_match(/its ps row: .*"Z/, error.message)
     end
   end
 
