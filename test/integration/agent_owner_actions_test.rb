@@ -1,16 +1,11 @@
 require "test_helper"
 require_relative "../support/agent_message_fixtures"
 
-# [integration] Task owner-chat-actions-for-alex: Alex McRitchie's own chat actions
-# with Alex (config/agent_domains.yml owner_desk), end to end with the SHIPPED
-# config: a Discord message to @Alex, the dispatcher's claim, context and complete
-# over the API with a PROPOSAL block, the confirm line, and the owner's `go`.
-#   The owner sees the catalog; a stranger's message is held and never runs
-#   (a team or client audience is refused in the registry: agent_domain_registry_test).
-#   mint_magic_link → go → one email to the owner's own address, and the posted
-#   reply carries no link, in the channel or anywhere in the thread.
-#   A stranger's go runs nothing and mints nothing.
-#   magic_link_delivery → go → the last send's state.
+# [integration] Task owner-chat-actions-for-alex: Alex McRitchie's own chat
+# actions with Alex (config/agent_domains.yml owner_desk), end to end on the
+# shipped config. The owner's go mints one link and emails it to his own
+# address; no link is ever posted. A stranger is held and runs nothing. The
+# delivery read reports the last send. Audience refusals: agent_domain_registry_test.
 class AgentOwnerActionsTest < ActionDispatch::IntegrationTest
   include AgentMessageFixtures
   include ActiveJob::TestHelper
