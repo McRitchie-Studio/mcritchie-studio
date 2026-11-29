@@ -29,7 +29,7 @@ knows one kit can find their way round any other:
 | 01 Brand | Brand Guide · Logos (SVG for print and web, PNG for Office and social) · Kit source (the spec and its doc fragments) |
 | 02 Photography | Every approved photo, named `<SHORT>_photo_<name>.jpg` |
 | 03 Messaging · 04 Sales Collateral | Docs the brand writes itself (`docs:` in the spec) |
-| 05 Templates | `<SHORT> Doc Template`, `<SHORT> Proposal Template`, `<SHORT> Process Standard Template`, `<SHORT> Slides Template`, `<SHORT> Sheet Template`, and the (Dark) ones a spec asks for |
+| 05 Templates | `<SHORT> Doc Template`, `<SHORT> Proposal Template`, `<SHORT> Process Standard Template`, `<SHORT> Rate Sheet Template`, `<SHORT> Slides Template`, `<SHORT> Sheet Template`, and the (Dark) ones a spec asks for |
 | 06 Archive | Superseded files: move, never delete |
 
 ## Rules that hold for every brand
@@ -277,9 +277,9 @@ Doc. Like the Slides and Sheet templates, it is built only with Office on.
   claim to confirm on each proposal, such as an ownership certification. Do not
   write such a claim into the template as fixed text.
 
-## The Process Standard and the dark Doc template
+## The Process Standard, the Rate Sheet and the dark Doc template
 
-Two more Word-file templates use the proposal's look and drawer
+Three more Word-file templates use the proposal's look and drawer
 (`lib/marketing_kit/word_template.rb`, task `cw-process-standard-template`):
 
 - **`<SHORT> Process Standard Template`** is built when the spec has a
@@ -291,6 +291,15 @@ Two more Word-file templates use the proposal's look and drawer
   step, quality and acceptance, records and references, and the revision
   history with sign-off for the author, reviewer and approver. Every default is
   a `[field]`. The spec replaces any list, such as a shop's own `ppe`.
+- **`<SHORT> Rate Sheet Template`** is built when the spec has a `rate_sheet:`
+  section, and `dark: true` adds the Dark one (task `kit-rate-sheet-template`,
+  from Commercial Welding's 2026 rate sheet). It has no cover: page one is the
+  rates as titled tables, each rate with an optional small line under it
+  (`$130|10 hours a day`) and notes under each table; page two is the terms
+  page the proposal draws. It takes the proposal's `terms_of_service` unless
+  `rate_sheet.terms_of_service` gives its own (a rate sheet also covers work
+  orders). The effective date rides the running header. Render it and check
+  page one fits before you publish.
 - **`<SHORT> Doc Template (Dark)`** is built when `general_template.dark` is
   true: a photo cover, a plain section, a section that opens on a photo, and a
   closing with the contact line. The light Doc template stays the HTML one.
@@ -303,7 +312,7 @@ Two more Word-file templates use the proposal's look and drawer
 `template_versions:` in the spec gives each template a version tag in its name,
 for example `CW Proposal Template (Dark) · V1.0` (Alex McRitchie, 2026-11-28:
 "make all the versions with a V1.0 as we can iterate"). Keys are `doc`,
-`proposal`, `process`, `slides` and `sheet`. A dark template takes
+`proposal`, `process`, `rates`, `slides` and `sheet`. A dark template takes
 `<key>_dark`, or else its kind's version. Bump a template's version when you
 change it, then publish with `--replace "<new name>"`. The publisher finds the
 template under any version of its name (or none) and renames it in place, so

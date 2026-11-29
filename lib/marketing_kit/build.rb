@@ -89,6 +89,13 @@ module MarketingKit
               "revision and sign-off. Fill the orange [fields]")
         end
       end
+      if spec.rate_sheet
+        (spec.rate_sheet[:dark] ? %i[light dark] : %i[light]).each do |tone|
+          rs = RateSheetTemplate.new(spec, tone: tone)
+          add(o.write_document(File.join(out, "templates", "#{rs.name}.docx"), rs), tagged(rs.name, :rates, tone), Layout::TEMPLATES, "word", "Template",
+              "Rate sheet#{', dark' if tone == :dark}: the rates on page one, the terms of service on page two. Update the rates and the effective date")
+        end
+      end
       if spec.general_template[:dark]
         gd = GeneralDocTemplate.new(spec, tone: :dark)
         add(o.write_document(File.join(out, "templates", "#{gd.name}.docx"), gd), tagged(gd.name, :doc, :dark), Layout::TEMPLATES, "word", "Template",

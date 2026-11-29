@@ -54,15 +54,16 @@ class MarketingKitProposalBuildTest < ActiveSupport::TestCase
     end
   end
 
-  test "a spec with process_standard and general_template.dark builds those templates too" do
-    edit = ->(d) { d["process_standard"] = { "dark" => true }; d["general_template"]["dark"] = true }
+  test "a spec with process_standard, rate_sheet and general_template.dark builds those templates too" do
+    edit = ->(d) { d["process_standard"] = { "dark" => true }; d["general_template"]["dark"] = true; d["rate_sheet"] = { "dark" => true } }
     with_kit(edit: edit) do |path|
       Dir.glob(File.join(File.dirname(path), "{logos/png,photos}/*")).each { |f| File.binwrite(f, PNG) }
       spec = MarketingKit::Spec.load(path)
       MarketingKit::Office.stub(:new, proposal_only(spec)) do
         Dir.mktmpdir do |out|
           names = MarketingKit::Build.new(spec, out: out, pdf: false).run.entries.select { |e| e.kind == "word" }.map(&:name)
-          assert_equal ["RF Proposal Template", "RF Process Standard Template", "RF Process Standard Template (Dark)", "RF Doc Template (Dark)"], names
+          assert_equal ["RF Proposal Template", "RF Process Standard Template", "RF Process Standard Template (Dark)",
+                        "RF Rate Sheet Template", "RF Rate Sheet Template (Dark)", "RF Doc Template (Dark)"], names
         end
       end
     end

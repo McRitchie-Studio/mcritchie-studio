@@ -23,13 +23,13 @@ class MarketingKitTitleColourTest < ActiveSupport::TestCase
   # back before hashing. If a later change means to alter a render,
   # recompute these; this change must not.
   BEFORE = {
-    # Re-taken DELIBERATELY by task cw-process-standard-template: the templates line now names the Process Standard;
-    # was bbedcc32ab3ab442dd77177b1fbb58ba1884b2530dbf1bc7c6847274a0547d0d.
-    guidelines: "f447e25fa369cfdf1bbef283ea219cf5dcc186a134151e861a23efaf8047018a",
+    # Re-taken DELIBERATELY by task kit-rate-sheet-template: the templates line now names the Rate Sheet;
+    # was f447e25fa369cfdf1bbef283ea219cf5dcc186a134151e861a23efaf8047018a (cw-process-standard-template's).
+    guidelines: "8ecabf390609d632bfeba45f186d8f01fd319ccfef055b95ab320f3fa545133b",
     general: "f81b67db3f05d5a2392ec9f5d396cebea71b690691c133a6169a75235ee9b9ae",
-    # Re-taken DELIBERATELY by task cw-process-standard-template: the 05 Templates line now names the Process Standard;
-    # was b33fcbe8ec02b8913a0455eea29ca61fea5cb98bd983a77e50e3b2e25a396285.
-    start_here: "d3f7b3ca69e1fa238ee3c3f453b054fca1ce9a553fe5706783b57f18bf0e3f0e",
+    # Re-taken DELIBERATELY by task kit-rate-sheet-template: the 05 Templates line now names the Rate Sheet;
+    # was d3f7b3ca69e1fa238ee3c3f453b054fca1ce9a553fe5706783b57f18bf0e3f0e (cw-process-standard-template's).
+    start_here: "37ec812fbef4bdb2b6c81b725d1c368c9a01dc293fcf39a7aab222bd42c87f7d",
     brand_guide: "52a96780cdc54b5644650d182fb2ef0a588158f29b399e2e8fdcdafa596d919b",
     slides: "4dd098e4b39323a0aa16f05459248ac807252d7de6f8d9daf564204d8f08e180"
   }.freeze
