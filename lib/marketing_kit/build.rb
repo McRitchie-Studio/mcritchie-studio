@@ -96,6 +96,24 @@ module MarketingKit
               "Rate sheet#{', dark' if tone == :dark}: the rates on page one, the terms of service on page two. Update the rates and the effective date")
         end
       end
+      { services_agreement: [ServicesAgreementTemplate, :agreement, "Services agreement%s: the parties, the clauses and a signature " \
+                                                                       "block for each party. Fill the orange [fields]"],
+        terms_document: [TermsTemplate, :terms, "Terms of service%s, on one page, for work done on a work order. Update the revised date"] }
+        .each do |key, (klass, kind, about)|
+          section = spec.public_send(key) or next
+          (section[:dark] ? %i[light dark] : %i[light]).each do |tone|
+            t = klass.new(spec, tone: tone)
+            add(o.write_document(File.join(out, "templates", "#{t.name}.docx"), t), tagged(t.name, kind, tone), Layout::TEMPLATES, "word",
+                "Template", format(about, tone == :dark ? ", dark" : ""))
+          end
+        end
+      spec.forms.each do |form|
+        (form[:dark] ? %i[light dark] : %i[light]).each do |tone|
+          f = FormTemplate.new(spec, form, tone: tone)
+          add(o.write_document(File.join(out, "templates", "#{f.name}.docx"), f), [f.name, f.version].compact.join(Layout::VERSION_SEPARATOR),
+              Layout::TEMPLATES, "word", "Template", "#{f.title}#{', dark' if tone == :dark}: a one-page form to fill in by hand or on screen")
+        end
+      end
       if spec.general_template[:dark]
         gd = GeneralDocTemplate.new(spec, tone: :dark)
         add(o.write_document(File.join(out, "templates", "#{gd.name}.docx"), gd), tagged(gd.name, :doc, :dark), Layout::TEMPLATES, "word", "Template",

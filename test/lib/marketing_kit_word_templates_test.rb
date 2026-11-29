@@ -89,6 +89,73 @@ class MarketingKitWordTemplatesTest < ActiveSupport::TestCase
     end
   end
 
+  test "the services agreement names the brand and leaves the client as fields; both sign by default" do
+    load_kit(edit: ->(d) { d["services_agreement"] = {} }) do |spec|
+      t = MarketingKit::ServicesAgreementTemplate.new(spec)
+      p = t.payload
+      assert_equal "RF Services Agreement Template", t.name
+      assert_equal "agreement", p[:kind]
+      assert p[:no_cover]
+      provider, client = p.dig(:agreement, :parties)
+      assert_equal ["Service Provider", spec.legal_name], provider.first(2)
+      assert_equal ["Client", "[Client name]", "[Mailing address]"], client
+      assert_equal ["Client", spec.legal_name], p.dig(:agreement, :signers)
+      assert_equal MarketingKit::WordTemplate::PLACEHOLDER_TERMS, p[:clauses], "no clauses in the spec leaves fields"
+    end
+  end
+
+  test "the agreement takes its clauses and signers from the spec, and dark: true names the Dark one" do
+    edit = ->(d) {
+      d["services_agreement"] = { "dark" => true, "signers" => ["Owner"],
+                                  "clauses" => { "groups" => [{ "title" => "Payment", "items" => [["Taxes", "Provider pays."]] }] } }
+    }
+    load_kit(edit: edit) do |spec|
+      dark = MarketingKit::ServicesAgreementTemplate.new(spec, tone: :dark)
+      assert_equal "RF Services Agreement Template (Dark)", dark.name
+      p = dark.payload
+      assert_equal [{ title: "Payment", items: [["Taxes", "Provider pays."]] }], p.dig(:clauses, :groups)
+      assert_equal ["Owner"], p.dig(:agreement, :signers)
+      assert_equal spec.colour(:dark), p[:page]
+    end
+  end
+
+  test "the terms document takes its own terms, else the proposal's, else fields" do
+    tos = { "items" => [["Payment", "Due on receipt."]] }
+    load_kit(edit: ->(d) { d["terms_document"] = { "revised" => "January 1, 2026" } }) do |spec|
+      p = MarketingKit::TermsTemplate.new(spec).payload
+      assert_equal "RF Terms of Service Template", MarketingKit::TermsTemplate.new(spec).name
+      assert_equal "TERMS OF SERVICE  [Revised January 1, 2026]", p[:header]
+      assert_equal MarketingKit::WordTemplate::PLACEHOLDER_TERMS, p[:terms]
+    end
+    load_kit(edit: ->(d) { d["terms_document"] = {}; d["proposal"]["terms_of_service"] = tos }) do |spec|
+      assert_equal "Payment", MarketingKit::TermsTemplate.new(spec).payload.dig(:terms, :groups, 0, :items, 0, 0)
+    end
+    own = ->(d) { d["proposal"]["terms_of_service"] = tos; d["terms_document"] = { "terms_of_service" => { "items" => [["Work orders", "Signed."]] } } }
+    load_kit(edit: own) do |spec|
+      assert_equal "Work orders", MarketingKit::TermsTemplate.new(spec).payload.dig(:terms, :groups, 0, :items, 0, 0)
+    end
+  end
+
+  test "a form is named by its title and version; its fields split at | into a label and printed choices" do
+    form = { title: "Material Procurement Form", version: "V1.0", fields: ["Supplier", "Material|☐ Carbon ☐ Stainless"],
+             table: { heads: %w[Line Qty Verified], widths: [0.5, 0, 0.8], rows: 20 } }
+    load_kit do |spec|
+      t = MarketingKit::FormTemplate.new(spec, form)
+      p = t.payload
+      assert_equal "RF Material Procurement Form Template", t.name
+      assert_equal "V1.0", t.version
+      assert_equal "form", p[:kind]
+      assert p[:no_cover]
+      fields, table = p.dig(:form, :blocks)
+      assert_equal [["Supplier"], ["Material", "☐ Carbon ☐ Stainless"]], fields[:fields], "the shorthand is a fields block, then a table"
+      assert_equal 20, table[:rows]
+      assert_equal "Verified", table[:check], "a last head named Verified is the check column"
+      assert table[:numbered], "a first head named Line numbers the rows"
+      assert_equal "RF Material Procurement Form Template (Dark)", MarketingKit::FormTemplate.new(spec, form, tone: :dark).name
+      assert_raises(MarketingKit::Error) { MarketingKit::FormTemplate.new(spec, { fields: [] }) }
+    end
+  end
+
   test "the proposal takes its signers from the spec; none given leaves the drawer its client-only default" do
     load_kit(edit: ->(d) { d["proposal"]["signers"] = ["Client"] }) do |spec|
       assert_equal ["Client"], MarketingKit::ProposalTemplate.new(spec).payload.dig(:acceptance, :signers)
@@ -148,6 +215,61 @@ class MarketingKitWordTemplatesDocxTest < ActiveSupport::TestCase
       refute_includes doc, 'behindDoc="1"', "no cover photo"
       ["LABOR", ">Welding<", ">$130<", ">per hour<", "Two-hour minimum.", "TERMS OF SERVICE", ">PAYMENT<", ">Thank you.<"].each { |t| assert_includes doc, t }
       refute_includes doc, "w:titlePg", "the first page carries the running header"
+    end
+  end
+
+  test "the services agreement draws the parties, the clauses kept whole, and both signature blocks" do
+    edit = ->(d) { d["services_agreement"] = { "clauses" => { "groups" => [{ "title" => "General", "items" => [["Governing law", "Colorado."]] }] } } }
+    drawn(edit: edit) do |spec, office, dir|
+      doc = xml(office.write_document(File.join(dir, "sa.docx"), MarketingKit::ServicesAgreementTemplate.new(spec)))
+      refute_includes doc, 'behindDoc="1"', "no cover photo"
+      ["SERVICE PROVIDER", "[Client name]", ">GENERAL<", ">GOVERNING LAW<", ">CLIENT<", ">#{spec.legal_name.upcase}<", "Printed name"].each { |t| assert_includes doc, t }
+      assert_includes doc, "<w:cantSplit/>", "a clause group never splits across pages"
+    end
+  end
+
+  test "the terms document is the terms page alone, with no break before it" do
+    edit = ->(d) { d["terms_document"] = { "terms_of_service" => { "items" => [["Payment", "Due on receipt."]], "closing" => "Thank you." } } }
+    drawn(edit: edit) do |spec, office, dir|
+      doc = xml(office.write_document(File.join(dir, "tos.docx"), MarketingKit::TermsTemplate.new(spec)))
+      assert_equal 0, doc.scan('w:type="page"').size
+      ["TERMS OF SERVICE", ">PAYMENT<", ">Thank you.<"].each { |t| assert_includes doc, t }
+    end
+  end
+
+  test "a form draws its boxes and a numbered, checkable table on one page" do
+    drawn do |spec, office, dir|
+      form = { title: "Material Procurement Form", fields: ["Supplier"], table: { heads: %w[Line Qty Verified], rows: 20 } }
+      doc = xml(office.write_document(File.join(dir, "f.docx"), MarketingKit::FormTemplate.new(spec, form)))
+      assert_equal 0, doc.scan('w:type="page"').size
+      ["Material Procurement Form", ">SUPPLIER ", ">VERIFIED<", ">20<"].each { |t| assert_includes doc, t }
+      assert_equal 20, doc.scan("☐").size, "a check box per line"
+      assert_equal 21, doc.scan('w:hRule="exact"').size, "the field row and every line a fixed height, so 20 fit one page"
+    end
+  end
+
+  test "a form's blocks draw in order: boxes, a prefilled table with its total, the total line, signature, then the terms" do
+    form = { title: "Work Ticket", header: "WORK TICKET  [Job #]", blocks: [
+      { fields: ["Company name", "Job #"] }, { box: "Description of work", note: "A [2]-hour minimum." },
+      { table: { heads: ["Equipment", "Days", "Charge"], rows: 2, prefill: [["Welding rig|incl. fuel"]], total: "Total equipment" } },
+      { total: "Work ticket total" }, { text: "By signing, the Client agrees." }, { sign: ["Client"] }, { page_break: true }, { terms: true }
+    ] }
+    edit = ->(d) { d["proposal"]["terms_of_service"] = { "items" => [["Payment", "Due on receipt."]] } }
+    drawn(edit: edit) do |spec, office, dir|
+      t = MarketingKit::FormTemplate.new(spec, form)
+      assert_equal %w[fields box table total text sign page_break terms], t.payload.dig(:form, :blocks).map { |b| b[:type] }
+      doc = xml(office.write_document(File.join(dir, "wt.docx"), t))
+      assert_equal 1, doc.scan('w:type="page"').size, "the ticket, then the terms"
+      ["DESCRIPTION OF WORK", ">Welding rig<", "incl. fuel", "TOTAL EQUIPMENT", "WORK TICKET TOTAL", "CLIENT SIGNATURE", ">PAYMENT<"].each { |w| assert_includes doc, w }
+      assert_includes doc, "<w:gridSpan", "the total's label spans the empty columns"
+    end
+  end
+
+  test "a form block needs a known kind, and an empty field is one empty part" do
+    load_kit do |spec|
+      assert_raises(MarketingKit::Error) { MarketingKit::FormTemplate.new(spec, { title: "X", blocks: [{ widget: 1 }] }).payload }
+      p = MarketingKit::FormTemplate.new(spec, { title: "X", blocks: [{ fields: ["", "Job #"] }] }).payload
+      assert_equal [[""], ["Job #"]], p.dig(:form, :blocks, 0, :fields)
     end
   end
 

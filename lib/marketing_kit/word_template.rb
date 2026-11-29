@@ -12,6 +12,10 @@ module MarketingKit
     LINE = "#C9D6E3"
     DARK = { ink: "#DCE3EA", grey: "#8E9DAE", hair: "#24364A" }.freeze
     TONES = %i[light dark].freeze
+    # The terms a template draws when the spec gives none: every word a field.
+    PLACEHOLDER_TERMS = { intro: ["[Who these terms cover, and how the Client accepts them]"],
+                          groups: [{ title: nil, items: [["[Term]", "[What the term says]"], ["[Term]", "[What the term says]"]] }],
+                          closing: nil }.freeze
 
     def initialize(spec, tone: :light)
       raise Error, "unknown #{self.class.name.demodulize} tone #{tone.inspect}" unless TONES.include?(tone)

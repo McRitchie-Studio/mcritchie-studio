@@ -29,7 +29,7 @@ knows one kit can find their way round any other:
 | 01 Brand | Brand Guide · Logos (SVG for print and web, PNG for Office and social) · Kit source (the spec and its doc fragments) |
 | 02 Photography | Every approved photo, named `<SHORT>_photo_<name>.jpg` |
 | 03 Messaging · 04 Sales Collateral | Docs the brand writes itself (`docs:` in the spec) |
-| 05 Templates | `<SHORT> Doc Template`, `<SHORT> Proposal Template`, `<SHORT> Process Standard Template`, `<SHORT> Rate Sheet Template`, `<SHORT> Slides Template`, `<SHORT> Sheet Template`, and the (Dark) ones a spec asks for |
+| 05 Templates | `<SHORT> Doc Template`, `<SHORT> Proposal Template`, `<SHORT> Process Standard Template`, `<SHORT> Rate Sheet Template`, `<SHORT> Services Agreement Template`, `<SHORT> Terms of Service Template`, `<SHORT> Slides Template`, `<SHORT> Sheet Template`, and the (Dark) ones a spec asks for |
 | 06 Archive | Superseded files: move, never delete |
 
 ## Rules that hold for every brand
@@ -41,8 +41,10 @@ knows one kit can find their way round any other:
   or the file when the folder holds files the credential did not make (Drive
   refuses a folder share that would touch them). Alex McRitchie's standing rule,
   2026-11-10.
-- **Templates are named `<SHORT> <Kind> Template`.** Doc, Proposal, Slides or
-  Sheet: `MS Sheet Template`, `MI Doc Template`, `CW Proposal Template`. The
+- **Templates are named `<SHORT> <Kind> Template`.** Doc, Proposal, Process
+  Standard, Rate Sheet, Services Agreement, Terms of Service, Slides or Sheet
+  (a form: `<SHORT> <its title> Template`): `MS Sheet Template`, `MI Doc
+  Template`, `CW Proposal Template`. The
   kind comes before "Template" so anyone in the organisation, person or agent,
   reads what a file is from its name, in Drive and in the template gallery. The
   short code stays because one Workspace's gallery can hold two brands (the
@@ -277,9 +279,9 @@ Doc. Like the Slides and Sheet templates, it is built only with Office on.
   claim to confirm on each proposal, such as an ownership certification. Do not
   write such a claim into the template as fixed text.
 
-## The Process Standard, the Rate Sheet and the dark Doc template
+## The Process Standard, Rate Sheet, agreement, terms, form and dark Doc templates
 
-Three more Word-file templates use the proposal's look and drawer
+More Word-file templates use the proposal's look and drawer
 (`lib/marketing_kit/word_template.rb`, task `cw-process-standard-template`):
 
 - **`<SHORT> Process Standard Template`** is built when the spec has a
@@ -300,6 +302,21 @@ Three more Word-file templates use the proposal's look and drawer
   `rate_sheet.terms_of_service` gives its own (a rate sheet also covers work
   orders). The effective date rides the running header. Render it and check
   page one fits before you publish.
+- **`<SHORT> Services Agreement Template`** is built when the spec has a
+  `services_agreement:` section (task `kit-agreement-and-terms-templates`, from
+  Commercial Welding's services agreement). No cover: the title, the date and
+  the parties (the brand's legal name and address; the client's as fields), the
+  clauses in the terms shape (`clauses: {groups: [...]}`), and a signature block
+  for the client and for the brand (`signers:` to change them).
+- **`<SHORT> Terms of Service Template`** is built when the spec has a
+  `terms_document:` section: the terms page alone, for work done on a work
+  order. It takes `terms_document.terms_of_service`, else the proposal's terms.
+  `revised:` rides the header. A clause group never splits across a page.
+- **Forms** (`forms:`, one template per entry, named `<SHORT> <title> Template`,
+  its `version:` in its own entry) are one page: the title, labelled boxes to
+  write in, and a numbered table of lines with a check column. The Material
+  Procurement Form is the first; a new form (an accident report) is spec, not
+  code. Rows are a fixed height, so check the row count still fits one page.
 - **`<SHORT> Doc Template (Dark)`** is built when `general_template.dark` is
   true: a photo cover, a plain section, a section that opens on a photo, and a
   closing with the contact line. The light Doc template stays the HTML one.
@@ -312,7 +329,7 @@ Three more Word-file templates use the proposal's look and drawer
 `template_versions:` in the spec gives each template a version tag in its name,
 for example `CW Proposal Template (Dark) · V1.0` (Alex McRitchie, 2026-11-28:
 "make all the versions with a V1.0 as we can iterate"). Keys are `doc`,
-`proposal`, `process`, `rates`, `slides` and `sheet`. A dark template takes
+`proposal`, `process`, `rates`, `agreement`, `terms`, `slides` and `sheet`. A dark template takes
 `<key>_dark`, or else its kind's version. Bump a template's version when you
 change it, then publish with `--replace "<new name>"`. The publisher finds the
 template under any version of its name (or none) and renames it in place, so
@@ -385,7 +402,9 @@ because a kit holds nothing confidential and a doc master may. Keep one master.
    with no kit uses the plain format of its own documents.
 2. Work out which entity signs or owns it, for the home. Use that entity's `team@`
    account as the owner.
-3. Start from the brand kit's `<SHORT> Doc Template` in `05 Templates`. Find
+3. Start from the brand kit's `<SHORT> Doc Template` in `05 Templates` (an
+   agreement with a client: its `<SHORT> Services Agreement Template` when the kit
+   has one). Find
    it in Drive; a local search does not prove it is missing. Drop the template's
    parts that do not fit, such as a photo on a contract.
 4. Put the Google Doc in a folder named for what it holds, such as

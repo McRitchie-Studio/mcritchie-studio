@@ -23,13 +23,13 @@ class MarketingKitTitleColourTest < ActiveSupport::TestCase
   # back before hashing. If a later change means to alter a render,
   # recompute these; this change must not.
   BEFORE = {
-    # Re-taken DELIBERATELY by task kit-rate-sheet-template: the templates line now names the Rate Sheet;
-    # was f447e25fa369cfdf1bbef283ea219cf5dcc186a134151e861a23efaf8047018a (cw-process-standard-template's).
-    guidelines: "8ecabf390609d632bfeba45f186d8f01fd319ccfef055b95ab320f3fa545133b",
+    # Re-taken DELIBERATELY by task kit-agreement-and-terms-templates: the templates line now names the Services
+    # Agreement and Terms of Service; was 8ecabf390609d632bfeba45f186d8f01fd319ccfef055b95ab320f3fa545133b (kit-rate-sheet-template's).
+    guidelines: "acbc8e5db425c60b311b85acb2825b253cdcf70ab0211488719525e2d6e0346a",
     general: "f81b67db3f05d5a2392ec9f5d396cebea71b690691c133a6169a75235ee9b9ae",
-    # Re-taken DELIBERATELY by task kit-rate-sheet-template: the 05 Templates line now names the Rate Sheet;
-    # was d3f7b3ca69e1fa238ee3c3f453b054fca1ce9a553fe5706783b57f18bf0e3f0e (cw-process-standard-template's).
-    start_here: "37ec812fbef4bdb2b6c81b725d1c368c9a01dc293fcf39a7aab222bd42c87f7d",
+    # Re-taken DELIBERATELY by task kit-agreement-and-terms-templates: the 05 Templates line now names the Services
+    # Agreement and Terms of Service; was 37ec812fbef4bdb2b6c81b725d1c368c9a01dc293fcf39a7aab222bd42c87f7d (kit-rate-sheet-template's).
+    start_here: "b1705fccd8aefeec918ceb38428adf1a95e92476e4e9a09893401b0ed5e70e4f",
     brand_guide: "52a96780cdc54b5644650d182fb2ef0a588158f29b399e2e8fdcdafa596d919b",
     slides: "4dd098e4b39323a0aa16f05459248ac807252d7de6f8d9daf564204d8f08e180"
   }.freeze

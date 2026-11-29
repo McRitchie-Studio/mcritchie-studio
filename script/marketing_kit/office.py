@@ -4,6 +4,8 @@
 #   office.py tracker payload.json  out.xlsx   the tracker workbook, for Drive to convert to a Google Sheet
 #   office.py sheet   payload.json  out.xlsx   the Sheet template (lib/marketing_kit/sheet_template.rb), for Drive to convert
 #   office.py proposal payload.json out.docx   the Proposal template (lib/marketing_kit/proposal_template.rb), for Drive to convert to a Google Doc
+#   office.py document payload.json out.docx   any other Word template, by the payload's kind (SECTIONS): process, general,
+#                                              rates, terms, agreement, form
 # Every word and colour comes from the payload; this script only lays it out.
 import json, os, sys, tempfile
 
@@ -641,17 +643,24 @@ def proposal(d, out):
 
     # ---- Terms of service: a lead, then each group under a small rule-topped label, its terms numbered straight through
     # and split down two columns, and the closing line centred at the foot.
-    def draw_terms(terms, n):
-        """The terms page, on a page of its own; returns its closing line (None without one) for the next break."""
-        terms_end = None
+    def draw_terms(terms, n, new_page=True):
+        """The terms page, on a page of its own unless new_page=False (a document that is only terms); returns its closing
+        line (None without one) for the next break."""
         if not terms: return None
-        page_break(); opener(n, "terms")
-        for t_ in terms["intro"]: para(doc, t_, size=8, colour=col["grey"], after=2, line=1.2)
+        if new_page: page_break()
+        opener(n, "terms")
+        return draw_clauses(terms)
+
+    def draw_clauses(terms, tight=False):
+        """A lead, then each group under a small rule-topped label, its terms numbered straight through and split down
+        two columns, and the closing line centred under them; returns the closing line, or None."""
+        terms_end = None
+        for t_ in terms["intro"]: fields(para(doc, after=2, line=1.2), t_, size=8, colour=col["grey"])
         k_ = 0
         half = (BODY_W - 0.3) / 2
         for g in terms["groups"]:
             if g.get("title"):
-                p = para(doc, g["title"].upper(), size=7.5, bold=True, colour=col["accent"], track=2, before=6, after=2)
+                p = para(doc, g["title"].upper(), size=7.5, bold=True, colour=col["accent"], track=2, before=3 if tight else 6, after=2)
                 p.paragraph_format.keep_with_next = True
                 border(p._p.get_or_add_pPr(), ["bottom"], colour=col["line"])
             # Split where the left column holds about half the words, so the two columns end near level.
@@ -659,6 +668,8 @@ def proposal(d, out):
             while cut < len(items) - 1 and run_ + sizes[cut] / 2 < total / 2: run_ += sizes[cut]; cut += 1
             cut = cut or len(items)  # a lone term reads from the left column, not the right
             t = table(1, 3, [half, 0.3, half], rules=False)
+            # A group's two columns stay on one page: a row split mid-page leaves both halves unreadable.
+            t.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
             for cell, chunk in ((t.rows[0].cells[0], items[:cut]), (t.rows[0].cells[2], items[cut:])):
                 for i, (k, v) in enumerate(chunk):
                     k_ += 1
@@ -666,7 +677,7 @@ def proposal(d, out):
                     f = p.paragraph_format; f.space_before, f.space_after, f.line_spacing = Pt(3 if i else 1), Pt(0), 1.05
                     run(p, f"{k_:02d}  ", size=7.5, bold=True, colour=col["accent"]); run(p, k.upper(), size=7.5, bold=True, colour=col["primary"], track=1)
                     q = cell.add_paragraph(); g_ = q.paragraph_format; g_.space_before, g_.space_after, g_.line_spacing = Pt(1), Pt(0), 1.08
-                    run(q, v, size=7.25, colour=col["ink"])
+                    fields(q, v, size=7.25, colour=col["ink"])
         if terms.get("closing"):
             p = terms_end = para(doc, terms["closing"], size=8.5, colour=col["primary"], align="center", before=6, track=1)
             border(p._p.get_or_add_pPr(), ["top"])
@@ -675,6 +686,9 @@ def proposal(d, out):
     # ---- Cover (a rate sheet has none: its first page is the rates, under the running header)
     if d.get("no_cover"):
         sec.different_first_page_header_footer = False
+        if d.get("kind") == "form":  # a form is for boxes: shallower margins than a document's
+            sec.top_margin, sec.bottom_margin = Inches(0.8), Inches(0.7)
+            sec.header_distance, sec.footer_distance = Inches(0.35), Inches(0.3)
         SECTIONS[d["kind"]](d, locals())
         doc.save(out)
         print(f"wrote {out} ({d['kind']})")
@@ -977,7 +991,7 @@ def _rates_sections(d, k):
     def lines(cell, parts, size, colour, bold=False, align=None, head=False):
         p = first(cell)
         if align: p.alignment = align
-        if head: run(p, parts[0].upper(), size=7, bold=True, colour=col["grey"], track=1.5)
+        if head: fields(p, parts[0].upper(), size=7, bold=True, colour=col["grey"])  # a [PLACEHOLDER] head reads as a field
         else: fields(p, parts[0], size=size, colour=colour, bold=bold)
         for extra in parts[1:]:
             q = cell.add_paragraph(); q.paragraph_format.space_after = Pt(0)
@@ -988,7 +1002,7 @@ def _rates_sections(d, k):
         p = para(doc, sct["title"].upper(), size=7.5, bold=True, colour=col["accent"], track=2, before=10, after=1)
         p.paragraph_format.keep_with_next = True
         n = max(len(sct["heads"]), max((len(r) for r in sct["rows"]), default=1))
-        rate_w = 1.75 if n > 2 else 2.0
+        rate_w = min(1.75 if n > 2 else 2.0, (W - 2.0) / (n - 1)) if n > 1 else 2.0  # five or more columns: never negative
         widths = [W - rate_w * (n - 1)] + [rate_w] * (n - 1)
         t = table(0, n, widths)
         if sct["heads"]:
@@ -1014,7 +1028,173 @@ def _rates_sections(d, k):
     k["draw_terms"](d.get("terms"), None)
 
 
-SECTIONS = {"process": _process_sections, "general": _general_sections, "rates": _rates_sections}
+def _terms_sections(d, k):
+    """A Terms of Service document (lib/marketing_kit/terms_template.rb): the brand's terms page, alone."""
+    k["draw_terms"](d["terms"], None, new_page=False)
+
+
+def _agreement_sections(d, k):
+    """A services agreement (lib/marketing_kit/services_agreement_template.rb): its title, the date and the parties, the
+    clauses drawn as the terms page draws them, and a signature block for each party."""
+    doc, col, para, fields, run, table, first, cell_pad, opener, sign_lines, BODY_W = (k[n] for n in (
+        "doc", "col", "para", "fields", "run", "table", "first", "cell_pad", "opener", "sign_lines", "BODY_W"))
+    A = d["agreement"]
+    opener(None, "agreement")
+    fields(para(doc, after=8, line=1.3), A["lead"], size=10)
+    t = table(1, len(A["parties"]), [BODY_W / len(A["parties"])] * len(A["parties"]))
+    for cell, (role, name, address) in zip(t.rows[0].cells, A["parties"]):
+        cell_pad(cell, 0.1)
+        run(first(cell), role.upper(), size=7, bold=True, colour=col["grey"], track=1.5)
+        fields(para(cell, before=3, after=0), name, size=10.5, colour=col["primary"], bold=True)
+        fields(para(cell, after=0), address, size=9, colour=col["ink"])
+    fields(para(doc, before=8, after=4, line=1.3), A["after"], size=9, colour=col["grey"])
+    k["draw_clauses"](d["clauses"])
+    p = fields(para(doc, before=14, after=16, line=1.3), A["closing"], size=9.5)
+    p.paragraph_format.keep_with_next = True
+    sign_lines(A["signers"], ("Signature", "Printed name", "Title", "Date"))
+
+
+def _form_sections(d, k):
+    """A form (lib/marketing_kit/form_template.rb): its title, then its blocks top to bottom: labelled boxes to write
+    in (two to a row), a tall box, ruled tables of fixed-height lines (numbered, prefilled, checkable, with a total
+    row), a total line, a paragraph, signature blocks, a page break, and the brand's terms."""
+    doc, col, para, fields, run, table, first, cell_pad, opener, cell_rule, border, sign_lines, page_break, BODY_W = (k[n] for n in (
+        "doc", "col", "para", "fields", "run", "table", "first", "cell_pad", "opener", "cell_rule", "border", "sign_lines",
+        "page_break", "BODY_W"))
+    from docx.shared import Pt, Inches
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    rule = d.get("hair") or col["line"]
+    RIGHT, CENTER = WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.CENTER
+
+    def tall(row, inches, exact=False):
+        h = OxmlElement("w:trHeight"); h.set(qn("w:val"), str(int(inches * 1440))); h.set(qn("w:hRule"), "exact" if exact else "atLeast")
+        row._tr.get_or_add_trPr().append(h)
+
+    def small_mark(p, half_points):
+        mark = OxmlElement("w:rPr"); sz = OxmlElement("w:sz"); sz.set(qn("w:val"), str(half_points)); mark.append(sz)
+        p._p.get_or_add_pPr().append(mark)
+
+    def gap(points):
+        """A spacer exactly `points` tall: an empty paragraph would add a full line between blocks."""
+        g = para(doc, after=0); g.paragraph_format.line_spacing = Pt(points)
+        from docx.enum.text import WD_LINE_SPACING
+        g.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY; small_mark(g, 2)
+        return g
+
+    def label(p, text):
+        run(p, text.upper(), size=7, bold=True, colour=col["grey"], track=1.5)
+
+    def two_lines(cell, parts, size, colour, align=None, head=False):
+        p = first(cell); p.paragraph_format.line_spacing = 1.0
+        if align: p.alignment = align
+        if head: label(p, parts[0])
+        else: fields(p, parts[0], size=size, colour=colour)
+        if len(parts) > 1: run(p, "  " + parts[1], size=6.5 if head else 7, colour=col["grey"])
+
+    def draw_fields(b):
+        half = (BODY_W - 0.3) / 2
+        t = table(0, 3, [half, 0.3, half], rules=False)
+        if b["heads"]:
+            row = t.add_row()
+            for cell, h in zip((row.cells[0], row.cells[2]), b["heads"]):
+                cell_pad(cell, 0.02); run(first(cell), h.upper(), size=7.5, bold=True, colour=col["accent"], track=2)
+        fs = b["fields"]
+        for pair in (fs[i:i + 2] for i in range(0, len(fs), 2)):
+            row = t.add_row(); tall(row, 0.28, exact=True)  # the label sits on its own line, the answer beside it
+            for cell, f in zip((row.cells[0], row.cells[2]), pair):
+                cell_pad(cell, 0.02); p = first(cell); p.paragraph_format.line_spacing = 1.0
+                if f[0]: label(p, f[0] + "   ")
+                if len(f) > 1: fields(p, f[1], size=9.5, colour=col["ink"])
+                cell_rule(cell, "bottom", rule, 6)
+        gap(8)
+
+    def draw_box(b):
+        t = table(1, 1, [BODY_W], rules=False); c = t.rows[0].cells[0]; tall(t.rows[0], b["height"])
+        tc = c._tc.get_or_add_tcPr(); bd = OxmlElement("w:tcBorders")
+        for edge in ("top", "left", "bottom", "right"):
+            e = OxmlElement(f"w:{edge}"); e.set(qn("w:val"), "single"); e.set(qn("w:sz"), "6"); e.set(qn("w:color"), rule.lstrip("#")); bd.append(e)
+        tc.append(bd); cell_pad(c, 0.06, 0.08)
+        label(first(c), b["title"])
+        if b.get("note"): fields(para(doc, before=3, after=4, line=1.15), b["note"], size=8, colour=col["grey"])
+        else: gap(8)
+
+    def draw_table(b):
+        heads, n = b["heads"], len(b["heads"])
+        widths = b.get("widths") or [BODY_W - 1.2 * (n - 1)] + [1.2] * (n - 1)
+        fixed = sum(w for w in widths if w); free = [i for i, w in enumerate(widths) if not w]
+        widths = [w or (BODY_W - fixed) / len(free) for w in widths]
+        check = next((i for i, h in enumerate(heads) if h[0] == b.get("check")), None)
+        t = table(0, n, widths)
+        row = t.add_row()
+        for i, (c, h) in enumerate(zip(row.cells, heads)):
+            c.width = Inches(widths[i]); cell_pad(c, 0.05, 0.06)
+            if i < n - 1: cell_rule(c, "right", rule, 4)  # column rules, so each box reads as its own
+            two_lines(c, h, 7, col["grey"], align=CENTER if (i == check or (i == 0 and b["numbered"])) else (RIGHT if i == n - 1 and b.get("total") else None), head=True)
+        prefill = b.get("prefill") or []
+        for r in range(b["rows"]):
+            row = t.add_row(); tall(row, 0.25, exact=True)  # exact: Google otherwise grows an empty row
+            for i, c in enumerate(row.cells):
+                c.width = Inches(widths[i]); cell_pad(c, 0.02, 0.06)
+                if i < n - 1: cell_rule(c, "right", rule, 4)
+                p = first(c); p.paragraph_format.line_spacing = 1.0
+                small_mark(p, 14)  # an empty cell's line is as tall as its mark: a small one keeps the rows short
+                if i == 0 and b["numbered"]: p.alignment = CENTER; run(p, f"{r + 1}", size=7.5, colour=col["grey"])
+                elif i == check: p.alignment = CENTER; run(p, "☐", size=9, colour=col["grey"])
+                elif r < len(prefill) and i < len(prefill[r]): two_lines(c, prefill[r][i], 9, col["ink"])
+        if b.get("total"):
+            row = t.add_row(); tall(row, 0.28, exact=True)
+            val = row.cells[n - 1]
+            lab = row.cells[0].merge(row.cells[n - 2]) if n > 2 else row.cells[0]  # the label spans the empty columns
+            for extra in lab.paragraphs[1:]: extra._p.getparent().remove(extra._p)  # a merge keeps every cell's paragraph
+            cell_pad(lab, 0.06, 0.06); cell_pad(val, 0.06, 0.06)
+            p = first(lab); p.alignment = RIGHT; run(p, b["total"].upper(), size=7.5, bold=True, colour=col["primary"], track=1.5)
+            small_mark(p, 14); small_mark(first(val), 14)
+            cell_rule(val, "bottom", col["primary"], 8)
+        gap(8)
+
+    def draw_total(b):
+        t = table(1, 2, [BODY_W - 2.4, 2.4], rules=False)
+        lab, val = t.rows[0].cells
+        p = first(lab); p.alignment = RIGHT; run(p, b["label"].upper() + "   ", size=11, bold=True, colour=col["primary"], track=2)
+        p = first(val); run(p, " ", size=14); cell_rule(val, "bottom", col["primary"], 12)
+        gap(8)
+
+    def end_paragraph():
+        # A document cannot end on a table, so its last paragraph is kept one point tall: a full page stays one page.
+        end = doc.paragraphs[-1]; f = end.paragraph_format
+        f.space_before, f.space_after, f.line_spacing = Pt(0), Pt(0), Pt(1); small_mark(end, 2)
+
+    def draw_sign(b):
+        """One line per signer: the signature, then the date beside it, each over its label."""
+        for who in b["signers"]:
+            t = table(1, 3, [BODY_W - 2.3, 0.3, 2.0], rules=False)
+            tall(t.rows[0], 0.42)  # one row: the label at the top, room to sign above the line
+            for i in (0, 2):
+                cell_rule(t.rows[0].cells[i], "bottom", col["grey"], 6)
+                label(first(t.rows[0].cells[i]), f"{who} signature" if i == 0 else "Date")
+        gap(6)
+
+    # A form opens small: its title alone, no rule, so the page is for the boxes.
+    para(doc, d["headings"]["form"][1], size=18, colour=col["primary"], after=4, line=1.0)
+    for b in d["form"]["blocks"]:
+        kind = b["type"]
+        if kind == "fields": draw_fields(b)
+        elif kind == "box": draw_box(b)
+        elif kind == "table": draw_table(b)
+        elif kind == "total": draw_total(b)
+        elif kind == "text": fields(para(doc, after=4, line=1.15), b["text"], size=7.5, colour=col["grey"])
+        elif kind == "sign": draw_sign(b)
+        elif kind == "page_break": page_break(on=doc.paragraphs[-1])  # rides the last spacer: a full page stays one page
+        elif kind == "terms" and d.get("terms"):
+            para(doc, d["headings"]["terms"][0].upper(), size=8.5, bold=True, colour=col["accent"], track=2.5, before=4, after=2)
+            k["draw_clauses"](d["terms"], tight=True)
+    if d["form"]["blocks"] and d["form"]["blocks"][-1]["type"] in ("table", "fields", "total"): end_paragraph()
+
+
+SECTIONS = {"form": _form_sections, "process": _process_sections, "general": _general_sections, "rates": _rates_sections,
+            "terms": _terms_sections, "agreement": _agreement_sections}
 
 
 if __name__ == "__main__":
