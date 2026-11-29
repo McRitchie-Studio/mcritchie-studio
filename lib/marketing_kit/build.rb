@@ -107,11 +107,14 @@ module MarketingKit
                 "Template", format(about, tone == :dark ? ", dark" : ""))
           end
         end
+      form_names = spec.forms.map { |f| FormTemplate.new(spec, f).name }
+      raise Error, "two forms share a name: #{form_names.tally.select { |_, n| n > 1 }.keys.join(', ')}" if form_names.uniq.size < form_names.size
+
       spec.forms.each do |form|
         (form[:dark] ? %i[light dark] : %i[light]).each do |tone|
           f = FormTemplate.new(spec, form, tone: tone)
           add(o.write_document(File.join(out, "templates", "#{f.name}.docx"), f), [f.name, f.version].compact.join(Layout::VERSION_SEPARATOR),
-              Layout::TEMPLATES, "word", "Template", "#{f.title}#{', dark' if tone == :dark}: a one-page form to fill in by hand or on screen")
+              Layout::TEMPLATES, "word", "Template", "#{f.title}#{', dark' if tone == :dark}: #{f.about}")
         end
       end
       if spec.general_template[:dark]

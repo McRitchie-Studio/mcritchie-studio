@@ -1167,7 +1167,18 @@ def _form_sections(d, k):
         f.space_before, f.space_after, f.line_spacing = Pt(0), Pt(0), Pt(1); small_mark(end, 2)
 
     def draw_sign(b):
-        """One line per signer: the signature, then the date beside it, each over its label."""
+        """One line per signer: the signature, then the date beside it, each over its label. With labels, one row of
+        those lines instead (Print name, Signature, Date), for the signer named in signers."""
+        if b.get("labels"):
+            labs = b["labels"]; gap_w = 0.25; w = (BODY_W - gap_w * (len(labs) - 1)) / len(labs)
+            widths = [w if i % 2 == 0 else gap_w for i in range(len(labs) * 2 - 1)]
+            para(doc, b["signers"][0], size=9.5, colour=col["ink"], before=6, after=0)
+            t = table(1, len(widths), widths, rules=False); tall(t.rows[0], 0.42)
+            for cell, lab in zip(t.rows[0].cells[::2], labs):
+                cell_rule(cell, "bottom", col["grey"], 6)
+                p = first(cell); label(p, lab)
+            gap(6)
+            return
         for who in b["signers"]:
             t = table(1, 3, [BODY_W - 2.3, 0.3, 2.0], rules=False)
             tall(t.rows[0], 0.42)  # one row: the label at the top, room to sign above the line
@@ -1176,8 +1187,36 @@ def _form_sections(d, k):
                 label(first(t.rows[0].cells[i]), f"{who} signature" if i == 0 else "Date")
         gap(6)
 
-    # A form opens small: its title alone, no rule, so the page is for the boxes.
-    para(doc, d["headings"]["form"][1], size=18, colour=col["primary"], after=4, line=1.0)
+    def draw_pairs(b):
+        t = table(0, 2, [1.9, BODY_W - 1.9], rules=False)
+        for lab, values in b["pairs"]:
+            row = t.add_row(); cell_pad(row.cells[0], 0.05); cell_pad(row.cells[1], 0.05)
+            run(first(row.cells[0]), lab, size=9.5, bold=True, colour=col["primary"])
+            for i, v in enumerate(values):
+                p = first(row.cells[1]) if i == 0 else para(row.cells[1], after=0)
+                p.paragraph_format.line_spacing = 1.2; fields(p, v, size=9.5, colour=col["ink"])
+            for c in row.cells: cell_rule(c, "bottom", rule, 4)
+        gap(10)
+
+    def draw_checklist(b):
+        """A titled list of items, a ☐ before each, split down two columns; a note under the title."""
+        p = para(doc, b["title"].upper(), size=7.5, bold=True, colour=col["accent"], track=2, before=8, after=2)
+        p.paragraph_format.keep_with_next = True
+        border(p._p.get_or_add_pPr(), ["bottom"], colour=col["line"])
+        if b.get("note"): fields(para(doc, after=2, line=1.15), b["note"], size=8, colour=col["grey"])
+        items = b["items"]; cut = (len(items) + 1) // 2; half = (BODY_W - 0.3) / 2
+        t = table(1, 3, [half, 0.3, half], rules=False)
+        t.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+        for cell, chunk in ((t.rows[0].cells[0], items[:cut]), (t.rows[0].cells[2], items[cut:])):
+            for i, item in enumerate(chunk):
+                p = first(cell) if i == 0 else para(cell, after=0)
+                p.paragraph_format.space_before = Pt(4); p.paragraph_format.line_spacing = 1.1
+                run(p, "☐   ", size=10, colour=col["grey"]); fields(p, item, size=9.5, colour=col["ink"])
+        gap(6)
+
+    # A form opens small: its title alone, no rule, so the page is for the boxes. A letter (heading: false) has none.
+    if d["form"].get("heading", True):
+        para(doc, d["headings"]["form"][1], size=18, colour=col["primary"], after=4, line=1.0)
     for b in d["form"]["blocks"]:
         kind = b["type"]
         if kind == "fields": draw_fields(b)
@@ -1186,6 +1225,14 @@ def _form_sections(d, k):
         elif kind == "total": draw_total(b)
         elif kind == "text": fields(para(doc, after=4, line=1.15), b["text"], size=7.5, colour=col["grey"])
         elif kind == "sign": draw_sign(b)
+        elif kind == "para":
+            p = fields(para(doc, after=8, line=1.35), b["text"], size=10, colour=col["ink"])
+            if b.get("align") == "right": p.alignment = RIGHT
+        elif kind == "address":
+            for i, line in enumerate(b["lines"]):
+                fields(para(doc, after=8 if i == len(b["lines"]) - 1 else 0, line=1.2), line, size=10, colour=col["ink"])
+        elif kind == "pairs": draw_pairs(b)
+        elif kind == "checklist": draw_checklist(b)
         elif kind == "page_break": page_break(on=doc.paragraphs[-1])  # rides the last spacer: a full page stays one page
         elif kind == "terms" and d.get("terms"):
             para(doc, d["headings"]["terms"][0].upper(), size=8.5, bold=True, colour=col["accent"], track=2.5, before=4, after=2)

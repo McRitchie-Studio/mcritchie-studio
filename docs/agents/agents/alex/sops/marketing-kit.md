@@ -317,6 +317,9 @@ More Word-file templates use the proposal's look and drawer
   write in, and a numbered table of lines with a check column. The Material
   Procurement Form is the first; a new form (an accident report) is spec, not
   code. Rows are a fixed height, so check the row count still fits one page.
+  A letter is a form with `heading: false` and `para`, `address` and `pairs`
+  blocks (the Job Offer Letter, the screening requests); a checklist is a
+  `checklist` block (the Termination Checklist). Task `kit-letter-and-checklist-blocks`.
 - **`<SHORT> Doc Template (Dark)`** is built when `general_template.dark` is
   true: a photo cover, a plain section, a section that opens on a photo, and a
   closing with the contact line. The light Doc template stays the HTML one.

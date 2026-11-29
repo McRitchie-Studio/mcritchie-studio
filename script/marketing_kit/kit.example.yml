@@ -139,6 +139,8 @@ proposal:                              # every key optional; generic placeholder
 #       - box: Description of work                    # height: inches; note: a line under it
 #       - table: { heads: [Item, Qty, Charge], widths: [0, 0.9, 1.3], rows: 3, prefill: [[Welding rig]], total: Total }
 #       - total: Work ticket total                    # also: text:, sign: [Client], page_break: true, terms: true
+#       - para: "Dear [Name]:"   address: [..]   pairs: [[Position, Welder]]   checklist: Items (items: [..])
+#   - title: Job Offer Letter          # heading: false: a letter, no title; sign: [..] with labels: [Print name, ..]
 #   - title: Material Procurement Form # the shorthand: fields: [...] and table: {...} with no blocks:
 # general_template.dark: true          # also builds '<SHORT> Doc Template (Dark)' (photo slots general_cover, general_band)
 # template_versions: { proposal: V1.0, proposal_dark: V1.0, process: V1.0, rates: V1.0, agreement: V1.0, terms: V1.0, doc: V1.0, slides: V1.0, sheet: V1.0 }
