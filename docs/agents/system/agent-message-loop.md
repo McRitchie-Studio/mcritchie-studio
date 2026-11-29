@@ -379,6 +379,11 @@ home from `config/agent_media.yml` through `Media.home` and posts with
 | `AppRequestDiscordJob` | `app_requests` | discord `#external`: `DISCORD_EXTERNAL_WEBHOOK_URL` |
 | `ReportDestinations`, a key with no row | `reports` | discord, no channel: stays `:not_configured`; a row chosen in admin always wins |
 
+`ErrorAlertNotifyJob` is not a home poster: it posts on the `alerts` lane of
+`DiscordChannels` (`DISCORD_ALERTS_WEBHOOK_URL`, else the internal lane) through
+`ReleaseNotes::DiscordClient`, because it sets `allowed_mentions` for the
+front-door ping ([`error-alerts.md`](error-alerts.md)).
+
 **Resolution.** `Media.home(purpose:, app:, soul:)` takes the first of purpose →
 soul → app → defaults that has an entry; its `medium` and `channel` (else the
 defaults') make the home. A medium whose block is missing or `enabled: false`,

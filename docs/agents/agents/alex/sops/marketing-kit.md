@@ -235,7 +235,9 @@ What a publish does to what is already there:
 on 2026-11-25, then redrawn quieter at Alex McRitchie's request ("a bit more
 elegant", 2026-11-27). It has one section per page: cover, about us, details,
 investment (the pricing), clients, why choose us, terms of service, then
-acceptance with a signature line for each party. Each section opens with a
+acceptance with one signature block, the Client's, unless `proposal.signers`
+names more: the brand does not sign by default (Alex McRitchie, 2026-11-28),
+and the block is wide enough for Google Docs eSignature fields. Each section opens with a
 small numbered label in the accent, a large title in the primary colour and a
 short accent rule. Rules are hairlines; the accent marks only labels, that rule
 and the fields. Every page after the cover carries the horizontal logo and the
@@ -289,9 +291,35 @@ Two more Word-file templates use the proposal's look and drawer
 - **`<SHORT> Doc Template (Dark)`** is built when `general_template.dark` is
   true: a photo cover, a plain section, a section that opens on a photo, and a
   closing with the contact line. The light Doc template stays the HTML one.
-- **`proposal.signers`** sets who signs the acceptance page. `[Client]` gives one
-  full-width client block for Google eSignature; the default is the client and
-  the company.
+- **`proposal.signers`** sets who signs the acceptance page. The default is the
+  client alone: one block, wide enough for Google eSignature. Name more signers
+  (`[Client, Ridgeline Fabrication LLC]`) to set the blocks side by side.
+
+## Template versions
+
+`template_versions:` in the spec gives each template a version tag in its name,
+for example `CW Proposal Template (Dark) · V1.0` (Alex McRitchie, 2026-11-28:
+"make all the versions with a V1.0 as we can iterate"). Keys are `doc`,
+`proposal`, `process`, `slides` and `sheet`. A dark template takes
+`<key>_dark`, or else its kind's version. Bump a template's version when you
+change it, then publish with `--replace "<new name>"`. The publisher finds the
+template under any version of its name (or none) and renames it in place, so
+its link and gallery entry survive. A copy made from the gallery takes the
+template's name, so every copy shows which version it came from. A kit with no
+`template_versions` keeps its names unchanged.
+
+## Full-bleed covers and dark-first decks
+
+- **`document_cover: full_bleed`** gives every Word document (proposal,
+  process standard, Doc) a cover photo that runs flush to the page's top, left
+  and right edges, shaded in the dark colour, with the white logo on it and the
+  document's label and title lower down. The details row sits under the photo.
+  Without the key, covers stay inside the margins as before.
+- **`slides.dark: true`** draws every slide of the deck on the dark colour,
+  with light text, lighter panels and the white logo in the footer.
+- Alex McRitchie, 2026-11-28: docs and slides are dark first, and the Sheet
+  stays light. Generated documents, such as a proposal filled in for a client,
+  start from the dark template.
 
 ## The Sheet template
 

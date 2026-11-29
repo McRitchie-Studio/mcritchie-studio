@@ -19,6 +19,14 @@ def slides(d, out):
     col = {k: C(v) for k, v in d["colours"].items()}
     BLUE, ORANGE, EMBER, NAVY, WHITE, GREY, LIGHT = (col[k] for k in ("primary", "accent", "accent_on_dark", "dark", "white", "grey", "light"))
     TITLE = col.get("title", BLUE)  # slide titles; the payload falls back to primary when a brand sets none
+    # Dark-first (Alex McRitchie 2026-11-28: "docs and slides prioritize dark mode"): every slide on the dark colour,
+    # text light, panels a step lighter than the page. INK is the body text colour in either tone.
+    DARK = bool(d.get("dark"))
+    INK = C("#DCE3EA") if DARK else NAVY
+    CELL = C("#0F1E2E") if DARK else WHITE
+    BLUE_TEXT = C("#8FB3D9") if DARK else BLUE  # blue words: the primary on light, a lighter blue on the dark page
+    if DARK:
+        LIGHT, TITLE = C("#16263A"), WHITE
     FONT, img = d["font"], d["images"]
     W, H = Inches(13.333), Inches(7.5)
     tmp = tempfile.mkdtemp(prefix="kit-slides-")
@@ -29,9 +37,9 @@ def slides(d, out):
         want = w_in / h_in
         iw, ih = im.size
         if iw / ih > want:
-            nw = int(ih * want); im = im.crop(((iw - nw) // 2, 0, (iw - nw) // 2 + nw, ih))
+            nw = max(1, int(ih * want)); im = im.crop(((iw - nw) // 2, 0, (iw - nw) // 2 + nw, ih))
         else:
-            nh = int(iw / want); im = im.crop((0, (ih - nh) // 2, iw, (ih - nh) // 2 + nh))
+            nh = max(1, int(iw / want)); im = im.crop((0, (ih - nh) // 2, iw, (ih - nh) // 2 + nh))
         if darken:
             im = Image.blend(im, Image.new("RGB", im.size, tuple(int(d["colours"]["dark"][i:i + 2], 16) for i in (1, 3, 5))), darken)
         p = os.path.join(tmp, f"{len(os.listdir(tmp))}.jpg"); im.save(p, quality=85)
@@ -45,7 +53,7 @@ def slides(d, out):
         r.fill.solid(); r.fill.fore_color.rgb = fill; r.line.fill.background(); r.shadow.inherit = False
         return r
 
-    def text(s, x, y, w, h, runs, size=18, color=NAVY, bold=False, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, spacing=None):
+    def text(s, x, y, w, h, runs, size=18, color=None, bold=False, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, spacing=None):
         tb = s.shapes.add_textbox(x, y, w, h)
         tf = tb.text_frame; tf.word_wrap = True; tf.vertical_anchor = anchor
         tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
@@ -55,7 +63,7 @@ def slides(d, out):
             p.alignment = align
             if o.get("space"): p.space_before = Pt(o["space"])
             r = p.add_run(); r.text = t
-            f = r.font; f.name = FONT; f.size = Pt(o.get("size", size)); f.bold = o.get("bold", bold); f.color.rgb = o.get("color", color)
+            f = r.font; f.name = FONT; f.size = Pt(o.get("size", size)); f.bold = o.get("bold", bold); f.color.rgb = o.get("color", color or INK)
             if spacing: r._r.get_or_add_rPr().set("spc", str(int(spacing * 100)))
         return tb
 
@@ -72,7 +80,10 @@ def slides(d, out):
         return text(s, x, y, w, h, [(f"▪  {t}", {"space": 10 if i else 0}) for i, t in enumerate(items)], size=size)
 
     def new():
-        return prs.slides.add_slide(BLANK), len(prs.slides._sldIdLst)
+        s = prs.slides.add_slide(BLANK)
+        if DARK:
+            s.background.fill.solid(); s.background.fill.fore_color.rgb = NAVY
+        return s, len(prs.slides._sldIdLst)
 
     # 1 Title
     s, n = new()
@@ -90,7 +101,7 @@ def slides(d, out):
         y = Inches(2.15 + i * 1.08)
         rect(s, Inches(.7), y, Inches(.8), Inches(.8), BLUE if i % 2 == 0 else ORANGE)
         text(s, Inches(.7), y, Inches(.8), Inches(.8), f"{i + 1:02d}", size=22, bold=True, color=WHITE, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
-        text(s, Inches(1.8), y, Inches(9), Inches(.8), t, size=24, bold=True, color=NAVY, anchor=MSO_ANCHOR.MIDDLE)
+        text(s, Inches(1.8), y, Inches(9), Inches(.8), t, size=24, bold=True, color=INK, anchor=MSO_ANCHOR.MIDDLE)
 
     # 3 Section divider
     s, n = new(); rect(s, 0, 0, W, H, NAVY)
@@ -126,7 +137,7 @@ def slides(d, out):
         x = Inches(.7 + i * 4.05)
         rect(s, x, Inches(2.1), Inches(3.75), Inches(4.3), LIGHT)
         rect(s, x, Inches(2.1), Inches(3.75), Inches(.09), ORANGE if i == 1 else BLUE)
-        text(s, x + Inches(.35), Inches(2.6), Inches(3.1), Inches(1), big, size=34, bold=True, color=BLUE)
+        text(s, x + Inches(.35), Inches(2.6), Inches(3.1), Inches(1), big, size=34, bold=True, color=BLUE_TEXT)
         text(s, x + Inches(.35), Inches(3.75), Inches(3.1), Inches(.6), head, size=19, bold=True, color=ORANGE)
         text(s, x + Inches(.35), Inches(4.4), Inches(3.1), Inches(1.8), body, size=15)
 
@@ -156,7 +167,7 @@ def slides(d, out):
         x = Inches(.9 + i * 3.05)
         rect(s, x, Inches(3.13), Inches(.5), Inches(.5), ORANGE if i == len(steps) - 1 else BLUE, MSO_SHAPE.OVAL)
         text(s, x, Inches(2.25), Inches(2.8), Inches(.5), wk, size=14, bold=True, color=ORANGE)
-        text(s, x, Inches(3.95), Inches(2.8), Inches(.6), ph if ph.startswith("[") else f"[{ph}]", size=21, bold=True, color=BLUE)
+        text(s, x, Inches(3.95), Inches(2.8), Inches(.6), ph if ph.startswith("[") else f"[{ph}]", size=21, bold=True, color=BLUE_TEXT)
         text(s, x, Inches(4.6), Inches(2.7), Inches(1.5), body, size=15)
 
     # 11 Table
@@ -167,13 +178,13 @@ def slides(d, out):
     for i, row in enumerate(rows):
         for j, v in enumerate(row):
             cell = tbl.cell(i, j); cell.fill.solid()
-            cell.fill.fore_color.rgb = BLUE if i == 0 else (LIGHT if i == len(rows) - 1 else WHITE)
+            cell.fill.fore_color.rgb = BLUE if i == 0 else (LIGHT if i == len(rows) - 1 else CELL)
             cell.margin_left = cell.margin_right = Inches(.18); cell.vertical_anchor = MSO_ANCHOR.MIDDLE
             p = cell.text_frame.paragraphs[0]; p.alignment = PP_ALIGN.RIGHT if j == 2 else PP_ALIGN.LEFT
             r = p.add_run(); r.text = v
             r.font.name = FONT; r.font.size = Pt(16 if i else 14)
             r.font.bold = i == 0 or i == len(rows) - 1 or j == 0
-            r.font.color.rgb = WHITE if i == 0 else (BLUE if j == 0 or i == len(rows) - 1 else NAVY)
+            r.font.color.rgb = WHITE if i == 0 else ((WHITE if DARK else BLUE) if j == 0 or i == len(rows) - 1 else INK)
 
     # 12 Closing
     s, n = new(); rect(s, 0, 0, W, H, NAVY)
@@ -418,7 +429,7 @@ def proposal(d, out):
     """The Proposal template (lib/marketing_kit/proposal_template.rb), as a Word file Drive converts to a Google Doc.
 
     Letter pages with one section each: cover, about us, details, investment, clients, why choose us, terms, and the
-    signature page. The cover, about us and why choose us open on a photo shaded in the dark colour and floated behind
+    Client's signature page. The cover, about us and why choose us open on a photo shaded in the dark colour and floated behind
     the text, with the section's label, title and one line over it (`focus` places each crop). The dark tone (payload
     `page`) colours every page. Quiet by design: white space, hairline rules, the primary colour for titles and the accent only for
     small marks (section labels, a short rule, fields). Every page after the cover carries the horizontal logo and the
@@ -544,7 +555,8 @@ def proposal(d, out):
         for cell, who in zip(cells, signers):
             run(first(cell), who.upper(), size=8, bold=True, colour=col["primary"], track=2)
             for label in labels:
-                p = para(cell, before=26, after=2); border(p._p.get_or_add_pPr(), ["bottom"], colour="#9AA5B1")
+                # The signature line stands taller, so a Google Docs eSignature field sits on it.
+                p = para(cell, before=40 if label == "Signature" else 26, after=2); border(p._p.get_or_add_pPr(), ["bottom"], colour="#9AA5B1")
                 para(cell, label, size=7.5, colour=col["grey"], after=0, track=1)
 
     def page_break():
@@ -588,27 +600,33 @@ def proposal(d, out):
         Image.composite(Image.new("RGB", base.size, navy), base, mask).save(out_p, quality=90)
         return out_p
 
-    def hero(path, h_in, words, focus=0.5):
+    def hero(path, h_in, words, focus=0.5, bleed=False):
         """A shaded photo floated behind the text, with `words` (a function that writes paragraphs) over its upper
-        part, inset from its left edge. Returns once the page has moved past the photo's foot."""
+        part, inset from its left edge. Returns once the page has moved past the photo's foot. bleed=True runs the
+        photo flush to the page's top, left and right edges (the cover), and the words keep the page margin."""
         anchor_p = para(doc, after=0)
-        anchor_p.add_run().add_picture(shaded(path, BODY_W, h_in, focus), width=Inches(BODY_W))
+        w_in = PAGE_W if bleed else BODY_W
+        anchor_p.add_run().add_picture(shaded(path, w_in, h_in, focus), width=Inches(w_in))
         inline = anchor_p._p.xpath(".//wp:inline")[0]
         anchor = OxmlElement("wp:anchor")
         for k, v in (("distT", "0"), ("distB", "0"), ("distL", "0"), ("distR", "0"), ("simplePos", "0"), ("relativeHeight", "0"),
                      ("behindDoc", "1"), ("locked", "0"), ("layoutInCell", "1"), ("allowOverlap", "1")):
             anchor.set(k, v)
         sp = OxmlElement("wp:simplePos"); sp.set("x", "0"); sp.set("y", "0"); anchor.append(sp)
-        for axis, rel in (("H", "column"), ("V", "paragraph")):
+        for axis, rel in ((("H", "page"), ("V", "page")) if bleed else (("H", "column"), ("V", "paragraph"))):
             pos = OxmlElement(f"wp:position{axis}"); pos.set("relativeFrom", rel)
             off = OxmlElement("wp:posOffset"); off.text = "0"; pos.append(off); anchor.append(pos)
         for child in list(inline):
             if child.tag == qn("wp:docPr"): anchor.append(OxmlElement("wp:wrapNone"))
             anchor.append(child)
         inline.getparent().replace(inline, anchor)
-        used = words(lambda p: (setattr(p.paragraph_format, "left_indent", Inches(0.4)),
-                                setattr(p.paragraph_format, "right_indent", Inches(0.6)), p)[2])
-        para(doc, size=10, after=max(12, h_in * 72 - used))
+        if bleed:
+            used = words(lambda p: p)
+            para(doc, size=10, after=max(12, h_in * 72 - 72 - used))  # the text starts at the 1in top margin
+        else:
+            used = words(lambda p: (setattr(p.paragraph_format, "left_indent", Inches(0.4)),
+                                    setattr(p.paragraph_format, "right_indent", Inches(0.6)), p)[2])
+            para(doc, size=10, after=max(12, h_in * 72 - used))
 
     def section_hero(n, key, path, h_in, focus=0.5):
         """A section that opens on a photo: its numbered label, title and one line on what the section is for."""
@@ -621,9 +639,10 @@ def proposal(d, out):
         hero(path, h_in, words, focus)
 
     # ---- Cover
-    p = para(doc, after=0); p.add_run().add_picture(img["logo"], height=Inches(0.42))
-    para(doc, after=24)
     cv = d["cover"]
+    if not d.get("full_bleed"):
+        p = para(doc, after=0); p.add_run().add_picture(img["logo"], height=Inches(0.42))
+        para(doc, after=24)
     cover_label = cv.get("label", "PROPOSAL")
     cover_title = cv.get("title", "[Project name]")
     cover_sub = cv.get("subtitle", "Prepared for [Company]")
@@ -632,7 +651,17 @@ def proposal(d, out):
         over(fields(para(doc, after=4, line=1.0), cover_title, size=32, colour="#FFFFFF"))
         over(fields(para(doc, after=0), cover_sub, size=13, colour="#DCE3EA"))
         return 96
-    hero(img["cover"], 4.7, cover_words, d.get("focus", {}).get("cover", 0.5))
+    if d.get("full_bleed"):
+        # The photo runs to the page's top, left and right edges; the white logo sits on it, the words lower down.
+        def bleed_words(over):
+            p = para(doc, after=0); p.add_run().add_picture(img.get("cover_logo") or img["logo"], height=Inches(0.42))
+            para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, before=150, after=6)
+            fields(para(doc, after=4, line=1.0), cover_title, size=34, colour="#FFFFFF")
+            fields(para(doc, after=0), cover_sub, size=13, colour="#DCE3EA")
+            return 30 + 150 + 15 + 44 + 18
+        hero(img["cover"], 6.6, bleed_words, d.get("focus", {}).get("cover", 0.5), bleed=True)
+    else:
+        hero(img["cover"], 4.7, cover_words, d.get("focus", {}).get("cover", 0.5))
     para(doc, after=10)
     meta_pairs = cv.get("meta") or [["PREPARED FOR", "[Contact name], [Company]"], ["PROPOSAL NO.", f"[{cv['number']}]"],
                                     ["DATE", "[Month D, YYYY]"], ["PREPARED BY", "[Your name]"]]
@@ -790,7 +819,8 @@ def proposal(d, out):
     page_break(); opener(n, "acceptance")
     fields(para(doc, after=28, line=1.4), "By signing below, the Client accepts this proposal ([Proposal no.]) for [Project name] in the amount of [$0]"
            + (", and the Terms of Service." if acc["terms"] else "."), size=10.5)
-    signers = acc.get("signers") or ["CLIENT", d["legal_name"].upper()]
+    # The Client signs alone unless the spec names more signers (Alex McRitchie 2026-11-28: "just client signature").
+    signers = acc.get("signers") or ["CLIENT"]
     sign_lines(signers, ("Signature", "Printed name", "Title", "Company", "Date") if len(signers) == 1 else ("Signature", "Name", "Title", "Date"))
     if acc.get("email"): para(doc, f"Please return a signed copy to {acc['email']}.", size=9, colour=col["grey"], before=30)
 

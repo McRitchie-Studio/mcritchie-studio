@@ -20,6 +20,10 @@ own, so there are no per-app schedules: the hub pulls.
   `daily_app_report:<Denver date of the window end>`. A day that already posted
   is not fetched or posted again.
 
+The same `HEALTH_TOKEN_<SLUG>` also verifies each app's error alerts, and the
+hourly front-door probe reads the report's `front_door` key:
+[`error-alerts.md`](error-alerts.md).
+
 ## Which apps
 
 Every app in `config/apps.yml` with `engine: true`, a live status (active,

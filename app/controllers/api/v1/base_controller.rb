@@ -42,7 +42,9 @@ module Api
 
       # Two bearers are accepted here. (A third, a satellite APP's own credential,
       # AppCredential, is taken only by Api::V1::AgentChatsController, which skips
-      # this method; it is never an agent session and reaches nothing else.)
+      # this method; it is never an agent session and reaches nothing else. A
+      # fourth, an app's HMAC signature under its HEALTH_TOKEN_<SLUG>, is taken
+      # only by Api::V1::ErrorAlertsController, which skips this method too.)
       #
       # - An agent session's token (AgentSession#token): the row is read on every
       #   call, so a revoked or expired session, a studio session whose task left

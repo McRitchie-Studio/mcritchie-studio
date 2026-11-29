@@ -29,7 +29,7 @@ module MarketingKit
         colours: %i[primary title accent accent_on_dark primary_deep dark].to_h { |k| [k, @spec.colour(k)] }
                                                                        .merge(white: "#FFFFFF", grey: "#5A6675", light: "#F3F5F8", rule: "#D9DEE5"),
         images: {
-          logo_full_dark: @spec.logo_png(:full, :dark), logo_horizontal_light: @spec.logo_png(:horizontal, :light),
+          logo_full_dark: @spec.logo_png(:full, :dark), logo_horizontal_light: @spec.logo_png(:horizontal, s[:dark] ? :dark : :light),
           logo_horizontal_dark: @spec.logo_png(:horizontal, :dark), logo_icon_light: @spec.logo_png(:icon, :light),
           cover: @spec.slot(:slide_cover), half: @spec.slot(:slide_half), full: @spec.slot(:slide_full),
           spot: @spec.slot(:slide_spot), quote: @spec.slot(:slide_quote)
@@ -65,7 +65,9 @@ module MarketingKit
       { font: @spec.fonts[:family], header_fill: @spec.colour(:primary).delete("#"), sheets: sheets.map { |sh| sh.merge(rows: sh[:rows].map { |r| Array(r).map(&:to_s) }) } }
     end
 
-    def write_slides(path) = draw("slides", slides_payload, path)
+    # slides.dark: true draws every slide on the dark colour (Alex McRitchie 2026-11-28: dark-first decks); a light
+    # deck's payload is unchanged.
+    def write_slides(path) = draw("slides", @spec.slides[:dark] ? slides_payload.merge(dark: true) : slides_payload, path)
     def write_sheet(path) = draw("sheet", SheetTemplate.new(@spec).payload, path)
     def write_proposal(path, tone: :light) = draw("proposal", ProposalTemplate.new(@spec, tone: tone).payload, path)
     # Any other Word-file template (a WordTemplate: ProcessStandardTemplate, GeneralDocTemplate).

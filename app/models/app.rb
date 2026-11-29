@@ -12,6 +12,8 @@ class App < ApplicationRecord
   # A satellite's hub API credential (AppCredential) has no key to apps (SlugCensus::UNCONSTRAINED),
   # so a rename rewrites it here.
   has_slug_children "app_credentials" => :app_slug
+  # An app's error alerts (ErrorAlert) have no key to apps either (SlugCensus::UNCONSTRAINED).
+  has_slug_children "error_alerts" => :app_slug
 
   # Who owns the app (AppMembership, docs/agents/system/app-owners.md).
   has_many :memberships, class_name: "AppMembership", foreign_key: :app_slug, primary_key: :slug,
