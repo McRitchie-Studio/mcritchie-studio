@@ -1,0 +1,57 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/outlook — THE way an agent reads Commercial Welding's Microsoft 365 mail
+# (amcritchie@ and accounting@commercialweldingusa.com). Read only, app-only
+# Microsoft Graph, keys from 1Password through bin/secret. The logic is in
+# bin/lib/outlook_cli.rb; the setup and rules in docs/agents/modules/outlook.md.
+#
+#   bin/outlook latest [-n 5] [--folder inbox|sentitems] [--mailbox ADDR]
+#   bin/outlook read ID [--links]
+#   bin/outlook thread ID [--full]
+#   bin/outlook search 'from:techforwardit invoice' [-n 10]
+#   bin/outlook attachments ID [--save [DIR]]
+#   bin/outlook mailboxes
+#   bin/outlook doctor
+#
+# Every verb takes --json. Exit: 0 ok · 1 the read failed, or doctor found a
+# problem · 2 usage. An unknown flag raises OptionParser::InvalidOption.
+
+require "optparse"
+require_relative "lib/outlook_cli"
+
+verb = ARGV.shift
+if verb.nil? || %w[-h --help help].include?(verb)
+  puts OutlookCli::USAGE
+  exit(verb.nil? ? 2 : 0)
+end
+
+# TEST SEAM (test/commands/outlook_command_test.rb): a JSON route file stands in
+# for Microsoft at the HTTP layer. Never set outside a test.
+if (stand_in = ENV["OUTLOOK_STAND_IN"])
+  routes = JSON.parse(File.read(stand_in))
+  OutlookCli.http = lambda do |method, url, _headers, _body|
+    File.open("#{stand_in}.log", "a") { |f| f.puts("#{method} #{url}") }
+    key = url.include?("/oauth2/") ? "TOKEN" : "#{method} #{url.delete_prefix(OutlookCli::GRAPH)}"
+    status, body = routes.fetch(key) { [404, { error: { code: "itemNotFound", message: "no stand-in for #{key}" } }] }
+    [status, body.is_a?(String) ? body : JSON.generate(body)]
+  end
+end
+
+opts = OutlookCli.default_options
+OptionParser.new do |o|
+  o.banner = OutlookCli::USAGE
+  o.on("--mailbox ADDR", "the mailbox to read (default #{OutlookCli::DEFAULT_MAILBOX})") { |v| opts[:mailbox] = v }
+  o.on("-n", "--top N", Integer, "latest/search: how many (max #{OutlookCli::MAX_TOP})") { |v| opts[:top] = v }
+  o.on("--folder NAME", "latest: #{OutlookCli::FOLDERS.join('|')}") { |v| opts[:folder] = v }
+  o.on("--save [DIR]", "attachments: write files to DIR (default $TMPDIR/outlook/<id>)") { |v| opts[:save] = v || :default }
+  o.on("--links", "read/thread: keep the <https://…> links in the body") { opts[:links] = true }
+  o.on("--full", "thread: keep each message's quoted history") { opts[:full] = true }
+  o.on("--json", "print Graph's JSON") { opts[:json] = true }
+  o.on("-h", "--help") do
+    puts o
+    exit 0
+  end
+end.parse!(ARGV)
+
+exit OutlookCli.run(verb, ARGV, opts)

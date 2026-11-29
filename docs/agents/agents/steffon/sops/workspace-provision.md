@@ -682,6 +682,14 @@ Coming soon, with the tenants and a Connect that is disabled until the server
 can take one. `?return_to=` is honoured only for `/integrations` and
 `/admin/msgraph`.
 
+**Commercial Welding's tenant is registered (2026-11-28).** The Entra app
+"Welding Agents API" holds Application `Mail.Read`, `User.Read.All` and
+`Organization.Read.All` with admin consent, and agents read its mail with
+`bin/outlook`. The setup steps, their traps (Delegated vs Application, the
+Secret ID vs its Value, the consent bar) and rotation are in
+[`outlook`](../../../modules/outlook.md). The hub's own connector below is
+still dark.
+
 **It ships dark.** Nothing is registered yet. To go live:
 
 1. Check the tenant first: a tenant bought as "Microsoft 365 from GoDaddy" is
