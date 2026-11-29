@@ -13,7 +13,7 @@ module AgentProposals
   # Counts only, as the daily app report: no names or emails, and error
   # classes without their messages.
   module Queries
-    NAMES = %w[board_status recently_shipped release_status app_health usage turf_contests].freeze
+    NAMES = %w[board_status recently_shipped release_status app_health usage turf_contests magic_link_delivery].freeze
     # The accepted → release → main ladder, in order (Task::DEPLOY_STAGES before shipped).
     LADDER_STAGES = %w[submitted reviewed assembled].freeze
     SHIPPED_LISTED = 15
@@ -36,7 +36,30 @@ module AgentProposals
       when "app_health" then app_health(app, days: params.fetch("days", 1).to_i, fetcher: fetcher, env: env, now: now)
       when "usage" then usage(app, now: now)
       when "turf_contests" then turf_contests(params, operator: operator || TurfOperator.new(env: env))
+      when "magic_link_delivery" then magic_link_delivery(params)
       end
+    end
+
+    # The newest hub sign-in email to one address (Studio::EmailDelivery, the
+    # engine's send record) and its state: queued (not sent, no error), sent,
+    # or failed (an error recorded). Bounces are not tracked: the hub records
+    # no provider webhook. The address is masked in the answer.
+    def magic_link_delivery(params)
+      host = params.fetch("app_host", Operations::MINT_HOSTS.first).to_s
+      raise Unavailable, "only #{Operations::MINT_HOSTS.join(', ')} send records are readable from here." unless Operations::MINT_HOSTS.include?(host)
+      raise Unavailable, "#{host} keeps no send records." unless Studio::EmailDelivery.available?
+
+      email = params["email"].to_s.strip.downcase
+      who = Operations.mask_email(email)
+      row = Studio::EmailDelivery.where(email_key: "UserMailer#magic_link").where("LOWER(\"to\") = ?", email).recent.first
+      return "#{host} has sent no sign-in email to #{who}." if row.nil?
+
+      state, at = if row.sent? then [ "sent", row.sent_at || row.updated_at ]
+                  elsif row.error.present? then [ "failed", row.updated_at ]
+                  else [ "queued", row.created_at ]
+                  end
+      stamp = at.in_time_zone("America/Denver").strftime("%Y-%m-%d %H:%M %Z")
+      "#{host}'s last sign-in email to #{who}: #{state} (#{stamp}, delivery #{row.id}). Bounces are not tracked yet."
     end
 
     # Turf Monster's recent contests with their state, entry and paid-entry

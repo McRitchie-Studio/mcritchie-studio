@@ -106,7 +106,7 @@ class AgentProposalJob < ApplicationJob
     proposal.update!(status: "executed", result: result || {})
     message&.record!("proposal_executed", actor: "board",
                                           detail: { "proposal_id" => proposal.id }
-                                                    .merge(result.to_h.slice("task_slug", "query", "operation", "state", "confirmed_by")))
+                                                    .merge(result.to_h.slice("task_slug", "query", "operation", "state", "confirmed_by", "app_host", "to")))
     text
   end
 

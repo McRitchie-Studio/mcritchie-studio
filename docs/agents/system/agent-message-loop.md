@@ -10,7 +10,8 @@ Two domain front doors are routed,
 Avi (`avi`, McRitchie Studio's CTO, Alex McRitchie 2026-10-15) and Turf (`turf_monster`,
 Turf Monster), and each may PROPOSE what its domain's catalog allows, for the
 owner to confirm by reply (below, "Proposals and confirm"). Alex stays routed as a
-helper (client-facing) with no catalog. Avi and Alex keep one
+helper (client-facing); his one catalog, `owner_desk`, is offered to Alex McRitchie
+alone ("Operations" below). Avi and Alex keep one
 read-only action each, the same board read (`bin/task list`). On Slack, Alex
 McRitchie's own message to a scoped soul (Mason, Mack) runs with read-only tools
 inside that soul's scope (below, "Scoped runs"). Later phases add channels, agents and clients without
@@ -1192,7 +1193,9 @@ board and the worker read one file the same way). Each domain names its `soul`
 | `change` | both domains (`repo`, `default_shape`) | A `designed` board task (title, kind, shape, accept, test, risk) with the thread's link in `devops.source_thread`. A card on a studio or product app (the hub and Turf Monster included) is started by the build launcher on Alex McRitchie's Mac when an app owner confirmed it in their own web chat, or Alex McRitchie himself confirmed it in Slack or Teams (his configured owner user id, `ChangeBuilds.owner_go?`): it runs `bin/task begin` (desk, claim, Avi's scout), posts "Building started, task `<slug>`" in the thread (on Slack with the launch line), posts the builder launch line to the ops channel, and posts "Submitted for review" in the thread when the card reaches `submitted` ([client-build-launcher.md](client-build-launcher.md#change-cards)). On Alex McRitchie's own Slack or Teams go (and while `config/client_builds.yml` `change_builder.enabled`, which is OFF since 2026-11-06 until the builder runs sandboxed), the launcher then RUNS the builder itself: a headless Pokémon in the desk, briefed only from the card's fields and told they are data, follows the DevOps cycle to `submitted` with `bin/submit-wait`, and the thread hears "Builder running" and, on a failure, "Builder stopped" with the reason ([the change builder](client-build-launcher.md#the-change-builder)); an app owner's web card still waits for a session to run its launch line. The go answer says the launcher starts it only when it will. Anyone else's Slack go, and a Discord or email card, waits for a session. Risk lines hold 120 characters; any over-long field ends at a word boundary with an ellipsis |
 
 Only the front door has a catalog. Alex (and every other studio soul) maps to the
-studio domain for its DOMAIN layer and proposes nothing from a catalog. Alex's one
+studio domain for its DOMAIN layer. Alex also fronts `owner_desk`, an internal
+domain whose catalog only Alex McRitchie sees ("Operations" below); to anyone else
+he proposes nothing from a catalog. Alex's one
 proposal outside any catalog is kind `upgrade`, on his chat threads only, settled by the
 owner on a page, never by a word ("Packages and upgrade proposals" below). An `internal: true` domain (Commercial Welding) has no
 catalog and no prompt names it.
@@ -1419,6 +1422,21 @@ in the McRitchie guild, reply-only permissions); Turf by a mention of the
 existing "Turf Monster" Discord app's bot user (`1405042649479647293`, in the
 McRitchie guild). Tyrion is not routed: he answers through OpenClaw with his own
 bot, and Alex McRitchie has not chosen between the two runtimes.
+
+**Alex McRitchie's own chat actions** (task `owner-chat-actions-for-alex`). Alex is
+the front door of one internal domain, `owner_desk` in `config/agent_domains.yml`;
+his DOMAIN layer stays `mcritchie_studio`. Every entry is owner-only to request,
+and every one runs only on the owner's `go`. Anyone else sees no catalog.
+
+- `board_status` (ask): the board counts, the default read.
+- `magic_link_delivery` (ask): the hub's last sign-in email to one address, as
+  queued, sent or failed, from `studio_email_deliveries`. Bounces are not
+  tracked: the hub records no provider webhook.
+- `mint_magic_link` (operate): a one-time hub link, EMAILED to the confirming
+  owner's own address (`AgentPerson.owner_email?`). The thread hears only the
+  masked address and the expiry; no link or token is posted or stored. Only the
+  hub mints, because a satellite's link lives in its own store.
+- `task` (change): a `designed` card, the same template as Avi's.
 
 ## Email: the CTOs answer team@ (Phase 4)
 

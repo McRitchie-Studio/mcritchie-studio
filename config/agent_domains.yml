@@ -58,7 +58,8 @@ domains:
     doc: docs/agents/domains/mcritchie-studio.md
     # Avi, McRitchie Studio's CTO, is the front door (Alex McRitchie, 2026-10-15).
     # Mason and the specialists answer here from their role and this doc, with no
-    # catalog; so does Alex, the client-facing agent, until alex_build seats him.
+    # catalog. Alex takes this doc too; his only catalog is owner_desk below,
+    # Alex McRitchie's own chat actions, which no one else sees.
     # On Slack, Alex McRitchie's own message to a scoped soul (Mason, Mack) also
     # gets read-only tools inside its scope: config/agent_scopes.yml.
     soul: avi
@@ -146,8 +147,9 @@ domains:
         min_audience: client
   # alex.build: Alex, the AI hire that builds and keeps your software running
   # (epic .agents/epics/alex-build.md; the McRitchie-Studio/alex-build satellite).
-  # Registered by ritch-renamed-alex (2026-10-25) with NO front door yet: Alex
-  # stays mapped to mcritchie_studio below, so the notes he files and reads keep
+  # Registered by ritch-renamed-alex (2026-10-25) with NO front door yet (Alex
+  # fronts only owner_desk, Alex McRitchie's own actions): Alex stays mapped to
+  # mcritchie_studio below, so the notes he files and reads keep
   # their domain and his /build intake runs on the hub's own playbook. Seating him
   # here (`soul: alex`, the souls map, a catalog) waits on the tenants and credits
   # cards, which decide what an alex.build customer may ask. Public, not internal:
@@ -157,6 +159,50 @@ domains:
     doc: docs/agents/domains/alex-build.md
     repos: [alex-build]
     app: alex-build
+  # Alex McRitchie's own chat actions with Alex on Discord and Slack (task
+  # owner-chat-actions-for-alex). Alex is this catalog's front door ONLY: his
+  # DOMAIN layer stays mcritchie_studio (`souls:` below), and the domain is
+  # internal, so no client is ever placed in it or shown it. Every entry is
+  # owner-only to request, and every one runs only on the owner's `go`
+  # (AgentMessages::ProposalConfirm). Anyone else keeps Alex's no-catalog
+  # answer. When alex_build seats Alex as its front door, fold these into it.
+  #
+  # NO LINK IS EVER POSTED. mint_magic_link emails the link to the confirming
+  # owner's own address (AgentProposals::Operations#mint_magic_link); the thread
+  # hears only that it was sent. Only the hub mints today: a satellite's link
+  # lives in that app's own store, and no satellite exposes a mint endpoint yet.
+  owner_desk:
+    name: Owner desk
+    doc: docs/agents/domains/mcritchie-studio.md
+    internal: true
+    soul: alex
+    repos: [mcritchie-studio]
+    app: mcritchie-studio
+    capabilities:
+      ask:
+        board_status:
+          description: How many board tasks sit in each stage right now. The default read.
+          min_audience: owner
+          query: board_status
+          params: {}
+        magic_link_delivery:
+          description: The last sign-in email the hub sent to one address, and its state (queued, sent or failed). Bounces are not tracked yet.
+          min_audience: owner
+          query: magic_link_delivery
+          params:
+            email: { type: string, max: 254, required: true }
+            app_host: { type: enum, values: [mcritchie.studio], default: mcritchie.studio }
+      operate:
+        mint_magic_link:
+          description: Mint a one-time sign-in link for the hub and email it to your own address. The link is never posted in a thread; the thread hears only that it was sent.
+          min_audience: owner
+          operation: mint_magic_link
+          params:
+            app_host: { type: enum, values: [mcritchie.studio], default: mcritchie.studio }
+      change:
+        repo: mcritchie-studio
+        default_shape: backend
+        min_audience: owner
   commercial_welding:
     name: Commercial Welding
     doc: docs/agents/domains/commercial-welding.md
