@@ -84,6 +84,25 @@ class MarketingKitProposalBuildTest < ActiveSupport::TestCase
     end
   end
 
+  # Task kit-white-print-templates: under light_tone: print the light Doc is a Word file in the Dark Doc's lineage, under
+  # the same name the HTML one had, so the publisher replaces it in place; a kit without the key keeps the HTML Doc.
+  test "light_tone: print builds the light Doc as a Word file in place of the HTML one, tagged with the doc version" do
+    edit = ->(d) { d["light_tone"] = "print"; d["general_template"]["dark"] = true; d["template_versions"] = { "doc" => "V2.0", "doc_dark" => "V1.2" } }
+    with_kit(edit: edit) do |path|
+      Dir.glob(File.join(File.dirname(path), "{logos/png,photos}/*")).each { |f| File.binwrite(f, PNG) }
+      spec = MarketingKit::Spec.load(path)
+      MarketingKit::Office.stub(:new, proposal_only(spec)) do
+        Dir.mktmpdir do |out|
+          entries = MarketingKit::Build.new(spec, out: out, pdf: false).run.entries
+          docs = entries.select { |e| e.name.start_with?("RF Doc Template") }
+          assert_equal [["RF Doc Template · V2.0", "word"], ["RF Doc Template (Dark) · V1.2", "word"]], docs.map { |e| [e.name, e.kind] }
+          light = Zip::File.open(docs.first.local) { |z| z.read("word/document.xml") }
+          refute_includes light, 'behindDoc="1"', "the light Doc carries no photo"
+        end
+      end
+    end
+  end
+
   private
 
   # The real Office for the proposal; stand-ins for the Slides, Sheet and tracker writers.

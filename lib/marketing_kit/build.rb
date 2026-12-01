@@ -68,9 +68,14 @@ module MarketingKit
     end
 
     def templates
-      t = DocTemplates.new(spec)
-      add(write("templates", t.general_name, t.general), tagged(t.general_name, :doc), Layout::TEMPLATES, "doc", "Template",
-          "General branded document: logo, title, photo, sections, call-to-action button, footer. File, then Make a copy")
+      # Under light_tone: print the light Doc is a Word file in the Dark Doc's lineage (task kit-white-print-templates),
+      # under the same name, so the publisher replaces the HTML one in place.
+      word_doc = @office && spec.light_tone == "print"
+      unless word_doc
+        t = DocTemplates.new(spec)
+        add(write("templates", t.general_name, t.general), tagged(t.general_name, :doc), Layout::TEMPLATES, "doc", "Template",
+            "General branded document: logo, title, photo, sections, call-to-action button, footer. File, then Make a copy")
+      end
       return unless @office
 
       o = Office.new(spec)
@@ -116,6 +121,11 @@ module MarketingKit
           add(o.write_document(File.join(out, "templates", "#{f.name}.docx"), f), [f.name, f.version].compact.join(Layout::VERSION_SEPARATOR),
               Layout::TEMPLATES, "word", "Template", "#{f.title}#{', dark' if tone == :dark}: #{f.about}")
         end
+      end
+      if word_doc
+        gl = GeneralDocTemplate.new(spec)
+        add(o.write_document(File.join(out, "templates", "#{gl.name}.docx"), gl), tagged(gl.name, :doc), Layout::TEMPLATES, "word", "Template",
+            "General document, white for print: logo cover, sections and a closing. Fill the orange [fields]")
       end
       if spec.general_template[:dark]
         gd = GeneralDocTemplate.new(spec, tone: :dark)
