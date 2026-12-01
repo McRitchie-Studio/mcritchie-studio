@@ -108,7 +108,7 @@ proposal:                              # every key optional; generic placeholder
   # pricing_breakdown: [{category: Labor, items: [Welding, Travel]}, …]   total_label: text above the total
   # clients: [names]  clients_logos: one image in photos/ (logos page; else the names)   clients_note: text
   # dark: true also builds '<SHORT> Proposal Template (Dark)' (dark pages); clients_logos_dark: its logo image
-  # The cover, about and why open on their photo slots, shaded, with words over them. about_line, why_line: one line
+  # The cover, about and why open on their photo slots, shaded, with words over them (on white under light_tone: print). about_line, why_line: one line
   # each on what the section is for. photo_focus: { cover: 0-1, about: 0-1, why: 0-1 } where each crop sits (0 top).
   # credential_badges: [{title: Certified pipe, holder: ASME-certified welders, logo: one-tone file, logo_dark: …}, …]
   #   on the about page: the body's one-tone logo when given, a green tick, the credential and who holds it;
@@ -143,6 +143,11 @@ proposal:                              # every key optional; generic placeholder
 #   - title: Job Offer Letter          # heading: false: a letter, no title; sign: [..] with labels: [Print name, ..]
 #   - title: Material Procurement Form # the shorthand: fields: [...] and table: {...} with no blocks:
 # general_template.dark: true          # also builds '<SHORT> Doc Template (Dark)' (photo slots general_cover, general_band)
+# light_tone: print                    # white first, for print (Alex McRitchie 2026-11-30): every light Word template opens
+#                                      # on white (colour logo, accent rule, title; no photo) and its photo openers set on
+#                                      # white; the light Doc becomes a Word file in the Dark Doc's lineage. Wins over
+#                                      # document_cover: full_bleed for the light tone; the (Dark) ones keep it. Default photo
+# document_cover: full_bleed           # the cover photo runs flush to the page's edges, with the white logo on it
 # template_versions: { proposal: V1.0, proposal_dark: V1.0, process: V1.0, rates: V1.0, agreement: V1.0, terms: V1.0, doc: V1.0, slides: V1.0, sheet: V1.0 }
 #                                      # a version tag in each template's name: '<name> · V1.0'; bump it on a change
 # proposal.signers: [Client, Ridgeline Fabrication LLC]  # who signs the acceptance page; default the client alone

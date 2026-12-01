@@ -340,18 +340,32 @@ its link and gallery entry survive. A copy made from the gallery takes the
 template's name, so every copy shows which version it came from. A kit with no
 `template_versions` keeps its names unchanged.
 
-## Full-bleed covers and dark-first decks
+## White-first documents, full-bleed dark covers and dark decks
 
-- **`document_cover: full_bleed`** gives every Word document (proposal,
-  process standard, Doc) a cover photo that runs flush to the page's top, left
-  and right edges, shaded in the dark colour, with the white logo on it and the
-  document's label and title lower down. The details row sits under the photo.
-  Without the key, covers stay inside the margins as before.
+- **Alex McRitchie, 2026-11-30: brand documents are white first**, because he
+  prints about 80% of them. This replaces the 2026-11-28 line "docs and slides
+  are dark first" for documents. Generated documents, such as a proposal filled
+  in for a client, start from the light (white) template. Slides stay dark, and
+  the Sheet stays light.
+- **`light_tone: print`** draws the light tone of every Word template on white.
+  The cover is the colour logo at the top, an accent rule, the label and the
+  title, then the details row: no photo. The proposal's about and why openers,
+  and the Doc's photo section, set their label, title and line on white with no
+  photo. It wins over `document_cover: full_bleed` for the light tone only. The
+  light `<SHORT> Doc Template` becomes a Word file in the Dark Doc's lineage, with
+  the same sections; it keeps its name, so the publisher replaces the old HTML Doc
+  in place. Bump each light template's `template_versions` entry when a kit
+  turns the key on, so the rename keeps its link. Without the key
+  (`light_tone: photo`, the default) the light covers open on their photos as
+  before.
+- **`document_cover: full_bleed`** gives a Word document's cover a photo that
+  runs flush to the page's top, left and right edges, shaded in the dark colour,
+  with the white logo on it and the document's label and title lower down. The
+  details row sits under the photo. Under `light_tone: print` it shapes only the
+  (Dark) templates, which stay exactly as they were. Without either key, covers
+  stay inside the margins as before.
 - **`slides.dark: true`** draws every slide of the deck on the dark colour,
   with light text, lighter panels and the white logo in the footer.
-- Alex McRitchie, 2026-11-28: docs and slides are dark first, and the Sheet
-  stays light. Generated documents, such as a proposal filled in for a client,
-  start from the dark template.
 
 ## The Sheet template
 
