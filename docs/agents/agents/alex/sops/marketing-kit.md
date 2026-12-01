@@ -271,6 +271,8 @@ Doc. Like the Slides and Sheet templates, it is built only with Office on.
   shaded in the dark colour and placed behind the text. The section's label,
   title and one line (`proposal.about_line`, `why_line`) sit over it.
   `proposal.photo_focus` places each crop (0 keeps the top, 1 the bottom).
+  Under `light_tone: print` the light proposal sets the same words on white,
+  with no photo; the Dark one keeps its photos (see White-first documents).
 - **Client logos:** draw each client's own logo file in one colour (white for
   the dark version, a mid grey for the light one) on a transparent background,
   in an even grid. The Commercial Welding app keeps these files and their
@@ -287,7 +289,8 @@ More Word-file templates use the proposal's look and drawer
 - **`<SHORT> Process Standard Template`** is built when the spec has a
   `process_standard:` section, and `dark: true` adds the Dark one. It is the
   document a team fills in to write down how a job is done (Alex McRitchie,
-  2026-11-28). It has a photo cover with the process name and a details row
+  2026-11-28). It has a cover with the process name (a photo cover, or a white
+  one under `light_tone: print`) and a details row
   (process no., owner, effective date, revision). Then come purpose and scope,
   roles, safety and PPE, materials, the numbered procedure with a check box per
   step, quality and acceptance, records and references, and the revision
@@ -322,7 +325,10 @@ More Word-file templates use the proposal's look and drawer
   `checklist` block (the Termination Checklist). Task `kit-letter-and-checklist-blocks`.
 - **`<SHORT> Doc Template (Dark)`** is built when `general_template.dark` is
   true: a photo cover, a plain section, a section that opens on a photo, and a
-  closing with the contact line. The light Doc template stays the HTML one.
+  closing with the contact line. The light Doc template stays the HTML one,
+  except under `light_tone: print`: then `<SHORT> Doc Template` is a Word file
+  with the same sections, on white with no photos, and it replaces the HTML Doc
+  in place (task `kit-white-print-templates`).
 - **`proposal.signers`** sets who signs the acceptance page. The default is the
   client alone: one block, wide enough for Google eSignature. Name more signers
   (`[Client, Ridgeline Fabrication LLC]`) to set the blocks side by side.
