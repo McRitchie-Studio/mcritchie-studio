@@ -22,7 +22,8 @@ module MarketingKit
                        ["Payment terms", ["[Deposit / progress billing / due on receipt]"]]].freeze
     DEFAULT_BREAKDOWN = [{ category: "Materials", items: [] }, { category: "Labor", items: [] }, { category: "Equipment and supplies", items: [] }].freeze
 
-    # The dark tone (WordTemplate) is built beside the light one when the spec sets proposal.dark.
+    # The dark tone (WordTemplate) is built beside the light one when the spec sets proposal.dark; the spec's
+    # light_tone: print opens the light one on white (WordTemplate#cover_style).
 
     def payload
       pr = @spec.proposal
@@ -57,9 +58,10 @@ module MarketingKit
                                                       base.dig(:images, :clients)))
     end
 
+    # A light_tone: print proposal opens every section on white, so it carries no opening photo.
     def images(pr)
-      { logo: @spec.logo_png(:horizontal, :light), icon: @spec.logo_png(:icon, :light), cover: @spec.slot(:proposal_cover),
-        about: @spec.slot(:proposal_about), why: @spec.slot(:proposal_why),
+      photos = print? ? {} : { cover: @spec.slot(:proposal_cover), about: @spec.slot(:proposal_about), why: @spec.slot(:proposal_why) }
+      { logo: @spec.logo_png(:horizontal, :light), icon: @spec.logo_png(:icon, :light), **photos,
         clients: pr[:clients_logos].presence && @spec.photo_path(pr[:clients_logos]) }
     end
 

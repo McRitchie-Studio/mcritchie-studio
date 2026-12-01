@@ -4,7 +4,8 @@ module MarketingKit
   # The general-purpose Doc in the proposal's look (task cw-process-standard-template; Alex McRitchie 2026-11-28: "a
   # general purpose docs template (dark mode)"): a photo cover with the title, a plain section, a section that opens
   # on a photo, and a closing with the contact line. Every word is a [field]. Built when the spec's general_template
-  # sets dark: true, as "<SHORT> Doc Template (Dark)"; the light Doc template stays the HTML one (DocTemplates).
+  # sets dark: true, as "<SHORT> Doc Template (Dark)". Under light_tone: print it is also the light "<SHORT> Doc
+  # Template" (task kit-white-print-templates), on white with no photos, in place of the HTML one (DocTemplates).
   class GeneralDocTemplate < WordTemplate
     KIND = :doc
 

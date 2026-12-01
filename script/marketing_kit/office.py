@@ -432,8 +432,8 @@ def proposal(d, out):
 
     Letter pages with one section each: cover, about us, details, investment, clients, why choose us, terms, and the
     Client's signature page. The cover, about us and why choose us open on a photo shaded in the dark colour and floated behind
-    the text, with the section's label, title and one line over it (`focus` places each crop). The dark tone (payload
-    `page`) colours every page. Quiet by design: white space, hairline rules, the primary colour for titles and the accent only for
+    the text, with the section's label, title and one line over it (`focus` places each crop); a plain payload (`plain`,
+    the spec's light_tone: print) sets them on white with no photo. The dark tone (payload `page`) colours every page. Quiet by design: white space, hairline rules, the primary colour for titles and the accent only for
     small marks (section labels, a short rule, fields). Every page after the cover carries the horizontal logo and the
     proposal number in its header, and the motto and page number in its footer. Nothing is positioned absolutely, so
     the Doc stays editable.
@@ -632,8 +632,15 @@ def proposal(d, out):
             para(doc, size=10, after=max(12, h_in * 72 - used))
 
     def section_hero(n, key, path, h_in, focus=0.5):
-        """A section that opens on a photo: its numbered label, title and one line on what the section is for."""
+        """A section that opens on a photo: its numbered label, title and one line on what the section is for. A plain
+        payload (light_tone: print) sets the same words on white, with no photo."""
         label, title, blurb = (H[key] + [None])[:3]
+        if d.get("plain"):
+            para(doc, f"{n:02d}   {label.upper()}", size=8.5, bold=True, colour=col["accent"], track=2.5, after=4)
+            para(doc, title, size=26, colour=col["primary"], after=6, line=1.05)
+            if blurb: para(doc, blurb, size=11, colour=col["grey"], after=8, line=1.35)
+            p = para(doc, after=18); p.add_run().add_picture(mark(), width=Inches(0.6))
+            return
         def words(over):
             over(para(doc, f"{n:02d}   {label.upper()}", size=8.5, bold=True, colour=col["accent"], track=2.5, before=40, after=4))
             over(para(doc, title, size=26, colour="#FFFFFF", after=6, line=1.05))
@@ -705,7 +712,16 @@ def proposal(d, out):
         over(fields(para(doc, after=4, line=1.0), cover_title, size=32, colour="#FFFFFF"))
         over(fields(para(doc, after=0), cover_sub, size=13, colour="#DCE3EA"))
         return 96
-    if d.get("full_bleed"):
+    if d.get("plain"):
+        # White first, for print (light_tone: print; Alex McRitchie 2026-11-30): the colour logo above, then an accent
+        # rule, the label, title and subtitle on white, and no photo.
+        para(doc, after=120)
+        p = para(doc, after=14); p.add_run().add_picture(mark(), width=Inches(0.8))
+        para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, after=6)
+        fields(para(doc, after=6, line=1.0), cover_title, size=34, colour=col["primary"])
+        fields(para(doc, after=0), cover_sub, size=13, colour=col["grey"])
+        para(doc, after=40)
+    elif d.get("full_bleed"):
         # The photo runs to the page's top, left and right edges; the white logo sits on it, the words lower down.
         def bleed_words(over):
             p = para(doc, after=0); p.add_run().add_picture(img.get("cover_logo") or img["logo"], height=Inches(0.42))
@@ -735,7 +751,7 @@ def proposal(d, out):
         return
 
     # ---- 01 About us
-    page_break(); section_hero(1, "about", img["about"], 3.4, d.get("focus", {}).get("about", 0.5))
+    page_break(); section_hero(1, "about", img.get("about"), 3.4, d.get("focus", {}).get("about", 0.5))
     # The credentials (and any ownership certification, confirmed per proposal) lead the about page.
     badges = cv.get("badges") or []
     if badges:
@@ -847,7 +863,7 @@ def proposal(d, out):
     # ---- Why choose us
     why = d["why"]
     if why["columns"]:
-        page_break(); section_hero(n, "why", img["why"], 3.6, d.get("focus", {}).get("why", 0.5)); n += 1
+        page_break(); section_hero(n, "why", img.get("why"), 3.6, d.get("focus", {}).get("why", 0.5)); n += 1
         for i, c in enumerate(why["columns"], start=1):
             t = table(1, 2, [0.6, BODY_W - 0.6], rules=False)
             num, body = t.rows[0].cells
@@ -963,7 +979,7 @@ def _general_sections(d, k):
     sub("[Subheading]"); fields(para(doc, after=6, line=1.4), G["body"], size=10)
     bullets(G["points"])
 
-    page_break(); section_hero(2, "second", img["about"], 3.2, d.get("focus", {}).get("about", 0.5))
+    page_break(); section_hero(2, "second", img.get("about"), 3.2, d.get("focus", {}).get("about", 0.5))
     fields(para(doc, after=10, line=1.45), G["body"], size=10.5)
     sub("[Table title]"); grid(["[Column]", "[Column]", "[Column]"], [["[Item]", "[Detail]", "[Value]"]] * 3, [W / 3] * 3)
 

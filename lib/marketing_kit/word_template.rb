@@ -26,6 +26,9 @@ module MarketingKit
 
     def dark? = @tone == :dark
 
+    # The light tone of a light_tone: print spec: white first, for print (Alex McRitchie 2026-11-30).
+    def print? = !dark? && @spec.light_tone == "print"
+
     # "<SHORT> <Kind> Template", and " (Dark)" for the dark tone.
     def name = "#{Layout.template_name(@spec.short, self.class::KIND)}#{' (Dark)' if dark?}"
 
@@ -35,6 +38,7 @@ module MarketingKit
 
     # The parts every document payload carries; the dark tone swaps the page, the colours and the logo.
     def frame(images)
+      images = {} if print? # white first: no opening photo
       base = { font: @spec.fonts[:family], legal_name: @spec.legal_name,
                colours: { primary: c(:primary), accent: c(:accent), dark: c(:dark), ink: INK, grey: GREY, line: LINE, white: "#FFFFFF" },
                images: { logo: @spec.logo_png(:horizontal, :light), icon: @spec.logo_png(:icon, :light) }.merge(images).merge(cover_logo_image) }
@@ -48,14 +52,17 @@ module MarketingKit
 
     # document_cover: full_bleed (Alex McRitchie 2026-11-28): the cover photo runs to the page's top, left and right
     # edges with the white logo on it. Nothing is added for the default cover, so its payload is unchanged.
+    # light_tone: print (Alex McRitchie 2026-11-30) wins for the light tone: plain marks a white cover with the colour
+    # logo and no photo, and section openers set on white; the payload carries no opening photo.
     def cover_style
+      return { plain: true } if print?
       return {} unless @spec.data[:document_cover].to_s == "full_bleed"
 
       { full_bleed: true }
     end
 
     # The white logo for a full-bleed cover: the photo under it is always shaded dark.
-    def cover_logo_image = cover_style.any? ? { cover_logo: @spec.logo_png(:horizontal, :dark) } : {}
+    def cover_logo_image = cover_style[:full_bleed] ? { cover_logo: @spec.logo_png(:horizontal, :dark) } : {}
 
     # The brand's terms page, shared by the proposal and the rate sheet: a lead, the terms in titled groups (flat
     # items make one untitled group) and an optional closing line; nil when the spec has no terms.
