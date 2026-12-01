@@ -144,6 +144,11 @@ holds the same map as code (`OpVaults::LANES`, `OpVaults::VAULTS`), and
 `test/lib/credential_access_vault_map_test.rb` pins this table to it, both ways.
 Change them together.
 
+A third token reads a separate account: the Commercial Welding 1Password account,
+through `OP_CW_SERVICE_ACCOUNT_TOKEN` in `~/.zprofile.cw` (opt-in). Its vaults are
+not in this map or in `OpVaults`; they are listed in
+[`credential-inventory.md`](credential-inventory.md#commercial-welding-1password-account).
+
 | Lane | Token | Loaded from | Soul class |
 |------|-------|-------------|------------|
 | `agent` | `OP_SERVICE_ACCOUNT_TOKEN` | `~/.zprofile`, every shell | every soul |

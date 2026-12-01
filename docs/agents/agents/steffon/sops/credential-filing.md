@@ -13,6 +13,10 @@ convention, wearing the service's logo, carrying its permission matrix in the
 notes, and verified by read-back. This SOP is the whole procedure; run it
 top to bottom.
 
+**Exception: the Commercial Welding 1Password account.** A record in that
+account (`commercialweldingllc.1password.com`) is human-forward. Sections 1–3
+do not apply to it; section 7 replaces them.
+
 ## 1. Choose the vault — the consumer decides
 
 | Who consumes it | Vault |
@@ -270,3 +274,47 @@ clipboard (`printf '%s' "$VALUE" | pbcopy`) and clear the clipboard after
    [`secrets-rotation.md`](../../../system/secrets-rotation.md) if the
    credential rotates). The inventory is the census; this SOP is the
    procedure — keep both true.
+
+## 7. Commercial Welding records are human-forward
+
+Commercial Welding LLC has its own 1Password account,
+`commercialweldingllc.1password.com`, separate from the Studio account. The
+people at the shop read it, so every record there is written for a person, not
+for an agent. Alex McRitchie set this rule on 2026-11-30.
+
+| Part | Rule | Example |
+|------|------|---------|
+| Title | `CW <Service> <Role>`, in plain words | `CW Google Admin` |
+| Website | The root domain only, so every subdomain fills | `https://google.com`, not `https://admin.google.com` |
+| Notes | One short sentence: what the login is | `Google Workspace super admin for commercialwelding.llc.` |
+| Fields | Only what a person uses: username, password, one-time password, backup codes, recovery email | — |
+| Never | `used-by`, a `scope:`/`CAN:`/`CANNOT:` block, filing dates, the `<service>.<entity>.<lane>` name | — |
+
+The same rule applies when you edit a record. If you touch a CW record that
+carries agent metadata, remove that metadata in the same edit.
+
+**The agent lane.** A service account reads and writes the account's vaults.
+Its token is in `~/.zprofile.cw` as `OP_CW_SERVICE_ACCOUNT_TOKEN`. No shell
+loads that file automatically, and nothing may print it. Hand the token to `op`
+for one command only, so the Studio token stays in place:
+
+```bash
+source ~/.zprofile.cw
+OP_SERVICE_ACCOUNT_TOKEN="$OP_CW_SERVICE_ACCOUNT_TOKEN" op item create \
+  --category Login --vault Admin \
+  --title "CW Google Admin" \
+  --url "https://google.com" \
+  --generate-password='letters,digits,symbols,24' \
+  "username=admin@commercialwelding.llc" \
+  "notesPlain=Google Workspace super admin for commercialwelding.llc."
+```
+
+- **Let `op` generate the password.** A password that an agent types in chat
+  is in the transcript, so it is not secret.
+- **Never use `bin/setup-1pass-token` for this token.** That script writes
+  `OP_SERVICE_ACCOUNT_TOKEN` and replaces the Studio token.
+- **Read back without the secret.** Pipe `--format json` through a filter that
+  prints field labels and the length of each concealed value, never the value.
+- **A new vault needs a new service account.** The vault list of a service
+  account is fixed when it is created. The census is in
+  [`credential-inventory.md`](../../../modules/credential-inventory.md#commercial-welding-1password-account).

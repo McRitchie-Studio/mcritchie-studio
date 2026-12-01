@@ -29,7 +29,7 @@ The folder holds a `README.md` and a `manifest.json` written by the tooling, plu
 one file per cached secret. The README restates the rules for anyone who opens the
 folder. The manifest names each entry and its metadata, **never a value**.
 
-**What is not here.** Environment secrets (`~/.zprofile`, `~/.zprofile.admin`,
+**What is not here.** Environment secrets (`~/.zprofile`, `~/.zprofile.admin`, `~/.zprofile.cw`,
 Heroku config) are meant to be stable. They stay where they are
 ([`credentials.md`](credentials.md)).
 
