@@ -42,7 +42,7 @@ daily read limit. Its records are human-forward: see
 
 | Piece | Where |
 |-------|-------|
-| Service account token | `~/.zprofile.cw` as `OP_CW_SERVICE_ACCOUNT_TOKEN` (mode 600, opt-in, never sourced by default). Integration ID `OBMQDLRNIJFMHIHNMFIJABOXU4`. Alex McRitchie keeps the backup copy in his own vault, in the item titled **CW 1Pass Dev Production** (first titled `Service Account Auth Token: Production`). |
+| Service account token | `~/.zprofile.cw` as `OP_CW_SERVICE_ACCOUNT_TOKEN` (mode 600, opt-in, never sourced by default). Integration ID `OBMQDLRNIJFMHIHNMFIJABOXU4`. Its backup copy is the item **CW 1Pass Dev Production** in the `Dev` vault (first titled `Service Account Auth Token: Production`), so the token can read its own copy. |
 | Vaults the token sees | `Admin`, `Dev`, `Ops` (measured 2026-11-30 with `op vault list`). Write proven on `Admin` only. |
 | Vaults it cannot see | `Employee`, `Shared`, and every person's private vault, by 1Password's design. |
 
