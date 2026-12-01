@@ -62,6 +62,9 @@ class CredentialShellOrphanGuardTest < ActiveSupport::TestCase
       "rather than assigned in any SOP — a SOP that assigned one would be printing it",
     "OP_APPLICATIONS_SERVICE_ACCOUNT_TOKEN" => "1Password service-account token, exported by the launcher",
     "OP_INDUSTRIES_SERVICE_ACCOUNT_TOKEN"   => "1Password service-account token, exported by the launcher",
+    "OP_CW_SERVICE_ACCOUNT_TOKEN" =>
+      "Commercial Welding 1Password service-account token, sourced from ~/.zprofile.cw " \
+      "(credential-filing section 7); same class as the admin token, never assigned in a SOP",
   }.freeze
 
   # A SOP with a REAL orphan that this guard cannot fix from here, because the remedy

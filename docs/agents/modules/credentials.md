@@ -453,6 +453,10 @@ bin/setup-1pass-token
 
 **Two lanes, two vaults, two tokens.** `bin/lib/op_vaults.rb` is the ONE place
 that maps a lane to its vault and token; no other file should name a vault.
+A third token belongs to a different 1Password account: the Commercial Welding
+account's `OP_CW_SERVICE_ACCOUNT_TOKEN`, in `~/.zprofile.cw` (opt-in). It is not a
+lane in `op_vaults.rb` yet; see the CW section of
+[`credential-inventory.md`](credential-inventory.md#commercial-welding-1password-account).
 
 | Lane | Vault (default) | Token variable | Loaded where |
 |------|-----------------|----------------|--------------|
