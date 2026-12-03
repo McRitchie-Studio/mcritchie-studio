@@ -261,6 +261,15 @@ Let **u** be the small word's cap height (40 design units).
 A one-line brand is offered `two_line` beside its own form when the two-line form draws for it (Turf Monster:
 `[:one_line, :two_line]`). The heights are the 3-2-1 proportion's; the rule of three's are [below](#the-rule-of-three-proportion).
 
+**The foot is the last line's ink.** The heights above run to the last line's baseline (`Layout#edges.last`), and the
+closed forms below are of those bands. The box itself (`Layout#height`, the viewBox) runs on to the last line's lowest
+ink: a round letter (C, G, O, S) dips 0.0198 of a cap height below the baseline in Montserrat 800 (0.0115 at 500), and
+a box that stopped at the baseline cut every such bowl off, in every brand (task cooling-brand-kit; Colorado Commercial
+Cooling's COMMERCIAL COOLING showed it). The dip is measured exactly from the letters' path data (`NavbarLogo#ink_foot`:
+on-curve points and each curve's turning point). A hidden tagline still sets it, so hiding the tagline never moves the
+box. `test_the_box_reaches_the_last_lines_lowest_ink_in_every_form_and_tone` holds it for every brand, form, text, tone
+and proportion. The Navbar Logo is unaffected: its name sits inside the icon's rows.
+
 - **Two lines.** The second word is tracked out until its ink is exactly 60% of
   the first word's ink width. The tracking is computed, added between letters
   only, and never after the last. The brand's own `tracking` is not added to it.

@@ -535,6 +535,47 @@ module Logos
       raise Error, "brand #{brand}: the #{@style['lettering']} lettering has no space between #{pair.join(' and ')} (a number of cap heights in `spaces`)"
     end
 
+    # How far a letter's ink reaches below its baseline, in its own units (cap height 1, y down): 0 for a flat-footed
+    # letter, about 0.0115 for Montserrat's round ones. Exact: every on-curve point and each curve's turning point, in
+    # the absolute M, L, H, V, Q, C and Z the glyph and lettering data are written in. Anything else is refused.
+    def ink_foot(d)
+      (@ink_feet ||= {})[d] ||= begin
+        unless d.strip.empty? || d.match?(/\A\s*(?:[MLHVQCZ][-+\d.,eE\s]*)+\z/)
+          raise Error, "brand #{brand}: a letter's ink can be measured only in absolute M, L, H, V, Q, C and Z path data: #{d[0, 40].inspect}"
+        end
+
+        ys = []
+        x = y = 0.0
+        start = [0.0, 0.0]
+        d.scan(/([MLHVQCZ])([^MLHVQCZ]*)/).each do |command, numbers|
+          n = numbers.scan(IconInk::NUMBER).map(&:to_f)
+          case command
+          when "M", "L"
+            n.each_slice(2) { |px, py| ys << py; x, y = px, py }
+            start = [n[0], n[1]] if command == "M"
+          when "H" then x = n.last
+          when "V" then n.each { |py| ys << py }; y = n.last
+          when "Q"
+            n.each_slice(4) do |_, cy, px, py|
+              ys << py
+              denom = y - (2 * cy) + py
+              t = denom.abs < 1e-12 ? nil : (y - cy) / denom
+              ys << (((1 - t)**2) * y) + (2 * (1 - t) * t * cy) + ((t**2) * py) if t&.positive? && t < 1
+              x, y = px, py
+            end
+          when "C"
+            n.each_slice(6) do |_, c1, _, c2, px, py|
+              ys << py
+              ys.concat(IconInk.send(:extremes, y, c1, c2, py))
+              x, y = px, py
+            end
+          when "Z" then x, y = start
+          end
+        end
+        ys.max.to_f
+      end
+    end
+
     def weight_set(weight)
       self.class.glyphs[weight.to_s] or raise Error, "brand #{brand}: no Montserrat weight #{weight} in the glyph data"
     end

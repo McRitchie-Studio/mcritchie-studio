@@ -155,16 +155,23 @@ module Logos
       placed = big.map { |letter| letter.merge(baseline: edges.last, cap:) }
       line = [big, first + second, cap]
       proof = nil
+      last = [big, cap]
       if small
         edges += [edges.last + GAP * U, edges.last + (GAP + 1) * U]
         placed += small.map { |letter| letter.merge(baseline: edges.last, cap: U) } unless form == :tagline && edits.dig(:tagline, :visible) == false
         glyphs = form == :tagline ? tagline_glyphs(weight) : second
         line = [small, glyphs, U]
+        last = [small, U]
         proof = unit_line(set_small.call(SPAN), glyphs, U) if small_line == :match
       end
       line, line_width = unit_line(*line)
       proof, proof_width = proof || [line, line_width]
-      Layout.new(form:, proportion:, small_line:, letter_spacing:, width:, height: edges.last, icon_width:, icon_height:,
+      # The logo's foot is the last line's lowest INK, not its baseline: a round letter (O, C, G, S) dips about 1% of a
+      # cap height below the baseline, and a box that stopped at the baseline cut it off (task cooling-brand-kit). A
+      # hidden tagline still sets the foot, so hiding it never moves the box.
+      letters, line_cap = last
+      foot = edges.last + ([letters.map { |letter| ink_foot(letter[:d]) }.max.to_f, 0.0].max * line_cap)
+      Layout.new(form:, proportion:, small_line:, letter_spacing:, width:, height: foot, icon_width:, icon_height:,
                  icon_left: (width - icon_width) / 2, edges:, letters: placed, line:, line_width:, proof:, proof_width:, icon_side:)
     end
 
