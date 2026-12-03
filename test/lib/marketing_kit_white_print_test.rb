@@ -67,9 +67,36 @@ class MarketingKitWhitePrintTest < ActiveSupport::TestCase
     load_kit { |spec| refute MarketingKit::ProcessStandardTemplate.new(spec).payload.key?(:plain) }
   end
 
-  test "light_tone takes photo or print" do
+  test "light_tone takes photo, print or band" do
     error = assert_raises(MarketingKit::Error) { load_kit(edit: ->(d) { d["light_tone"] = "white" }) { nil } }
-    assert_match(/light_tone is photo or print/, error.message)
+    assert_match(/light_tone is photo, print or band/, error.message)
+  end
+
+  # Task kit-light-photo-band-covers (Alex McRitchie 2026-12-02): the white document keeps a short photo band
+  # across the cover's top, with the white logo on it; every other page stays white.
+  BAND = ->(d) { PRINT.call(d); d["light_tone"] = "band" }
+
+  test "light_tone: band gives every light cover a photo band and the white logo, and nothing else a photo" do
+    load_kit(edit: BAND) do |spec|
+      light_templates(spec).each do |t|
+        p = t.payload
+        assert p[:plain], "#{t.name} sets its sections on white"
+        assert p[:cover_band], "#{t.name} opens on the photo band"
+        refute p.key?(:full_bleed), "#{t.name} is not the tall full-bleed cover"
+        refute p.key?(:page), "#{t.name} has no page fill"
+        assert_equal [:cover], PHOTO_SLOTS & p[:images].keys, "#{t.name} carries the cover photo only"
+        assert_equal spec.logo_png(:horizontal, :dark), p.dig(:images, :cover_logo), "#{t.name} puts the white logo on the band"
+      end
+    end
+  end
+
+  test "the dark payloads are unchanged by light_tone: band" do
+    with_kit(edit: ->(d) { d["document_cover"] = "full_bleed"; d["general_template"]["dark"] = true }) do |path|
+      before = dark_templates(MarketingKit::Spec.load(path)).map(&:payload)
+      data = YAML.safe_load_file(path, permitted_classes: [Date, Symbol]).merge("light_tone" => "band")
+      File.write(path, data.to_yaml)
+      assert_equal before, dark_templates(MarketingKit::Spec.load(path)).map(&:payload)
+    end
   end
 end
 
@@ -110,6 +137,18 @@ class MarketingKitWhitePrintDrawTest < ActiveSupport::TestCase
       ["[Document title]", "[One line on what this section covers]"].each { |t| assert_includes gd, t }
       dark = xml(office.write_document(File.join(dir, "gdd.docx"), MarketingKit::GeneralDocTemplate.new(spec, tone: :dark)))
       assert_equal 2, dark.scan('behindDoc="1"').size, "the Dark Doc's cover and second section still open on a photo"
+    end
+  end
+
+  test "the band cover floats one photo behind the cover only, and the stray colour cover logo is gone" do
+    drawn(edit: MarketingKitWhitePrintTest::BAND) do |spec, office, dir|
+      [office.write_proposal(File.join(dir, "p.docx")),
+       office.write_document(File.join(dir, "ps.docx"), MarketingKit::ProcessStandardTemplate.new(spec)),
+       office.write_document(File.join(dir, "gd.docx"), MarketingKit::GeneralDocTemplate.new(spec))].each do |file|
+        doc = xml(file)
+        assert_equal 1, doc.scan('behindDoc="1"').size, "#{File.basename(file)}: the band, and no opener photo"
+        refute_includes doc, "<w:background"
+      end
     end
   end
 end

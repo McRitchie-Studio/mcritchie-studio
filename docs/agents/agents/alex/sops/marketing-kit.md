@@ -271,7 +271,7 @@ Doc. Like the Slides and Sheet templates, it is built only with Office on.
   shaded in the dark colour and placed behind the text. The section's label,
   title and one line (`proposal.about_line`, `why_line`) sit over it.
   `proposal.photo_focus` places each crop (0 keeps the top, 1 the bottom).
-  Under `light_tone: print` the light proposal sets the same words on white,
+  Under `light_tone: print` or `band` the light proposal sets the same words on white,
   with no photo; the Dark one keeps its photos (see White-first documents).
 - **Client logos:** draw each client's own logo file in one colour (white for
   the dark version, a mid grey for the light one) on a transparent background,
@@ -290,7 +290,7 @@ More Word-file templates use the proposal's look and drawer
   `process_standard:` section, and `dark: true` adds the Dark one. It is the
   document a team fills in to write down how a job is done (Alex McRitchie,
   2026-11-28). It has a cover with the process name (a photo cover, or a white
-  one under `light_tone: print`) and a details row
+  one under `light_tone: print`; a short photo band under `band`) and a details row
   (process no., owner, effective date, revision). Then come purpose and scope,
   roles, safety and PPE, materials, the numbered procedure with a check box per
   step, quality and acceptance, records and references, and the revision
@@ -326,7 +326,7 @@ More Word-file templates use the proposal's look and drawer
 - **`<SHORT> Doc Template (Dark)`** is built when `general_template.dark` is
   true: a photo cover, a plain section, a section that opens on a photo, and a
   closing with the contact line. The light Doc template stays the HTML one,
-  except under `light_tone: print`: then `<SHORT> Doc Template` is a Word file
+  except under `light_tone: print` or `band`: then `<SHORT> Doc Template` is a Word file
   with the same sections, on white with no photos, and it replaces the HTML Doc
   in place (task `kit-white-print-templates`).
 - **`proposal.signers`** sets who signs the acceptance page. The default is the
@@ -364,6 +364,13 @@ template's name, so every copy shows which version it came from. A kit with no
   turns the key on, so the rename keeps its link. Without the key
   (`light_tone: photo`, the default) the light covers open on their photos as
   before.
+- **`light_tone: band`** is `print` with a short photo band across the top of
+  each light cover: the cover photo, flush to the page's top, left and right
+  edges and 2.6 in tall (`BAND_H` in `office.py`), lightly shaded, with the white
+  logo on it. The accent rule, label, title and details row sit on white below
+  it. The inner pages stay white with no photos. Alex McRitchie chose it on
+  2026-12-02 over the logo-only white cover ("even shorter to save more ink"),
+  so the CW kit runs on `band`. Task `kit-light-photo-band-covers`.
 - **`document_cover: full_bleed`** gives a Word document's cover a photo that
   runs flush to the page's top, left and right edges, shaded in the dark colour,
   with the white logo on it and the document's label and title lower down. The

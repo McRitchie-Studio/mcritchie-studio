@@ -27,7 +27,11 @@ module MarketingKit
     def dark? = @tone == :dark
 
     # The light tone of a light_tone: print spec: white first, for print (Alex McRitchie 2026-11-30).
-    def print? = !dark? && @spec.light_tone == "print"
+    # light_tone: band is the same white document with a short photo band across the cover's top (Alex McRitchie
+    # 2026-12-02), so print? holds for it too and band? marks the cover photo.
+    def print? = !dark? && @spec.white_light?
+
+    def band? = !dark? && @spec.light_tone == "band"
 
     # "<SHORT> <Kind> Template", and " (Dark)" for the dark tone.
     def name = "#{Layout.template_name(@spec.short, self.class::KIND)}#{' (Dark)' if dark?}"
@@ -38,7 +42,7 @@ module MarketingKit
 
     # The parts every document payload carries; the dark tone swaps the page, the colours and the logo.
     def frame(images)
-      images = {} if print? # white first: no opening photo
+      images = print? ? images.slice(*(band? ? [:cover] : [])) : images # white first: no opening photo but the band
       base = { font: @spec.fonts[:family], legal_name: @spec.legal_name,
                colours: { primary: c(:primary), accent: c(:accent), dark: c(:dark), ink: INK, grey: GREY, line: LINE, white: "#FFFFFF" },
                images: { logo: @spec.logo_png(:horizontal, :light), icon: @spec.logo_png(:icon, :light) }.merge(images).merge(cover_logo_image) }
@@ -55,6 +59,7 @@ module MarketingKit
     # light_tone: print (Alex McRitchie 2026-11-30) wins for the light tone: plain marks a white cover with the colour
     # logo and no photo, and section openers set on white; the payload carries no opening photo.
     def cover_style
+      return { plain: true, cover_band: true } if band?
       return { plain: true } if print?
       return {} unless @spec.data[:document_cover].to_s == "full_bleed"
 
@@ -62,7 +67,7 @@ module MarketingKit
     end
 
     # The white logo for a full-bleed cover: the photo under it is always shaded dark.
-    def cover_logo_image = cover_style[:full_bleed] ? { cover_logo: @spec.logo_png(:horizontal, :dark) } : {}
+    def cover_logo_image = cover_style[:full_bleed] || cover_style[:cover_band] ? { cover_logo: @spec.logo_png(:horizontal, :dark) } : {}
 
     # The brand's terms page, shared by the proposal and the rate sheet: a lead, the terms in titled groups (flat
     # items make one untitled group) and an optional closing line; nil when the spec has no terms.

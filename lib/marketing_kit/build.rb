@@ -68,9 +68,9 @@ module MarketingKit
     end
 
     def templates
-      # Under light_tone: print the light Doc is a Word file in the Dark Doc's lineage (task kit-white-print-templates),
+      # Under light_tone: print or band the light Doc is a Word file in the Dark Doc's lineage (task kit-white-print-templates),
       # under the same name, so the publisher replaces the HTML one in place.
-      word_doc = @office && spec.light_tone == "print"
+      word_doc = @office && spec.white_light?
       unless word_doc
         t = DocTemplates.new(spec)
         add(write("templates", t.general_name, t.general), tagged(t.general_name, :doc), Layout::TEMPLATES, "doc", "Template",

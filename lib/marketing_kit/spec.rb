@@ -20,7 +20,7 @@ module MarketingKit
     # The palette keys every renderer draws with. Anything else in the palette is
     # shown in the guidelines but never drawn with.
     REQUIRED_COLOURS = %i[primary accent dark].freeze
-    LIGHT_TONES = %w[photo print].freeze
+    LIGHT_TONES = %w[photo print band].freeze
     # An optional colour a brand leaves out falls back to the one it stands in
     # for: a deep shade to its base, and title (page, document and slide titles)
     # to primary, so a spec without it renders exactly as before.
@@ -71,6 +71,10 @@ module MarketingKit
     # he prints about 80% of them): photo (the default) opens on the cover and section photos; print opens on white,
     # with the colour logo and no photo. The dark tone is not affected.
     def light_tone = (data[:light_tone] || "photo").to_s
+
+    # print and band both set the light tone's pages on white; band keeps a short photo band across the cover's top
+    # (Alex McRitchie 2026-12-02: "even shorter to save more ink").
+    def white_light? = %w[print band].include?(light_tone)
     def proposal = data[:proposal] || {}
     # The Process Standard template's words, or nil: a kit builds the template only when its spec has this section.
     def process_standard = data[:process_standard]
@@ -175,7 +179,7 @@ module MarketingKit
         raise Error, "#{label}: brand #{logo_brand} is not a /logos brand (#{Logos::NavbarLogo.brands.join(', ')})"
       end
 
-      raise Error, "#{label}: light_tone is photo or print, not #{data[:light_tone].inspect}" unless LIGHT_TONES.include?(light_tone)
+      raise Error, "#{label}: light_tone is photo, print or band, not #{data[:light_tone].inspect}" unless LIGHT_TONES.include?(light_tone)
 
       validate_palette!
       validate_sheet!
