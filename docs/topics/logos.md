@@ -870,7 +870,9 @@ gives the file; the brand page has no Copy SVG (Compare keeps its own).
   drawing stops shrinking and its frame scrolls sideways inside itself. The
   widest least width is 993 px (McRitchie Industries, with tagline), under the
   1028 px frame of a 1280 px page, so nothing scrolls there; on a phone every
-  drawing does. The page body never scrolls sideways.
+  drawing does. The exception is Colorado Commercial Cooling, whose landscape
+  icon and long name make three drawings wider: its Navbar Logo on the rule of 4
+  (1212 px) and 6 (1137 px) and its Stacked Logo with tagline (1115 px) scroll. The page body never scrolls sideways.
 - **A guide frame is a tab stop only while it scrolls.** It is served with
   `tabindex="0"` and `data-scroll-tab-stop`; `app/javascript/scroll_tab_stop.js`
   removes the attribute when the drawing fits and restores it when it does

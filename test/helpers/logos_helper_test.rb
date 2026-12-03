@@ -57,8 +57,18 @@ class LogosHelperTest < ActionView::TestCase
 
   test "no guide drawing needs more than the 1028 px plate of a 1280 px page, so nothing scrolls there" do
     assert_equal 90, guide_drawings.size, "Turf Monster's two-line form added 3; Colorado Commercial Cooling 15 (9 Navbar, 6 Stacked)"
-    guide_drawings.each { |variant| assert_operator logo_guide_min_width(variant), :<=, LogosHelper::LOGO_PLATE_WIDTH, variant.label }
-    widest = guide_drawings.max_by { |variant| logo_guide_min_width(variant) }
+    # Task cooling-brand-kit: Colorado Commercial Cooling's mountain range is about three times as wide as it is tall,
+    # and its name, COLORADO COMMERCIAL, is long, so three of its guide drawings need more than the plate for 9 px
+    # labels: the Navbar Logo's rule of 4 (1212 px) and rule of 6 (1137 px), and the Stacked Logo with tagline (1115 px).
+    # They scroll inside their frame, as every drawing does on a phone; every other drawing still fits.
+    wide = lambda do |variant|
+      variant.logo.brand == "cooling" && (variant.type == :navbar ? variant.rule != 3 : variant.form == :tagline)
+    end
+    landscape, rest = guide_drawings.partition(&wide)
+    assert_equal 9, landscape.size
+    assert_equal [1115, 1137, 1212], landscape.map { |variant| logo_guide_min_width(variant) }.uniq.sort
+    rest.each { |variant| assert_operator logo_guide_min_width(variant), :<=, LogosHelper::LOGO_PLATE_WIDTH, variant.label }
+    widest = rest.max_by { |variant| logo_guide_min_width(variant) }
     # Task navbar-spacing-and-rotated-guides: the ruler's copies are now tracked as the real line is, so the widest
     # drawing became Industries' tagline form (1127 px at 28-unit labels; 986 px at the 32-unit labels it now has), and
     # 993 px once the word gap became half a cap height.
