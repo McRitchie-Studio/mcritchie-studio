@@ -146,6 +146,18 @@ class EgnyteCliTest < Minitest::Test
     assert_empty writes
   end
 
+  def test_put_as_cannot_climb_out_of_the_folder
+    Dir.mktmpdir do |dir|
+      local = File.join(dir, "a.txt").tap { |f| File.write(f, "hello") }
+      route("GET #{HR_URL}?list_content=false", 200, folder_meta(HR))
+      ["../../../../Private/dmaree/a.txt", "sub/a.txt", ".."].each do |name|
+        error = assert_raises(EgnyteCli::Error, name) { EgnyteCli.put(local, HR, as: name) }
+        assert_match(/no '\/'|segments are not allowed/, error.message)
+      end
+    end
+    assert_empty writes
+  end
+
   # ── writes ─────────────────────────────────────────────────────────────
 
   def test_put_uploads_and_checks_the_size_egnyte_reports

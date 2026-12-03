@@ -195,7 +195,10 @@ module EgnyteCli
     raise Error, "#{local}: no such file" unless File.file?(local)
     raise Error, "#{local} is over #{MAX_UPLOAD / 1024 / 1024} MB; chunked upload is not built" if File.size(local) > MAX_UPLOAD
 
-    target = join(folder, as || File.basename(local))
+    name = as || File.basename(local)
+    raise Error, "--as #{name.inspect}: a file name only, no '/'" if name.include?("/")
+
+    target = path!(join(folder, name)) # the walls (no '.' or '..') hold for --as too
     check_writable!(target)
     raise Error, "#{folder} is not a folder" unless stat(folder)["is_folder"]
 
