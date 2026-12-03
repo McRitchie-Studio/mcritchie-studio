@@ -15,7 +15,8 @@ class LogosControllerTest < ActionDispatch::IntegrationTest
   SAMPLES = { "icon" => [{}, "icon"], "navbar" => [{ rule: 4, text: "second" }, "navbar logo, rule of 4, second word leads"],
               "stacked" => [{ text: "first" }, "stacked logo, %<form>s, first word leads"] }.freeze
   # The index's stacked sample is each brand's own form.
-  OWN_FORMS = { "studio" => "two_line", "industries" => "two_line", "turf" => "one_line", "welding" => "two_line", "welding_v2" => "two_line" }.freeze
+  OWN_FORMS = { "studio" => "two_line", "industries" => "two_line", "turf" => "one_line", "welding" => "two_line", "welding_v2" => "two_line",
+                "cooling" => "two_line" }.freeze
 
   setup do
     @admin = users(:alex)
@@ -265,7 +266,8 @@ class LogosControllerTest < ActionDispatch::IntegrationTest
     "industries" => [%w[Display Montserrat], %w[Text Montserrat], %w[Tagline Montserrat]],
     "turf" => [%w[Display Montserrat], %w[Text Montserrat]],
     "welding" => [["Display", "Traced lettering"], %w[Tagline Montserrat]],
-    "welding_v2" => [["Display", "Traced lettering"], %w[Tagline Montserrat]]
+    "welding_v2" => [["Display", "Traced lettering"], %w[Tagline Montserrat]],
+    "cooling" => [%w[Display Montserrat], %w[Text Montserrat], %w[Tagline Montserrat]]
   }.freeze
 
   test "the Typefaces column lists every role by its family, one size, no weight and no picture" do
@@ -313,7 +315,7 @@ class LogosControllerTest < ActionDispatch::IntegrationTest
     get logos_path
     assert_response :success
 
-    assert_equal %w[studio industries turf welding welding_v2], css_select("[data-test='logo-brand-row']").map { |row| row["data-brand"] }
+    assert_equal %w[studio industries turf welding welding_v2 cooling], css_select("[data-test='logo-brand-row']").map { |row| row["data-brand"] }
     assert_equal [%w[Display Montserrat], %w[Text Montserrat]], hierarchy_shown("[data-brand='turf'] [data-test='logo-typeface']")
     assert_equal [["Display", "Traced lettering"], %w[Tagline Montserrat]],
                  hierarchy_shown("[data-brand='welding'] [data-test='logo-typeface']")

@@ -5,7 +5,7 @@ require "test_helper"
 # [unit] Logos::MotionPreset (task logo-motion-presets): the eight presets Alex McRitchie picked on Logo Motion Lab II,
 # which brands can play each, how a motion choice is checked, and the accent a preset's particles are drawn in.
 class LogosMotionPresetTest < ActiveSupport::TestCase
-  BRANDS = %w[studio industries turf welding welding_v2].freeze
+  BRANDS = %w[studio industries turf welding welding_v2 cooling].freeze
 
   test "the eight picked presets, in the Motion tab's order, each with the idea it came from" do
     assert_equal %i[pop_slide stack_build match_cut shape_morph tracking_breath dots_to_mark particle_resolve weight_flick],
@@ -15,7 +15,7 @@ class LogosMotionPresetTest < ActiveSupport::TestCase
   end
 
   test "Weight flick is offered only where the lettering has weights: never on Commercial Welding's traced name" do
-    assert_equal %w[studio industries turf], BRANDS.select { |brand| Logos::MotionPreset.for(brand).map(&:key).include?(:weight_flick) }
+    assert_equal %w[studio industries turf cooling], BRANDS.select { |brand| Logos::MotionPreset.for(brand).map(&:key).include?(:weight_flick) }
     BRANDS.each { |brand| assert_equal 7, Logos::MotionPreset.for(brand).count { |preset| !preset.needs_weights? }, brand }
   end
 
