@@ -617,7 +617,7 @@ def proposal(d, out):
             mask.paste(int(255 * 0.9 * (1.0 if t < 0.35 else max(0.0, 1 - (t - 0.35) / 0.45) ** 1.3)), (x, 0, x + 1, h))
         out = Image.composite(Image.new("RGB", base.size, navy), base, mask)
         mark_ = Image.open(logo).convert("RGBA"); px_in = w / w_in
-        lh = max(1, int(0.42 * px_in)); lw = max(1, int(mark_.width * lh / mark_.height))
+        lh = max(1, int(min(0.42, 0.6 * h_in) * px_in)); lw = max(1, int(mark_.width * lh / mark_.height))
         mark_ = mark_.resize((lw, lh), Image.LANCZOS)
         out.paste(mark_, (int(MARGIN * px_in), (h - lh) // 2), mark_)
         out_p = os.path.join(tmp, f"band{len(os.listdir(tmp))}.jpg"); out.save(out_p, quality=92)
@@ -630,6 +630,18 @@ def proposal(d, out):
         anchor_p = para(doc, after=0)
         w_in = PAGE_W if bleed else BODY_W
         anchor_p.add_run().add_picture(shaded(path, w_in, h_in, focus, shade), width=Inches(w_in))
+        float_behind(anchor_p, bleed)
+        if bleed:
+            used = words(lambda p: p)
+            para(doc, size=10, after=max(12, h_in * 72 - 72 - used))  # the text starts at the 1in top margin
+        else:
+            used = words(lambda p: (setattr(p.paragraph_format, "left_indent", Inches(0.4)),
+                                    setattr(p.paragraph_format, "right_indent", Inches(0.6)), p)[2])
+            para(doc, size=10, after=max(12, h_in * 72 - used))
+
+    def float_behind(anchor_p, bleed):
+        """Floats the picture in anchor_p behind the text: at the page's top-left corner (bleed), else at its column
+        and paragraph."""
         inline = anchor_p._p.xpath(".//wp:inline")[0]
         anchor = OxmlElement("wp:anchor")
         for k, v in (("distT", "0"), ("distB", "0"), ("distL", "0"), ("distR", "0"), ("simplePos", "0"), ("relativeHeight", "0"),
@@ -643,13 +655,6 @@ def proposal(d, out):
             if child.tag == qn("wp:docPr"): anchor.append(OxmlElement("wp:wrapNone"))
             anchor.append(child)
         inline.getparent().replace(inline, anchor)
-        if bleed:
-            used = words(lambda p: p)
-            para(doc, size=10, after=max(12, h_in * 72 - 72 - used))  # the text starts at the 1in top margin
-        else:
-            used = words(lambda p: (setattr(p.paragraph_format, "left_indent", Inches(0.4)),
-                                    setattr(p.paragraph_format, "right_indent", Inches(0.6)), p)[2])
-            para(doc, size=10, after=max(12, h_in * 72 - used))
 
     def section_hero(n, key, path, h_in, focus=0.5):
         """A section that opens on a photo: its numbered label, title and one line on what the section is for. A plain
@@ -716,6 +721,22 @@ def proposal(d, out):
         if d.get("kind") == "form":  # a form is for boxes: shallower margins than a document's
             sec.top_margin, sec.bottom_margin = Inches(0.8), Inches(0.7)
             sec.header_distance, sec.footer_distance = Inches(0.35), Inches(0.3)
+        if d.get("cover_band") and img.get("cover"):
+            # light_tone: band (Alex McRitchie 2026-12-02: "the other CW Doc templates" take the photo strip too): page
+            # one opens on the strip, with the white logo in it, in place of the running header; later pages keep the
+            # logo header. The first page keeps the footer.
+            sec.different_first_page_header_footer = True
+            ffp = sec.first_page_footer.paragraphs[0]; ffp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            if d.get("motto"): run(ffp, d["motto"] + "      ", size=7, colour=col["grey"], track=2)
+            page_field(ffp)
+            # The strip floats in the first page's header, inside the top margin, so the body lays out exactly as it did
+            # under the running header and every page still fits.
+            band = d["cover_band"]
+            h_in = min(band.get("page_height", 1.0), sec.top_margin.inches - 0.12)
+            strip = band_strip(img["cover"], PAGE_W, h_in, band.get("focus", 0.5), img.get("cover_logo") or img["logo"])
+            hp = sec.first_page_header.paragraphs[0]; hp.paragraph_format.space_after = Pt(0)
+            hp.add_run().add_picture(strip, width=Inches(PAGE_W))
+            float_behind(hp, True)
         SECTIONS[d["kind"]](d, locals())
         doc.save(out)
         print(f"wrote {out} ({d['kind']})")

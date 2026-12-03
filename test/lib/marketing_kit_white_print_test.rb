@@ -81,7 +81,7 @@ class MarketingKitWhitePrintTest < ActiveSupport::TestCase
       light_templates(spec).each do |t|
         p = t.payload
         assert p[:plain], "#{t.name} sets its sections on white"
-        assert_equal({ height: 1.65 }, p[:cover_band], "#{t.name} opens on the thin default strip")
+        assert_equal({ height: 1.65, page_height: 1.0 }, p[:cover_band], "#{t.name} opens on the thin default strip")
         refute p.key?(:full_bleed), "#{t.name} is not the tall full-bleed cover"
         refute p.key?(:page), "#{t.name} has no page fill"
         assert_equal [:cover], PHOTO_SLOTS & p[:images].keys, "#{t.name} carries the cover photo only"
@@ -94,12 +94,12 @@ class MarketingKitWhitePrintTest < ActiveSupport::TestCase
     edit = lambda do |d|
       BAND.call(d)
       d["photos"]["slots"]["band_cover"] = d["photos"]["items"].last["file"]
-      d["band"] = { "height" => 9, "focus" => 0.6 }
+      d["band"] = { "height" => 9, "page_height" => 0.2, "focus" => 0.6 }
     end
     load_kit(edit: edit) do |spec|
       light_templates(spec).each do |t|
         assert_equal spec.slot(:band_cover), t.payload.dig(:images, :cover), "#{t.name} uses the band photo"
-        assert_equal({ height: 4.0, focus: 0.6 }, t.payload[:cover_band], "#{t.name}: the height is clamped to 4 in")
+        assert_equal({ height: 4.0, page_height: 0.8, focus: 0.6 }, t.payload[:cover_band], "#{t.name}: heights are clamped")
       end
       dark_templates(spec).each { |t| refute_equal spec.slot(:band_cover), t.payload.dig(:images, :cover), "#{t.name} keeps its cover" }
     end
@@ -115,6 +115,13 @@ class MarketingKitWhitePrintTest < ActiveSupport::TestCase
       refute MarketingKit::ProcessStandardTemplate.new(spec).payload[:cover][:simple]
       refute MarketingKit::ProposalTemplate.new(spec).payload[:cover][:simple]
       assert MarketingKit::GeneralDocTemplate.new(spec, tone: :dark).payload[:cover].key?(:meta), "the Dark Doc keeps its details row"
+    end
+  end
+
+  test "a form's version_dark tags the Dark one alone" do
+    load_kit(edit: ->(d) { d["forms"] = [{ "title" => "Work Ticket", "version" => "V1.1", "version_dark" => "V1.0", "fields" => ["Job #"] }] }) do |spec|
+      assert_equal "V1.1", MarketingKit::FormTemplate.new(spec, spec.data[:forms].first).version
+      assert_equal "V1.0", MarketingKit::FormTemplate.new(spec, spec.data[:forms].first, tone: :dark).version
     end
   end
 
@@ -177,6 +184,16 @@ class MarketingKitWhitePrintDrawTest < ActiveSupport::TestCase
         assert_equal 1, doc.scan('behindDoc="1"').size, "#{File.basename(file)}: the band, and no opener photo"
         refute_includes doc, "<w:background"
       end
+      # A template with no cover (rate sheet, form) floats the strip in its first page's header, and keeps the running
+      # header for the pages after.
+      rs = office.write_document(File.join(dir, "rs.docx"), MarketingKit::RateSheetTemplate.new(spec))
+      Zip::File.open(rs) do |z|
+        names = z.entries.map(&:name).grep(%r{\Aword/header\d*\.xml\z})
+        headers = names.map { |n| z.read(n).force_encoding("UTF-8") }
+        assert_equal 1, headers.count { |h| h.include?('behindDoc="1"') }, "one header (the first page's) carries the strip"
+        assert_includes z.read("word/settings.xml") + z.read("word/document.xml"), "titlePg", "the first page has its own header"
+      end
+      refute_includes xml(rs), 'behindDoc="1"', "the body has no floating photo"
       gd = xml(office.write_document(File.join(dir, "gd2.docx"), MarketingKit::GeneralDocTemplate.new(spec)))
       assert_includes gd, "[Document title]"
       ["[DOCUMENT TYPE]", "PREPARED FOR", "VERSION"].each { |w| refute_includes gd, w, "the band Doc's cover drops #{w}" }

@@ -12,6 +12,8 @@ module MarketingKit
     LINE = "#C9D6E3"
     DARK = { ink: "#DCE3EA", grey: "#8E9DAE", hair: "#24364A" }.freeze
     BAND_HEIGHT = 1.65 # inches: a thin strip across the cover's top
+    PAGE_BAND_HEIGHT = 1.0 # inches, at most: a template with no cover (a rate sheet, form) floats its strip in the
+                           # top margin, so it is also kept 0.12in inside that margin and every page still fits
     TONES = %i[light dark].freeze
     # The terms a template draws when the spec gives none: every word a field.
     PLACEHOLDER_TERMS = { intro: ["[Who these terms cover, and how the Client accepts them]"],
@@ -81,11 +83,12 @@ module MarketingKit
     end
 
     # The band cover's photo: photos.slots.band_cover when the spec names one (one strip for every light cover;
-    # Alex McRitchie 2026-12-02 picked a new shop photo for it), else the template's own cover photo. Nothing else.
+    # Alex McRitchie 2026-12-02 picked a new shop photo for it), else the template's own cover photo, else the kit's
+    # cover (a rate sheet, agreement, terms page or form has no cover of its own). Nothing else.
     def band_images(own_cover)
       return {} unless band?
 
-      { cover: @spec.data.dig(:photos, :slots, :band_cover) ? @spec.slot(:band_cover) : own_cover }
+      { cover: @spec.data.dig(:photos, :slots, :band_cover) || !own_cover ? @spec.slot(:band_cover) : own_cover }
     end
 
     # The band's height in inches and its crop focus (band: { height:, focus: }): a thin strip by default, faded to the
@@ -93,7 +96,9 @@ module MarketingKit
     # then "add a fade and move the CW logo in the image").
     def band_shape
       b = @spec.data[:band] || {}
-      { height: Float(b.fetch(:height, BAND_HEIGHT)).clamp(0.8, 4.0), focus: b[:focus] && Float(b[:focus]).clamp(0.0, 1.0) }.compact
+      { height: Float(b.fetch(:height, BAND_HEIGHT)).clamp(0.8, 4.0),
+        page_height: Float(b.fetch(:page_height, PAGE_BAND_HEIGHT)).clamp(0.8, 4.0),
+        focus: b[:focus] && Float(b[:focus]).clamp(0.0, 1.0) }.compact
     end
 
     # Where each opening photo's crop sits: 0 keeps its top (or left), 1 its bottom.

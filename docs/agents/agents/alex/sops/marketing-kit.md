@@ -365,18 +365,29 @@ template's name, so every copy shows which version it came from. A kit with no
   (`light_tone: photo`, the default) the light covers open on their photos as
   before.
 - **`light_tone: band`** is `print` with a thin photo strip across the top of
-  each light cover, flush to the page's top, left and right edges. The strip
-  fades to the dark colour from its left edge, and the white logo is drawn into
-  the image there, at the page margin, so Docs cannot move it. The accent rule,
-  label, title and details row sit on white below it, and the inner pages stay
-  white with no photos. The strip is
-  `photos.slots.band_cover` when the spec names one (one photo for every light
-  cover), else each template's own cover photo. `band: { height:, focus: }` sets
-  its height in inches (default 1.65, kept within 0.8 to 4) and where the crop
-  sits (0 the photo's top, 1 its foot). Alex McRitchie chose it on 2026-12-02
-  over the logo-only white cover ("even shorter to save more ink", "maybe just
-  like this thin part", "add a fade and move the CW logo in the image"), with a new shop photo for the strip, so the CW kit runs
-  on `band`. Task `kit-light-photo-band-covers`.
+  page one, flush to the page's top, left and right edges. The strip fades to
+  the dark colour from its left edge, and the white logo is drawn into the image
+  there, at the page margin, so Docs cannot move it. Later pages keep the plain
+  logo header, and no other page carries a photo.
+  - A template with a cover (Doc, Proposal, Process Standard) opens on a strip
+    `band.height` tall (default 1.65 in), then the accent rule, label, title and
+    details row on white. The Doc's cover is the title and subtitle alone, and
+    its first section follows on page one.
+  - A template with no cover (Rate Sheet, Services Agreement, Terms of Service,
+    forms and letters) floats the strip in its first page's header, inside the
+    top margin: at most `band.page_height` (default 1.0 in) and 0.12 in short
+    of the margin. The body lays out as before, so every page count holds.
+  - The strip is `photos.slots.band_cover` when the spec names one, else each
+    template's own cover photo, else the kit's cover. `band.focus` places the
+    crop (0 the photo's top, 1 its foot).
+  - Bump only the light names on a light-only change: `<key>_dark` in
+    `template_versions`, and `version_dark:` on a form, keep the Dark name.
+  Alex McRitchie chose it on 2026-12-02 over the logo-only white cover ("even
+  shorter to save more ink", "maybe just like this thin part", "add a fade and
+  move the CW logo in the image", "lets simplify the header page. Just title and
+  subtitle"), with a new shop photo for the strip, and then had it carried to
+  the other Doc templates. The CW kit runs on `band`. Task
+  `kit-light-photo-band-covers`.
 - **`document_cover: full_bleed`** gives a Word document's cover a photo that
   runs flush to the page's top, left and right edges, shaded in the dark colour,
   with the white logo on it and the document's label and title lower down. The

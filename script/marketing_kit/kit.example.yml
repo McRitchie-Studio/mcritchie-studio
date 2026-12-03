@@ -148,7 +148,7 @@ proposal:                              # every key optional; generic placeholder
 #                                      # white; the light Doc becomes a Word file in the Dark Doc's lineage. Wins over
 #                                      # document_cover: full_bleed for the light tone; the (Dark) ones keep it. Default photo
 #                                      # band (Alex McRitchie 2026-12-02): print, plus a thin photo strip (left fade, white logo) across
-#                                      # each light cover's top (photos.slots.band_cover; band: { height: 1.65, focus: 0.5 })
+#                                      # page one (photos.slots.band_cover; band: { height: 1.65, page_height: 1.0, focus: 0.5 })
 # document_cover: full_bleed           # the cover photo runs flush to the page's edges, with the white logo on it
 # template_versions: { proposal: V1.0, proposal_dark: V1.0, process: V1.0, rates: V1.0, agreement: V1.0, terms: V1.0, doc: V1.0, slides: V1.0, sheet: V1.0 }
 #                                      # a version tag in each template's name: '<name> · V1.0'; bump it on a change
