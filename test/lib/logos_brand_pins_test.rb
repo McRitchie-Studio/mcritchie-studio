@@ -58,7 +58,9 @@ class LogosBrandPinsTest < Minitest::Test
     # 'Commercial Cooling'"); was bf9a4d2b…. No other brand moved.
     # Re-taken DELIBERATELY by task cooling-brand-kit, when every Stacked Logo's foot became its last line's lowest
     # ink, not its baseline (round letters were cut off); its Navbar Logos and icons did not move; was 8a754f85….
-    "cooling" => "5cf7ef10592e2a1be2428145aee63e8d37d32dc2522a465c54ff8a15cea4823c"
+    # Re-taken DELIBERATELY by task cooling-brand-kit, when its Stacked Logo gained the snowflake ornament (Alex McRitchie
+    # 2026-12-03: "your missing the snow flake detail"); its Navbar Logos and icons did not move; was 5cf7ef10….
+    "cooling" => "51405fe8ee63eea617ae55c964fb805c29735143a8dabc5b9bcbd7872b3a5a46"
   }.freeze
 
   def self.drawings(brand)
@@ -115,7 +117,9 @@ class LogosBrandPinsTest < Minitest::Test
     # 'Commercial Cooling'"); was 0efb0f0f…. No other brand moved.
     # Re-taken DELIBERATELY by task cooling-brand-kit, when every Stacked Logo's foot became its last line's lowest
     # ink, not its baseline (round letters were cut off); its Navbar Logos and icons did not move; was c7ac2329….
-    "cooling" => "9c80b4f152fa2368883f010c77a50e71647344bfe9381f53743eb314bd01a330"
+    # Re-taken DELIBERATELY by task cooling-brand-kit, when its Stacked Logo gained the snowflake ornament (Alex McRitchie
+    # 2026-12-03: "your missing the snow flake detail"); its Navbar Logos and icons did not move; was 9c80b4f1….
+    "cooling" => "01f5e08a254b3edbcfa71e34ba8387be5609c2ead54088ad2db48962c4f67a1e"
   }.freeze
 
   def self.original_drawings(brand)

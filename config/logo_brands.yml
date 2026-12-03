@@ -290,7 +290,7 @@ cooling:
   heavy: 800
   # The source sets COMMERCIAL in orange under a white COLORADO: the ending, COMMERCIAL COOLING, leads by colour.
   kit_text: second
-  note: The mountain range is traced from the client's 1248 px logo PNG by measured edges, not redrawn by hand. The Original is its two colours, white ridges and blue shaded faces; on a light page the ridges are navy. Alt is the whole range in one colour. The source stacks COLORADO / COMMERCIAL / COOLING SYSTEMS on three lines; the library sets two, so the name is COLORADO over COMMERCIAL COOLING, the second line leading in orange. It has no tagline, because COOLING SYSTEMS would repeat COOLING and SYSTEMS alone spreads thin under so long a name. The source's thin orange rules, blue rule and snowflake are left out.
+  note: The mountain range is traced from the client's 1248 px logo PNG by measured edges, not redrawn by hand. The Original is its two colours, white ridges and blue shaded faces; on a light page the ridges are navy. Alt is the whole range in one colour. The source stacks COLORADO / COMMERCIAL / COOLING SYSTEMS on three lines; the library sets two, so the name is COLORADO over COMMERCIAL COOLING, the second line leading in orange. It has no tagline, because COOLING SYSTEMS would repeat COOLING and SYSTEMS alone spreads thin under so long a name. The snowflake and its blue rules are drawn under the Stacked Logo only; the thin orange rules beside COMMERCIAL are left out.
   palette:
     - { name: Glacier Blue, hex: "#0477BE" }
     - { name: Signal Orange, hex: "#F56809" }
@@ -299,6 +299,17 @@ cooling:
   typefaces:
     - { role: Display, family: Montserrat, weight: 800 }
     - { role: Text, family: Montserrat, weight: 400 }
+  # The source's bottom detail (Alex McRitchie 2026-12-03: "your missing the snow flake detail"): a snowflake centred
+  # under the wordmark, a thin rule each side, in the Stacked Logo only (too small to read in the Navbar Logo or the
+  # Icon). The flake is drawn, not traced (script/draw_cooling_snowflake.rb). Every share is of COLORADO's ink width,
+  # measured on the PNG (COLORADO 1116 px): the flake 143 px wide, 24 px under the line above, each rule 310 px long
+  # and 5 px thick, 27 px from the flake. Glacier Blue in the Original; the range's own colour in Alt.
+  ornament:
+    icon: cooling_snowflake
+    width: 0.128
+    gap: 0.0215
+    rule: { length: 0.2778, thickness: 0.0045, gap: 0.0242 }
+    original: "#0477BE"
   # Alt: one solid colour per part. The whole range (cooling) in navy on light and white on dark; the watermark draws
   # the same single-colour range, so it names no icon of its own.
   tones:

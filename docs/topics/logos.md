@@ -268,7 +268,29 @@ a box that stopped at the baseline cut every such bowl off, in every brand (task
 Cooling's COMMERCIAL COOLING showed it). The dip is measured exactly from the letters' path data (`NavbarLogo#ink_foot`:
 on-curve points and each curve's turning point). A hidden tagline still sets it, so hiding the tagline never moves the
 box. `test_the_box_reaches_the_last_lines_lowest_ink_in_every_form_and_tone` holds it for every brand, form, text, tone
-and proportion. The Navbar Logo is unaffected: its name sits inside the icon's rows.
+and proportion. The Navbar Logo is unaffected: its name sits inside the icon's rows. `Layout#foot` keeps the last
+line's ink foot; `Layout#height` is the foot of a brand's ornament where it has one ([below](#the-stacked-ornament)).
+
+### The stacked ornament
+
+A brand may opt in to one small mark under its Stacked Logo, with a rule either side (style `ornament:`; task
+cooling-brand-kit, Colorado Commercial Cooling's snowflake). A brand without the key draws exactly as before; the
+per-brand pins prove it. The keys, every length a share of the big line's ink width:
+
+| Key | What |
+|-----|------|
+| `icon` | a single-layer icon from the icon data, its box its ink: the mark |
+| `width` | the mark's width |
+| `gap` | from the last line's lowest ink (`Layout#foot`) to the mark's top |
+| `rule` | optional `{ length, thickness, gap }`: a rule each side, level with the mark's middle, `gap` from it |
+| `original` | the mark's fill in an Original icon colouring (required when the brand has an Original, refused when not) |
+
+In Alt the mark and rules take the colour of the icon's first layer (an icon colour edit included); in a watermark,
+the one watermark fill. It is drawn in every Stacked Logo form, text, tone and proportion, as `<g class="ornament">`
+after the letters. It is **never** in the Navbar Logo or the Icon: at navbar height the mark would be a few pixels,
+too small to read. The mark's foot is the box's foot (`Layout#ornament`, `Layout#height`). A bad key is refused when
+the brand loads. Tests: `test_the_ornament_ink_sits_inside_the_viewbox_in_every_form_and_tone`,
+`test_the_ornament_is_opt_in_and_stacked_only`, `test_a_bad_ornament_is_refused_when_the_brand_loads`.
 
 - **Two lines.** The second word is tracked out until its ink is exactly 60% of
   the first word's ink width. The tracking is computed, added between letters
@@ -604,8 +626,17 @@ range's width. The source's range is 0.59 of COLORADO's width. The guide drawing
 ticked at the icon's two edges, and the 1 above the bracket. No brand drew such an icon before, so no other drawing
 moved (`test/lib/logos_brand_pins_test.rb`).
 
-**Left out.** The two orange rules beside COMMERCIAL, the blue rule and the snowflake: the library's logos have no
-rules, and a second mark beside the icon has no place in the model. The palette keeps their colours.
+**The snowflake.** Alex McRitchie, 2026-12-03: "your missing the snow flake detail". The source's bottom detail, a
+Glacier Blue snowflake under the wordmark with a thin blue rule each side, is the brand's
+[stacked ornament](#the-stacked-ornament). The source's flake is a blurry, lopsided AI raster, so it is DRAWN, not
+traced: `script/draw_cooling_snowflake.rb` writes `cooling_snowflake`, six symmetric arms (one pointing down, as the
+source's stem does), each a bar with two pairs of V branches, round a small open hexagon. Filled polygons only, no
+strokes. The sizes are measured on the PNG, as shares of COLORADO's 1116 px of ink: the flake 143 px wide (0.128),
+24 px under the line above (0.0215), each rule 310 px long (0.2778) and 5 px thick (0.0045), 27 px from the flake
+(0.0242). Glacier Blue in the Original; the range's own colour in Alt. Stacked Logo only.
+
+**Left out.** The two orange rules beside COMMERCIAL: the library's lines have no rules beside them. The palette keeps
+their colour.
 
 ## Pure vector
 
@@ -1409,8 +1440,9 @@ yet.
 | `lib/logos/data/brand_icons_turf_welding.json` | The same format for `turf` (roles `outline`, `body`, `light`), `welding` (`primary`, `accent`) and `welding_mono` (`primary`). |
 | `lib/logos/data/brand_icons_turf_mono.json` | `turf_mono` (`primary`, `evenodd`): the head's silhouette with the body cut out, which leaves the linework. |
 | `lib/logos/data/brand_icons_originals.json` | The originals' own icons: `welding_original` (`blue`, `white`, `accent`; traced from the kit's square PNG by potrace in a scratch Python outside the repo, never in CI) and `industries_original_light` / `_dark` (`primary` with the `steel` gradient, `edge`, and the stroked `ticks`; the kit's SVG paths unchanged, with `defs`). |
+| `lib/logos/data/brand_icons_cooling_snowflake.json` | `cooling_snowflake` (`primary`), Colorado Commercial Cooling's [stacked ornament](#the-stacked-ornament), written by `script/draw_cooling_snowflake.rb`; rerun the script, never edit the file. |
 | `lib/logos/data/brand_icons_cooling.json` | `cooling` (`primary`) and `cooling_original` (`blue`, `white`), written by `script/trace_cooling_icon.rb` from the client's PNG ([above](#colorado-commercial-cooling)); rerun the script, never edit the file. |
-| `lib/logos/data/brand_icons_welding_v2.json` | `welding_v2`, `welding_v2_mono` and `welding_v2_original`, written by `bin/rails logos:welding_v2` ([above](#commercial-welding-v2)); edit the derivation, never the file. The library reads the six icon files as one set. |
+| `lib/logos/data/brand_icons_welding_v2.json` | `welding_v2`, `welding_v2_mono` and `welding_v2_original`, written by `bin/rails logos:welding_v2` ([above](#commercial-welding-v2)); edit the derivation, never the file. The library reads the seven icon files as one set. |
 | `lib/logos/data/brand_lettering.json` | A brand's own lettering: per word, a list of letters (`d`, `adv`, `l`, `r`) in the glyph file's units, plus the `fill_rule` and `spaces`, the kit's space between two words as it sets them (`"WELDING LLC"`: 0.4305 cap heights, ink to ink), which an ending of several words uses. `"COMMERCIAL WELDING"` is kept for the record; the equal-gap rule sets the first word's gap. Commercial Welding's words (COMMERCIAL, WELDING, LLC) are traced from the kit's text-only PNG by the prototype's potrace method (`traced_words`), which reproduces COMMERCIAL and WELDING byte for byte; it runs by hand, never in CI. |
 | `lib/logos/data/montserrat_glyphs.json` | Letter outlines for weights 300 to 800, 95 ASCII glyphs each. Cap height is 1, the baseline is y = 0, y grows downward. Letters fill `nonzero`. |
 | `lib/logos/data/extract_glyphs.py` | The script that made the glyph file. It needs Python with fonttools and brotli and the engine's Montserrat file; it runs by hand, never in CI. |

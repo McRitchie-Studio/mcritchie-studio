@@ -199,6 +199,7 @@ class LogosStackedLogoTest < Minitest::Test
   def test_text_versions_and_tones_take_the_navbar_logos_weights_and_fills
     Navbar.brands.product(Navbar::TEXTS, Navbar::TONES).each do |brand, text, tone|
       mine = doc(stacked(brand).svg(text:, tone:))
+      mine.css("g.ornament").each(&:remove)   # the Stacked Logo's own ornament: #test_the_ornament_*
       theirs = doc(Navbar.new(brand).svg(rule: 4, text:, tone:))
       look = ->(xml, css) { xml.css(css).map { |p| [p["d"], p["fill"], p["fill-rule"]] } }
       where = "#{brand} #{text} #{tone}"
@@ -350,9 +351,10 @@ class LogosStackedLogoTest < Minitest::Test
         last = box.letters.select { |l| (l[:baseline] - box.edges.last).abs < 1e-9 && !l[:d].empty? }
         refute_empty last, where
         on_curve, any = last.map { |l| lowest.(l[:d]).map { |y| y * l[:cap] } }.transpose.map(&:max)
-        assert_operator box.height, :>=, box.edges.last + [on_curve, 0].max - 1e-6, "#{where}: no letter's ink below the box"
-        assert_operator box.height, :<=, box.edges.last + [any, 0].max + 1e-6, "#{where}: and no margin below the ink"
+        assert_operator box.foot, :>=, box.edges.last + [on_curve, 0].max - 1e-6, "#{where}: no letter's ink below the foot"
+        assert_operator box.foot, :<=, box.edges.last + [any, 0].max + 1e-6, "#{where}: and no margin below the ink"
         dip = on_curve
+        assert_in_delta box.ornament ? box.ornament[:y] + box.ornament[:height] : box.foot, box.height, 1e-9, "#{where}: the box ends on its lowest ink"
         _, _, _, height = doc(stacked(brand).svg(form:, text:, tone:, proportion:)).root["viewBox"].split.map(&:to_f)
         assert_in_delta box.height, height, 0.006, "#{where}: the viewBox reaches it"
         dipped += 1 if dip.positive?
@@ -360,7 +362,62 @@ class LogosStackedLogoTest < Minitest::Test
     end
     assert_operator dipped, :>, 0, "some last line has a round letter, so the box grew below its baseline"
     cooling = stacked("cooling").layout(text: :second)
-    assert_in_delta 0.0198 * U, cooling.height - cooling.edges.last, 1e-6, "COMMERCIAL COOLING's C, O and G, at 1u"
+    assert_in_delta 0.0198 * U, cooling.foot - cooling.edges.last, 1e-6, "COMMERCIAL COOLING's C, O and G, at 1u"
+  end
+
+  # Task cooling-brand-kit (Alex McRitchie 2026-12-03: "your missing the snow flake detail"): Colorado Commercial
+  # Cooling's snowflake and its two rules, the library's one STACKED ORNAMENT. Every point of the ornament's ink, after
+  # its transform, lies inside the viewBox, in every form, text, tone, colouring and proportion; the flake's foot is the
+  # box's foot (its box is its ink), and it sits under the last line, centred, its rules level with its middle.
+  def test_the_ornament_ink_sits_inside_the_viewbox_in_every_form_and_tone
+    logo = stacked("cooling")
+    icon = Navbar.icons.fetch("cooling_snowflake")
+    points = ->(d) { d.scan(/[-+]?(?:\d+\.?\d*|\.\d+)/).map(&:to_f).each_slice(2).to_a }
+    logo.forms.product(Navbar::TEXTS, Navbar::TONES, Stacked::PROPORTIONS, logo.colourings).each do |form, text, tone, proportion, colouring|
+      where = "cooling #{form} #{text} #{tone} #{proportion} #{colouring}"
+      box = logo.layout(form:, text:, tone:, proportion:, colouring:)
+      root = doc(logo.svg(form:, text:, tone:, proportion:, colouring:)).root
+      _, _, width, height = root["viewBox"].split.map(&:to_f)
+      ornament = root.at_css("g.ornament") or flunk("#{where}: no ornament")
+      mark, *rules = ornament.element_children
+      dx, dy = mark["transform"][/translate\(([^)]+)\)/, 1].split(",").map(&:to_f)
+      scale = mark.element_children.first["transform"][/scale\(([^)]+)\)/, 1].to_f
+      ink = points.(mark.at_css("path")["d"]).map { |x, y| [dx + (x * scale), dy + (y * scale)] } + rules.flat_map { |r| points.(r["d"]) }
+      xs, ys = ink.transpose
+      assert_operator xs.min, :>=, 0, where
+      assert_operator xs.max, :<=, width + 0.01, where
+      assert_operator ys.min, :>=, box.foot - 1e-6, "#{where}: under the last line's ink"
+      assert_in_delta height, ys.max, 0.01, "#{where}: the flake's foot is the box's foot"
+      assert_in_delta width / 2, dx + (icon["w"] * scale / 2), 0.01, "#{where}: centred"
+      assert_equal 2, rules.size, where
+      rules.each { |r| ry = points.(r["d"]).map(&:last); assert_in_delta dy + (icon["h"] * scale / 2), (ry.min + ry.max) / 2, 0.01, "#{where}: a rule level with the flake's middle" }
+      fill = { %w[light original] => "#0477BE", %w[dark original] => "#0477BE", %w[light alt] => "#011733", %w[dark alt] => "#FFFFFF" }
+               .fetch([tone.to_s, colouring.to_s], logo.watermark["fill"])
+      assert_equal [fill], ornament.css("path").map { |p| p["fill"] }.uniq, "#{where}: one fill"
+    end
+  end
+
+  def test_the_ornament_is_opt_in_and_stacked_only
+    assert_equal %w[cooling], Navbar.brands.select { |brand| stacked(brand).layout.ornament }, "no other brand has one"
+    refute_includes Navbar.new("cooling").svg(rule: 4), "ornament", "never in the Navbar Logo"
+    refute_includes Navbar.new("cooling").icon_svg, "cooling_snowflake", "never in the Icon"
+    big = stacked("cooling").layout(text: :second)
+    assert_in_delta 0.128 * big.width, big.ornament[:width], 1e-9, "a share of the big line's width"
+  end
+
+  def test_a_bad_ornament_is_refused_when_the_brand_loads
+    style = ->(ornament) { Navbar.styles.merge("cooling" => Navbar.styles.fetch("cooling").merge("ornament" => ornament)) }
+    good = Navbar.styles.fetch("cooling").fetch("ornament")
+    [[good.merge("size" => 1), /must be a map of icon, width, gap, rule, original/],
+     [good.merge("icon" => "cooling_original"), /icon cooling_original must have one layer/],
+     [good.merge("width" => 0), /width must be a share/],
+     [good.merge("rule" => { "length" => 0.5, "thickness" => 0.01, "gap" => 0.05 }), /more than all of it/],
+     [good.merge("rule" => { "length" => 0.2 }), /rule must be a map of length, thickness, gap/],
+     [good.except("original"), /needs an original fill/]].each do |ornament, message|
+      assert_match message, refusal { Stacked.new("cooling", styles: style.(ornament)) }
+    end
+    no_original = Navbar.styles.fetch("studio").merge("ornament" => good)
+    assert_match(/has an original fill, but the brand has no Original/, refusal { Stacked.new("studio", styles: Navbar.styles.merge("studio" => no_original)) })
   end
 
   # Task cooling-brand-kit: Colorado Commercial Cooling's mountain range is about three times as wide as it is tall, so

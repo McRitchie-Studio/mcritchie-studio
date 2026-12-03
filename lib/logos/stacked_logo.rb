@@ -96,14 +96,29 @@ module Logos
     # where it is the small line as 3-2-1 sets it (the icon's height comes from that line's width). `icon_side` is the
     # side of the icon 3-2-1 sized from that line: :height, or :width for an icon too wide to take its height from it
     # (its proof then lies flat above the icon); nil in the rule of three.
+    # `foot` is the last line's lowest ink; `height` is the logo's foot: `foot`, or the ornament's, where the brand has
+    # one. `ornament` is nil, or the mark's box { x:, y:, width:, height: } and its `rules`, each [x, y, width, height].
     Layout = Struct.new(:form, :proportion, :small_line, :letter_spacing, :width, :height, :icon_width, :icon_height, :icon_left, :edges,
-                        :letters, :line, :line_width, :proof, :proof_width, :icon_side, keyword_init: true)
+                        :letters, :line, :line_width, :proof, :proof_width, :icon_side, :foot, :ornament, keyword_init: true)
+
+    # A brand's optional STACKED ORNAMENT (style `ornament:`; task cooling-brand-kit, Colorado Commercial Cooling's
+    # snowflake): a small mark centred under the last line, a rule either side of it, drawn in the Stacked Logo only.
+    # Every length is a share of the big line's ink width W, as the brand's own art measures it.
+    #   icon    a single-layer icon in the icon data (its box is its ink), the mark
+    #   width   the mark's width
+    #   gap     from the last line's lowest ink to the mark's top
+    #   rule    optional { length, thickness, gap }: a rule each side, centred on the mark, `gap` from it
+    #   original  the mark's (and rules') fill in the Original colouring; in Alt it takes the icon's own colour (an icon
+    #           colour edit included), and in a watermark the one fill, as the icon does
+    ORNAMENT_KEYS = %w[icon width gap rule original].freeze
+    ORNAMENT_RULE_KEYS = %w[length thickness gap].freeze
 
     undef_method :examples                     # the Navbar Logo's list: its keys name a rule, which this has none of
 
     # A name the form cannot set is refused here, with the rest of the brand's data, not at draw time.
-    def initialize(...)
+    def initialize(brand, icons: self.class.icons, **rest)
       super
+      @ornament = checked_ornament(icons)
       form = @style["stacked"] || FORMS.first
       raise Error, "brand #{brand}: stacked must be one of #{FORMS.join(', ')}, got #{form.inspect}" unless FORMS.include?(form)
 
@@ -171,7 +186,9 @@ module Logos
       # hidden tagline still sets the foot, so hiding it never moves the box.
       letters, line_cap = last
       foot = edges.last + ([letters.map { |letter| ink_foot(letter[:d]) }.max.to_f, 0.0].max * line_cap)
-      Layout.new(form:, proportion:, small_line:, letter_spacing:, width:, height: foot, icon_width:, icon_height:,
+      ornament = ornament_box(width, foot)
+      Layout.new(form:, proportion:, small_line:, letter_spacing:, width:, height: ornament ? ornament[:y] + ornament[:height] : foot,
+                 foot:, ornament:, icon_width:, icon_height:,
                  icon_left: (width - icon_width) / 2, edges:, letters: placed, line:, line_width:, proof:, proof_width:, icon_side:)
     end
 
@@ -324,7 +341,62 @@ module Logos
     def drawing(box, icon_look, icon_fills, colours)
       icon = icon_markup(@icons.fetch(icon_look), icon_fills, box.icon_height)
       %(<g transform="translate(#{f(box.icon_left)},0)">#{icon}</g>) +
-        box.letters.map { |l| letter_markup(l, l[:baseline], l[:cap], colours[l[:word]]) }.join
+        box.letters.map { |l| letter_markup(l, l[:baseline], l[:cap], colours[l[:word]]) }.join +
+        ornament_markup(box, icon_look, icon_fills)
+    end
+
+    # The ornament's mark and rules in one fill: the style's `original` in an Original icon colouring, else the colour
+    # the icon's own first layer takes (its Alt colour, an icon colour edit, a watermark's one fill).
+    def ornament_markup(box, icon_look, icon_fills)
+      mark = box.ornament or return ""
+      fill = original_look?(icon_look) ? @ornament["original"] : icon_fills[@icons.fetch(icon_look).fetch("layers").first["role"]]
+      shape = icon_markup(@ornament_icon, Hash.new(fill), mark[:height])
+      rules = mark[:rules].map do |x, y, w, h|
+        %(<path d="M#{f(x)},#{f(y)}L#{f(x + w)},#{f(y)}L#{f(x + w)},#{f(y + h)}L#{f(x)},#{f(y + h)}Z" fill="#{paint(fill)}" fill-rule="nonzero"/>)
+      end
+      %(<g class="ornament"><g transform="translate(#{f(mark[:x])},#{f(mark[:y])})">#{shape}</g>#{rules.join}</g>)
+    end
+
+    # The ornament's box under a big line `width` wide whose last line's ink ends at `foot`, or nil for a brand with none.
+    def ornament_box(width, foot)
+      return unless @ornament
+
+      mark_width = @ornament["width"] * width
+      mark_height = mark_width * @ornament_icon.fetch("h") / @ornament_icon.fetch("w")
+      x = (width - mark_width) / 2
+      y = foot + (@ornament["gap"] * width)
+      rules = []
+      if (rule = @ornament["rule"])
+        length = rule["length"] * width
+        thick = rule["thickness"] * width
+        gap = rule["gap"] * width
+        middle = y + (mark_height / 2) - (thick / 2)
+        rules = [[x - gap - length, middle, length, thick], [x + mark_width + gap, middle, length, thick]]
+      end
+      { x:, y:, width: mark_width, height: mark_height, rules: }
+    end
+
+    # The style's optional `ornament:`, checked when the brand loads (ORNAMENT_KEYS): a single-layer icon, positive
+    # shares, rules that fit inside the big line, an Original fill only for a brand with an Original.
+    def checked_ornament(icons)
+      given = @style["ornament"] or return
+      bad = ->(why) { raise Error, "brand #{brand}: ornament #{why}" }
+      bad.("must be a map of #{ORNAMENT_KEYS.join(', ')}, got #{given.inspect[0, 80]}") unless given.is_a?(Hash) && (given.keys - ORNAMENT_KEYS).empty?
+      @ornament_icon = checked_icon(given["icon"], icons)
+      bad.("icon #{given['icon']} must have one layer") unless @ornament_icon.fetch("layers").size == 1
+      positive = ->(value) { value.is_a?(Numeric) && value.positive? && value.finite? }
+      %w[width gap].each { |key| bad.("#{key} must be a share of the big line's width greater than 0, got #{given[key].inspect}") unless positive.(given[key]) }
+      if (rule = given["rule"])
+        bad.("rule must be a map of #{ORNAMENT_RULE_KEYS.join(', ')}") unless rule.is_a?(Hash) && rule.keys.sort == ORNAMENT_RULE_KEYS.sort && rule.values.all?(&positive)
+        span = given["width"] + (2 * (rule["gap"] + rule["length"]))
+        bad.("and its rules span #{format('%g', span.round(4))} of the big line's width: more than all of it") if span > 1
+      end
+      if original?
+        bad.("needs an original fill, a #hex colour, since the brand has an Original") unless HEX.match?(given["original"].to_s)
+      elsif given.key?("original")
+        bad.("has an original fill, but the brand has no Original")
+      end
+      given
     end
 
     # The guide drawing: the logo, then the ghosts in one translucent group (all on the plate, beside the logo), then
