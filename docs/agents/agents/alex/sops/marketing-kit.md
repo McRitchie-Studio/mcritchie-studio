@@ -364,13 +364,19 @@ template's name, so every copy shows which version it came from. A kit with no
   turns the key on, so the rename keeps its link. Without the key
   (`light_tone: photo`, the default) the light covers open on their photos as
   before.
-- **`light_tone: band`** is `print` with a short photo band across the top of
-  each light cover: the cover photo, flush to the page's top, left and right
-  edges and 2.6 in tall (`BAND_H` in `office.py`), lightly shaded, with the white
-  logo on it. The accent rule, label, title and details row sit on white below
-  it. The inner pages stay white with no photos. Alex McRitchie chose it on
-  2026-12-02 over the logo-only white cover ("even shorter to save more ink"),
-  so the CW kit runs on `band`. Task `kit-light-photo-band-covers`.
+- **`light_tone: band`** is `print` with a thin photo strip across the top of
+  each light cover, flush to the page's top, left and right edges. The strip
+  fades to the dark colour from its left edge, and the white logo is drawn into
+  the image there, at the page margin, so Docs cannot move it. The accent rule,
+  label, title and details row sit on white below it, and the inner pages stay
+  white with no photos. The strip is
+  `photos.slots.band_cover` when the spec names one (one photo for every light
+  cover), else each template's own cover photo. `band: { height:, focus: }` sets
+  its height in inches (default 1.65, kept within 0.8 to 4) and where the crop
+  sits (0 the photo's top, 1 its foot). Alex McRitchie chose it on 2026-12-02
+  over the logo-only white cover ("even shorter to save more ink", "maybe just
+  like this thin part", "add a fade and move the CW logo in the image"), with a new shop photo for the strip, so the CW kit runs
+  on `band`. Task `kit-light-photo-band-covers`.
 - **`document_cover: full_bleed`** gives a Word document's cover a photo that
   runs flush to the page's top, left and right edges, shaded in the dark colour,
   with the white logo on it and the document's label and title lower down. The

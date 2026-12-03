@@ -11,6 +11,7 @@ module MarketingKit
     GREY = "#6B7785"
     LINE = "#C9D6E3"
     DARK = { ink: "#DCE3EA", grey: "#8E9DAE", hair: "#24364A" }.freeze
+    BAND_HEIGHT = 1.65 # inches: a thin strip across the cover's top
     TONES = %i[light dark].freeze
     # The terms a template draws when the spec gives none: every word a field.
     PLACEHOLDER_TERMS = { intro: ["[Who these terms cover, and how the Client accepts them]"],
@@ -42,7 +43,7 @@ module MarketingKit
 
     # The parts every document payload carries; the dark tone swaps the page, the colours and the logo.
     def frame(images)
-      images = print? ? images.slice(*(band? ? [:cover] : [])) : images # white first: no opening photo but the band
+      images = print? ? band_images(images[:cover]) : images # white first: no opening photo but the band
       base = { font: @spec.fonts[:family], legal_name: @spec.legal_name,
                colours: { primary: c(:primary), accent: c(:accent), dark: c(:dark), ink: INK, grey: GREY, line: LINE, white: "#FFFFFF" },
                images: { logo: @spec.logo_png(:horizontal, :light), icon: @spec.logo_png(:icon, :light) }.merge(images).merge(cover_logo_image) }
@@ -59,7 +60,7 @@ module MarketingKit
     # light_tone: print (Alex McRitchie 2026-11-30) wins for the light tone: plain marks a white cover with the colour
     # logo and no photo, and section openers set on white; the payload carries no opening photo.
     def cover_style
-      return { plain: true, cover_band: true } if band?
+      return { plain: true, cover_band: band_shape } if band?
       return { plain: true } if print?
       return {} unless @spec.data[:document_cover].to_s == "full_bleed"
 
@@ -77,6 +78,22 @@ module MarketingKit
       groups = Array(tos[:groups]).map { |g| { title: g[:title], items: Array(g[:items]) } }
       groups = [{ title: nil, items: Array(tos[:items]) }] if groups.empty?
       { intro: Array(tos[:intro]), groups: groups.reject { |g| g[:items].empty? }, closing: tos[:closing] }
+    end
+
+    # The band cover's photo: photos.slots.band_cover when the spec names one (one strip for every light cover;
+    # Alex McRitchie 2026-12-02 picked a new shop photo for it), else the template's own cover photo. Nothing else.
+    def band_images(own_cover)
+      return {} unless band?
+
+      { cover: @spec.data.dig(:photos, :slots, :band_cover) ? @spec.slot(:band_cover) : own_cover }
+    end
+
+    # The band's height in inches and its crop focus (band: { height:, focus: }): a thin strip by default, faded to the
+    # dark colour at its left with the white logo there (Alex McRitchie 2026-12-02: "maybe just like this thin part",
+    # then "add a fade and move the CW logo in the image").
+    def band_shape
+      b = @spec.data[:band] || {}
+      { height: Float(b.fetch(:height, BAND_HEIGHT)).clamp(0.8, 4.0), focus: b[:focus] && Float(b[:focus]).clamp(0.0, 1.0) }.compact
     end
 
     # Where each opening photo's crop sits: 0 keeps its top (or left), 1 its bottom.

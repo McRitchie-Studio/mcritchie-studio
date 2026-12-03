@@ -454,7 +454,6 @@ def proposal(d, out):
     tmp = tempfile.mkdtemp(prefix="kit-proposal-")
     PAGE_W, MARGIN = 8.5, 1.0
     BODY_W = PAGE_W - 2 * MARGIN
-    BAND_H = 2.6  # the band cover's photo, in inches: a short strip, to save ink (Alex McRitchie 2026-12-02)
 
     def crop(path, w_in, h_in, focus=0.5):
         """Crops to the slot's shape. focus is where the kept band sits, 0 the top (or left) and 1 the bottom."""
@@ -593,26 +592,44 @@ def proposal(d, out):
     if d.get("motto"): run(fp, d["motto"] + "      ", size=7, colour=col["grey"], track=2)
     page_field(fp)
 
-    def shaded(path, w_in, h_in, focus=0.5, light=False):
-        """A photo under the dark colour, deepest at the top where the words sit, easing toward the bottom. light=True
-        (the band cover) shades it less, 62% at the top easing to none at the foot, so the photo reads and prints lighter."""
+    def shaded(path, w_in, h_in, focus=0.5, shade=True):
+        """A photo under the dark colour, deepest at the top where the words sit, easing toward the bottom. shade=False
+        (the band cover's strip) keeps the photo as it is."""
+        if not shade: return crop(path, w_in, h_in, focus)
         base = Image.open(crop(path, w_in, h_in, focus)).convert("RGB")
         navy = tuple(int(d["colours"].get("dark", "#0B1824")[i:i + 2], 16) for i in (1, 3, 5))
         mask = Image.new("L", base.size); w, h = base.size
         for y in range(h):
-            shade = max(0.0, 0.62 - 0.62 * (y / h) ** 0.6) if light else 0.88 - 0.5 * (y / h) ** 0.9  # dark: 88% to 38%
-            mask.paste(int(255 * shade), (0, y, w, y + 1))
+            mask.paste(int(255 * (0.88 - 0.5 * (y / h) ** 0.9)), (0, y, w, y + 1))  # 88% at the top, 38% at the foot
         out_p = os.path.join(tmp, f"shaded{len(os.listdir(tmp))}.jpg")
         Image.composite(Image.new("RGB", base.size, navy), base, mask).save(out_p, quality=90)
         return out_p
 
-    def hero(path, h_in, words, focus=0.5, bleed=False, light=False):
+    def band_strip(path, w_in, h_in, focus, logo):
+        """The band cover's strip: the photo cropped to the band and faded to the dark colour from its left edge, with
+        the white logo drawn in at the page margin, centred top to bottom. The logo is part of the image, so Docs
+        cannot move it off the photo."""
+        base = Image.open(crop(path, w_in, h_in, focus)).convert("RGB"); w, h = base.size
+        navy = tuple(int(d["colours"].get("dark", "#0B1824")[i:i + 2], 16) for i in (1, 3, 5))
+        mask = Image.new("L", base.size)
+        for x in range(w):
+            t = x / w  # 90% under the logo (to 35% across), easing to none by 80%
+            mask.paste(int(255 * 0.9 * (1.0 if t < 0.35 else max(0.0, 1 - (t - 0.35) / 0.45) ** 1.3)), (x, 0, x + 1, h))
+        out = Image.composite(Image.new("RGB", base.size, navy), base, mask)
+        mark_ = Image.open(logo).convert("RGBA"); px_in = w / w_in
+        lh = max(1, int(0.42 * px_in)); lw = max(1, int(mark_.width * lh / mark_.height))
+        mark_ = mark_.resize((lw, lh), Image.LANCZOS)
+        out.paste(mark_, (int(MARGIN * px_in), (h - lh) // 2), mark_)
+        out_p = os.path.join(tmp, f"band{len(os.listdir(tmp))}.jpg"); out.save(out_p, quality=92)
+        return out_p
+
+    def hero(path, h_in, words, focus=0.5, bleed=False, shade=True):
         """A shaded photo floated behind the text, with `words` (a function that writes paragraphs) over its upper
         part, inset from its left edge. Returns once the page has moved past the photo's foot. bleed=True runs the
         photo flush to the page's top, left and right edges (the cover), and the words keep the page margin."""
         anchor_p = para(doc, after=0)
         w_in = PAGE_W if bleed else BODY_W
-        anchor_p.add_run().add_picture(shaded(path, w_in, h_in, focus, light), width=Inches(w_in))
+        anchor_p.add_run().add_picture(shaded(path, w_in, h_in, focus, shade), width=Inches(w_in))
         inline = anchor_p._p.xpath(".//wp:inline")[0]
         anchor = OxmlElement("wp:anchor")
         for k, v in (("distT", "0"), ("distB", "0"), ("distL", "0"), ("distR", "0"), ("simplePos", "0"), ("relativeHeight", "0"),
@@ -716,13 +733,16 @@ def proposal(d, out):
         over(fields(para(doc, after=0), cover_sub, size=13, colour="#DCE3EA"))
         return 96
     if d.get("plain") and d.get("cover_band"):
-        # light_tone: band (Alex McRitchie 2026-12-02): a short, lightly shaded photo band runs across the page's top with
-        # the white logo on it; the accent rule, label, title and subtitle sit on white below it. Short to save ink.
-        def band_words(over):
-            p = para(doc, after=0); p.add_run().add_picture(img.get("cover_logo") or img["logo"], height=Inches(0.42))
-            return 30
-        hero(img["cover"], BAND_H, band_words, d.get("focus", {}).get("cover", 0.5), bleed=True, light=True)
-        p = para(doc, after=14, before=10); p.add_run().add_picture(mark(), width=Inches(0.8))
+        # light_tone: band (Alex McRitchie 2026-12-02: "even shorter to save more ink", then "maybe just like this thin
+        # part", "add a fade and move the CW logo in the image"): a thin photo strip flush to the page's top, left and
+        # right edges, faded dark at its left with the white logo there; the accent rule, label, title and subtitle sit
+        # on white below it.
+        band = d["cover_band"]
+        focus = band.get("focus", d.get("focus", {}).get("cover", 0.5))
+        strip = band_strip(img["cover"], PAGE_W, band["height"], focus, img.get("cover_logo") or img["logo"])
+        hero(strip, band["height"], lambda over: 0, 0.5, bleed=True, shade=False)
+        para(doc, after=30)
+        p = para(doc, after=14); p.add_run().add_picture(mark(), width=Inches(0.8))
         para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, after=6)
         fields(para(doc, after=6, line=1.0), cover_title, size=34, colour=col["primary"])
         fields(para(doc, after=0), cover_sub, size=13, colour=col["grey"])

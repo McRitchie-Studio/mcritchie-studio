@@ -76,17 +76,32 @@ class MarketingKitWhitePrintTest < ActiveSupport::TestCase
   # across the cover's top, with the white logo on it; every other page stays white.
   BAND = ->(d) { PRINT.call(d); d["light_tone"] = "band" }
 
-  test "light_tone: band gives every light cover a photo band and the white logo, and nothing else a photo" do
+  test "light_tone: band gives every light cover a thin photo strip with the white logo, and nothing else a photo" do
     load_kit(edit: BAND) do |spec|
       light_templates(spec).each do |t|
         p = t.payload
         assert p[:plain], "#{t.name} sets its sections on white"
-        assert p[:cover_band], "#{t.name} opens on the photo band"
+        assert_equal({ height: 1.65 }, p[:cover_band], "#{t.name} opens on the thin default strip")
         refute p.key?(:full_bleed), "#{t.name} is not the tall full-bleed cover"
         refute p.key?(:page), "#{t.name} has no page fill"
         assert_equal [:cover], PHOTO_SLOTS & p[:images].keys, "#{t.name} carries the cover photo only"
-        assert_equal spec.logo_png(:horizontal, :dark), p.dig(:images, :cover_logo), "#{t.name} puts the white logo on the band"
+        assert_equal spec.logo_png(:horizontal, :dark), p.dig(:images, :cover_logo), "#{t.name} draws the white logo into the strip"
       end
+    end
+  end
+
+  test "photos.slots.band_cover and band: { height:, focus: } set one strip for every light cover; Dark keeps its own" do
+    edit = lambda do |d|
+      BAND.call(d)
+      d["photos"]["slots"]["band_cover"] = d["photos"]["items"].last["file"]
+      d["band"] = { "height" => 9, "focus" => 0.6 }
+    end
+    load_kit(edit: edit) do |spec|
+      light_templates(spec).each do |t|
+        assert_equal spec.slot(:band_cover), t.payload.dig(:images, :cover), "#{t.name} uses the band photo"
+        assert_equal({ height: 4.0, focus: 0.6 }, t.payload[:cover_band], "#{t.name}: the height is clamped to 4 in")
+      end
+      dark_templates(spec).each { |t| refute_equal spec.slot(:band_cover), t.payload.dig(:images, :cover), "#{t.name} keeps its cover" }
     end
   end
 
@@ -140,7 +155,7 @@ class MarketingKitWhitePrintDrawTest < ActiveSupport::TestCase
     end
   end
 
-  test "the band cover floats one photo behind the cover only, and the stray colour cover logo is gone" do
+  test "the band cover floats one photo behind the cover only" do
     drawn(edit: MarketingKitWhitePrintTest::BAND) do |spec, office, dir|
       [office.write_proposal(File.join(dir, "p.docx")),
        office.write_document(File.join(dir, "ps.docx"), MarketingKit::ProcessStandardTemplate.new(spec)),

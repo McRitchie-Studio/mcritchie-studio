@@ -30,7 +30,7 @@ module MarketingKit
     LOGO_TYPES = %i[full horizontal icon].freeze
     REQUIRED_PNGS = [[:full, :light], [:full, :dark], [:horizontal, :light], [:horizontal, :dark], [:icon, :light]].freeze
     PHOTO_SLOTS = %i[cover guidelines_cover template_hero template_band proposal_cover proposal_about proposal_why
-                     process_cover general_cover general_band slide_cover slide_half slide_full slide_spot slide_quote].freeze
+                     process_cover general_cover general_band band_cover slide_cover slide_half slide_full slide_spot slide_quote].freeze
 
     attr_reader :path, :data, :root
 
