@@ -29,7 +29,10 @@
     <% end %>
   <% end %>
 <% end %>
-<div class="inline-flex max-w-full flex-wrap items-start gap-1.5 rounded-2xl border border-subtle p-1.5" data-test="logo-cluster" data-brand="<%= logo.brand %>">
+<%# From xl, where the table gives the Logos column a fixed width, the cluster never wraps: a Navbar Logo wider than the
+    column's right side (Colorado Commercial Cooling's landscape mountain range and long name) scales down in its tile
+    instead of dropping under the square. Below xl it wraps as before. %>
+<div class="inline-flex max-w-full flex-wrap xl:flex-nowrap items-start gap-1.5 rounded-2xl border border-subtle p-1.5" data-test="logo-cluster" data-brand="<%= logo.brand %>">
   <% piece.(:stacked, "w-[7.375rem] h-[7.375rem] shrink-0", LogosHelper::LOGO_SAMPLE_HEIGHTS.fetch(:stacked)) %>
   <div class="flex min-w-0 max-w-full flex-col items-start gap-1.5">
     <% piece.(:navbar, "h-14 max-w-full", LogosHelper::LOGO_SAMPLE_HEIGHTS.fetch(:navbar)) %>
