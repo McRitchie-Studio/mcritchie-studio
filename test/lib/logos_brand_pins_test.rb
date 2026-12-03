@@ -43,7 +43,10 @@ class LogosBrandPinsTest < Minitest::Test
     "welding_v2" => "83b592a322ae29ed065887d13843a5f2ff6a8b748aa371ffb42c84ebf4ec2d7b",
     # Added by task cooling-brand-kit: Colorado Commercial Cooling as it first shipped (the mountain range traced by
     # script/trace_cooling_icon.rb; 3-2-1 sizing that landscape icon by its width).
-    "cooling" => "bf9a4d2b63f730e1e8848abea179e305abb2bb6b455731bb7f9289ae8dc84374"
+    # Re-taken DELIBERATELY in the same task, when the name became COLORADO COMMERCIAL COOLING (an ending of two
+    # Montserrat words) and the tagline was dropped (Alex McRitchie 2026-12-03: "'Colorado' line 1 and on line 2
+    # 'Commercial Cooling'"); was bf9a4d2b…. No other brand moved.
+    "cooling" => "8a754f856ec7ef838fa85dbcabb8c16dc3c276b5a0e3399d2692e41263b04f07"
   }.freeze
 
   def self.drawings(brand)
@@ -87,7 +90,10 @@ class LogosBrandPinsTest < Minitest::Test
     # Re-taken DELIBERATELY by task welding-helmet-even-rim, when the helmet's rim became one width and its peaks moved onto the midline, and v2's lens frame became the middle third; was c7edf77b….
     "welding_v2" => "b40aa5b7f319bf8c406d11da736a86cf1548859da169376167ca165744365b09",
     # Added by task cooling-brand-kit: the two-colour range (blue faces under white ridges, the ridges navy on light).
-    "cooling" => "0efb0f0f22abdf076d747e3090d730cea20472d5fb47b50f59f7861bdf74b752"
+    # Re-taken DELIBERATELY in the same task, when the name became COLORADO COMMERCIAL COOLING (an ending of two
+    # Montserrat words) and the tagline was dropped (Alex McRitchie 2026-12-03: "'Colorado' line 1 and on line 2
+    # 'Commercial Cooling'"); was 0efb0f0f…. No other brand moved.
+    "cooling" => "c7ac2329a3080e9b5a0ad33285512e4792d76f53f11e884847be72e7b72e3a93"
   }.freeze
 
   def self.original_drawings(brand)

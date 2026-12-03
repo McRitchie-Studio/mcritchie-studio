@@ -277,19 +277,20 @@ welding_v2:
     icon_key: welding_v2_mono
 
 # Task cooling-brand-kit: Colorado Commercial Cooling (app colorado-commercial-cooling). The client's logo PNG stacks
-# COLORADO / COMMERCIAL / COOLING SYSTEMS under a mountain range; the library's name is two words, so COLORADO is the
-# first word, COMMERCIAL the ending (leading in the source's orange), and COOLING SYSTEMS the tagline. The mountains
-# are traced from the PNG by script/trace_cooling_icon.rb; every hex below is sampled from it (medians).
+# COLORADO / COMMERCIAL / COOLING SYSTEMS under a mountain range. Alex McRitchie, 2026-12-03: "'Colorado' line 1 and
+# on line 2 'Commercial Cooling'". So COLORADO is the first word and COMMERCIAL COOLING the ending (two Montserrat
+# words, leading in the source's orange). No tagline: COOLING SYSTEMS would say COOLING twice, and SYSTEMS alone,
+# tracked out to 60% of the name, spreads seven letters across it. The mountains are traced from the PNG by script/trace_cooling_icon.rb; every hex below is sampled
+# from it (medians).
 cooling:
   title: Colorado Commercial Cooling
-  name: COLORADO COMMERCIAL
-  tagline: COOLING SYSTEMS
+  name: COLORADO COMMERCIAL COOLING
   icon: cooling
   highlight: colour
   heavy: 800
-  # The source sets COMMERCIAL in orange under a white COLORADO: the ending leads by colour.
+  # The source sets COMMERCIAL in orange under a white COLORADO: the ending, COMMERCIAL COOLING, leads by colour.
   kit_text: second
-  note: The mountain range is traced from the client's 1248 px logo PNG by measured edges, not redrawn by hand. The Original is its two colours, white ridges and blue shaded faces; on a light page the ridges are navy. Alt is the whole range in one colour. The source stacks COLORADO / COMMERCIAL / COOLING SYSTEMS on three lines; the library sets two, so COLORADO and COMMERCIAL are the name, COMMERCIAL leading in orange, and COOLING SYSTEMS is the tagline. The source's thin orange rules, blue rule and snowflake are left out.
+  note: The mountain range is traced from the client's 1248 px logo PNG by measured edges, not redrawn by hand. The Original is its two colours, white ridges and blue shaded faces; on a light page the ridges are navy. Alt is the whole range in one colour. The source stacks COLORADO / COMMERCIAL / COOLING SYSTEMS on three lines; the library sets two, so the name is COLORADO over COMMERCIAL COOLING, the second line leading in orange. It has no tagline, because COOLING SYSTEMS would repeat COOLING and SYSTEMS alone spreads thin under so long a name. The source's thin orange rules, blue rule and snowflake are left out.
   palette:
     - { name: Glacier Blue, hex: "#0477BE" }
     - { name: Signal Orange, hex: "#F56809" }
@@ -298,7 +299,6 @@ cooling:
   typefaces:
     - { role: Display, family: Montserrat, weight: 800 }
     - { role: Text, family: Montserrat, weight: 400 }
-    - { role: Tagline, family: Montserrat, weight: 500 }
   # Alt: one solid colour per part. The whole range (cooling) in navy on light and white on dark; the watermark draws
   # the same single-colour range, so it names no icon of its own.
   tones:

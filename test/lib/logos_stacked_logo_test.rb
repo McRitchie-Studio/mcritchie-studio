@@ -67,7 +67,7 @@ class LogosStackedLogoTest < Minitest::Test
     ["welding", :homogeneous] => 1.3284, ["welding", :first] => 1.3284, ["welding", :second] => 1.3284   # 1.2867 before LLC
   }.freeze
   TAGLINES = { "studio" => "BUILD SMARTER", "industries" => "BUILD BETTER", "welding" => "BUILDING STRONG CONNECTIONS", "turf" => nil,
-               "welding_v2" => "BUILDING STRONG CONNECTIONS", "cooling" => "COOLING SYSTEMS" }.freeze
+               "welding_v2" => "BUILDING STRONG CONNECTIONS", "cooling" => nil }.freeze
 
   def stacked(brand) = (@stacked ||= {})[brand] ||= Stacked.new(brand)
   def doc(svg) = Nokogiri::XML(svg) { |config| config.strict }
@@ -322,12 +322,15 @@ class LogosStackedLogoTest < Minitest::Test
   def test_an_icon_too_wide_for_its_height_takes_its_width
     icon = Navbar.icons.fetch("cooling")
     assert_operator icon["w"] / icon["h"], :>, 2.5, "the mountain range is landscape"
-    %i[two_line tagline].product(Navbar::TONES).each do |form, tone|
+    assert_equal [:two_line], stacked("cooling").forms, "no tagline (task cooling-brand-kit)"
+    %i[two_line].product(Navbar::TONES).each do |form, tone|
       where = "cooling #{form} #{tone}"
       box = stacked("cooling").layout(form:, tone:, text: :first)
       assert_equal :width, box.icon_side, where
-      assert_in_delta Stacked::SPAN * box.width, box.icon_width, 1e-9, "#{where}: as wide as the small line"
-      assert_in_delta box.line_width * U, box.icon_width, 1e-6, "#{where}: the small line, tracked to 60%, is the icon's width"
+      # COMMERCIAL COOLING at 1u is already wider than 60% of COLORADO, so it is set at its own width (as Turf Monster's
+      # "Monster" is), and the icon is that wide.
+      assert_operator box.line_width * U, :>, Stacked::SPAN * box.width, where
+      assert_in_delta box.line_width * U, box.icon_width, 1e-6, "#{where}: the small line is the icon's width"
       assert_in_delta box.icon_width * icon["h"] / icon["w"], box.icon_height, 1e-9, "#{where}: its height from its aspect"
       assert_in_delta (box.width - box.icon_width) / 2, box.icon_left, 1e-9, "#{where}: centred"
 
@@ -637,7 +640,7 @@ class LogosStackedLogoTest < Minitest::Test
     assert_equal "brand studio: no stacked form :one_line (it draws two_line and tagline)", refusal { stacked("studio").layout(form: :one_line) }
     assert_equal "brand studio: no stacked form \"tagline\" (it draws two_line and tagline)", refusal { stacked("studio").svg(form: "tagline") }
     assert_equal({ "studio" => %i[two_line tagline], "industries" => %i[two_line tagline], "turf" => %i[one_line two_line], "welding" => %i[two_line tagline],
-                   "welding_v2" => %i[two_line tagline], "cooling" => %i[two_line tagline] },
+                   "welding_v2" => %i[two_line tagline], "cooling" => %i[two_line] },
                  Navbar.brands.to_h { |brand| [brand, stacked(brand).forms] })
     assert_equal stacked("studio").svg, stacked("studio").svg(form: :two_line), "a brand's own form is the default"
   end
@@ -676,7 +679,11 @@ class LogosStackedLogoTest < Minitest::Test
       box = stacked(brand).layout
       assert_equal :three_two_one, box.proportion
       # Colorado Commercial Cooling's mountain range is too wide to be that tall, so it takes the 60% as its width.
-      assert_in_delta Stacked::SPAN * box.width, box.icon_side == :width ? box.icon_width : box.icon_height, 1e-9
+      if box.icon_side == :width
+        assert_in_delta box.line_width * U, box.icon_width, 1e-6, brand   # Colorado Commercial Cooling: as wide as its small line
+      else
+        assert_in_delta Stacked::SPAN * box.width, box.icon_height, 1e-9
+      end
     end
   end
 

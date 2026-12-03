@@ -14,7 +14,7 @@ A brand has three logo types, all drawn from the same data:
 | Stacked Logo | `Logos::StackedLogo#svg` | the icon above the name ([below](#the-stacked-logo)) |
 
 The **Navbar Logo** (the main logo) is drawn from two things: an ICON (vector
-path layers) and a NAME (a first word and an ending: one word each, or, in a brand's own lettering, an ending of several words). `Logos::NavbarLogo`
+path layers) and a NAME (a first word and an ending, everything after it: one word, or several). `Logos::NavbarLogo`
 (`lib/logos/navbar_logo.rb`) returns it as an SVG. It reads no database and
 loads no font: the letters are outlines shipped as data, Montserrat's or the
 brand's own traced lettering.
@@ -293,7 +293,7 @@ A one-line brand is offered `two_line` beside its own form when the two-line for
   Welding v1 1.328 (1.287 before it took LLC, and v2's 1.287 now: the closed
   form does not depend on the icon) (`TAGLINE_RATIOS` in
   `test/lib/logos_stacked_logo_test.rb`).
-  Turf Monster has no tagline, so it has no tagline form.
+  Turf Monster and Colorado Commercial Cooling have no tagline, so neither has a tagline form.
 
 ### The rule of three proportion
 
@@ -423,7 +423,7 @@ Stacked Logo, and the rake task writes Navbar Logos only.
 | `turf` | traced head: three solid layers in the Original, its linework alone in Alt and as a watermark | Montserrat 800, tracking -0.025 em | colour | none |
 | `welding` (Commercial Welding v1) | traced helmet: two colours on light, one on dark | its own traced lettering: COMMERCIAL WELDING LLC | colour | BUILDING STRONG CONNECTIONS |
 | `welding_v2` (Commercial Welding v2) | v1's helmet, centred and with the lens moved down ([below](#commercial-welding-v2)) | v1's lettering: COMMERCIAL WELDING | colour | BUILDING STRONG CONNECTIONS |
-| `cooling` (Colorado Commercial Cooling) | a mountain range traced from the client's PNG by measured edges ([below](#colorado-commercial-cooling)) | Montserrat 800: COLORADO COMMERCIAL | colour (COMMERCIAL in orange) | COOLING SYSTEMS |
+| `cooling` (Colorado Commercial Cooling) | a mountain range traced from the client's PNG by measured edges ([below](#colorado-commercial-cooling)) | Montserrat 800: COLORADO COMMERCIAL COOLING (an ending of two words) | colour (COMMERCIAL COOLING in orange) | none |
 
 A style's optional `title` is the brand's name in the gallery and in every
 logo's accessible label ("Commercial Welding v1"), where the name's own words
@@ -439,18 +439,21 @@ Three things a style may ask for beyond an icon and two Montserrat weights:
   sub-paths). Its word gap is half a cap height like every brand's.
   `highlight: weight`, a `tracking`, or a word the lettering does not hold is
   refused.
-- **An ending of several words** (lettering brands only). A name is two parts:
-  its first word and its ending, everything after it. In Montserrat the ending
-  is one word. In a brand's own lettering it may be several traced words:
-  `COMMERCIAL WELDING LLC` is COMMERCIAL, then the ending WELDING LLC. The
-  ending is one word to the logo (one colour when a word leads, the half-cap
-  gap only before it, the small line of the two-line Stacked Logo), and inside
-  it each pair of words is set the lettering's own `spaces["WELDING LLC"]`
-  apart: the kit's space, ink to ink, in cap heights (0.4305, 39.61 px at the
-  PNG's 92 px cap height). Tracked out (the two-line Stacked Logo's small
+- **An ending of several words.** A name is two parts: its first word and its
+  ending, everything after it, which may be several words. The ending is one
+  word to the logo (one colour and one weight, the half-cap gap only before it,
+  the small line of the two-line Stacked Logo). Inside it, each pair of words is
+  set apart by the brand's space, ink to ink, in cap heights. In Montserrat that
+  is the half cap height (`GAP_CAPS`) that parts the first word from the
+  ending, so the name is evenly spaced: COLORADO COMMERCIAL COOLING is
+  COLORADO, then the ending COMMERCIAL COOLING (task cooling-brand-kit; until
+  then a Montserrat name was refused unless it was exactly two words). In a
+  brand's own lettering it is the lettering's `spaces`: `COMMERCIAL WELDING
+  LLC` is COMMERCIAL, then WELDING LLC set `spaces["WELDING LLC"]` apart (the
+  kit's space, 0.4305, 39.61 px at the PNG's 92 px cap height). Tracked out (the two-line Stacked Logo's small
   line), that word gap takes the tracking twice on top of the kit's gap, so it
   stays plainly wider than the letter gaps: WELDING LLC, never WELDINGLLC. A
-  pair with no space in the data is refused.
+  traced pair with no space in the data is refused.
 - **Tracking** (`tracking: -0.025`), above. Montserrat brands only.
 - **An icon per tone** (`icon_key:` inside a tone). Commercial Welding's dark
   tone draws `welding_original` (v2: `welding_v2_original`), the Original's
@@ -570,18 +573,25 @@ was installed). The mountains are flat colour on flat navy, so the script measur
 `cooling_original` is the two layers, `blue` (the whole range) under `white` (the ridges and snow faces); `cooling`
 is the whole range as one layer, which Alt and the watermark draw. 658.45 x 224.38 units, 116 + 95 points.
 
-**The name.** The library sets two lines at most and a name of two words, so the source's three lines map as:
-COLORADO is the first word, COMMERCIAL the ending, and COOLING SYSTEMS the tagline. The brand leads by colour,
-COMMERCIAL in Signal Orange `#F56809`, and its kit draws the second word leading (`kit_text: second`) until a choice
-is saved. The two-line Stacked Logo then reads COLORADO over a tracked-out orange COMMERCIAL, as the source does; the
-tagline form puts COLORADO COMMERCIAL on one line over COOLING SYSTEMS. Both words are Montserrat 800: the source's
-COMMERCIAL is a lighter spaced face, which the colour highlight cannot set (it draws both words heavy).
+**The name.** Alex McRitchie, 2026-12-03, on the first build (COLORADO over COMMERCIAL, with COOLING SYSTEMS only in
+the tagline form): "this doesn't have the 'cooling systems'. Lets try 'Colorado' line 1 and on line 2 'Commercial
+Cooling'". So the name is COLORADO COMMERCIAL COOLING: COLORADO is the first word and COMMERCIAL COOLING the ending, an
+ending of two Montserrat words ([above](#the-brands)). The brand leads by colour, the ending in Signal Orange
+`#F56809`, and its kit draws the ending leading (`kit_text: second`) until a choice is saved. The two-line Stacked
+Logo reads COLORADO over an orange COMMERCIAL COOLING; that line is already wider than 60% of COLORADO at 1u, so it
+is set at its own width, never tracked in, as Turf Monster's "Monster" is. The Navbar Logo reads COLORADO COMMERCIAL
+COOLING on one line, its three words evenly spaced. Every word is Montserrat 800: the source's COMMERCIAL is a lighter
+spaced face, which the colour highlight cannot set (it draws both parts heavy).
+
+**No tagline.** COOLING SYSTEMS would say COOLING twice under this name. SYSTEMS alone, tracked out to 60% of the
+three-word name as every tagline is, spread seven letters across it and read as broken on the first draw. So the
+brand has no tagline and no tagline form, as Turf Monster has none; its Stacked Logo is two lines only.
 
 **The 3-2-1 for a landscape icon.** The range is about three times as wide as it is tall: as tall as the small line
-is wide, it would be 1.76 times COLORADO's width, which the library refused as "too wide to stack". So 3-2-1 now
-sizes such an icon by its WIDTH: as wide as the small line (60% of the big line), its height from its aspect
-(`Layout#icon_side` is `:width`, else `:height`). That is the source's own proportion: its range is 0.59 of
-COLORADO's width. The guide drawing proves it with the same small line laid flat above the icon, under a bracket
+is wide, it would overhang COLORADO, which the library refused as "too wide to stack". So 3-2-1 now sizes such an
+icon by its WIDTH: as wide as the small line (60% of the big line, or a wider small line's own width), its height
+from its aspect (`Layout#icon_side` is `:width`, else `:height`). Here the small line, COMMERCIAL COOLING, sets the
+range's width. The source's range is 0.59 of COLORADO's width. The guide drawing proves it with the same small line laid flat above the icon, under a bracket
 ticked at the icon's two edges, and the 1 above the bracket. No brand drew such an icon before, so no other drawing
 moved (`test/lib/logos_brand_pins_test.rb`).
 
@@ -871,8 +881,8 @@ gives the file; the brand page has no Copy SVG (Compare keeps its own).
   widest least width is 993 px (McRitchie Industries, with tagline), under the
   1028 px frame of a 1280 px page, so nothing scrolls there; on a phone every
   drawing does. The exception is Colorado Commercial Cooling, whose landscape
-  icon and long name make three drawings wider: its Navbar Logo on the rule of 4
-  (1212 px) and 6 (1137 px) and its Stacked Logo with tagline (1115 px) scroll. The page body never scrolls sideways.
+  icon and three-word name make its Navbar Logo's guide drawings wider on every
+  rule (1132 px on the rule of 3, 1548 on the 4, 1473 on the 6): they scroll. The page body never scrolls sideways.
 - **A guide frame is a tab stop only while it scrolls.** It is served with
   `tabindex="0"` and `data-scroll-tab-stop`; `app/javascript/scroll_tab_stop.js`
   removes the attribute when the drawing fits and restores it when it does
@@ -1396,8 +1406,8 @@ yet.
 | `lib/logos/data/montserrat_glyphs.json` | Letter outlines for weights 300 to 800, 95 ASCII glyphs each. Cap height is 1, the baseline is y = 0, y grows downward. Letters fill `nonzero`. |
 | `lib/logos/data/extract_glyphs.py` | The script that made the glyph file. It needs Python with fonttools and brotli and the engine's Montserrat file; it runs by hand, never in CI. |
 
-A brand that is not in the data, a rule other than 3, 4 or 6, a name that is not
-exactly two words (in Montserrat; a lettering brand's is two or more), and a
+A brand that is not in the data, a rule other than 3, 4 or 6, a name of fewer
+than two words, and a
 character with no glyph each raise
 `Logos::NavbarLogo::Error` with the reason. A fill that is not a `#hex` colour
 is refused too.

@@ -267,7 +267,7 @@ class LogosControllerTest < ActionDispatch::IntegrationTest
     "turf" => [%w[Display Montserrat], %w[Text Montserrat]],
     "welding" => [["Display", "Traced lettering"], %w[Tagline Montserrat]],
     "welding_v2" => [["Display", "Traced lettering"], %w[Tagline Montserrat]],
-    "cooling" => [%w[Display Montserrat], %w[Text Montserrat], %w[Tagline Montserrat]]
+    "cooling" => [%w[Display Montserrat], %w[Text Montserrat]]
   }.freeze
 
   test "the Typefaces column lists every role by its family, one size, no weight and no picture" do
