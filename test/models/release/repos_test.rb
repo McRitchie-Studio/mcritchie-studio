@@ -105,7 +105,7 @@ class Release::ReposTest < ActiveSupport::TestCase
   # needs no edit to this file (app-deploy-standard).
   test "app_repos lists the registry's app hash keys" do
     assert_equal (%w[mcritchie-studio turf-monster turf-vault mcritchie-industries rolio
-                     tax-studio commercial-welding alex-build] + profile_repos).sort,
+                     tax-studio commercial-welding alex-build colorado-commercial-cooling] + profile_repos).sort,
                  Release::Repos.app_repos.sort
   end
 
@@ -869,7 +869,11 @@ class Release::ReposTest < ActiveSupport::TestCase
     "moms-app" => "git_push_heroku",
     "commercial-welding" => "git_push_heroku",
     "alex-build" => "git_push_heroku",
-    "voicebox" => "git_push_heroku"
+    "voicebox" => "git_push_heroku",
+    # Parked `dormant` with no prod_deploy until its Heroku app exists; then
+    # bin/register-app writes its standalone-heroku entry and this reads
+    # git_push_heroku (task register-cooling-app-ports).
+    "colorado-commercial-cooling" => nil
   }.freeze
 
   test "every app keeps its production deploy strategy" do

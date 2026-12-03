@@ -449,6 +449,7 @@ def proposal(d, out):
     from docx.shared import Inches, Pt, RGBColor
 
     col, img, FONT, H = d["colours"], d["images"], d["font"], d["headings"]
+    if d.get("blue_text"): col = {**col, "ink": col["primary"]}  # light_tone: band: body text in the primary colour
     HAIR = d.get("hair", "#D9DEE5")
     rgb = lambda h: RGBColor.from_string(h.lstrip("#"))
     tmp = tempfile.mkdtemp(prefix="kit-proposal-")
@@ -480,10 +481,12 @@ def proposal(d, out):
         return r
 
     def fields(p, t, size=10, colour=None, whole=False, bold=False):
-        """Text whose [bracketed] parts are fields, in the accent colour. whole=True: no brackets means one field."""
+        """Text whose [bracketed] parts are fields, in the accent colour; under blue_text (light_tone: band) a field
+        keeps the colour of the words around it, so the page reads blue. whole=True: no brackets means one field."""
         parts = re.split(r"(\[[^\]]*\])", t) if "[" in t or not whole else [f"[{t}]"]
+        field = (colour or col["primary"]) if d.get("blue_text") else col["accent"]
         for part in parts:
-            if part: run(p, part, size, bold=bold, colour=col["accent"] if part.startswith("[") else colour)
+            if part: run(p, part, size, bold=bold, colour=field if part.startswith("[") else colour)
         return p
 
     def para(container, t="", size=10, colour=None, bold=False, align=None, before=0, after=6, track=None, line=1.25):
@@ -491,6 +494,12 @@ def proposal(d, out):
         f.space_before, f.space_after, f.line_spacing = Pt(before), Pt(after), line
         if align: p.alignment = {"center": WD_ALIGN_PARAGRAPH.CENTER, "right": WD_ALIGN_PARAGRAPH.RIGHT}[align]
         if t: run(p, t, size, bold, colour, track)
+        return p
+
+    def styled(p, name):
+        """Tags p with a named style (Title, Heading 1, ...) so Docs' style menu and outline see it; the drawn
+        formatting stays on its runs."""
+        p.style = doc.styles[name]
         return p
 
     def border(el_pr, edges, colour=HAIR, size=4, tag="w:pBdr"):
@@ -543,7 +552,7 @@ def proposal(d, out):
         """A section opens with a small numbered label in the accent, a large title in the primary and a short rule."""
         label, title = H[key][:2]
         para(doc, f"{n:02d}   {label.upper()}" if n else label.upper(), size=8.5, bold=True, colour=col["accent"], track=2.5, after=4)
-        para(doc, title, size=26, colour=col["primary"], after=6, line=1.05)
+        para(doc, title, size=26, colour=col["primary"], after=6, line=1.05).style = doc.styles["Heading 1"]
         p = para(doc, after=18); p.add_run().add_picture(mark(), width=Inches(0.6))
 
     def sign_lines(signers, labels):
@@ -573,6 +582,38 @@ def proposal(d, out):
     normal.font.name, normal.font.size, normal.font.color.rgb = FONT, Pt(10), rgb(col["ink"])
     for name in ("List Bullet", "List Number"): doc.styles[name].font.color.rgb = rgb(col["ink"])
     normal.element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
+
+    def brand_style(name, size, colour, bold=False, caps=False, track=None, before=0, after=6, line=1.1):
+        """Sets a named style (Docs' Title, Subtitle and Heading menu) to the brand: the font, size and colour the
+        template draws with, no theme font or colour, no italic. Text a person types in that style then matches."""
+        st = doc.styles[name]; f = st.font
+        f.name, f.size, f.bold, f.italic, f.all_caps = FONT, Pt(size), bold, False, caps
+        f.color.rgb = rgb(colour)
+        rpr = st.element.get_or_add_rPr()
+        fonts = rpr.find(qn("w:rFonts"))
+        for a in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"):
+            if fonts is not None and fonts.get(qn(f"w:{a}")) is not None: del fonts.attrib[qn(f"w:{a}")]
+        if fonts is not None: fonts.set(qn("w:eastAsia"), FONT); fonts.set(qn("w:cs"), FONT)
+        c = rpr.find(qn("w:color"))
+        for a in ("themeColor", "themeShade", "themeTint"):
+            if c is not None and c.get(qn(f"w:{a}")) is not None: del c.attrib[qn(f"w:{a}")]
+        if track:
+            sp = rpr.find(qn("w:spacing"))
+            if sp is None: sp = OxmlElement("w:spacing"); rpr.append(sp)
+            sp.set(qn("w:val"), str(int(track * 20)))
+        pf = st.paragraph_format
+        pf.space_before, pf.space_after, pf.line_spacing = Pt(before), Pt(after), line
+        ppr = st.element.get_or_add_pPr()
+        for b in ppr.findall(qn("w:pBdr")): ppr.remove(b)  # Word's Title draws a rule under itself; the brand's does not
+        return st
+
+    # Alex McRitchie 2026-12-02 ("fix the settings for this doc"): Docs reads these as the doc's Normal text, Title,
+    # Subtitle and Heading 1-3, so the style menu and the outline match the template.
+    brand_style("Title", 34, col["primary"], after=6, line=1.0)
+    brand_style("Subtitle", 13, col["primary"] if d.get("blue_text") else col["grey"], after=0)
+    brand_style("Heading 1", 26, col["primary"], before=0, after=6, line=1.05)
+    brand_style("Heading 2", 16, col["primary"], before=14, after=4)
+    brand_style("Heading 3", 8, col["primary"], bold=True, caps=True, track=2, before=12, after=4)
     sec = doc.sections[0]
     sec.page_width, sec.page_height = Inches(PAGE_W), Inches(11)
     sec.left_margin = sec.right_margin = Inches(MARGIN)
@@ -592,8 +633,10 @@ def proposal(d, out):
     if d.get("motto"): run(fp, d["motto"] + "      ", size=7, colour=col["grey"], track=2)
     page_field(fp)
 
-    def shaded(path, w_in, h_in, focus=0.5):
-        """A photo under the dark colour, deepest at the top where the words sit, easing toward the bottom."""
+    def shaded(path, w_in, h_in, focus=0.5, shade=True):
+        """A photo under the dark colour, deepest at the top where the words sit, easing toward the bottom. shade=False
+        (the band cover's strip) keeps the photo as it is."""
+        if not shade: return crop(path, w_in, h_in, focus)
         base = Image.open(crop(path, w_in, h_in, focus)).convert("RGB")
         navy = tuple(int(d["colours"].get("dark", "#0B1824")[i:i + 2], 16) for i in (1, 3, 5))
         mask = Image.new("L", base.size); w, h = base.size
@@ -603,13 +646,43 @@ def proposal(d, out):
         Image.composite(Image.new("RGB", base.size, navy), base, mask).save(out_p, quality=90)
         return out_p
 
-    def hero(path, h_in, words, focus=0.5, bleed=False):
+    def band_strip(path, w_in, h_in, focus, logo):
+        """The band cover's strip: the photo cropped to the band and faded to the dark colour from its left edge, with
+        the white logo drawn in at the page margin, centred top to bottom. The logo is part of the image, so Docs
+        cannot move it off the photo."""
+        base = Image.open(crop(path, w_in, h_in, focus)).convert("RGB"); w, h = base.size
+        navy = tuple(int(d["colours"].get("dark", "#0B1824")[i:i + 2], 16) for i in (1, 3, 5))
+        mask = Image.new("L", base.size)
+        for x in range(w):
+            t = x / w  # 90% under the logo (to 35% across), easing to none by 80%
+            mask.paste(int(255 * 0.9 * (1.0 if t < 0.35 else max(0.0, 1 - (t - 0.35) / 0.45) ** 1.3)), (x, 0, x + 1, h))
+        out = Image.composite(Image.new("RGB", base.size, navy), base, mask)
+        mark_ = Image.open(logo).convert("RGBA"); px_in = w / w_in
+        lh = max(1, int(min(0.42, 0.6 * h_in) * px_in)); lw = max(1, int(mark_.width * lh / mark_.height))
+        mark_ = mark_.resize((lw, lh), Image.LANCZOS)
+        out.paste(mark_, (int(MARGIN * px_in), (h - lh) // 2), mark_)
+        out_p = os.path.join(tmp, f"band{len(os.listdir(tmp))}.jpg"); out.save(out_p, quality=92)
+        return out_p
+
+    def hero(path, h_in, words, focus=0.5, bleed=False, shade=True):
         """A shaded photo floated behind the text, with `words` (a function that writes paragraphs) over its upper
         part, inset from its left edge. Returns once the page has moved past the photo's foot. bleed=True runs the
         photo flush to the page's top, left and right edges (the cover), and the words keep the page margin."""
         anchor_p = para(doc, after=0)
         w_in = PAGE_W if bleed else BODY_W
-        anchor_p.add_run().add_picture(shaded(path, w_in, h_in, focus), width=Inches(w_in))
+        anchor_p.add_run().add_picture(shaded(path, w_in, h_in, focus, shade), width=Inches(w_in))
+        float_behind(anchor_p, bleed)
+        if bleed:
+            used = words(lambda p: p)
+            para(doc, size=10, after=max(12, h_in * 72 - 72 - used))  # the text starts at the 1in top margin
+        else:
+            used = words(lambda p: (setattr(p.paragraph_format, "left_indent", Inches(0.4)),
+                                    setattr(p.paragraph_format, "right_indent", Inches(0.6)), p)[2])
+            para(doc, size=10, after=max(12, h_in * 72 - used))
+
+    def float_behind(anchor_p, bleed):
+        """Floats the picture in anchor_p behind the text: at the page's top-left corner (bleed), else at its column
+        and paragraph."""
         inline = anchor_p._p.xpath(".//wp:inline")[0]
         anchor = OxmlElement("wp:anchor")
         for k, v in (("distT", "0"), ("distB", "0"), ("distL", "0"), ("distR", "0"), ("simplePos", "0"), ("relativeHeight", "0"),
@@ -623,13 +696,6 @@ def proposal(d, out):
             if child.tag == qn("wp:docPr"): anchor.append(OxmlElement("wp:wrapNone"))
             anchor.append(child)
         inline.getparent().replace(inline, anchor)
-        if bleed:
-            used = words(lambda p: p)
-            para(doc, size=10, after=max(12, h_in * 72 - 72 - used))  # the text starts at the 1in top margin
-        else:
-            used = words(lambda p: (setattr(p.paragraph_format, "left_indent", Inches(0.4)),
-                                    setattr(p.paragraph_format, "right_indent", Inches(0.6)), p)[2])
-            para(doc, size=10, after=max(12, h_in * 72 - used))
 
     def section_hero(n, key, path, h_in, focus=0.5):
         """A section that opens on a photo: its numbered label, title and one line on what the section is for. A plain
@@ -637,13 +703,13 @@ def proposal(d, out):
         label, title, blurb = (H[key] + [None])[:3]
         if d.get("plain"):
             para(doc, f"{n:02d}   {label.upper()}", size=8.5, bold=True, colour=col["accent"], track=2.5, after=4)
-            para(doc, title, size=26, colour=col["primary"], after=6, line=1.05)
+            para(doc, title, size=26, colour=col["primary"], after=6, line=1.05).style = doc.styles["Heading 1"]
             if blurb: para(doc, blurb, size=11, colour=col["grey"], after=8, line=1.35)
             p = para(doc, after=18); p.add_run().add_picture(mark(), width=Inches(0.6))
             return
         def words(over):
             over(para(doc, f"{n:02d}   {label.upper()}", size=8.5, bold=True, colour=col["accent"], track=2.5, before=40, after=4))
-            over(para(doc, title, size=26, colour="#FFFFFF", after=6, line=1.05))
+            over(styled(para(doc, title, size=26, colour="#FFFFFF", after=6, line=1.05), "Heading 1"))
             if blurb: over(para(doc, blurb, size=11, colour="#DCE3EA", after=0, line=1.35))
             return 40 + 16 + 36 + (18 if blurb else 0) + 20  # the words' height (one line of blurb), in points, and slack
         hero(path, h_in, words, focus)
@@ -696,12 +762,28 @@ def proposal(d, out):
         if d.get("kind") == "form":  # a form is for boxes: shallower margins than a document's
             sec.top_margin, sec.bottom_margin = Inches(0.8), Inches(0.7)
             sec.header_distance, sec.footer_distance = Inches(0.35), Inches(0.3)
+        if d.get("cover_band") and img.get("cover"):
+            # light_tone: band (Alex McRitchie 2026-12-02: "the other CW Doc templates" take the photo strip too): page
+            # one opens on the strip, with the white logo in it, in place of the running header; later pages keep the
+            # logo header. The first page keeps the footer.
+            sec.different_first_page_header_footer = True
+            ffp = sec.first_page_footer.paragraphs[0]; ffp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            if d.get("motto"): run(ffp, d["motto"] + "      ", size=7, colour=col["grey"], track=2)
+            page_field(ffp)
+            # The strip floats in the first page's header, inside the top margin, so the body lays out exactly as it did
+            # under the running header and every page still fits.
+            band = d["cover_band"]
+            h_in = min(band.get("page_height", 1.0), sec.top_margin.inches - 0.12)
+            strip = band_strip(img["cover"], PAGE_W, h_in, band.get("focus", 0.5), img.get("cover_logo") or img["logo"])
+            hp = sec.first_page_header.paragraphs[0]; hp.paragraph_format.space_after = Pt(0)
+            hp.add_run().add_picture(strip, width=Inches(PAGE_W))
+            float_behind(hp, True)
         SECTIONS[d["kind"]](d, locals())
         doc.save(out)
         print(f"wrote {out} ({d['kind']})")
         return
     cv = d["cover"]
-    if not d.get("full_bleed"):
+    if not d.get("full_bleed") and not d.get("cover_band"):  # the band cover carries the white logo on its photo
         p = para(doc, after=0); p.add_run().add_picture(img["logo"], height=Inches(0.42))
         para(doc, after=24)
     cover_label = cv.get("label", "PROPOSAL")
@@ -709,39 +791,56 @@ def proposal(d, out):
     cover_sub = cv.get("subtitle", "Prepared for [Company]")
     def cover_words(over):
         over(para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, before=46, after=6))
-        over(fields(para(doc, after=4, line=1.0), cover_title, size=32, colour="#FFFFFF"))
-        over(fields(para(doc, after=0), cover_sub, size=13, colour="#DCE3EA"))
+        over(fields(styled(para(doc, after=4, line=1.0), "Title"), cover_title, size=32, colour="#FFFFFF"))
+        over(fields(styled(para(doc, after=0), "Subtitle"), cover_sub, size=13, colour="#DCE3EA"))
         return 96
-    if d.get("plain"):
+    if d.get("plain") and d.get("cover_band"):
+        # light_tone: band (Alex McRitchie 2026-12-02: "even shorter to save more ink", then "maybe just like this thin
+        # part", "add a fade and move the CW logo in the image"): a thin photo strip flush to the page's top, left and
+        # right edges, faded dark at its left with the white logo there; the accent rule, label, title and subtitle sit
+        # on white below it.
+        band = d["cover_band"]
+        focus = band.get("focus", d.get("focus", {}).get("cover", 0.5))
+        strip = band_strip(img["cover"], PAGE_W, band["height"], focus, img.get("cover_logo") or img["logo"])
+        hero(strip, band["height"], lambda over: 0, 0.5, bleed=True, shade=False)
+        para(doc, after=30)
+        if not cv.get("simple"):  # a simple cover (the band Doc) is the title and subtitle alone
+            p = para(doc, after=14); p.add_run().add_picture(mark(), width=Inches(0.8))
+            para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, after=6)
+        fields(styled(para(doc, after=6, line=1.0), "Title"), cover_title, size=34, colour=col["primary"])
+        fields(styled(para(doc, after=0), "Subtitle"), cover_sub, size=13, colour=col["primary"])
+        para(doc, after=40)
+    elif d.get("plain"):
         # White first, for print (light_tone: print; Alex McRitchie 2026-11-30): the colour logo above, then an accent
         # rule, the label, title and subtitle on white, and no photo.
         para(doc, after=120)
         p = para(doc, after=14); p.add_run().add_picture(mark(), width=Inches(0.8))
         para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, after=6)
-        fields(para(doc, after=6, line=1.0), cover_title, size=34, colour=col["primary"])
-        fields(para(doc, after=0), cover_sub, size=13, colour=col["grey"])
+        fields(styled(para(doc, after=6, line=1.0), "Title"), cover_title, size=34, colour=col["primary"])
+        fields(styled(para(doc, after=0), "Subtitle"), cover_sub, size=13, colour=col["grey"])
         para(doc, after=40)
     elif d.get("full_bleed"):
         # The photo runs to the page's top, left and right edges; the white logo sits on it, the words lower down.
         def bleed_words(over):
             p = para(doc, after=0); p.add_run().add_picture(img.get("cover_logo") or img["logo"], height=Inches(0.42))
             para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, before=150, after=6)
-            fields(para(doc, after=4, line=1.0), cover_title, size=34, colour="#FFFFFF")
-            fields(para(doc, after=0), cover_sub, size=13, colour="#DCE3EA")
+            fields(styled(para(doc, after=4, line=1.0), "Title"), cover_title, size=34, colour="#FFFFFF")
+            fields(styled(para(doc, after=0), "Subtitle"), cover_sub, size=13, colour="#DCE3EA")
             return 30 + 150 + 15 + 44 + 18
         hero(img["cover"], 6.6, bleed_words, d.get("focus", {}).get("cover", 0.5), bleed=True)
     else:
         hero(img["cover"], 4.7, cover_words, d.get("focus", {}).get("cover", 0.5))
-    para(doc, after=10)
-    meta_pairs = cv.get("meta") or [["PREPARED FOR", "[Contact name], [Company]"], ["PROPOSAL NO.", f"[{cv['number']}]"],
-                                    ["DATE", "[Month D, YYYY]"], ["PREPARED BY", "[Your name]"]]
-    labels, values = [m[0] for m in meta_pairs], [m[1] for m in meta_pairs]
-    meta = table(2, len(meta_pairs), [BODY_W / len(meta_pairs)] * len(meta_pairs))
-    for i, (lab, val) in enumerate(zip(labels, values)):
-        top, bottom = meta.rows[0].cells[i], meta.rows[1].cells[i]
-        cell_pad(top, 0.1, 0.0); cell_pad(bottom, 0.02, 0.0)
-        run(first(top), lab, size=7, bold=True, colour=col["grey"], track=1.5)
-        fields(first(bottom), val, size=9.5)
+    if not cv.get("simple"):  # the details row; a simple cover has none
+        para(doc, after=10)
+        meta_pairs = cv.get("meta") or [["PREPARED FOR", "[Contact name], [Company]"], ["PROPOSAL NO.", f"[{cv['number']}]"],
+                                        ["DATE", "[Month D, YYYY]"], ["PREPARED BY", "[Your name]"]]
+        labels, values = [m[0] for m in meta_pairs], [m[1] for m in meta_pairs]
+        meta = table(2, len(meta_pairs), [BODY_W / len(meta_pairs)] * len(meta_pairs))
+        for i, (lab, val) in enumerate(zip(labels, values)):
+            top, bottom = meta.rows[0].cells[i], meta.rows[1].cells[i]
+            cell_pad(top, 0.1, 0.0); cell_pad(bottom, 0.02, 0.0)
+            run(first(top), lab, size=7, bold=True, colour=col["grey"], track=1.5)
+            fields(first(bottom), val, size=9.5)
 
     kind = d.get("kind", "proposal")
     if kind != "proposal":
@@ -897,7 +996,9 @@ def _doc_tools(k):
     from docx.shared import Pt
 
     def sub(t, before=12):
-        return para(doc, t.upper(), size=8, bold=True, colour=col["primary"], track=2, before=before, after=4)
+        p = para(doc, t.upper(), size=8, bold=True, colour=col["primary"], track=2, before=before, after=4)
+        p.style = doc.styles["Heading 3"]
+        return p
 
     def bullets(items, size=10):
         for item in items:
@@ -974,7 +1075,9 @@ def _general_sections(d, k):
     G = d["general"]
     W = k["BODY_W"]
 
-    page_break(); opener(1, "first")
+    # A simple cover (the band Doc) is a header, not a page: the first section follows on page one, under the title.
+    if not d["cover"].get("simple"): page_break()
+    opener(1, "first")
     for t in G["lead"]: fields(para(doc, after=10, line=1.45), t, size=11)
     sub("[Subheading]"); fields(para(doc, after=6, line=1.4), G["body"], size=10)
     bullets(G["points"])

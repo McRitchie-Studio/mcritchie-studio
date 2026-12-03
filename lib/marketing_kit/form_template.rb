@@ -40,19 +40,21 @@ module MarketingKit
       raise Error, "a form needs a title" if title.blank?
       # A form named for a kind ("Proposal") would take that template's name and, on publish, its file (Carl's note).
       raise Error, "form title #{title.inspect} is a template kind's name; pick another" if Layout::TEMPLATE_KINDS.values.any? { |k| k.casecmp?(title) }
-      raise Error, "#{title}: version #{@form[:version].inspect} must look like V1.0" if version && !Layout.version?(version)
+      raise Error, "#{title}: version #{version.inspect} must look like V1.0" if version && !Layout.version?(version)
     end
 
     def title = @form[:title].to_s.strip
 
     def name = "#{@spec.short} #{title} Template#{' (Dark)' if dark?}"
 
-    def version = @form[:version].presence&.to_s
+    # version: tags both tones; version_dark: (optional) tags the Dark one alone, so a light-only change bumps only the
+    # light name (task kit-light-photo-band-covers).
+    def version = ((dark? && @form[:version_dark].presence) || @form[:version].presence)&.to_s
 
     # The one line the kit's Start Here and tracker give this template: the spec's about:, else by its shape.
     def about
       return @form[:about] if @form[:about].present?
-      return "a letter: fill the orange [fields], then sign and send" if @form[:heading] == false
+      return "a letter: fill the [fields], then sign and send" if @form[:heading] == false
       return "a checklist to tick off" if Array(@form[:blocks]).any? { |b| b.is_a?(Hash) && b.key?(:checklist) }
 
       "a one-page form to fill in by hand or on screen"

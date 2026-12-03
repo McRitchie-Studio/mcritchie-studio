@@ -494,3 +494,12 @@ apps:
       smoke_url: https://voicebox.mcritchie.studio
     test_cmd: bin/rails db:test:prepare test
     qa_evidence: exempt
+  colorado-commercial-cooling:
+    # Colorado Commercial Cooling Systems' site on studio-engine, with main,
+    # accepted and release on origin, but no Heroku app or
+    # production host yet: both wait for his approval. `dormant` is that state, as
+    # commercial-welding's entry was before its Heroku apps: PRs land on `accepted`
+    # and stay there, unswept. When the Heroku app exists, replace this entry with
+    # the one `bin/register-app colorado-commercial-cooling --heroku-app <app>
+    # --smoke-url https://<host> --write` generates (profile standalone-heroku).
+    ladder: dormant

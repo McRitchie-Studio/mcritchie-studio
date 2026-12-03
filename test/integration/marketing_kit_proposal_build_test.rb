@@ -103,6 +103,23 @@ class MarketingKitProposalBuildTest < ActiveSupport::TestCase
     end
   end
 
+  # Task kit-light-photo-band-covers: band builds the same Word Doc, with the cover's photo band its only photo.
+  test "light_tone: band builds the light Doc as a Word file whose only photo is the cover band" do
+    edit = ->(d) { d["light_tone"] = "band"; d["general_template"]["dark"] = true; d["template_versions"] = { "doc" => "V2.1", "doc_dark" => "V1.2" } }
+    with_kit(edit: edit) do |path|
+      Dir.glob(File.join(File.dirname(path), "{logos/png,photos}/*")).each { |f| File.binwrite(f, PNG) }
+      spec = MarketingKit::Spec.load(path)
+      MarketingKit::Office.stub(:new, proposal_only(spec)) do
+        Dir.mktmpdir do |out|
+          docs = MarketingKit::Build.new(spec, out: out, pdf: false).run.entries.select { |e| MarketingKit::Layout.untagged(e.name).start_with?("RF Doc Template") }
+          assert_equal [["V2.1 · RF Doc Template", "word"], ["V1.2 · RF Doc Template (Dark)", "word"]], docs.map { |e| [e.name, e.kind] }
+          light = Zip::File.open(docs.first.local) { |z| z.read("word/document.xml") }
+          assert_equal 1, light.scan('behindDoc="1"').size, "the light Doc's one photo is the cover band"
+        end
+      end
+    end
+  end
+
   private
 
   # The real Office for the proposal; stand-ins for the Slides, Sheet and tracker writers.
