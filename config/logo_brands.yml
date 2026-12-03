@@ -275,3 +275,50 @@ welding_v2:
       icon: { blue: "#2E5E8E", white: "#FFFFFF", accent: "#D5752B" }
   watermark:
     icon_key: welding_v2_mono
+
+# Task cooling-brand-kit: Colorado Commercial Cooling (app colorado-commercial-cooling). The client's logo PNG stacks
+# COLORADO / COMMERCIAL / COOLING SYSTEMS under a mountain range; the library's name is two words, so COLORADO is the
+# first word, COMMERCIAL the ending (leading in the source's orange), and COOLING SYSTEMS the tagline. The mountains
+# are traced from the PNG by script/trace_cooling_icon.rb; every hex below is sampled from it (medians).
+cooling:
+  title: Colorado Commercial Cooling
+  name: COLORADO COMMERCIAL
+  tagline: COOLING SYSTEMS
+  icon: cooling_mono
+  highlight: colour
+  heavy: 800
+  # The source sets COMMERCIAL in orange under a white COLORADO: the ending leads by colour.
+  kit_text: second
+  note: The mountain range is traced from the client's 1248 px logo PNG by measured edges, not redrawn by hand. The Original is its two colours, white ridges and blue shaded faces; on a light page the ridges are navy. Alt is the whole range in one colour. The source stacks COLORADO / COMMERCIAL / COOLING SYSTEMS on three lines; the library sets two, so COLORADO and COMMERCIAL are the name, COMMERCIAL leading in orange, and COOLING SYSTEMS is the tagline. The source's thin orange rules, blue rule and snowflake are left out.
+  palette:
+    - { name: Glacier Blue, hex: "#0477BE" }
+    - { name: Signal Orange, hex: "#F56809" }
+    - { name: Peak Navy, hex: "#011733" }
+    - { name: White, hex: "#FFFFFF" }
+  typefaces:
+    - { role: Display, family: Montserrat, weight: 800 }
+    - { role: Text, family: Montserrat, weight: 400 }
+    - { role: Tagline, family: Montserrat, weight: 500 }
+  # Alt: one solid colour per part. The whole range (cooling_mono) in navy on light and white on dark.
+  tones:
+    light:
+      text: "#011733"
+      accent: "#F56809"
+      icon: { primary: "#011733" }
+    dark:
+      text: "#FFFFFF"
+      accent: "#F56809"
+      icon: { primary: "#FFFFFF" }
+  # The Original: the PNG's two-colour range, blue faces under the white ridges. The PNG is white on navy, so on a
+  # light page the white parts (ridges and name) take its navy.
+  original:
+    light:
+      icon_key: cooling
+      text: "#011733"
+      accent: "#F56809"
+      icon: { blue: "#0477BE", white: "#011733" }
+    dark:
+      icon_key: cooling
+      text: "#FFFFFF"
+      accent: "#F56809"
+      icon: { blue: "#0477BE", white: "#FFFFFF" }

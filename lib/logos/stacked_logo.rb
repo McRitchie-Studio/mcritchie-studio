@@ -28,7 +28,10 @@ module Logos
   # Every form draws in either proportion (`proportion:`), which sets only the icon's size; the lines and the 2u
   # gaps above are the same in both (Alex McRitchie 2026-10-14 12:07: "space of 2 vertically between").
   #
-  #   three_two_one (default)  as above: the icon's height comes from the small line's width; every gap is 2u.
+  #   three_two_one (default)  as above: the icon's height comes from the small line's width; every gap is 2u. An
+  #                            icon so wide that, that tall, it would overhang the name (a landscape mark, such as
+  #                            Colorado Commercial Cooling's mountain range) takes its WIDTH from the small line
+  #                            instead: as wide as the small line is wide, its height following its aspect.
   #   rule_of_three            three copies of the icon side by side span exactly the big line's ink width W, so the
   #                            icon is W/3 wide (its height follows from its own aspect), centred. Top to bottom:
   #                            icon, 2u, big line(, 2u, small line).
@@ -90,9 +93,11 @@ module Logos
     # its glyph's ink edges `l` and `r`. The ruler's ghosts and the icon-height proof are copies of it.
     # `icon_width` is the icon's drawn width, and `proportion` the proportion it was laid out in.
     # `proof` and `proof_width` are the line the icon-height proof turns on end: `line` itself, except under Match,
-    # where it is the small line as 3-2-1 sets it (the icon's height comes from that line's width).
+    # where it is the small line as 3-2-1 sets it (the icon's height comes from that line's width). `icon_side` is the
+    # side of the icon 3-2-1 sized from that line: :height, or :width for an icon too wide to take its height from it
+    # (its proof then lies flat above the icon); nil in the rule of three.
     Layout = Struct.new(:form, :proportion, :small_line, :letter_spacing, :width, :height, :icon_width, :icon_height, :icon_left, :edges,
-                        :letters, :line, :line_width, :proof, :proof_width, keyword_init: true)
+                        :letters, :line, :line_width, :proof, :proof_width, :icon_side, keyword_init: true)
 
     undef_method :examples                     # the Navbar Logo's list: its keys name a rule, which this has none of
 
@@ -145,7 +150,7 @@ module Logos
         { tagline: -> { tagline_line(width, weight, span) }, two_line: -> { second_line(second, width, span) } }[form]&.call
       end
       small = set_small.call(small_line == :match ? 1.0 : SPAN)
-      icon_width, icon_height = icon_box(look, width, proportion, form == :two_line ? [SPAN * width, place(second, U, 0, 1, 0).last].max : SPAN * width)
+      icon_width, icon_height, icon_side = icon_box(look, width, proportion, form == :two_line ? [SPAN * width, place(second, U, 0, 1, 0).last].max : SPAN * width)
       edges = [0, icon_height, icon_height + GAP * U, icon_height + (GAP + BIG) * U]
       placed = big.map { |letter| letter.merge(baseline: edges.last, cap:) }
       line = [big, first + second, cap]
@@ -160,7 +165,7 @@ module Logos
       line, line_width = unit_line(*line)
       proof, proof_width = proof || [line, line_width]
       Layout.new(form:, proportion:, small_line:, letter_spacing:, width:, height: edges.last, icon_width:, icon_height:,
-                 icon_left: (width - icon_width) / 2, edges:, letters: placed, line:, line_width:, proof:, proof_width:)
+                 icon_left: (width - icon_width) / 2, edges:, letters: placed, line:, line_width:, proof:, proof_width:, icon_side:)
     end
 
     def svg(text: :homogeneous, tone: :light, guides: false, form: self.form, proportion: PROPORTIONS.first, small_line: SMALL_LINES.first,
@@ -292,21 +297,22 @@ module Logos
       [icon, colours + [original_look?(look) ? gradient_ref(look, tagline) : tagline]]
     end
 
-    # [the icon's width, its height] over a big line `width` wide. 3-2-1: as tall as the small line is wide (`small`:
-    # SPAN of the width, or a small word set at its own wider width), refused when that makes it wider than the name.
-    # Rule of three: a third of the width, as tall as its aspect makes it.
+    # [the icon's width, its height, the side the small line sized] over a big line `width` wide. 3-2-1: as tall as
+    # the small line is wide (`small`: SPAN of the width, or a small word set at its own wider width); an icon that
+    # tall would overhang the name, so it is as WIDE as the small line instead (task cooling-brand-kit: no brand
+    # drew such an icon before, so no drawing moved). Rule of three: a third of the width, as tall as its aspect makes it.
     def icon_box(look, width, proportion, small = SPAN * width)
       icon = @icons.fetch(look)
+      aspect = icon.fetch("h") / icon.fetch("w")
       if proportion == :rule_of_three
         wide = width / THIRDS
-        return [wide, wide * icon.fetch("h") / icon.fetch("w")]
+        return [wide, wide * aspect, nil]
       end
 
-      height = small
-      wide = icon.fetch("w") * height / icon.fetch("h")
-      raise Error, "brand #{brand}: the icon is too wide to stack (#{f(wide / width)} of the name's width at this height)" if wide > width
+      wide = small / aspect
+      return [small, small * aspect, :width] if wide > width
 
-      [wide, height]
+      [wide, small, :height]
     end
 
     def drawing(box, icon_look, icon_fills, colours)
@@ -325,8 +331,10 @@ module Logos
       return thirds_render(box, height, body, look, icon_look) if box.proportion == :rule_of_three
 
       ghosts = ghost_group(look, ruler_markup(box, ghost_fill(look)) + proof_markup(box, ghost_fill(look)))
-      left = [GUIDE_PAD[:left], GUIDE_PAD[:left] / 2 - bracket_x(box)].max   # room for the turned line and its bracket
-      document(with_defs(def_look(look, icon_look), body + ghosts + line_group(guide_markup(box))), box.width, height, **GUIDE_PAD, left:,
+      flat = box.icon_side == :width
+      left = flat ? GUIDE_PAD[:left] : [GUIDE_PAD[:left], GUIDE_PAD[:left] / 2 - bracket_x(box)].max   # room for the turned line and its bracket
+      top = flat ? GUIDE_PAD[:top] - flat_label_y(box) : GUIDE_PAD[:top]   # room for the flat line, its bracket and the 1
+      document(with_defs(def_look(look, icon_look), body + ghosts + line_group(guide_markup(box))), box.width, height, **GUIDE_PAD, left:, top:,
                right: ruler_right(box) - box.width + GUIDE_PAD[:right])
     end
 
@@ -349,28 +357,47 @@ module Logos
     # the small line at its own size (1u): the icon is as tall as the small line is wide, by construction. The one-line
     # form has no small line, so it is the whole name at the size whose width is the icon's height (60% of the name).
     # Under Match it is the small line as 3-2-1 would set it (Layout#proof), which is what sized the icon.
-    def proof_cap(box) = box.icon_height / box.proof_width
+    # An icon sized by its width (Layout#icon_side :width) is proved the same way, not turned: the line lies flat,
+    # its baseline PROOF_GAP above the icon's top and its ink from the icon's left edge to its right, under a bracket
+    # ticked at both edges.
+    def proof_cap(box) = (box.icon_side == :width ? box.icon_width : box.icon_height) / box.proof_width
     def proof_x(box) = box.icon_left - PROOF_GAP
 
     def proof_markup(box, fill)
       cap = proof_cap(box)
+      if box.icon_side == :width
+        letters = box.proof.map { |letter| letter_markup(letter.merge(x: box.icon_left + letter[:x] * cap), -PROOF_GAP, cap, fill) }.join
+        return %(<g class="guide-proof">#{letters}</g>)
+      end
+
       letters = box.proof.map { |letter| letter_markup(letter.merge(x: letter[:x] * cap), 0, cap, fill) }.join
       %(<g class="guide-proof" transform="translate(#{f(proof_x(box))},#{f(box.icon_height)}) rotate(-90)">#{letters}</g>)
     end
 
     def bracket_x(box) = proof_x(box) - proof_cap(box) - BRACKET_GAP
+    def bracket_y(box) = -PROOF_GAP - proof_cap(box) - BRACKET_GAP   # the flat line's bracket, above its cap line
+    def flat_label_y(box) = bracket_y(box) - TICK                      # the 1 above that bracket
 
     # A bracket beside the turned line, its ticks at the icon's top and foot: the line is as long as the icon is tall.
+    # Over a flat line, its ticks at the icon's left and right edges: the line is as long as the icon is wide.
     def bracket_markup(box)
+      if box.icon_side == :width
+        y = bracket_y(box)
+        left = box.icon_left
+        right = box.icon_left + box.icon_width
+        return [guide_line(left, y, right, y), guide_line(left, y, left, y + TICK), guide_line(right, y, right, y + TICK)]
+      end
+
       x = bracket_x(box)
       [guide_line(x, 0, x, box.icon_height), guide_line(x, 0, x + TICK, 0), guide_line(x, box.icon_height, x + TICK, box.icon_height)]
     end
 
     # A line at each band boundary, across the logo and the ruler; the icon's centre line; the turned line's bracket;
-    # each ruler copy's number; and a 1 at the icon's top.
+    # each ruler copy's number; and a 1 at the icon's top (above the flat line's bracket, when the line lies flat).
     def guide_markup(box)
-      lines = edge_lines(box) + [guide_line(box.width / 2, -20, box.width / 2, box.height + 20)]
-      (lines + bracket_markup(box) + ruler_numbers(box) + [guide_label(box.width / 2 + 10, -10, 1)]).join
+      top = box.icon_side == :width ? flat_label_y(box) : -10
+      lines = edge_lines(box) + [guide_line(box.width / 2, [-20, top].min, box.width / 2, box.height + 20)]
+      (lines + bracket_markup(box) + ruler_numbers(box) + [guide_label(box.width / 2 + 10, top, 1)]).join
     end
 
     def edge_lines(box) = box.edges.map { |y| guide_line(-20, y, ruler_right(box) + 20, y) }
