@@ -372,6 +372,31 @@ apps:
     restore_drilled: null
     description: Voicebox, a phone-first voice recorder that turns a spoken idea into a prompt posted to Slack; studio-engine satellite on Heroku
 
+  # Colorado Commercial Cooling Systems' site, moved off its static Netlify build
+  # (McRitchie-Studio/colorado-commercial-cooling-systems, live at
+  # cocommercialcooling.com) onto studio-engine by Alex McRitchie's decision of
+  # 2026-12-02. No Heroku app, host or database exists yet: those wait for his
+  # approval, and bin/register-app --write follows them. The tier is provisional
+  # (basic) until he names the plan.
+  - slug: colorado-commercial-cooling
+    name: Colorado Commercial Cooling
+    emoji: "❄️"
+    color: "#2185A4"
+    tier: basic
+    status: active
+    port: 4800
+    repo: McRitchie-Studio/colorado-commercial-cooling
+    heroku_app: null
+    production_url: null
+    qa_url: null
+    engine: true
+    hosted: false
+    workspace: null
+    database: false
+    backups: false
+    restore_drilled: null
+    description: Colorado Commercial Cooling Systems' company site on studio-engine; not deployed yet
+
 libraries:
   - slug: studio-engine
     name: Studio Engine

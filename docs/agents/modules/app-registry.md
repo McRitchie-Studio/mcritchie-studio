@@ -225,12 +225,13 @@ deployment shape.
 | 🔥 Commercial Welding | Product · Active | 4500-4599 | Managed satellite on studio-engine, `reserved` in `config/satellites.yml` (no link-tree entry before the acquisition closes); a Google Workspace client. git push to Heroku `commercial-welding`; QA on `commercial-welding-qa` at `qa.commercialwelding.llc` (both provisioned 2026-10-12; DNS pending) |
 | 🧑🏻 alex.build | Product · Active | 4600-4699 | Managed satellite on studio-engine, `reserved` in `config/satellites.yml` until it goes live; the site for Alex, the AI hire built by Alex McRitchie. git push to Heroku `alex-build` (created 2026-10-25, nothing deployed); production host `alex.build` on Cloudflare DNS. No QA copy by Alex McRitchie's cost decision of 2026-10-25, so `qa_evidence: exempt`, cited in `QA_EXEMPT_BY_OPERATOR_DECISION` |
 | 🎙️ Voicebox | Basic · Active | 4700-4799 | Release-managed standalone on studio-engine, profile `standalone-heroku`, `reserved` in `config/satellites.yml` until it goes live; a phone-first voice recorder that posts a prompt to Slack, with hub SSO so family members sign in. git push to Heroku `voicebox` (created 2026-10-27 on Alex McRitchie's "Go", nothing deployed); planned host `voicebox.mcritchie.studio`, not wired yet. No QA copy, by the profile's decision |
+| ❄️ Colorado Commercial Cooling | Basic · Active | 4800-4899 | Colorado Commercial Cooling Systems' company site on studio-engine, moved off its static Netlify build by Alex McRitchie's decision of 2026-12-02; private repo, `reserved` in `config/satellites.yml`, parked `dormant` in `config/release_repos.yml` because no Heroku app or host exists yet. The tier is provisional. Once Alex McRitchie approves the Heroku app, `bin/register-app --write` gives it the `standalone-heroku` profile (no QA copy) |
 | 📚 Moms App | Basic · Active | 4400-4499 | Release-managed standalone on studio-engine, profile `standalone-heroku` |
 | 🎞️ Dads App, 🎲 Prisoners Dilemma, 🏈 Weekly Lock, 📣 Rantly, 🗂️ Portfolio, 🍽️ 10&5 Hospitality, 🔎 Search Position | Basic · Showcase | 3700-4399, one block each | Release-managed standalones on profile `standalone-heroku`, Heroku `dads-app` or `mcr-<repo>`, no QA copies (`qa_evidence: exempt`). Rantly runs on studio-engine with the [token database](token-database.md); the others have no engine and no database |
 | 📇 Rolio | Product · Active | 3300-3399 | Release-managed standalone, ladder `three-rung`; git push to Heroku `rolio-prod`; QA on `rolio-qa` |
 | 📊 Tax Studio | Archived | 3200-3299 | Heroku app `tax-studio` with no repo; ladder `planned` |
 
-Do not reuse `3200-4799`. To wake Rolio: scale its web dynos back to 1 and set
+Do not reuse `3200-4899`. To wake Rolio: scale its web dynos back to 1 and set
 its catalog status. Do not restore `.github/dependabot.yml`: no repo schedules
 version updates now ([`dependency-update.md`](dependency-update.md)), so rolio's
 `test/dormancy_test.rb` stays.

@@ -240,3 +240,19 @@ satellites:
     description: "Voicebox, a phone-first voice recorder that turns a spoken idea into a prompt posted to Slack; studio-engine satellite on Heroku"
     deploy_provider: "heroku"
     status: "reserved"
+
+  - slug: colorado-commercial-cooling
+    display_name: "Colorado Commercial Cooling"
+    emoji: "❄️"
+    port: 4800
+    # Colorado Commercial Cooling Systems' site on studio-engine (Alex McRitchie,
+    # 2026-12-02). The block is 4800-4899, after Voicebox: register-satellite
+    # --list offered 3400-3499, but ports-and-processes.md keeps 3200-4799 from
+    # reuse. No Heroku app or host exists yet, so both are null here and in
+    # config/apps.yml; the row is `reserved` and holds only the desk ports.
+    heroku_app: null
+    production_url: null
+    role: "viewer"
+    description: "Colorado Commercial Cooling Systems' company site; studio-engine app, not deployed yet"
+    deploy_provider: "heroku"
+    status: "reserved"
