@@ -1,0 +1,67 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/egnyte — THE way an agent reads, writes and organizes files in Commercial
+# Welding's Egnyte (welding.egnyte.com), through Egnyte's public API. The
+# Egnyte Drive mount is the fallback only. The logic is in bin/lib/egnyte_cli.rb;
+# the SOP and its rules in docs/agents/modules/egnyte.md (bin/sop egnyte).
+#
+#   bin/egnyte whoami | ls PATH | stat PATH | get PATH [--to DIR] | search 'TEXT'
+#   bin/egnyte put LOCAL FOLDER [--as NAME] [--overwrite]
+#   bin/egnyte mkdir PATH [--parents] | mv SRC DEST | cp SRC DEST
+#   bin/egnyte rm PATH [--yes] [--recursive]
+#   bin/egnyte doctor
+#
+# Exit: 0 ok · 1 the call failed or was refused · 2 usage.
+
+require "optparse"
+require_relative "lib/egnyte_cli"
+
+verb = ARGV.shift
+if verb.nil? || %w[-h --help help].include?(verb)
+  puts EgnyteCli::USAGE
+  exit(verb.nil? ? 2 : 0)
+end
+
+# TEST SEAM (test/commands/egnyte_command_test.rb): a JSON route file stands in
+# for Egnyte at the HTTP layer, and the token store is in memory. Never set
+# outside a test.
+if (stand_in = ENV["EGNYTE_CLI_STAND_IN"])
+  routes = JSON.parse(File.read(stand_in))
+  EgnyteCli.http = lambda do |method, url, _headers, body|
+    File.open("#{stand_in}.log", "a") { |f| f.puts("#{method} #{url}#{" #{body}" if body && method == 'POST' && !url.include?('/puboauth/')}") }
+    key = url.include?("/puboauth/") ? "TOKEN" : "#{method} #{url.delete_prefix(EgnyteCli::API)}"
+    status, reply = routes.fetch(key) { [404, { errorMessage: "no stand-in for #{key}" }] }
+    [status, reply.is_a?(String) ? reply : JSON.generate(reply)]
+  end
+  memory = {}
+  EgnyteCli.token_store = Struct.new(:mem) do
+    def read = mem[:t]
+    def write(data) = mem[:t] = data
+    def clear = mem.delete(:t)
+  end.new(memory)
+end
+
+opts = EgnyteCli.default_options
+begin
+  OptionParser.new do |o|
+    o.banner = EgnyteCli::USAGE
+    o.on("--to DIR", "get: the folder to save into (default $TMPDIR/egnyte)") { |v| opts[:to] = v }
+    o.on("--as NAME", "put: the file name in Egnyte (default the local name)") { |v| opts[:as] = v }
+    o.on("--overwrite", "put: add a new version over an existing file") { opts[:overwrite] = true }
+    o.on("--parents", "mkdir: make missing parent folders") { opts[:parents] = true }
+    o.on("--yes", "rm: really delete (without it rm is a dry run)") { opts[:yes] = true }
+    o.on("--recursive", "rm: allow deleting a folder and its contents") { opts[:recursive] = true }
+    o.on("-n", "--top N", Integer, "search: how many results") { |v| opts[:top] = v }
+    o.on("--json", "print Egnyte's JSON") { opts[:json] = true }
+    o.on("-h", "--help") do
+      puts o
+      exit 0
+    end
+  end.parse!(ARGV)
+rescue OptionParser::ParseError => e
+  warn "bin/egnyte: #{e.message}\n\n#{EgnyteCli::USAGE}"
+  exit 2
+end
+
+exit EgnyteCli.run(verb, ARGV, opts)

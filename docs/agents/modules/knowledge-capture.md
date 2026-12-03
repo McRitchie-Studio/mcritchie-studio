@@ -108,7 +108,9 @@ bin/mail desk <id> --save <dir>     # one item's body; --save writes its raw .em
 ```
 
 Commercial Welding's Outlook mailboxes (amcritchie@ and accounting@) are read
-with `bin/outlook`, not `bin/mail`: see [`outlook`](outlook.md).
+with `bin/outlook`, not `bin/mail`: see [`outlook`](outlook.md). Its Egnyte
+files are read and written with `bin/egnyte`, not the Drive mount: see
+[`egnyte`](egnyte.md).
 
 **`bin/mail` is THE way to read an item.** Do not hand-write `heroku run … rails
 runner` one-liners: each verb is one read-only `heroku run`, and `--save`

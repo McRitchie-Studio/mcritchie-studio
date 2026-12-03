@@ -333,6 +333,10 @@ class BinHelpFlagClassTest < Minitest::Test
     # OptionParser owns the rest, so `latest --help` prints help and exits before
     # any 1Password read or Graph call; an unknown flag raises unrescued.
     "outlook"                => :optparse,
+    # bin/egnyte: the verb is shifted first (none or help prints usage), then
+    # OptionParser owns the rest, so `put F D --help` prints help and exits before
+    # any 1Password read or Egnyte call; an unknown flag exits 2.
+    "egnyte"                 => :optparse,
     # bin/agent-setup: OptionParser answers --help/-h with usage and exits before
     # any run (no heroku, no op read); an unknown flag exits 2; and
     # AgentSetupCli refuses a stray positional for every verb before it acts.
