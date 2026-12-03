@@ -19,8 +19,7 @@ module MarketingKit
         headings: { first: ["[Section label]", "[Section title]"],
                     second: ["[Section label]", "[Section title]", "[One line on what this section covers]"],
                     third: ["[Section label]", "[Closing title]"] },
-        cover: { number: "", label: "[DOCUMENT TYPE]", title: "[Document title]", subtitle: "[A one-line subtitle]",
-                 meta: [["PREPARED FOR", "[Name]"], ["DATE", "[Month D, YYYY]"], ["PREPARED BY", "[Your name]"], ["VERSION", "[1.0]"]] },
+        cover: cover,
         general: {
           lead: ["[Start here. Lead with the outcome in a sentence or two: what happened, what it means for the reader, and what comes next.]"],
           body: "[Add detail in short paragraphs. One idea per paragraph; a subheading every few paragraphs.]",
@@ -28,6 +27,19 @@ module MarketingKit
           contact: [@spec.contact[:phone], @spec.contact[:email], @spec.contact[:website]].compact.join(" | ")
         }
       )
+    end
+
+    private
+
+    # Under light_tone: band the cover is the strip, the title and the subtitle: no label, rule or details row, and
+    # the first section follows on the same page (Alex McRitchie 2026-12-02: "lets simplify the header page. Just
+    # title and subtitle").
+    def cover
+      words = { number: "", title: "[Document title]", subtitle: "[A one-line subtitle]" }
+      return words.merge(simple: true) if band?
+
+      words.merge(label: "[DOCUMENT TYPE]",
+                  meta: [["PREPARED FOR", "[Name]"], ["DATE", "[Month D, YYYY]"], ["PREPARED BY", "[Your name]"], ["VERSION", "[1.0]"]])
     end
   end
 end

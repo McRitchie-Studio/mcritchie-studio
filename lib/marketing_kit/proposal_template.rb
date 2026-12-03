@@ -60,7 +60,7 @@ module MarketingKit
 
     # A light_tone: print proposal opens every section on white, so it carries no opening photo.
     def images(pr)
-      photos = print? ? {} : { cover: @spec.slot(:proposal_cover), about: @spec.slot(:proposal_about), why: @spec.slot(:proposal_why) }
+      photos = print? ? band_images(@spec.slot(:proposal_cover)) : { cover: @spec.slot(:proposal_cover), about: @spec.slot(:proposal_about), why: @spec.slot(:proposal_why) }
       { logo: @spec.logo_png(:horizontal, :light), icon: @spec.logo_png(:icon, :light), **photos,
         clients: pr[:clients_logos].presence && @spec.photo_path(pr[:clients_logos]) }
     end

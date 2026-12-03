@@ -68,9 +68,9 @@ module MarketingKit
     end
 
     def templates
-      # Under light_tone: print the light Doc is a Word file in the Dark Doc's lineage (task kit-white-print-templates),
+      # Under light_tone: print or band the light Doc is a Word file in the Dark Doc's lineage (task kit-white-print-templates),
       # under the same name, so the publisher replaces the HTML one in place.
-      word_doc = @office && spec.light_tone == "print"
+      word_doc = @office && spec.white_light?
       unless word_doc
         t = DocTemplates.new(spec)
         add(write("templates", t.general_name, t.general), tagged(t.general_name, :doc), Layout::TEMPLATES, "doc", "Template",
@@ -84,14 +84,14 @@ module MarketingKit
         pr = ProposalTemplate.new(spec, tone: tone)
         add(o.write_proposal(File.join(out, "templates", "#{pr.name}.docx"), tone: tone), tagged(pr.name, :proposal, tone), Layout::TEMPLATES, "word", "Template",
             "Customer proposal#{', dark (for screens; print the light one)' if tone == :dark}, one section per page: cover, about us, " \
-            "details, investment, clients, why us, terms, signatures. Fill the orange [fields]")
+            "details, investment, clients, why us, terms, signatures. Fill the [fields]")
       end
       if spec.process_standard
         (spec.process_standard[:dark] ? %i[light dark] : %i[light]).each do |tone|
           ps = ProcessStandardTemplate.new(spec, tone: tone)
           add(o.write_document(File.join(out, "templates", "#{ps.name}.docx"), ps), tagged(ps.name, :process, tone), Layout::TEMPLATES, "word", "Template",
               "Process standard#{', dark' if tone == :dark}: purpose, roles, safety and PPE, materials, the steps, quality, records, " \
-              "revision and sign-off. Fill the orange [fields]")
+              "revision and sign-off. Fill the [fields]")
         end
       end
       if spec.rate_sheet
@@ -102,7 +102,7 @@ module MarketingKit
         end
       end
       { services_agreement: [ServicesAgreementTemplate, :agreement, "Services agreement%s: the parties, the clauses and a signature " \
-                                                                       "block for each party. Fill the orange [fields]"],
+                                                                       "block for each party. Fill the [fields]"],
         terms_document: [TermsTemplate, :terms, "Terms of service%s, on one page, for work done on a work order. Update the revised date"] }
         .each do |key, (klass, kind, about)|
           section = spec.public_send(key) or next
@@ -125,12 +125,12 @@ module MarketingKit
       if word_doc
         gl = GeneralDocTemplate.new(spec)
         add(o.write_document(File.join(out, "templates", "#{gl.name}.docx"), gl), tagged(gl.name, :doc), Layout::TEMPLATES, "word", "Template",
-            "General document, white for print: logo cover, sections and a closing. Fill the orange [fields]")
+            "General document, white for print: logo cover, sections and a closing. Fill the [fields]")
       end
       if spec.general_template[:dark]
         gd = GeneralDocTemplate.new(spec, tone: :dark)
         add(o.write_document(File.join(out, "templates", "#{gd.name}.docx"), gd), tagged(gd.name, :doc, :dark), Layout::TEMPLATES, "word", "Template",
-            "General document, dark: photo cover, sections, a photo section and a closing. Fill the orange [fields]")
+            "General document, dark: photo cover, sections, a photo section and a closing. Fill the [fields]")
       end
       add(o.write_slides(File.join(out, "templates", "#{o.slides_name}.pptx")), tagged(o.slides_name, :slides), Layout::TEMPLATES, "slides", "Template",
           "12-slide branded deck. Duplicate the slides you need; right-click a photo, then Replace image")
