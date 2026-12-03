@@ -76,7 +76,7 @@ class MarketingKitProposalBuildTest < ActiveSupport::TestCase
           assert_equal ["RF Proposal Template", "RF Process Standard Template", "RF Process Standard Template (Dark)",
                         "RF Rate Sheet Template", "RF Rate Sheet Template (Dark)",
                         "RF Services Agreement Template", "RF Terms of Service Template",
-                        "RF Material Procurement Form Template · V1.0", "RF Job Offer Letter Template", "RF Doc Template (Dark)"], names
+                        "V1.0 · RF Material Procurement Form Template", "RF Job Offer Letter Template", "RF Doc Template (Dark)"], names
           letter = xml.call("RF Job Offer Letter Template")
           ["Dear ", ">Position<", "I accept:"].each { |w| assert_includes letter, w, "the letter's blocks reach the built file" }
         end
@@ -94,8 +94,8 @@ class MarketingKitProposalBuildTest < ActiveSupport::TestCase
       MarketingKit::Office.stub(:new, proposal_only(spec)) do
         Dir.mktmpdir do |out|
           entries = MarketingKit::Build.new(spec, out: out, pdf: false).run.entries
-          docs = entries.select { |e| e.name.start_with?("RF Doc Template") }
-          assert_equal [["RF Doc Template · V2.0", "word"], ["RF Doc Template (Dark) · V1.2", "word"]], docs.map { |e| [e.name, e.kind] }
+          docs = entries.select { |e| MarketingKit::Layout.untagged(e.name).start_with?("RF Doc Template") }
+          assert_equal [["V2.0 · RF Doc Template", "word"], ["V1.2 · RF Doc Template (Dark)", "word"]], docs.map { |e| [e.name, e.kind] }
           light = Zip::File.open(docs.first.local) { |z| z.read("word/document.xml") }
           refute_includes light, 'behindDoc="1"', "the light Doc carries no photo"
         end

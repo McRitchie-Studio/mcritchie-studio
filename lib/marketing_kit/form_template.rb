@@ -40,7 +40,7 @@ module MarketingKit
       raise Error, "a form needs a title" if title.blank?
       # A form named for a kind ("Proposal") would take that template's name and, on publish, its file (Carl's note).
       raise Error, "form title #{title.inspect} is a template kind's name; pick another" if Layout::TEMPLATE_KINDS.values.any? { |k| k.casecmp?(title) }
-      raise Error, "#{title}: version #{@form[:version].inspect} must look like V1.0" if version && "#{Layout::VERSION_SEPARATOR}#{version}" !~ Layout::VERSION_TAG
+      raise Error, "#{title}: version #{@form[:version].inspect} must look like V1.0" if version && !Layout.version?(version)
     end
 
     def title = @form[:title].to_s.strip

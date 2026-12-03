@@ -52,11 +52,8 @@ module MarketingKit
 
     def add(local, name, folder, kind, type, about) = entries << Entry.new(local, name, folder, kind, type, about)
 
-    # A template's name in Drive: its name, then " · <version>" when the spec gives that template a version.
-    def tagged(name, key, tone = :light)
-      version = spec.template_version(key, dark: tone == :dark)
-      version ? "#{name}#{Layout::VERSION_SEPARATOR}#{version}" : name
-    end
+    # A template's name in Drive: "<version> · <name>" when the spec gives that template a version.
+    def tagged(name, key, tone = :light) = Layout.tagged(name, spec.template_version(key, dark: tone == :dark))
 
     def write(dir, name, body) = File.join(out, dir, "#{name}.html").tap { |p| File.write(p, body) }
 
@@ -118,7 +115,7 @@ module MarketingKit
       spec.forms.each do |form|
         (form[:dark] ? %i[light dark] : %i[light]).each do |tone|
           f = FormTemplate.new(spec, form, tone: tone)
-          add(o.write_document(File.join(out, "templates", "#{f.name}.docx"), f), [f.name, f.version].compact.join(Layout::VERSION_SEPARATOR),
+          add(o.write_document(File.join(out, "templates", "#{f.name}.docx"), f), Layout.tagged(f.name, f.version),
               Layout::TEMPLATES, "word", "Template", "#{f.title}#{', dark' if tone == :dark}: #{f.about}")
         end
       end

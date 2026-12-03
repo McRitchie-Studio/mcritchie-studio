@@ -336,8 +336,11 @@ More Word-file templates use the proposal's look and drawer
 ## Template versions
 
 `template_versions:` in the spec gives each template a version tag in its name,
-for example `CW Proposal Template (Dark) · V1.0` (Alex McRitchie, 2026-11-28:
-"make all the versions with a V1.0 as we can iterate"). Keys are `doc`,
+for example `V1.0 · CW Proposal Template (Dark)` (Alex McRitchie, 2026-11-28:
+"make all the versions with a V1.0 as we can iterate"). The version comes first,
+so it shows when a person picks a template (Alex McRitchie, 2026-12-02). A
+template still under the older form, `CW Proposal Template (Dark) · V1.0`, is
+renamed in place at the next publish. Keys are `doc`,
 `proposal`, `process`, `rates`, `agreement`, `terms`, `slides` and `sheet`. A dark template takes
 `<key>_dark`, or else its kind's version. Bump a template's version when you
 change it, then publish with `--replace "<new name>"`. The publisher finds the

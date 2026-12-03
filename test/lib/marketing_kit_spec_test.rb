@@ -131,4 +131,14 @@ class MarketingKitSpecTest < ActiveSupport::TestCase
     assert_equal "CW Proposal Template (Dark)", MarketingKit::Layout.untagged("CW Proposal Template (Dark) · V1.0")
     assert_equal "CW Doc Template", MarketingKit::Layout.untagged("CW Doc Template")
   end
+
+  # [unit] Version first (Alex McRitchie 2026-12-02, task kit-version-leads-template-names): the version leads the
+  # name so it shows when picking a template; untagged reads the new prefix form and the old suffix form alike.
+  test "a tagged name puts the version first and untagged strips either form" do
+    assert_equal "V2.4 · CW Doc Template", MarketingKit::Layout.tagged("CW Doc Template", "V2.4")
+    assert_equal "CW Doc Template", MarketingKit::Layout.tagged("CW Doc Template", nil)
+    assert_equal "CW Proposal Template (Dark)", MarketingKit::Layout.untagged("V1.2 · CW Proposal Template (Dark)")
+    assert_equal "CW Proposal Template (Dark)", MarketingKit::Layout.untagged("CW Proposal Template (Dark) · V1.2")
+    assert_equal "V2 Report Template", MarketingKit::Layout.untagged("V2 Report Template"), "a name that starts with V but has no tag"
+  end
 end

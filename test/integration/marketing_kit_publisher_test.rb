@@ -33,8 +33,8 @@ class MarketingKitPublisherTest < ActiveSupport::TestCase
     def paged(query:)
       if (m = query.match(/\A'(.+)' in parents and name = '(.+)' and trashed = false\z/))
         nodes.select { |n| !n.trashed && n.parents.include?(m[1]) && n.name == unq(m[2]) }
-      elsif (m = query.match(/\A'(.+)' in parents and name contains '(.+)' and trashed = false\z/))
-        nodes.select { |n| !n.trashed && n.parents.include?(m[1]) && n.name.include?(unq(m[2])) }
+      elsif (m = query.match(/\A'(.+)' in parents and trashed = false\z/))
+        nodes.select { |n| !n.trashed && n.parents.include?(m[1]) }
       elsif (m = query.match(/\Aname = '(.+)' and mimeType = '(.+)' and trashed = false\z/))
         nodes.select { |n| !n.trashed && n.name == unq(m[1]) && n.mime_type == m[2] }
       else
@@ -305,17 +305,55 @@ class MarketingKitPublisherTest < ActiveSupport::TestCase
         MarketingKit::Build.new(spec, out: out, pdf: false, office: false).run
         drive = FakeDrive.new
         publish(spec, out, drive)
-        id = drive.find("RF Doc Template · V1.0").sole.id
+        id = drive.find("V1.0 · RF Doc Template").sole.id
         with_kit(edit: bumped) do |path|
           spec2 = MarketingKit::Spec.load(path)
           Dir.mktmpdir do |out2|
             MarketingKit::Build.new(spec2, out: out2, pdf: false, office: false).run
             result = publish(spec2, out2, drive)
-            assert_equal id, drive.find("RF Doc Template · V1.1").sole.id, "the same file, renamed"
-            assert_empty drive.find("RF Doc Template · V1.0")
-            assert(result.results.any? { |r| r.action == :rename && r.path.include?("V1.0 → RF Doc Template · V1.1") })
+            assert_equal id, drive.find("V1.1 · RF Doc Template").sole.id, "the same file, renamed"
+            assert_empty drive.find("V1.0 · RF Doc Template")
+            assert(result.results.any? { |r| r.action == :rename && r.path.include?("V1.0 · RF Doc Template → V1.1 · RF Doc Template") })
           end
         end
+      end
+    end
+  end
+
+  # [integration] Version first (task kit-version-leads-template-names): a template still under the old suffix
+  # form ("RF Doc Template · V1.0") is renamed in place to the prefix form, with no duplicate.
+  test "a suffix-tagged template is renamed in place to the version-first name" do
+    edit = ->(d) { d["template_versions"] = { "doc" => "V1.0" } }
+    load_kit(edit: edit) do |spec|
+      Dir.mktmpdir do |out|
+        MarketingKit::Build.new(spec, out: out, pdf: false, office: false).run
+        drive = FakeDrive.new
+        publish(spec, out, drive)
+        file = drive.find("V1.0 · RF Doc Template").sole
+        file.name = "RF Doc Template · V1.0" # as the CW Drive held it before the ruling
+        result = publish(spec, out, drive)
+        assert_equal file.id, drive.find("V1.0 · RF Doc Template").sole.id, "the same file, renamed"
+        assert_empty drive.find("RF Doc Template · V1.0")
+        assert(result.results.any? { |r| r.action == :rename && r.path.include?("RF Doc Template · V1.0 → V1.0 · RF Doc Template") })
+      end
+    end
+  end
+
+  # [integration] Two old copies of one template (scout brief, task kit-version-leads-template-names): reported as
+  # :ambiguous for a person to merge, never a third file uploaded beside them.
+  test "two old versions of one template are reported, never joined by a third" do
+    edit = ->(d) { d["template_versions"] = { "doc" => "V1.1" } }
+    load_kit(edit: edit) do |spec|
+      Dir.mktmpdir do |out|
+        MarketingKit::Build.new(spec, out: out, pdf: false, office: false).run
+        drive = FakeDrive.new
+        publish(spec, out, drive)
+        file = drive.find("V1.1 · RF Doc Template").sole
+        file.name = "RF Doc Template · V1.0"
+        drive.nodes << FakeDrive::Node.new(id: "older", name: "V0.9 · RF Doc Template", mime_type: file.mime_type, parents: file.parents)
+        result = publish(spec, out, drive)
+        assert_equal :ambiguous, result.results.find { |r| r.path.end_with?("V1.1 · RF Doc Template") }.action
+        assert_empty drive.find("V1.1 · RF Doc Template"), "no third file"
       end
     end
   end
@@ -330,15 +368,15 @@ class MarketingKitPublisherTest < ActiveSupport::TestCase
         Dir.mktmpdir do |out2|
           MarketingKit::Build.new(spec2, out: out2, pdf: false, office: false).run
           publish(spec2, out2, drive)
-          assert_equal id, drive.find("RF Doc Template · V1.0").sole.id
+          assert_equal id, drive.find("V1.0 · RF Doc Template").sole.id
         end
       end
-      drive.find("RF Doc Template · V1.0").sole.name = "RF Template — General" # a pre-ruling name on a versioned kit
+      drive.find("V1.0 · RF Doc Template").sole.name = "RF Template — General" # a pre-ruling name on a versioned kit
       with_kit(edit: ->(d) { d["template_versions"] = { "doc" => "V1.1" } }) do |path|
         Dir.mktmpdir do |out3|
           MarketingKit::Build.new(MarketingKit::Spec.load(path), out: out3, pdf: false, office: false).run
           publish(MarketingKit::Spec.load(path), out3, drive)
-          assert_equal id, drive.find("RF Doc Template · V1.1").sole.id, "the legacy name renames in place too"
+          assert_equal id, drive.find("V1.1 · RF Doc Template").sole.id, "the legacy name renames in place too"
         end
       end
     end
