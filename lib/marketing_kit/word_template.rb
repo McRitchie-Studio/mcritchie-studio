@@ -12,8 +12,9 @@ module MarketingKit
     LINE = "#C9D6E3"
     DARK = { ink: "#DCE3EA", grey: "#8E9DAE", hair: "#24364A" }.freeze
     BAND_HEIGHT = 1.65 # inches: a thin strip across the cover's top
-    PAGE_BAND_HEIGHT = 1.0 # inches, at most: a template with no cover (a rate sheet, form) floats its strip in the
-                           # top margin, so it is also kept 0.12in inside that margin and every page still fits
+    # Inches, at most: a template with no cover (a rate sheet, form) floats its strip in the top margin, so it is also
+    # kept 0.12in inside that margin and every page still fits.
+    PAGE_BAND_HEIGHT = 1.0
     TONES = %i[light dark].freeze
     # The terms a template draws when the spec gives none: every word a field.
     PLACEHOLDER_TERMS = { intro: ["[Who these terms cover, and how the Client accepts them]"],
