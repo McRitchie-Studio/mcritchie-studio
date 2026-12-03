@@ -17,7 +17,9 @@ module MarketingKit
   #   - two files of one name in one folder are never guessed between: the entry
   #     is reported and skipped;
   #   - a template under its old name ("<SHORT> Template — General") is renamed
-  #     in place to "<SHORT> Doc Template" (Layout.template_name);
+  #     in place to "<SHORT> Doc Template" (Layout.template_name), and one under
+  #     another version or tag form ("<SHORT> Doc Template · V1.0") to the spec's
+  #     version-first name ("V1.1 · <SHORT> Doc Template");
   #   - a new Google file is a copy of its upload, so the template gallery
   #     takes it (see #upload);
   #   - the root is shared with Spec#share_with (drive.share_with, the owning
@@ -116,17 +118,19 @@ module MarketingKit
       replace(entry, existing, path)
     end
 
-    # A template under another version of its name ("CW Proposal Template · V1.0" when the spec now says V1.1, or no
-    # tag at all) is renamed in place to the new one, so its links and gallery entry keep working, and then treated
-    # as the existing file. Two such files are left for a person to merge.
+    # A template under another version of its name ("V1.0 · CW Proposal Template" when the spec now says V1.1, the
+    # pre-2026-12-02 suffix form "CW Proposal Template · V1.0", or no tag at all) is renamed in place to the new one,
+    # so its links and gallery entry keep working, and then treated as the existing file. Two such files are left
+    # for a person to merge. The whole folder is read: Drive's "name contains" matches only from a word's start, so
+    # it can miss a base name that sits after the version.
     def rename_versioned(entry, parent, path)
       base = Layout.untagged(entry[:name])
       return [] if parent.nil?
 
-      olds = @drive.paged(query: "'#{q(parent)}' in parents and name contains '#{q(base)}' and trashed = false").to_a
+      olds = @drive.paged(query: "'#{q(parent)}' in parents and trashed = false").to_a
                    .reject { |f| f.mime_type == FOLDER || f.name == entry[:name] }
                    .select { |f| Layout.untagged(f.name) == base }
-      return [] unless olds.one?
+      return olds if olds.size != 1 # none: look further; two or more: publish reports :ambiguous, never uploads a third
 
       note(:rename, "#{[entry[:folder].presence, olds.first.name].compact.join('/')} → #{entry[:name]}", olds.first.id)
       @drive.files_update(olds.first.id, name: entry[:name]) unless @dry_run

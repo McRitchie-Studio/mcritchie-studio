@@ -41,12 +41,22 @@ module MarketingKit
 
     def self.template_name(short, kind) = "#{short} #{TEMPLATE_KINDS.fetch(kind)} Template"
 
-    # Between a template's name and its version tag: "CW Proposal Template (Dark) · V1.0".
+    # Between a template's version tag and its name. The version leads, so it shows when a person picks a template
+    # (Alex McRitchie, 2026-12-02): "V1.0 · CW Proposal Template (Dark)".
     VERSION_SEPARATOR = " · "
-    VERSION_TAG = /#{Regexp.escape(VERSION_SEPARATOR)}V[0-9][0-9A-Za-z.]*\z/
+    VERSION = /V[0-9][0-9A-Za-z.]*/
+    VERSION_TAG = /\A#{VERSION}#{Regexp.escape(VERSION_SEPARATOR)}/
+    # The tag at the end, as names carried it before 2026-12-02; the publisher renames those in place.
+    SUFFIX_VERSION_TAG = /#{Regexp.escape(VERSION_SEPARATOR)}#{VERSION}\z/
 
-    # A name without its version tag: "CW Proposal Template (Dark) · V1.0" → "CW Proposal Template (Dark)".
-    def self.untagged(name) = name.sub(VERSION_TAG, "")
+    def self.version?(version) = version.to_s.match?(/\A#{VERSION}\z/)
+
+    # A template's name in Drive: the version, then the name; the bare name when there is no version.
+    def self.tagged(name, version) = version ? "#{version}#{VERSION_SEPARATOR}#{name}" : name
+
+    # A name without its version tag, in either form: "V1.0 · CW Proposal Template (Dark)" and
+    # "CW Proposal Template (Dark) · V1.0" both → "CW Proposal Template (Dark)".
+    def self.untagged(name) = name.sub(VERSION_TAG, "").sub(SUFFIX_VERSION_TAG, "")
 
     # The name a template carried before that ruling ("MS Template — General"),
     # which the publisher renames in place so links and gallery entries survive.
