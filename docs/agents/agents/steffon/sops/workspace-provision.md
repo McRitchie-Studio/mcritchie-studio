@@ -559,6 +559,15 @@ only the last refresh token it issued; nothing reaches Fathom.
 
 ## 10. Egnyte by sign-in — a document store, one row per domain
 
+> **Agents do not use this connector.** Since 2026-12-03 agents work with
+> Commercial Welding's Egnyte through the API with `bin/egnyte` and its own
+> internal-app key (the [`egnyte`](../../../modules/egnyte.md) SOP). This section is the hub's dark,
+> code-flow connector for a client's domain. The two paths use different keys:
+> this connector needs `egnyte.industries.applications` (not filed) and its
+> only write is one upload; the agent CLI uses the `welding` internal-app key
+> (`egnyte.commercial-welding.applications`, password grant) and does the full
+> set of file operations.
+
 The same `sign_in` method for Egnyte (`EgnyteConnection`, `Egnyte::OAuthClient`,
 `Egnyte::Reader`), built dark: nothing happens until the developer key is set and
 an admin connects a domain. Egnyte's Public API answers on each domain's own host

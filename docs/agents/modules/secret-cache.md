@@ -40,6 +40,7 @@ Heroku config) are meant to be stable. They stay where they are
 | `github.agent` | GitHub App installation token, `github.mcritchie-agent` | 60 min · the last 10 min | `github-tokens.json` (two slots, toggled) |
 | `github.deployer` | GitHub App installation token, `github.mcritchie-admin` | 60 min · the last 10 min | **never**: minted per call, so a build lane cannot lift it off disk (`bin/gh-token` `CACHEABLE_IDENTITIES`; a write is refused as `AdminVaultRefused`) |
 | `harness-key` | this machine's harness key (`bin/harness-key`) | until revoked on the board | `harness-key.json` |
+| (Egnyte token) | the `welding.egnyte.com` access token `bin/egnyte` mints with the password grant ([`egnyte`](egnyte.md)); not in the manifest, and `bin/secret status` does not list it | 30 days · the last 24 h, or after a 401 | `egnyte.welding.token.json`. The key's secret and the login's password it is minted from are never written here |
 
 Each manifest entry carries `lifetime`, `expires_at` (stamped on mint),
 `refresh_window`, `source` (the 1Password item), `owner`, `readers`, `on_expired`,

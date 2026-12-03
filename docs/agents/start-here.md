@@ -179,6 +179,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | `credential-issues` (log it privately, triage rotate-now vs weekly) | `mcritchie-studio/docs/agents/modules/credential-issues.md` |
 | `dependency-update` (reactive gem and action bumps: advisory, bundler-audit red, builder need, drift at release) | `mcritchie-studio/docs/agents/modules/dependency-update.md` |
 | `dream` (the bank of good answers, in a platform sequence, one per soul and step moment cards; capture and sign-off) | `mcritchie-studio/docs/agents/modules/dream.md` |
+| `egnyte` (read, upload, change, move, copy, delete and organize files in welding.egnyte.com with bin/egnyte; the key, the sign-in, the limits and the rules) | `mcritchie-studio/docs/agents/modules/egnyte.md` |
 | `form-fill` (complete an application from records, ask only what they cannot answer) | `mcritchie-studio/docs/agents/modules/form-fill.md` |
 | `gmail-capture` (read-only mailbox pull into the desk queue) | `mcritchie-studio/docs/agents/modules/gmail-capture.md` |
 | `knowledge-capture` (team@, intake protocol, sweep) | `mcritchie-studio/docs/agents/modules/knowledge-capture.md` |
