@@ -105,6 +105,19 @@ class MarketingKitWhitePrintTest < ActiveSupport::TestCase
     end
   end
 
+  test "the band Doc's cover is the title and subtitle alone; the proposal and process standard keep their details" do
+    load_kit(edit: BAND) do |spec|
+      cover = MarketingKit::GeneralDocTemplate.new(spec).payload[:cover]
+      assert cover[:simple]
+      refute cover.key?(:label)
+      refute cover.key?(:meta)
+      assert_equal ["[Document title]", "[A one-line subtitle]"], cover.values_at(:title, :subtitle)
+      refute MarketingKit::ProcessStandardTemplate.new(spec).payload[:cover][:simple]
+      refute MarketingKit::ProposalTemplate.new(spec).payload[:cover][:simple]
+      assert MarketingKit::GeneralDocTemplate.new(spec, tone: :dark).payload[:cover].key?(:meta), "the Dark Doc keeps its details row"
+    end
+  end
+
   test "the dark payloads are unchanged by light_tone: band" do
     with_kit(edit: ->(d) { d["document_cover"] = "full_bleed"; d["general_template"]["dark"] = true }) do |path|
       before = dark_templates(MarketingKit::Spec.load(path)).map(&:payload)
@@ -164,6 +177,9 @@ class MarketingKitWhitePrintDrawTest < ActiveSupport::TestCase
         assert_equal 1, doc.scan('behindDoc="1"').size, "#{File.basename(file)}: the band, and no opener photo"
         refute_includes doc, "<w:background"
       end
+      gd = xml(office.write_document(File.join(dir, "gd2.docx"), MarketingKit::GeneralDocTemplate.new(spec)))
+      assert_includes gd, "[Document title]"
+      ["[DOCUMENT TYPE]", "PREPARED FOR", "VERSION"].each { |w| refute_includes gd, w, "the band Doc's cover drops #{w}" }
     end
   end
 end

@@ -742,8 +742,9 @@ def proposal(d, out):
         strip = band_strip(img["cover"], PAGE_W, band["height"], focus, img.get("cover_logo") or img["logo"])
         hero(strip, band["height"], lambda over: 0, 0.5, bleed=True, shade=False)
         para(doc, after=30)
-        p = para(doc, after=14); p.add_run().add_picture(mark(), width=Inches(0.8))
-        para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, after=6)
+        if not cv.get("simple"):  # a simple cover (the band Doc) is the title and subtitle alone
+            p = para(doc, after=14); p.add_run().add_picture(mark(), width=Inches(0.8))
+            para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, after=6)
         fields(para(doc, after=6, line=1.0), cover_title, size=34, colour=col["primary"])
         fields(para(doc, after=0), cover_sub, size=13, colour=col["grey"])
         para(doc, after=40)
@@ -767,16 +768,17 @@ def proposal(d, out):
         hero(img["cover"], 6.6, bleed_words, d.get("focus", {}).get("cover", 0.5), bleed=True)
     else:
         hero(img["cover"], 4.7, cover_words, d.get("focus", {}).get("cover", 0.5))
-    para(doc, after=10)
-    meta_pairs = cv.get("meta") or [["PREPARED FOR", "[Contact name], [Company]"], ["PROPOSAL NO.", f"[{cv['number']}]"],
-                                    ["DATE", "[Month D, YYYY]"], ["PREPARED BY", "[Your name]"]]
-    labels, values = [m[0] for m in meta_pairs], [m[1] for m in meta_pairs]
-    meta = table(2, len(meta_pairs), [BODY_W / len(meta_pairs)] * len(meta_pairs))
-    for i, (lab, val) in enumerate(zip(labels, values)):
-        top, bottom = meta.rows[0].cells[i], meta.rows[1].cells[i]
-        cell_pad(top, 0.1, 0.0); cell_pad(bottom, 0.02, 0.0)
-        run(first(top), lab, size=7, bold=True, colour=col["grey"], track=1.5)
-        fields(first(bottom), val, size=9.5)
+    if not cv.get("simple"):  # the details row; a simple cover has none
+        para(doc, after=10)
+        meta_pairs = cv.get("meta") or [["PREPARED FOR", "[Contact name], [Company]"], ["PROPOSAL NO.", f"[{cv['number']}]"],
+                                        ["DATE", "[Month D, YYYY]"], ["PREPARED BY", "[Your name]"]]
+        labels, values = [m[0] for m in meta_pairs], [m[1] for m in meta_pairs]
+        meta = table(2, len(meta_pairs), [BODY_W / len(meta_pairs)] * len(meta_pairs))
+        for i, (lab, val) in enumerate(zip(labels, values)):
+            top, bottom = meta.rows[0].cells[i], meta.rows[1].cells[i]
+            cell_pad(top, 0.1, 0.0); cell_pad(bottom, 0.02, 0.0)
+            run(first(top), lab, size=7, bold=True, colour=col["grey"], track=1.5)
+            fields(first(bottom), val, size=9.5)
 
     kind = d.get("kind", "proposal")
     if kind != "proposal":
@@ -1009,7 +1011,9 @@ def _general_sections(d, k):
     G = d["general"]
     W = k["BODY_W"]
 
-    page_break(); opener(1, "first")
+    # A simple cover (the band Doc) is a header, not a page: the first section follows on page one, under the title.
+    if not d["cover"].get("simple"): page_break()
+    opener(1, "first")
     for t in G["lead"]: fields(para(doc, after=10, line=1.45), t, size=11)
     sub("[Subheading]"); fields(para(doc, after=6, line=1.4), G["body"], size=10)
     bullets(G["points"])
