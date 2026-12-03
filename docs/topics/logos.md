@@ -81,6 +81,7 @@ The brands' originals:
 | `turf` | the three-colour head trace; ink `#1A1535` and green on light, white and green on dark | the head's linework alone (`turf_mono`) in the brand green `#4BAF50` |
 | `welding` | the kit's square logo (`COM - Square - Large.png`), traced: a blue silhouette, the opaque white right half and lens window over it, the orange spark; one icon for both tones, since the white fill holds the helmet on a dark page; the name in the kit's blue `#2D5E8E` with the orange `#D7602E` accent and tagline on light, and white with the orange on dark (the kit has no dark lettering) | the two-colour helmet on light; on dark the Original's trace in the kit's colours, so the blue half stays (Alex McRitchie 2026-10-28) |
 | `welding_v2` | v1's Original with the v2 derivation ([below](#commercial-welding-v2)), its lens window cut clear (see-through, not white) | v2's helmet as before |
+| `cooling` | the client PNG's two-colour mountain range (`cooling_original`): blue `#0477BE` faces under white ridges on dark, the ridges in navy `#011733` on light | the whole range in one colour (`cooling`): navy on light, white on dark |
 
 **Turf Monster's Alt changed on purpose.** Alt means one solid colour per part
 for every brand; Turf's Alt was its three-colour head, which is now its
@@ -267,7 +268,8 @@ A one-line brand is offered `two_line` beside its own form when the two-line for
   never tracked in (Turf Monster's "Monster" is 68% of "Turf"; Alex McRitchie
   2026-10-28 chose this over spreading it to the first word's width).
 - **The icon** is as tall as the small word is wide, 0.6W (or the wider word's
-  own width), and scaled to that.
+  own width), and scaled to that. An icon that tall would overhang the name is
+  as wide as the small word instead ([Colorado Commercial Cooling](#colorado-commercial-cooling)).
 - **Centring.** The icon and the small word are centred on the big line.
 - **One line.** The name is set exactly as the Navbar Logo sets it, with the
   brand's tracking and word gap, and the icon is 60% of its width tall. Turf
@@ -308,7 +310,7 @@ on the first build's 3u gaps: "space of 2 vertically between".
 
 | Proportion | Icon | Every gap | Height (two lines, tagline) | Height (one line) |
 |------------|------|-----------|-----------------------------|-------------------|
-| `three_two_one` (default) | as tall as the small line is wide (0.6W, or a wider second word's own width); its width follows its aspect | 2u | 0.6W + 8u (two lines: max(0.6W, the second word's width) + 8u) | 0.6W + 5u |
+| `three_two_one` (default) | as tall as the small line is wide (0.6W, or a wider second word's own width); its width follows its aspect. An icon that would then overhang the name is as WIDE as the small line instead, its height following ([Colorado Commercial Cooling](#colorado-commercial-cooling)) | 2u | 0.6W + 8u (two lines: max(0.6W, the second word's width) + 8u) | 0.6W + 5u |
 | `rule_of_three` | W/3 wide, centred; its height `a`·W/3 follows its aspect `a` (h/w) | 2u | `a`·W/3 + 8u | `a`·W/3 + 5u |
 
 - **Three icons span the name.** Three copies of the icon side by side are
@@ -319,8 +321,8 @@ on the first build's 3u gaps: "space of 2 vertically between".
   Commercial Welding v2's helmet drops from about 553 to 348 design units wide
   (two lines, light). The icon's box is its ink ([below](#an-icons-box-is-its-ink)),
   so the third is the hood's own width, edge to edge.
-- **Never too wide.** The 3-2-1 refusal of an icon that overhangs the name
-  cannot happen: a third of W never does.
+- **Never too wide.** A third of W never overhangs the name, so a landscape
+  icon needs no width rule here as it does in 3-2-1.
 - **The guide drawing** (`guides: true`) draws two ghost copies of the icon
   either side of the real one (`<g class="guide-third">`, in the ghost group),
   a vertical guide line at each third from the name's left ink edge to its
@@ -366,7 +368,6 @@ with today's drawing as its default (byte-identical):
   (named by brand; never tracked in);
 - a form the brand does not draw: "brand turf: no stacked form :tagline (it
   has no tagline)";
-- an icon so wide that, at its height, it would overhang the name;
 - a keyword `svg` or `layout` does not take, `rule:` above all: "a stacked
   logo takes text, tone, form, proportion, small_line, letter_spacing, guides,
   edits, colouring and icon_colouring, not rule: it has no rule".
@@ -422,6 +423,7 @@ Stacked Logo, and the rake task writes Navbar Logos only.
 | `turf` | traced head: three solid layers in the Original, its linework alone in Alt and as a watermark | Montserrat 800, tracking -0.025 em | colour | none |
 | `welding` (Commercial Welding v1) | traced helmet: two colours on light, one on dark | its own traced lettering: COMMERCIAL WELDING LLC | colour | BUILDING STRONG CONNECTIONS |
 | `welding_v2` (Commercial Welding v2) | v1's helmet, centred and with the lens moved down ([below](#commercial-welding-v2)) | v1's lettering: COMMERCIAL WELDING | colour | BUILDING STRONG CONNECTIONS |
+| `cooling` (Colorado Commercial Cooling) | a mountain range traced from the client's PNG by measured edges ([below](#colorado-commercial-cooling)) | Montserrat 800: COLORADO COMMERCIAL | colour (COMMERCIAL in orange) | COOLING SYSTEMS |
 
 A style's optional `title` is the brand's name in the gallery and in every
 logo's accessible label ("Commercial Welding v1"), where the name's own words
@@ -544,6 +546,47 @@ data, for all three helmets: the helmet flush with its box on every side, the le
 shape unchanged and centred on the middle row, the spark and frame moved with
 it and nothing else moved down. Its logos are v1's in every other respect
 (palette, tagline, lettering, tones), with the name COMMERCIAL WELDING.
+
+### Colorado Commercial Cooling
+
+Task cooling-brand-kit (Alex McRitchie, 2026-12-03: "a branding kit cleanup for CCC"). The app
+`colorado-commercial-cooling` drew its navbar logo as a raster PNG with its navy ground baked in. Its source,
+`colorado-commercial-cooling-systems-logo.png` (1248 x 760, opaque navy), stacks a mountain range, COLORADO in a wide
+heavy white sans, COMMERCIAL in spaced orange capitals between two orange rules, COOLING SYSTEMS in spaced white
+capitals, and a blue rule with a blue snowflake.
+
+**The icon** is traced by `script/trace_cooling_icon.rb`, by hand, never in CI (there is no potrace here; nothing
+was installed). The mountains are flat colour on flat navy, so the script measures them:
+
+1. ImageMagick writes the PNG's pixels as raw RGBA; the range is every pixel above row 300, where COLORADO starts.
+2. Each pixel is unmixed by least squares into its share of the PNG's three colours, navy `#011733`, white and blue
+   `#0477BE` (medians sampled from the PNG), so an anti-aliased edge pixel says how far the edge crosses it. That
+   gives two coverage fields: white, and not-navy (the whole range).
+3. Each field's half-coverage contour is traced by marching squares, each crossing interpolated on its cell edge, so
+   an edge sits where the blend is half and half.
+4. The range is straight-edged, so each contour is straightened by Douglas-Peucker at 0.75 px; a speck under 6 px²
+   is dropped. Absolute `M`/`L`/`Z` paths, even-odd (the navy between the ridges is a hole), boxed to their ink.
+
+`cooling_original` is the two layers, `blue` (the whole range) under `white` (the ridges and snow faces); `cooling`
+is the whole range as one layer, which Alt and the watermark draw. 658.45 x 224.38 units, 116 + 95 points.
+
+**The name.** The library sets two lines at most and a name of two words, so the source's three lines map as:
+COLORADO is the first word, COMMERCIAL the ending, and COOLING SYSTEMS the tagline. The brand leads by colour,
+COMMERCIAL in Signal Orange `#F56809`, and its kit draws the second word leading (`kit_text: second`) until a choice
+is saved. The two-line Stacked Logo then reads COLORADO over a tracked-out orange COMMERCIAL, as the source does; the
+tagline form puts COLORADO COMMERCIAL on one line over COOLING SYSTEMS. Both words are Montserrat 800: the source's
+COMMERCIAL is a lighter spaced face, which the colour highlight cannot set (it draws both words heavy).
+
+**The 3-2-1 for a landscape icon.** The range is about three times as wide as it is tall: as tall as the small line
+is wide, it would be 1.76 times COLORADO's width, which the library refused as "too wide to stack". So 3-2-1 now
+sizes such an icon by its WIDTH: as wide as the small line (60% of the big line), its height from its aspect
+(`Layout#icon_side` is `:width`, else `:height`). That is the source's own proportion: its range is 0.59 of
+COLORADO's width. The guide drawing proves it with the same small line laid flat above the icon, under a bracket
+ticked at the icon's two edges, and the 1 above the bracket. No brand drew such an icon before, so no other drawing
+moved (`test/lib/logos_brand_pins_test.rb`).
+
+**Left out.** The two orange rules beside COMMERCIAL, the blue rule and the snowflake: the library's logos have no
+rules, and a second mark beside the icon has no place in the model. The palette keeps their colours.
 
 ## Pure vector
 
@@ -1345,7 +1388,8 @@ yet.
 | `lib/logos/data/brand_icons_turf_welding.json` | The same format for `turf` (roles `outline`, `body`, `light`), `welding` (`primary`, `accent`) and `welding_mono` (`primary`). |
 | `lib/logos/data/brand_icons_turf_mono.json` | `turf_mono` (`primary`, `evenodd`): the head's silhouette with the body cut out, which leaves the linework. |
 | `lib/logos/data/brand_icons_originals.json` | The originals' own icons: `welding_original` (`blue`, `white`, `accent`; traced from the kit's square PNG by potrace in a scratch Python outside the repo, never in CI) and `industries_original_light` / `_dark` (`primary` with the `steel` gradient, `edge`, and the stroked `ticks`; the kit's SVG paths unchanged, with `defs`). |
-| `lib/logos/data/brand_icons_welding_v2.json` | `welding_v2`, `welding_v2_mono` and `welding_v2_original`, written by `bin/rails logos:welding_v2` ([above](#commercial-welding-v2)); edit the derivation, never the file. The library reads the five icon files as one set. |
+| `lib/logos/data/brand_icons_cooling.json` | `cooling` (`primary`) and `cooling_original` (`blue`, `white`), written by `script/trace_cooling_icon.rb` from the client's PNG ([above](#colorado-commercial-cooling)); rerun the script, never edit the file. |
+| `lib/logos/data/brand_icons_welding_v2.json` | `welding_v2`, `welding_v2_mono` and `welding_v2_original`, written by `bin/rails logos:welding_v2` ([above](#commercial-welding-v2)); edit the derivation, never the file. The library reads the six icon files as one set. |
 | `lib/logos/data/brand_lettering.json` | A brand's own lettering: per word, a list of letters (`d`, `adv`, `l`, `r`) in the glyph file's units, plus the `fill_rule` and `spaces`, the kit's space between two words as it sets them (`"WELDING LLC"`: 0.4305 cap heights, ink to ink), which an ending of several words uses. `"COMMERCIAL WELDING"` is kept for the record; the equal-gap rule sets the first word's gap. Commercial Welding's words (COMMERCIAL, WELDING, LLC) are traced from the kit's text-only PNG by the prototype's potrace method (`traced_words`), which reproduces COMMERCIAL and WELDING byte for byte; it runs by hand, never in CI. |
 | `lib/logos/data/montserrat_glyphs.json` | Letter outlines for weights 300 to 800, 95 ASCII glyphs each. Cap height is 1, the baseline is y = 0, y grows downward. Letters fill `nonzero`. |
 | `lib/logos/data/extract_glyphs.py` | The script that made the glyph file. It needs Python with fonttools and brotli and the engine's Montserrat file; it runs by hand, never in CI. |
