@@ -194,7 +194,22 @@ class MarketingKitWhitePrintDrawTest < ActiveSupport::TestCase
         assert_includes z.read("word/settings.xml") + z.read("word/document.xml"), "titlePg", "the first page has its own header"
       end
       refute_includes xml(rs), 'behindDoc="1"', "the body has no floating photo"
-      gd = xml(office.write_document(File.join(dir, "gd2.docx"), MarketingKit::GeneralDocTemplate.new(spec)))
+      gd_file = office.write_document(File.join(dir, "gd2.docx"), MarketingKit::GeneralDocTemplate.new(spec))
+      primary, accent = spec.colour(:primary).delete("#").upcase, spec.colour(:accent).delete("#").upcase
+      styles = Zip::File.open(gd_file) { |z| z.read("word/styles.xml").force_encoding("UTF-8") }
+      %w[Title Subtitle Heading1 Heading2 Heading3].each do |id|
+        st = styles[%r{<w:style [^>]*w:styleId="#{id}".*?</w:style>}m]
+        assert_includes st, %(w:val="#{primary}"), "#{id} is in the brand's blue"
+        refute_match(/themeColor|asciiTheme/, st, "#{id} carries no Word theme colour or font")
+      end
+      gd = xml(gd_file)
+      assert_includes gd, %(w:pStyle w:val="Title"), "the cover title is a Title"
+      assert_includes gd, %(w:pStyle w:val="Heading1"), "a section title is a Heading 1"
+      run_of = ->(text) { gd[%r{<w:r>(?:(?!</w:r>).)*#{Regexp.escape(text)}}m] }
+      assert_includes run_of.call("[Document title]"), primary, "the title field is blue, not orange"
+      assert_includes run_of.call("[A point]"), primary, "a body field is blue"
+      assert_includes run_of.call("[SECTION LABEL]"), accent, "the section label keeps the orange"
+      gd = xml(gd_file)
       assert_includes gd, "[Document title]"
       ["[DOCUMENT TYPE]", "PREPARED FOR", "VERSION"].each { |w| refute_includes gd, w, "the band Doc's cover drops #{w}" }
     end

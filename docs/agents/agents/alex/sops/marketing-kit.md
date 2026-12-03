@@ -380,6 +380,13 @@ template's name, so every copy shows which version it came from. A kit with no
   - The strip is `photos.slots.band_cover` when the spec names one, else each
     template's own cover photo, else the kit's cover. `band.focus` places the
     crop (0 the photo's top, 1 its foot).
+  - The text is blue: body text and `[fields]` take the primary colour (a
+    field keeps the colour of the words around it), and the accent is kept for
+    section labels and the short rules. The named styles (Normal text, Title,
+    Subtitle, Heading 1 to 3) are set to the brand's font, sizes and colours,
+    and the template's titles carry them, so Docs' style menu and outline match
+    (Alex McRitchie 2026-12-02: "the blue as the font for most everything with
+    just a splash of the orange"; "fix the settings for this doc").
   - Bump only the light names on a light-only change: `<key>_dark` in
     `template_versions`, and `version_dark:` on a form, keep the Dark name.
   Alex McRitchie chose it on 2026-12-02 over the logo-only white cover ("even

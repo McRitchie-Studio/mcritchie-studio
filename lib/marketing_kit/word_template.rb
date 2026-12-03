@@ -60,10 +60,12 @@ module MarketingKit
 
     # document_cover: full_bleed (Alex McRitchie 2026-11-28): the cover photo runs to the page's top, left and right
     # edges with the white logo on it. Nothing is added for the default cover, so its payload is unchanged.
+    # light_tone: band also sets blue_text: body text and [fields] in the primary colour, the accent kept for labels and
+    # rules (Alex McRitchie 2026-12-02: "the blue as the font for most everything with just a splash of the orange").
     # light_tone: print (Alex McRitchie 2026-11-30) wins for the light tone: plain marks a white cover with the colour
     # logo and no photo, and section openers set on white; the payload carries no opening photo.
     def cover_style
-      return { plain: true, cover_band: band_shape } if band?
+      return { plain: true, cover_band: band_shape, blue_text: true } if band?
       return { plain: true } if print?
       return {} unless @spec.data[:document_cover].to_s == "full_bleed"
 

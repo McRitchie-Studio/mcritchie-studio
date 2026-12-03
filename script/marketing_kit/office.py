@@ -449,6 +449,7 @@ def proposal(d, out):
     from docx.shared import Inches, Pt, RGBColor
 
     col, img, FONT, H = d["colours"], d["images"], d["font"], d["headings"]
+    if d.get("blue_text"): col = {**col, "ink": col["primary"]}  # light_tone: band: body text in the primary colour
     HAIR = d.get("hair", "#D9DEE5")
     rgb = lambda h: RGBColor.from_string(h.lstrip("#"))
     tmp = tempfile.mkdtemp(prefix="kit-proposal-")
@@ -480,10 +481,12 @@ def proposal(d, out):
         return r
 
     def fields(p, t, size=10, colour=None, whole=False, bold=False):
-        """Text whose [bracketed] parts are fields, in the accent colour. whole=True: no brackets means one field."""
+        """Text whose [bracketed] parts are fields, in the accent colour; under blue_text (light_tone: band) a field
+        keeps the colour of the words around it, so the page reads blue. whole=True: no brackets means one field."""
         parts = re.split(r"(\[[^\]]*\])", t) if "[" in t or not whole else [f"[{t}]"]
+        field = (colour or col["primary"]) if d.get("blue_text") else col["accent"]
         for part in parts:
-            if part: run(p, part, size, bold=bold, colour=col["accent"] if part.startswith("[") else colour)
+            if part: run(p, part, size, bold=bold, colour=field if part.startswith("[") else colour)
         return p
 
     def para(container, t="", size=10, colour=None, bold=False, align=None, before=0, after=6, track=None, line=1.25):
@@ -491,6 +494,12 @@ def proposal(d, out):
         f.space_before, f.space_after, f.line_spacing = Pt(before), Pt(after), line
         if align: p.alignment = {"center": WD_ALIGN_PARAGRAPH.CENTER, "right": WD_ALIGN_PARAGRAPH.RIGHT}[align]
         if t: run(p, t, size, bold, colour, track)
+        return p
+
+    def styled(p, name):
+        """Tags p with a named style (Title, Heading 1, ...) so Docs' style menu and outline see it; the drawn
+        formatting stays on its runs."""
+        p.style = doc.styles[name]
         return p
 
     def border(el_pr, edges, colour=HAIR, size=4, tag="w:pBdr"):
@@ -543,7 +552,7 @@ def proposal(d, out):
         """A section opens with a small numbered label in the accent, a large title in the primary and a short rule."""
         label, title = H[key][:2]
         para(doc, f"{n:02d}   {label.upper()}" if n else label.upper(), size=8.5, bold=True, colour=col["accent"], track=2.5, after=4)
-        para(doc, title, size=26, colour=col["primary"], after=6, line=1.05)
+        para(doc, title, size=26, colour=col["primary"], after=6, line=1.05).style = doc.styles["Heading 1"]
         p = para(doc, after=18); p.add_run().add_picture(mark(), width=Inches(0.6))
 
     def sign_lines(signers, labels):
@@ -573,6 +582,38 @@ def proposal(d, out):
     normal.font.name, normal.font.size, normal.font.color.rgb = FONT, Pt(10), rgb(col["ink"])
     for name in ("List Bullet", "List Number"): doc.styles[name].font.color.rgb = rgb(col["ink"])
     normal.element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
+
+    def brand_style(name, size, colour, bold=False, caps=False, track=None, before=0, after=6, line=1.1):
+        """Sets a named style (Docs' Title, Subtitle and Heading menu) to the brand: the font, size and colour the
+        template draws with, no theme font or colour, no italic. Text a person types in that style then matches."""
+        st = doc.styles[name]; f = st.font
+        f.name, f.size, f.bold, f.italic, f.all_caps = FONT, Pt(size), bold, False, caps
+        f.color.rgb = rgb(colour)
+        rpr = st.element.get_or_add_rPr()
+        fonts = rpr.find(qn("w:rFonts"))
+        for a in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"):
+            if fonts is not None and fonts.get(qn(f"w:{a}")) is not None: del fonts.attrib[qn(f"w:{a}")]
+        if fonts is not None: fonts.set(qn("w:eastAsia"), FONT); fonts.set(qn("w:cs"), FONT)
+        c = rpr.find(qn("w:color"))
+        for a in ("themeColor", "themeShade", "themeTint"):
+            if c is not None and c.get(qn(f"w:{a}")) is not None: del c.attrib[qn(f"w:{a}")]
+        if track:
+            sp = rpr.find(qn("w:spacing"))
+            if sp is None: sp = OxmlElement("w:spacing"); rpr.append(sp)
+            sp.set(qn("w:val"), str(int(track * 20)))
+        pf = st.paragraph_format
+        pf.space_before, pf.space_after, pf.line_spacing = Pt(before), Pt(after), line
+        ppr = st.element.get_or_add_pPr()
+        for b in ppr.findall(qn("w:pBdr")): ppr.remove(b)  # Word's Title draws a rule under itself; the brand's does not
+        return st
+
+    # Alex McRitchie 2026-12-02 ("fix the settings for this doc"): Docs reads these as the doc's Normal text, Title,
+    # Subtitle and Heading 1-3, so the style menu and the outline match the template.
+    brand_style("Title", 34, col["primary"], after=6, line=1.0)
+    brand_style("Subtitle", 13, col["primary"] if d.get("blue_text") else col["grey"], after=0)
+    brand_style("Heading 1", 26, col["primary"], before=0, after=6, line=1.05)
+    brand_style("Heading 2", 16, col["primary"], before=14, after=4)
+    brand_style("Heading 3", 8, col["primary"], bold=True, caps=True, track=2, before=12, after=4)
     sec = doc.sections[0]
     sec.page_width, sec.page_height = Inches(PAGE_W), Inches(11)
     sec.left_margin = sec.right_margin = Inches(MARGIN)
@@ -662,13 +703,13 @@ def proposal(d, out):
         label, title, blurb = (H[key] + [None])[:3]
         if d.get("plain"):
             para(doc, f"{n:02d}   {label.upper()}", size=8.5, bold=True, colour=col["accent"], track=2.5, after=4)
-            para(doc, title, size=26, colour=col["primary"], after=6, line=1.05)
+            para(doc, title, size=26, colour=col["primary"], after=6, line=1.05).style = doc.styles["Heading 1"]
             if blurb: para(doc, blurb, size=11, colour=col["grey"], after=8, line=1.35)
             p = para(doc, after=18); p.add_run().add_picture(mark(), width=Inches(0.6))
             return
         def words(over):
             over(para(doc, f"{n:02d}   {label.upper()}", size=8.5, bold=True, colour=col["accent"], track=2.5, before=40, after=4))
-            over(para(doc, title, size=26, colour="#FFFFFF", after=6, line=1.05))
+            over(styled(para(doc, title, size=26, colour="#FFFFFF", after=6, line=1.05), "Heading 1"))
             if blurb: over(para(doc, blurb, size=11, colour="#DCE3EA", after=0, line=1.35))
             return 40 + 16 + 36 + (18 if blurb else 0) + 20  # the words' height (one line of blurb), in points, and slack
         hero(path, h_in, words, focus)
@@ -750,8 +791,8 @@ def proposal(d, out):
     cover_sub = cv.get("subtitle", "Prepared for [Company]")
     def cover_words(over):
         over(para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, before=46, after=6))
-        over(fields(para(doc, after=4, line=1.0), cover_title, size=32, colour="#FFFFFF"))
-        over(fields(para(doc, after=0), cover_sub, size=13, colour="#DCE3EA"))
+        over(fields(styled(para(doc, after=4, line=1.0), "Title"), cover_title, size=32, colour="#FFFFFF"))
+        over(fields(styled(para(doc, after=0), "Subtitle"), cover_sub, size=13, colour="#DCE3EA"))
         return 96
     if d.get("plain") and d.get("cover_band"):
         # light_tone: band (Alex McRitchie 2026-12-02: "even shorter to save more ink", then "maybe just like this thin
@@ -766,8 +807,8 @@ def proposal(d, out):
         if not cv.get("simple"):  # a simple cover (the band Doc) is the title and subtitle alone
             p = para(doc, after=14); p.add_run().add_picture(mark(), width=Inches(0.8))
             para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, after=6)
-        fields(para(doc, after=6, line=1.0), cover_title, size=34, colour=col["primary"])
-        fields(para(doc, after=0), cover_sub, size=13, colour=col["grey"])
+        fields(styled(para(doc, after=6, line=1.0), "Title"), cover_title, size=34, colour=col["primary"])
+        fields(styled(para(doc, after=0), "Subtitle"), cover_sub, size=13, colour=col["primary"])
         para(doc, after=40)
     elif d.get("plain"):
         # White first, for print (light_tone: print; Alex McRitchie 2026-11-30): the colour logo above, then an accent
@@ -775,16 +816,16 @@ def proposal(d, out):
         para(doc, after=120)
         p = para(doc, after=14); p.add_run().add_picture(mark(), width=Inches(0.8))
         para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, after=6)
-        fields(para(doc, after=6, line=1.0), cover_title, size=34, colour=col["primary"])
-        fields(para(doc, after=0), cover_sub, size=13, colour=col["grey"])
+        fields(styled(para(doc, after=6, line=1.0), "Title"), cover_title, size=34, colour=col["primary"])
+        fields(styled(para(doc, after=0), "Subtitle"), cover_sub, size=13, colour=col["grey"])
         para(doc, after=40)
     elif d.get("full_bleed"):
         # The photo runs to the page's top, left and right edges; the white logo sits on it, the words lower down.
         def bleed_words(over):
             p = para(doc, after=0); p.add_run().add_picture(img.get("cover_logo") or img["logo"], height=Inches(0.42))
             para(doc, cover_label, size=9, bold=True, colour=col["accent"], track=4, before=150, after=6)
-            fields(para(doc, after=4, line=1.0), cover_title, size=34, colour="#FFFFFF")
-            fields(para(doc, after=0), cover_sub, size=13, colour="#DCE3EA")
+            fields(styled(para(doc, after=4, line=1.0), "Title"), cover_title, size=34, colour="#FFFFFF")
+            fields(styled(para(doc, after=0), "Subtitle"), cover_sub, size=13, colour="#DCE3EA")
             return 30 + 150 + 15 + 44 + 18
         hero(img["cover"], 6.6, bleed_words, d.get("focus", {}).get("cover", 0.5), bleed=True)
     else:
@@ -955,7 +996,9 @@ def _doc_tools(k):
     from docx.shared import Pt
 
     def sub(t, before=12):
-        return para(doc, t.upper(), size=8, bold=True, colour=col["primary"], track=2, before=before, after=4)
+        p = para(doc, t.upper(), size=8, bold=True, colour=col["primary"], track=2, before=before, after=4)
+        p.style = doc.styles["Heading 3"]
+        return p
 
     def bullets(items, size=10):
         for item in items:

@@ -54,7 +54,7 @@ module MarketingKit
     # The one line the kit's Start Here and tracker give this template: the spec's about:, else by its shape.
     def about
       return @form[:about] if @form[:about].present?
-      return "a letter: fill the orange [fields], then sign and send" if @form[:heading] == false
+      return "a letter: fill the [fields], then sign and send" if @form[:heading] == false
       return "a checklist to tick off" if Array(@form[:blocks]).any? { |b| b.is_a?(Hash) && b.key?(:checklist) }
 
       "a one-page form to fill in by hand or on screen"
