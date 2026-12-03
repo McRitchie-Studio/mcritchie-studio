@@ -284,7 +284,7 @@ cooling:
   title: Colorado Commercial Cooling
   name: COLORADO COMMERCIAL
   tagline: COOLING SYSTEMS
-  icon: cooling_mono
+  icon: cooling
   highlight: colour
   heavy: 800
   # The source sets COMMERCIAL in orange under a white COLORADO: the ending leads by colour.
@@ -299,7 +299,8 @@ cooling:
     - { role: Display, family: Montserrat, weight: 800 }
     - { role: Text, family: Montserrat, weight: 400 }
     - { role: Tagline, family: Montserrat, weight: 500 }
-  # Alt: one solid colour per part. The whole range (cooling_mono) in navy on light and white on dark.
+  # Alt: one solid colour per part. The whole range (cooling) in navy on light and white on dark; the watermark draws
+  # the same single-colour range, so it names no icon of its own.
   tones:
     light:
       text: "#011733"
@@ -313,12 +314,12 @@ cooling:
   # light page the white parts (ridges and name) take its navy.
   original:
     light:
-      icon_key: cooling
+      icon_key: cooling_original
       text: "#011733"
       accent: "#F56809"
       icon: { blue: "#0477BE", white: "#011733" }
     dark:
-      icon_key: cooling
+      icon_key: cooling_original
       text: "#FFFFFF"
       accent: "#F56809"
       icon: { blue: "#0477BE", white: "#FFFFFF" }

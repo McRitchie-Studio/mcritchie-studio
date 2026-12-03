@@ -67,7 +67,7 @@ class LogosStackedLogoTest < Minitest::Test
     ["welding", :homogeneous] => 1.3284, ["welding", :first] => 1.3284, ["welding", :second] => 1.3284   # 1.2867 before LLC
   }.freeze
   TAGLINES = { "studio" => "BUILD SMARTER", "industries" => "BUILD BETTER", "welding" => "BUILDING STRONG CONNECTIONS", "turf" => nil,
-               "welding_v2" => "BUILDING STRONG CONNECTIONS" }.freeze
+               "welding_v2" => "BUILDING STRONG CONNECTIONS", "cooling" => "COOLING SYSTEMS" }.freeze
 
   def stacked(brand) = (@stacked ||= {})[brand] ||= Stacked.new(brand)
   def doc(svg) = Nokogiri::XML(svg) { |config| config.strict }
@@ -315,12 +315,58 @@ class LogosStackedLogoTest < Minitest::Test
   # The small line as the logo itself draws it: the second word, the tagline, or in the one-line form the whole name.
   def small_line(box) = box.letters.select { |l| { two_line: [1], tagline: [2], one_line: [0, 1] }.fetch(box.form).include?(l[:word]) }
 
+  # Task cooling-brand-kit: Colorado Commercial Cooling's mountain range is about three times as wide as it is tall, so
+  # as tall as the small line is wide it would overhang the name (1.76 of COLORADO's width). 3-2-1 sizes such an icon by
+  # its WIDTH instead: as wide as the small line, its height from its own aspect. The proof is the same small line,
+  # laid flat above the icon rather than turned beside it, under a bracket ticked at the icon's two edges.
+  def test_an_icon_too_wide_for_its_height_takes_its_width
+    icon = Navbar.icons.fetch("cooling")
+    assert_operator icon["w"] / icon["h"], :>, 2.5, "the mountain range is landscape"
+    %i[two_line tagline].product(Navbar::TONES).each do |form, tone|
+      where = "cooling #{form} #{tone}"
+      box = stacked("cooling").layout(form:, tone:, text: :first)
+      assert_equal :width, box.icon_side, where
+      assert_in_delta Stacked::SPAN * box.width, box.icon_width, 1e-9, "#{where}: as wide as the small line"
+      assert_in_delta box.line_width * U, box.icon_width, 1e-6, "#{where}: the small line, tracked to 60%, is the icon's width"
+      assert_in_delta box.icon_width * icon["h"] / icon["w"], box.icon_height, 1e-9, "#{where}: its height from its aspect"
+      assert_in_delta (box.width - box.icon_width) / 2, box.icon_left, 1e-9, "#{where}: centred"
+
+      xml = doc(stacked("cooling").svg(form:, tone:, text: :first, guides: true)).remove_namespaces!
+      proof = xml.css("g.guide-ghosts > g.guide-proof")
+      assert_equal 1, proof.size, where
+      assert_nil proof.first["transform"], "#{where}: not turned"
+      paths = proof.first.css("path")
+      caps = paths.map { |p| p["transform"][/scale\(([\d.]+)\)/, 1].to_f }.uniq
+      assert_equal 1, caps.size, where
+      assert_in_delta U, caps.first, 0.01, "#{where}: the small line at its own 1u"
+      assert_equal [format("%.2f", -Stacked::PROOF_GAP)], paths.map { |p| translate(p).last }.uniq.map { |y| format("%.2f", y) }, "#{where}: its baseline above the icon"
+      run = box.line.reject { |l| l[:d].empty? }
+      first_ink = translate(paths.first).first + (run.first[:l] * caps.first)
+      last_ink = translate(paths.last).first + (run.last[:r] * caps.first)
+      assert_in_delta box.icon_left, first_ink, 0.02, "#{where}: from the icon's left edge"
+      assert_in_delta box.icon_left + box.icon_width, last_ink, 0.02, "#{where}: to its right edge"
+
+      bracket_y = -Stacked::PROOF_GAP - caps.first - Stacked::BRACKET_GAP
+      drawn = xml.css("g.guide-lines line").map { |l| %w[x1 y1 x2 y2].map { |k| l[k].to_f } }
+      [[box.icon_left, bracket_y, box.icon_left + box.icon_width, bracket_y],
+       [box.icon_left, bracket_y, box.icon_left, bracket_y + Stacked::TICK]].each do |line|
+        assert(drawn.any? { |got| line.zip(got).all? { |want, have| (want - have).abs < 0.02 } }, "#{where}: the bracket #{line.inspect}")
+      end
+      _, top, = xml.root["viewBox"].split.map(&:to_f)
+      label = xml.css("g.guide-lines text").last
+      assert_equal "1", label.text, where
+      assert_operator top, :<, label["y"].to_f - Stacked::GUIDE_FONT + 0.01, "#{where}: the 1 above the bracket is inside the drawing"
+    end
+  end
+
   # Item 4a (task navbar-spacing-and-rotated-guides): Alex McRitchie's annotated screenshot asked for the line ITSELF, spaced
   # exactly as in the logo, turned 90 degrees beside the icon, not its letters spelled downwards in a column. Review
   # of PR 2042 (Carl, activity-17641) still holds: it stands beside the icon, on the plate, never on the icon.
   def test_the_small_line_turned_on_end_spans_the_icon_beside_it
     guided.each do |brand, form, tone|
       box = stacked(brand).layout(form:, tone:, text: :first)
+      next if box.icon_side == :width   # a landscape icon's proof lies flat (#test_an_icon_too_wide_for_its_height_takes_its_width)
+
       xml = doc(stacked(brand).svg(form:, tone:, text: :first, guides: true)).remove_namespaces!
       where = "#{brand} #{form} #{tone}"
       proof = xml.css("g.guide-ghosts > g.guide-proof")
@@ -438,17 +484,21 @@ class LogosStackedLogoTest < Minitest::Test
     assert_match(/takes text, tone, form, proportion, small_line, letter_spacing, guides, edits, colouring and icon_colouring, not rule, weight/, refusal { stacked("studio").svg(tone: :dark, rule: 4, weight: 800) })
     assert_match(/takes text, tone, form, proportion, small_line, letter_spacing, edits, colouring and icon_colouring, not guides/, refusal { stacked("studio").layout(guides: true) })
 
-    # Studio's icon stretched three times as wide, its box trimmed to the stretched ink (an icon's box is its ink).
+    # Studio's icon stretched three times as wide, its box trimmed to the stretched ink (an icon's box is its ink). It
+    # was refused as "too wide to stack (2.22 of the name's width at this height)" until task cooling-brand-kit; now
+    # 3-2-1 sizes it by its width, as wide as the small line (#test_an_icon_too_wide_for_its_height_takes_its_width).
     studio = Navbar.icons.fetch("studio")
     wide = Navbar.icons.merge("studio" => Logos::IconInk.trim(studio.merge("transform" => "scale(3,1) #{studio['transform']}")))
-    assert_match(/brand studio: the icon is too wide to stack \(2\.22 of the name's width at this height\)/, refusal { Stacked.new("studio", icons: wide) })
+    box = Stacked.new("studio", icons: wide).layout(text: :first)
+    assert_equal :width, box.icon_side
+    assert_in_delta Stacked::SPAN * box.width, box.icon_width, 1e-9
     refute_respond_to stacked("studio"), :examples
     assert_respond_to Navbar.new("studio"), :examples
   end
 
   def test_every_shipped_brand_stacks_in_the_form_its_style_names
     assert_equal({ "studio" => :two_line, "industries" => :two_line, "turf" => :one_line, "welding" => :two_line,
-                   "welding_v2" => :two_line },
+                   "welding_v2" => :two_line, "cooling" => :two_line },
                  Navbar.brands.to_h { |brand| [brand, stacked(brand).form] })
   end
 
@@ -587,7 +637,7 @@ class LogosStackedLogoTest < Minitest::Test
     assert_equal "brand studio: no stacked form :one_line (it draws two_line and tagline)", refusal { stacked("studio").layout(form: :one_line) }
     assert_equal "brand studio: no stacked form \"tagline\" (it draws two_line and tagline)", refusal { stacked("studio").svg(form: "tagline") }
     assert_equal({ "studio" => %i[two_line tagline], "industries" => %i[two_line tagline], "turf" => %i[one_line two_line], "welding" => %i[two_line tagline],
-                   "welding_v2" => %i[two_line tagline] },
+                   "welding_v2" => %i[two_line tagline], "cooling" => %i[two_line tagline] },
                  Navbar.brands.to_h { |brand| [brand, stacked(brand).forms] })
     assert_equal stacked("studio").svg, stacked("studio").svg(form: :two_line), "a brand's own form is the default"
   end
@@ -625,7 +675,8 @@ class LogosStackedLogoTest < Minitest::Test
       end
       box = stacked(brand).layout
       assert_equal :three_two_one, box.proportion
-      assert_in_delta Stacked::SPAN * box.width, box.icon_height, 1e-9
+      # Colorado Commercial Cooling's mountain range is too wide to be that tall, so it takes the 60% as its width.
+      assert_in_delta Stacked::SPAN * box.width, box.icon_side == :width ? box.icon_width : box.icon_height, 1e-9
     end
   end
 

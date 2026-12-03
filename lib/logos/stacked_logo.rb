@@ -303,14 +303,13 @@ module Logos
     # drew such an icon before, so no drawing moved). Rule of three: a third of the width, as tall as its aspect makes it.
     def icon_box(look, width, proportion, small = SPAN * width)
       icon = @icons.fetch(look)
-      aspect = icon.fetch("h") / icon.fetch("w")
       if proportion == :rule_of_three
         wide = width / THIRDS
-        return [wide, wide * aspect, nil]
+        return [wide, wide * icon.fetch("h") / icon.fetch("w"), nil]
       end
 
-      wide = small / aspect
-      return [small, small * aspect, :width] if wide > width
+      wide = icon.fetch("w") * small / icon.fetch("h")   # this arithmetic, in this order: every pinned drawing is its bytes
+      return [small, small * icon.fetch("h") / icon.fetch("w"), :width] if wide > width
 
       [wide, small, :height]
     end

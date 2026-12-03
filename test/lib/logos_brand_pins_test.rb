@@ -40,7 +40,10 @@ class LogosBrandPinsTest < Minitest::Test
     # Re-taken DELIBERATELY by task turf-two-lines-and-welding-blue, as v1 above (the dark drawings and icon only); was
     # 08ebb18f….
     # Re-taken DELIBERATELY by task welding-helmet-even-rim, when the helmet's rim became one width and its peaks moved onto the midline, and v2's lens frame became the middle third; was 683dd0cf….
-    "welding_v2" => "83b592a322ae29ed065887d13843a5f2ff6a8b748aa371ffb42c84ebf4ec2d7b"
+    "welding_v2" => "83b592a322ae29ed065887d13843a5f2ff6a8b748aa371ffb42c84ebf4ec2d7b",
+    # Added by task cooling-brand-kit: Colorado Commercial Cooling as it first shipped (the mountain range traced by
+    # script/trace_cooling_icon.rb; 3-2-1 sizing that landscape icon by its width).
+    "cooling" => "bf9a4d2b63f730e1e8848abea179e305abb2bb6b455731bb7f9289ae8dc84374"
   }.freeze
 
   def self.drawings(brand)
@@ -82,7 +85,9 @@ class LogosBrandPinsTest < Minitest::Test
     # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
     # 2026-10-14 12:16: "the icons need to have the margins cleaned up"); was da4a25d2…. Industries did not move.
     # Re-taken DELIBERATELY by task welding-helmet-even-rim, when the helmet's rim became one width and its peaks moved onto the midline, and v2's lens frame became the middle third; was c7edf77b….
-    "welding_v2" => "b40aa5b7f319bf8c406d11da736a86cf1548859da169376167ca165744365b09"
+    "welding_v2" => "b40aa5b7f319bf8c406d11da736a86cf1548859da169376167ca165744365b09",
+    # Added by task cooling-brand-kit: the two-colour range (blue faces under white ridges, the ridges navy on light).
+    "cooling" => "0efb0f0f22abdf076d747e3090d730cea20472d5fb47b50f59f7861bdf74b752"
   }.freeze
 
   def self.original_drawings(brand)

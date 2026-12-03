@@ -18,8 +18,9 @@
 # 4. Straighten: the mountains are straight-edged, so each closed contour is simplified by Douglas-Peucker to
 #    TOLERANCE pixels, and a contour enclosing less than MIN_AREA square pixels (a speck of noise) is dropped.
 # 5. Write absolute M/L/Z paths in the PNG's pixels, moved so the icon's box is its ink (docs/topics/logos.md,
-#    "An icon's box is its ink"): `cooling` (two layers: `blue`, the whole mountain, then `white`, the ridges and
-#    snow faces over it; the Original) and `cooling_mono` (the whole mountain alone; Alt and the watermark).
+#    "An icon's box is its ink"): `cooling_original` (two layers: `blue`, the whole mountain, then `white`, the
+#    ridges and snow faces over it; the Original) and `cooling` (the whole mountain as one layer; Alt and the
+#    watermark, since Alt is already one colour).
 #
 # The layers fill even-odd, so a contour inside another is a hole: the navy between the ridges is see-through.
 require "json"
@@ -197,15 +198,15 @@ source = "traced from colorado-commercial-cooling-systems-logo.png (1248 x 760) 
          "0.5 contours by marching squares, straightened by Douglas-Peucker at #{TOLERANCE} px"
 data = {
   "cooling" => box.merge(
+    "source" => "#{source}; the whole mountain as one single-colour layer",
+    "layers" => [{ "role" => "primary", "fill_rule" => "evenodd", "d" => path.(shapes[:mountain]) }]
+  ),
+  "cooling_original" => box.merge(
     "source" => "#{source}; the whole mountain, then the white ridges and snow faces over it",
     "layers" => [
       { "role" => "blue", "fill_rule" => "evenodd", "d" => path.(shapes[:mountain]) },
       { "role" => "white", "fill_rule" => "evenodd", "d" => path.(shapes[:white]) }
     ]
-  ),
-  "cooling_mono" => box.merge(
-    "source" => "#{source}; the whole mountain as one single-colour layer",
-    "layers" => [{ "role" => "primary", "fill_rule" => "evenodd", "d" => path.(shapes[:mountain]) }]
   )
 }
 puts JSON.pretty_generate(data)

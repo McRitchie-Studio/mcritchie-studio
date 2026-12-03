@@ -21,7 +21,7 @@ class LogosIconInkTest < Minitest::Test
     Navbar.icons.each do |key, icon|
       Ink.margins(icon).each { |side, margin| assert_in_delta 0, margin, Ink::TOLERANCE, "#{key}: #{side} margin" }
     end
-    assert_equal 12, Navbar.icons.size
+    assert_equal 14, Navbar.icons.size
   end
 
   def test_a_padded_icon_comes_out_trimmed_with_its_paths_untouched
