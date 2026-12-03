@@ -44,8 +44,10 @@ module EgnyteCli
   API = "#{HOST}/pubapi/v1"
   KEY_VAULT = "studio-applications"
   KEY_ITEM = "egnyte.commercial-welding.applications"
-  LOGIN_VAULT = "Commercial Welding"
-  LOGIN_ITEM = "Egnyte"
+  # The bot user `team` (team@commercialwelding.llc, admin, made for agents on
+  # 2026-12-03), so Egnyte's audit log tells agent work from Alex McRitchie's.
+  LOGIN_VAULT = "studio-applications"
+  LOGIN_ITEM = "egnyte.bot.commercial-welding"
   TOKEN_FILE = "egnyte.welding.token.json"
   ROOTS = %w[/Shared /Private].freeze
   PROTECTED_DEPTH = 3 # /Shared/Businesses/Commercial Welding LLC and above

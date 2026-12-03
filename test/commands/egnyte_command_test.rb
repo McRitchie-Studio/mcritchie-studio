@@ -56,7 +56,7 @@ class EgnyteCommandTest < Minitest::Test
     assert_match(/Org.pdf  9 bytes/, out)
     reads = File.read(@secret_log)
     assert_includes reads, "studio-applications|egnyte.commercial-welding.applications|api-secret"
-    assert_includes reads, "Commercial Welding|Egnyte|password"
+    assert_includes reads, "studio-applications|egnyte.bot.commercial-welding|password"
     refute_match(/invented-password|inventedsecret/, out + err, "no secret is printed")
   end
 
