@@ -56,7 +56,7 @@ class LogosHelperTest < ActionView::TestCase
   def view_box(variant) = Nokogiri::XML(variant.svg).root["viewBox"].split.map(&:to_f)
 
   test "no guide drawing needs more than the 1028 px plate of a 1280 px page, so nothing scrolls there" do
-    assert_equal 75, guide_drawings.size, "Turf Monster's two-line form added 3"
+    assert_equal 90, guide_drawings.size, "Turf Monster's two-line form added 3; Colorado Commercial Cooling 15 (9 Navbar, 6 Stacked)"
     guide_drawings.each { |variant| assert_operator logo_guide_min_width(variant), :<=, LogosHelper::LOGO_PLATE_WIDTH, variant.label }
     widest = guide_drawings.max_by { |variant| logo_guide_min_width(variant) }
     # Task navbar-spacing-and-rotated-guides: the ruler's copies are now tracked as the real line is, so the widest
