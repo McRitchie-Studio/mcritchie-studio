@@ -26,6 +26,7 @@ require "uri"
 #     /Private folder, and the top three levels (/Shared/Businesses/<entity>)
 #     are never moved, renamed or deleted;
 #   - put never overwrites unless --overwrite (Egnyte then keeps the old version);
+#   - get writes 0600 and never replaces a local file unless --overwrite;
 #   - mv and cp never land on an existing path;
 #   - rm is a dry run unless --yes; a folder also needs --recursive. Egnyte puts
 #     a deleted item in its trash; it is not gone at once.
@@ -466,7 +467,7 @@ module EgnyteCli
     req.body = body if body
     res = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 120) { |h| h.request(req) }
     [res.code.to_i, res.body.to_s]
-  rescue SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError, Net::OpenTimeout, Net::ReadTimeout => e
+  rescue SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError, Net::HTTPBadResponse, Net::OpenTimeout, Net::ReadTimeout => e
     raise Error, "cannot reach #{uri.host}: #{e.class}: #{e.message}"
   end
 

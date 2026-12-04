@@ -156,7 +156,7 @@ in a task of its own.
 |-------|-------|--------------------|
 | Calls | About 2 a second per token ("spike arrest", HTTP 429) | Spaces calls 0.55 s apart, the sign-in included; retries a 429 three times with a longer wait each time. The spacing is per process: do not run two `bin/egnyte` commands at once |
 | Calls a day | About 1,000 per token | Nothing. For a large walk, plan it and say how many calls it needs |
-| Token requests | About 100 an hour | Caches the token for 30 days |
+| Token requests | About 100 an hour | Caches the token for 30 days; the sign-in is paced like any call, and a 429 on it is retried |
 | Upload | 100 MB in one request | Refuses larger files |
 
 ## Troubleshooting
@@ -221,7 +221,8 @@ A copy of the token works from anywhere until Egnyte revokes it. It acts as
    - Rotate the key's secret (above). This ends every token for the key.
    - `POST https://welding.egnyte.com/pubapi/v1/tokens/revoke` with the token and
      the key's `client_secret` revokes that one token (Egnyte's authentication
-     docs; the hub's `Egnyte::OAuthClient` uses the same call).
+     docs; the hub's Disconnect uses the same call, `workspace-provision.md`
+     section 10).
 2. Delete `egnyte.welding.token.json` (above).
 3. Run `bin/egnyte doctor`: it signs in again and caches a new token.
 4. Read Egnyte's audit log for `team` from the leak onward, and tell Alex McRitchie.
