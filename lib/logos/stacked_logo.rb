@@ -269,10 +269,11 @@ module Logos
       ornament = ornament_box(width, foot)
       Layout.new(form: :three_line, proportion:, small_line:, letter_spacing:, width:, height: ornament ? ornament[:y] + ornament[:height] : foot,
                  foot:, ornament:, icon_width:, icon_height:, icon_left: (width - icon_width) / 2, edges:, letters: placed, line:,
-                 line_width:, proof: line, proof_width: line_width, icon_side:, side_rules: side_rules(middle, second, two, edges[5] - (two_cap / 2), two_cap, width))
+                 line_width:, proof: line, proof_width: line_width, icon_side:, side_rules: match ? [] : side_rules(middle, second, two, edges[5] - (two_cap / 2), two_cap, width))
     end
 
     # A rule either side of the second line's ink (`lines.second.rule`), level with its capitals' middle, or none.
+    # Under Match the line spans W and its rules would fall outside the box, so the layout draws none (review zap).
     def side_rules(placed, glyphs, two, middle, cap, width)
       rule = two["rule"] or return []
       left = placed.first[:x] + (glyphs.first["l"] * cap)

@@ -399,6 +399,17 @@ class LogosStackedLogoTest < Minitest::Test
     end
   end
 
+  # Review zap (task cooling-brand-kit): the second line's side rules sit inside the box under both small lines; Match
+  # tracks COMMERCIAL out to W, so it draws none rather than rules past the box's edges.
+  def test_the_three_line_side_rules_stay_inside_the_box_under_every_small_line
+    logo = stacked("cooling")
+    Stacked::SMALL_LINES.product(Stacked::PROPORTIONS) do |small_line, proportion|
+      box = logo.layout(form: :three_line, small_line:, proportion:)
+      assert_equal(small_line == :match ? 0 : 2, box.side_rules.size, "#{small_line} #{proportion}")
+      box.side_rules.each { |x, _, w, _| assert_operator(x, :>=, 0); assert_operator(x + w, :<=, box.width + 1e-6) }
+    end
+  end
+
   # Alex McRitchie 2026-12-03: "for the CCC lets try to make the stack with three plus the lower half snowflake". The
   # source's three lines, each at the size its art measures (style `lines:`, shares of COLORADO's ink width W):
   # COLORADO as the Navbar Logo sets it, COMMERCIAL in the second word's fill between two rules, COOLING SYSTEMS.
