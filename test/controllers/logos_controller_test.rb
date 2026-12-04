@@ -16,7 +16,7 @@ class LogosControllerTest < ActionDispatch::IntegrationTest
               "stacked" => [{ text: "first" }, "stacked logo, %<form>s, first word leads"] }.freeze
   # The index's stacked sample is each brand's own form.
   OWN_FORMS = { "studio" => "two_line", "industries" => "two_line", "turf" => "one_line", "welding" => "two_line", "welding_v2" => "two_line",
-                "cooling" => "two_line" }.freeze
+                "cooling" => "three_line" }.freeze
 
   setup do
     @admin = users(:alex)

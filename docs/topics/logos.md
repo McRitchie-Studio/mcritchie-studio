@@ -324,7 +324,23 @@ the brand loads. Tests: `test_the_ornament_ink_sits_inside_the_viewbox_in_every_
   Welding v1 1.328 (1.287 before it took LLC, and v2's 1.287 now: the closed
   form does not depend on the icon) (`TAGLINE_RATIOS` in
   `test/lib/logos_stacked_logo_test.rb`).
-  Turf Monster and Colorado Commercial Cooling have no tagline, so neither has a tagline form.
+  Turf Monster has no tagline, so it has no tagline form. Colorado Commercial Cooling's tagline is its third line,
+  so it has no tagline form either.
+- **Three lines** (`three_line`; style `stacked: three_line` with a `tagline` and a `lines:` map). The first word as
+  the big line at 3u, then the ending's FIRST word alone, in the second word's fill, then the tagline, in its fill.
+  The ending's later words must begin the tagline, so the stack still says the whole name. The sizes are the brand's
+  own art's, not the 3-2-1 bands, every one a share of the big line's ink width W:
+
+  | `lines:` key | What |
+  |--------------|------|
+  | `icon` `{ width, gap }` | the icon's width, and the gap from it to the big line |
+  | `second` `{ cap, width, gap, rule }` | the second line's cap height, its tracked ink width, the gap above it; `rule` (optional, as the [ornament's](#the-stacked-ornament)) draws a rule either side, level with its capitals' middle, in its fill |
+  | `third` `{ cap, width, gap }` | the tagline's, likewise |
+
+  It is the brand's only form. Match tracks both small lines to W; open letter spacing and the rule of three apply
+  as in the other forms; hiding the tagline keeps every band. The ruler and the proof use the second line. A bad
+  `lines:` (or one without `stacked: three_line`) is refused when the brand loads. Only Colorado Commercial Cooling
+  draws it ([below](#colorado-commercial-cooling)).
 
 ### The rule of three proportion
 
@@ -454,7 +470,7 @@ Stacked Logo, and the rake task writes Navbar Logos only.
 | `turf` | traced head: three solid layers in the Original, its linework alone in Alt and as a watermark | Montserrat 800, tracking -0.025 em | colour | none |
 | `welding` (Commercial Welding v1) | traced helmet: two colours on light, one on dark | its own traced lettering: COMMERCIAL WELDING LLC | colour | BUILDING STRONG CONNECTIONS |
 | `welding_v2` (Commercial Welding v2) | v1's helmet, centred and with the lens moved down ([below](#commercial-welding-v2)) | v1's lettering: COMMERCIAL WELDING | colour | BUILDING STRONG CONNECTIONS |
-| `cooling` (Colorado Commercial Cooling) | a mountain range traced from the client's PNG by measured edges ([below](#colorado-commercial-cooling)) | Montserrat 800: COLORADO COMMERCIAL COOLING (an ending of two words) | colour (COMMERCIAL COOLING in orange) | none |
+| `cooling` (Colorado Commercial Cooling) | a mountain range traced from the client's PNG by measured edges ([below](#colorado-commercial-cooling)) | Montserrat 800: COLORADO COMMERCIAL COOLING (an ending of two words); stacked on three lines | colour (COMMERCIAL COOLING in orange) | COOLING SYSTEMS, the Stacked Logo's third line |
 
 A style's optional `title` is the brand's name in the gallery and in every
 logo's accessible label ("Commercial Welding v1"), where the name's own words
@@ -608,21 +624,27 @@ is the whole range as one layer, which Alt and the watermark draw. 658.45 x 224.
 the tagline form): "this doesn't have the 'cooling systems'. Lets try 'Colorado' line 1 and on line 2 'Commercial
 Cooling'". So the name is COLORADO COMMERCIAL COOLING: COLORADO is the first word and COMMERCIAL COOLING the ending, an
 ending of two Montserrat words ([above](#the-brands)). The brand leads by colour, the ending in Signal Orange
-`#F56809`, and its kit draws the ending leading (`kit_text: second`) until a choice is saved. The two-line Stacked
-Logo reads COLORADO over an orange COMMERCIAL COOLING; that line is already wider than 60% of COLORADO at 1u, so it
-is set at its own width, never tracked in, as Turf Monster's "Monster" is. The Navbar Logo reads COLORADO COMMERCIAL
-COOLING on one line, its three words evenly spaced. Every word is Montserrat 800: the source's COMMERCIAL is a lighter
-spaced face, which the colour highlight cannot set (it draws both parts heavy).
+`#F56809`, and its kit draws the ending leading (`kit_text: second`) until a choice is saved. The Navbar Logo reads
+COLORADO COMMERCIAL COOLING on one line, its three words evenly spaced. Every word is Montserrat 800: the source's
+COMMERCIAL is a lighter spaced face, which the colour highlight cannot set (it draws both parts heavy).
 
-**No tagline.** COOLING SYSTEMS would say COOLING twice under this name. SYSTEMS alone, tracked out to 60% of the
-three-word name as every tagline is, spread seven letters across it and read as broken on the first draw. So the
-brand has no tagline and no tagline form, as Turf Monster has none; its Stacked Logo is two lines only.
+**Three lines.** Then: "for the CCC lets try to make the stack with three plus the lower half snowflake". The Stacked
+Logo is the source's three lines in the [three-line form](#the-stacked-logo): COLORADO; COMMERCIAL alone, in orange
+between two orange rules; and the tagline COOLING SYSTEMS, which carries the name's last word, in the text's white or
+navy (Montserrat 500, the tagline weight). The Navbar Logo did not change: the third line is the tagline, so the name
+stays COLORADO COMMERCIAL COOLING. Every size is measured on the PNG as a share of COLORADO's 1116 px of ink: the
+range 656 px wide (0.588), 41 px above COLORADO (0.0367); COMMERCIAL's capitals 47 px (0.0421), 709 px wide
+(0.6353), 42 px under COLORADO (0.0376), its rules 157 px long (0.1407), 6 px thick (0.0054), 32 px off (0.0287);
+COOLING SYSTEMS' capitals 36 px (0.0323), 817 px wide (0.7321), 38 px under COMMERCIAL (0.034). COLORADO itself stays
+3u in Montserrat 800, a little taller against its width than the source's wider face. The source's gaps are about half
+the 3-2-1's 2u, which is why the form takes its sizes from the art. It replaced the two-line form, whose 3-2-1 for a
+landscape icon (below) the library keeps.
 
 **The 3-2-1 for a landscape icon.** The range is about three times as wide as it is tall: as tall as the small line
 is wide, it would overhang COLORADO, which the library refused as "too wide to stack". So 3-2-1 now sizes such an
 icon by its WIDTH: as wide as the small line (60% of the big line, or a wider small line's own width), its height
 from its aspect (`Layout#icon_side` is `:width`, else `:height`). Here the small line, COMMERCIAL COOLING, sets the
-range's width. The source's range is 0.59 of COLORADO's width. The guide drawing proves it with the same small line laid flat above the icon, under a bracket
+range's width (when the brand stacked on two lines). The source's range is 0.59 of COLORADO's width. The guide drawing proves it with the same small line laid flat above the icon, under a bracket
 ticked at the icon's two edges, and the 1 above the bracket. No brand drew such an icon before, so no other drawing
 moved (`test/lib/logos_brand_pins_test.rb`).
 
@@ -635,12 +657,9 @@ draws six symmetric arms (one pointing down, as the source's stem does), each a 
 a small open hexagon, then keeps the half below the centre (`rule_y` 0: the rules run along the cut). Filled polygons
 only, no strokes, symmetric left to right. The sizes are measured on the PNG, as shares of COLORADO's 1116 px of ink:
 the flake 143 px wide (0.128), each rule 310 px long (0.2778) and 5 px thick (0.0045), 27 px from the flake (0.0242).
-The cut sits 0.0215 of the width under COMMERCIAL COOLING's ink, the gap the whole flake had. Cutting it took the
-Stacked Logo from 737.77 to 662.75 units tall (10.2% shorter). Glacier Blue in the Original; the range's own colour in
-Alt. Stacked Logo only.
-
-**Left out.** The two orange rules beside COMMERCIAL: the library's lines have no rules beside them. The palette keeps
-their colour.
+The cut sits 42 px under COOLING SYSTEMS (0.0376), as in the source. Glacier Blue in the Original; the range's own
+colour in Alt. Stacked Logo only. The three-line Stacked Logo is 1056.23 x 639.74 units: 13.3% shorter than the
+two-line one with the whole flake (737.77), 3.5% shorter than with the half flake (662.75).
 
 ## Pure vector
 

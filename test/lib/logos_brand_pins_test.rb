@@ -47,9 +47,9 @@ class LogosBrandPinsTest < Minitest::Test
     # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 83b592a3….
     "welding_v2" => "d698869cfa6cb27dc2b0816b9b6a1166f2780b208ff87d4fe9e260f9a8d02cc3",
     # Added by task cooling-brand-kit: Colorado Commercial Cooling (the range traced by script/trace_cooling_icon.rb;
-    # COLORADO over COMMERCIAL COOLING, no tagline; the snowflake's lower half under the Stacked Logo). No other brand
+    # COLORADO / COMMERCIAL / COOLING SYSTEMS stacked; the snowflake's lower half under it). No other brand
     # moved for it; its in-task re-takes are in PR 2541's history.
-    "cooling" => "bbcf98b3ec99b9b27588622175394de9ba11cf023e786068d372a9e56b34c16d"
+    "cooling" => "00e86310dec25de8f21afe2c8be8d56957e8a958257e8e8d8abcdea8686ac1a3"
   }.freeze
 
   def self.drawings(brand)
@@ -97,9 +97,9 @@ class LogosBrandPinsTest < Minitest::Test
     # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was b40aa5b7….
     "welding_v2" => "e95934e578439d76484a00100a16c3b781f0326213d8ea631f9663e67710e2a9",
     # Added by task cooling-brand-kit: Colorado Commercial Cooling (the range traced by script/trace_cooling_icon.rb;
-    # COLORADO over COMMERCIAL COOLING, no tagline; the snowflake's lower half under the Stacked Logo). No other brand
+    # COLORADO / COMMERCIAL / COOLING SYSTEMS stacked; the snowflake's lower half under it). No other brand
     # moved for it; its in-task re-takes are in PR 2541's history.
-    "cooling" => "91fa4048e459defaafe64e77c4d543174066cd20aa9e89b02f69bffe97b2903b"
+    "cooling" => "48fc50a2a6d665723f5e6a5f080dd27dbadfe371669dc39364fe0be1fe822d16"
   }.freeze
 
   def self.original_drawings(brand)

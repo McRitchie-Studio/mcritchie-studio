@@ -26,7 +26,7 @@ module Logos
                 stacked: %i[form proportion small_line letter_spacing text tone colouring icon_colouring guides] }.freeze
     COLOURINGS = { original: "Original", alt: "Alt" }.freeze
     # The Stacked Logo's forms, as the Form control names them; a brand offers only those it draws (StackedLogo#forms).
-    FORMS = { two_line: "Two lines", one_line: "One line", tagline: "With tagline" }.freeze
+    FORMS = { two_line: "Two lines", one_line: "One line", tagline: "With tagline", three_line: "Three lines" }.freeze
     # The Stacked Logo's proportions (StackedLogo::PROPORTIONS), as the Proportion control names them; every brand draws
     # both, in every form, and the first is the default.
     PROPORTIONS = { three_two_one: "3-2-1", rule_of_three: "Rule of three" }.freeze
