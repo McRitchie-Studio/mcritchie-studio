@@ -14,6 +14,11 @@ module Egnyte
   #   #upload(path, content)  the ONLY write: one file, at most SIMPLE_UPLOAD_LIMIT (POST /fs-content/<path>)
   #   #each_entry(path)       every entry of one folder, page by page
   #
+  # THIS IS THE HUB'S CONNECTOR (/admin/egnyte), for client domains signed in
+  # through OAuthClient. Agents use the same public API every day, through
+  # bin/egnyte on Commercial Welding's domain, with their own key and token:
+  # docs/agents/modules/egnyte.md.
+  #
   # THE BULK IMPORT IS A FOLLOW-UP. #each_entry is its seam: an import job walks
   # a folder with it, recurses into each folder Entry, and copies each file
   # Entry (a download read and the chunked upload endpoint,
