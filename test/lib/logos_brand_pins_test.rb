@@ -17,15 +17,18 @@ class LogosBrandPinsTest < Minitest::Test
   DIGESTS = {
     # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
     # 2026-10-14 12:16: "the icons need to have the margins cleaned up"); was 76cfc2cf…. Industries did not move.
-    "studio" => "18c873e9593a7a476b4e9377483aa02d9fe77cb1961bfa87efca100c96004e53",
-    "industries" => "dcdca12428a65e46d7a821b31f13c9e1337fa57a93d89bfec4c2fa3bd2c3524e",
+    # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 18c873e9….
+    "studio" => "ed1a9755e382b561d4e7255e6c6afc799f92e8d4c41a4fea9b119a87d71fc5ac",
+    # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was dcdca124….
+    "industries" => "d26b478be6c8c8221b921854a3266c319a93dfcf1526b0bf950ee48ca5178d7f",
     # Re-taken DELIBERATELY by task logo-original-and-alt, when Turf Monster's Alt became its single-colour head (turf_mono in the brand green) so Alt is one solid colour per part for every brand; the three-colour head is now its Original; was 2b18c47c….
     # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
     # 2026-10-14 12:16: "the icons need to have the margins cleaned up"); was 0015bbd7…. Industries did not move.
     # Re-taken DELIBERATELY by task turf-two-lines-and-welding-blue, when Turf Monster gained the two-line form beside its
     # own one line (Alex McRitchie 2026-10-28, Option A); its existing drawings did not move: without the two-line ones
     # the digest is still c1f383a9….
-    "turf" => "334788795e0f9759eadbbfca57cf8aa5722332e3c83cad7a25fe8273f09632a2",
+    # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 33478879….
+    "turf" => "58455ca1228d3dd0cab8f68659cb53c3630156ab970b6a7fb1d69770f6a8efb3",
     # Re-taken DELIBERATELY by task welding-llc-and-v2-helmet (v1's whole name, COMMERCIAL WELDING
     # LLC; was d1411cdd…); by its review fix (the stacked WELDING LLC word gap; was 854451d3…); by
     # task stacked-rule-of-three (every icon's box became its ink, Logos::IconInk; was 5b868519…);
@@ -33,14 +36,20 @@ class LogosBrandPinsTest < Minitest::Test
     # its tagline took Spark Orange; was 4e2f0a55…). Each on Alex McRitchie's call.
     # History: task turf-two-lines-and-welding-blue.
     # Re-taken DELIBERATELY by task welding-helmet-even-rim, when the helmet's rim became one width and its peaks moved onto the midline; was 42dff7bd….
-    "welding" => "73733173cdf46975a2b9cbdaa0d6332fbef95d81ad9c10d32f772e58bc7be958",
+    # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 73733173….
+    "welding" => "4365a070a9980ebfe526651628d84cb7abf4040a89da39dbe3f84babf95cdac3",
     # Added by task welding-llc-and-v2-helmet: Commercial Welding v2 as it first shipped.
     # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
     # 2026-10-14 12:16: "the icons need to have the margins cleaned up"); was 63a49eae…. Industries did not move.
     # Re-taken DELIBERATELY by task turf-two-lines-and-welding-blue, as v1 above (the dark drawings and icon only); was
     # 08ebb18f….
     # Re-taken DELIBERATELY by task welding-helmet-even-rim, when the helmet's rim became one width and its peaks moved onto the midline, and v2's lens frame became the middle third; was 683dd0cf….
-    "welding_v2" => "83b592a322ae29ed065887d13843a5f2ff6a8b748aa371ffb42c84ebf4ec2d7b"
+    # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 83b592a3….
+    "welding_v2" => "d698869cfa6cb27dc2b0816b9b6a1166f2780b208ff87d4fe9e260f9a8d02cc3",
+    # Added by task cooling-brand-kit: Colorado Commercial Cooling (the range traced by script/trace_cooling_icon.rb;
+    # COLORADO / COMMERCIAL / COOLING SYSTEMS stacked; the snowflake's lower half under it). No other brand
+    # moved for it; its in-task re-takes are in PR 2541's history.
+    "cooling" => "00e86310dec25de8f21afe2c8be8d56957e8a958257e8e8d8abcdea8686ac1a3"
   }.freeze
 
   def self.drawings(brand)
@@ -65,24 +74,32 @@ class LogosBrandPinsTest < Minitest::Test
   # Task logo-original-and-alt: every ORIGINAL drawing of each brand that has one (light and dark: the watermark has
   # no colouring), pinned as first shipped. DIGESTS above are the Alt drawings, which that task left as they were.
   ORIGINAL_DIGESTS = {
-    "industries" => "164e879afa7dfec2a5336d4113c56234cb40d0742d775479f79d4c1557e61bf3",
+    # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 164e879a….
+    "industries" => "1b52a88e0bfdcd28f3463e90ea710428e04c54acef9e44127a97865df21a8cc1",
     # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
     # 2026-10-14 12:16: "the icons need to have the margins cleaned up"); was 9ba3b7bf…. Industries did not move.
     # Re-taken DELIBERATELY by task turf-two-lines-and-welding-blue, when Turf Monster gained the two-line form beside its
     # own one line (Alex McRitchie 2026-10-28, Option A); its existing drawings did not move: without the two-line ones
     # the digest is still 3c80db67….
-    "turf" => "7f23ccfc3622d45124f2520a32532f717c487ecda85f0f3a9bbfdad6fe13cffa",
+    # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 7f23ccfc….
+    "turf" => "629b5e69cf7d6bdefad8f9a4c8c44903ba009c51a9f2e14afa3990a74f4a5f5e",
     # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
     # 2026-10-14 12:16: "the icons need to have the margins cleaned up"); was 0f1083dc…. Industries did not move.
     # Re-taken DELIBERATELY by task welding-helmet-even-rim, when the helmet's rim became one width and its peaks moved onto the midline; was 18303e01….
-    "welding" => "34d48fba25f761147238283065f0c92fa375d8425ab6571a9240ea7a9046864a",
+    # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 34d48fba….
+    "welding" => "01f014f9e8c7b30953d977502336e1bb37dd12e71356d94f84463d9be66274f2",
     # Re-taken DELIBERATELY by task kit-export-and-clear-lens, when v2's Original lens window became a hole in the
     # silhouette, not an opaque white shape (Alex McRitchie 2026-10-12: "remove the white of the lens so I can see it clear"); was
     # 7635ac2b…. Every other pin, Alt and Original, did not move by a byte.
     # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
     # 2026-10-14 12:16: "the icons need to have the margins cleaned up"); was da4a25d2…. Industries did not move.
     # Re-taken DELIBERATELY by task welding-helmet-even-rim, when the helmet's rim became one width and its peaks moved onto the midline, and v2's lens frame became the middle third; was c7edf77b….
-    "welding_v2" => "b40aa5b7f319bf8c406d11da736a86cf1548859da169376167ca165744365b09"
+    # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was b40aa5b7….
+    "welding_v2" => "e95934e578439d76484a00100a16c3b781f0326213d8ea631f9663e67710e2a9",
+    # Added by task cooling-brand-kit: Colorado Commercial Cooling (the range traced by script/trace_cooling_icon.rb;
+    # COLORADO / COMMERCIAL / COOLING SYSTEMS stacked; the snowflake's lower half under it). No other brand
+    # moved for it; its in-task re-takes are in PR 2541's history.
+    "cooling" => "48fc50a2a6d665723f5e6a5f080dd27dbadfe371669dc39364fe0be1fe822d16"
   }.freeze
 
   def self.original_drawings(brand)

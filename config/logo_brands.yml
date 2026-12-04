@@ -275,3 +275,74 @@ welding_v2:
       icon: { blue: "#2E5E8E", white: "#FFFFFF", accent: "#D5752B" }
   watermark:
     icon_key: welding_v2_mono
+
+# Task cooling-brand-kit: Colorado Commercial Cooling (app colorado-commercial-cooling). The client's logo PNG stacks
+# COLORADO / COMMERCIAL / COOLING SYSTEMS under a mountain range. Alex McRitchie, 2026-12-03: "'Colorado' line 1 and
+# on line 2 'Commercial Cooling'". So COLORADO is the first word and COMMERCIAL COOLING the ending (two Montserrat
+# words, leading in the source's orange). No tagline: COOLING SYSTEMS would say COOLING twice, and SYSTEMS alone,
+# tracked out to 60% of the name, spreads seven letters across it. The mountains are traced from the PNG by script/trace_cooling_icon.rb; every hex below is sampled
+# from it (medians).
+cooling:
+  title: Colorado Commercial Cooling
+  name: COLORADO COMMERCIAL COOLING
+  icon: cooling
+  highlight: colour
+  heavy: 800
+  # The source sets COMMERCIAL in orange under a white COLORADO: the ending, COMMERCIAL COOLING, leads by colour.
+  kit_text: second
+  # Alex McRitchie 2026-12-03: "for the CCC lets try to make the stack with three plus the lower half snowflake". The
+  # Stacked Logo is the source's three lines: COLORADO, then COMMERCIAL (the ending's first word, orange, an orange rule
+  # each side), then the tagline COOLING SYSTEMS, which carries the name's last word. The Navbar Logo keeps the whole
+  # name on one line. Every share is of COLORADO's ink width, measured on the PNG (1116 px): the range 656 px wide,
+  # 41 px above COLORADO; COMMERCIAL 47 px caps, 709 px wide, 42 px under COLORADO, its rules 157 px long, 6 px thick,
+  # 32 px off; COOLING SYSTEMS 36 px caps, 817 px wide, 38 px under COMMERCIAL; the blue rules 42 px under it.
+  stacked: three_line
+  tagline: COOLING SYSTEMS
+  lines:
+    icon: { width: 0.588, gap: 0.0367 }
+    second: { cap: 0.0421, width: 0.6353, gap: 0.0376, rule: { length: 0.1407, thickness: 0.0054, gap: 0.0287 } }
+    third: { cap: 0.0323, width: 0.7321, gap: 0.034 }
+  note: The mountain range is traced from the client's 1248 px logo PNG by measured edges, not redrawn by hand. The Original is its two colours, white ridges and blue shaded faces; on a light page the ridges are navy. Alt is the whole range in one colour. The Stacked Logo is the source's three lines, COLORADO, COMMERCIAL in orange between two orange rules, and COOLING SYSTEMS, sized as the source sets them, over the lower half of its snowflake between two blue rules. The Navbar Logo sets the name, COLORADO COMMERCIAL COOLING, on one line.
+  palette:
+    - { name: Glacier Blue, hex: "#0477BE" }
+    - { name: Signal Orange, hex: "#F56809" }
+    - { name: Peak Navy, hex: "#011733" }
+    - { name: White, hex: "#FFFFFF" }
+  typefaces:
+    - { role: Display, family: Montserrat, weight: 800 }
+    - { role: Text, family: Montserrat, weight: 400 }
+  # The source's bottom detail (Alex McRitchie 2026-12-03: "your missing the snow flake detail"): a snowflake under the
+  # wordmark, a thin rule each side, in the Stacked Logo only. Cut through its centre, the lower half kept ("to save
+  # space cut out the top of the snow flake"), its flat top level with the rules (script/draw_cooling_snowflake.rb).
+  # Shares of COLORADO's ink width, measured on the PNG (1116 px): the flake 143 px wide, the rules 310 px long and
+  # 5 px thick, 27 px from it, 42 px under COOLING SYSTEMS. Glacier Blue in the Original.
+  ornament:
+    icon: cooling_snowflake
+    width: 0.128
+    gap: 0.0376
+    rule: { length: 0.2778, thickness: 0.0045, gap: 0.0242 }
+    original: "#0477BE"
+  # Alt: one solid colour per part. The whole range (cooling) in navy on light and white on dark; the watermark draws
+  # the same single-colour range, so it names no icon of its own.
+  tones:
+    light:
+      text: "#011733"
+      accent: "#F56809"
+      icon: { primary: "#011733" }
+    dark:
+      text: "#FFFFFF"
+      accent: "#F56809"
+      icon: { primary: "#FFFFFF" }
+  # The Original: the PNG's two-colour range, blue faces under the white ridges. The PNG is white on navy, so on a
+  # light page the white parts (ridges and name) take its navy.
+  original:
+    light:
+      icon_key: cooling_original
+      text: "#011733"
+      accent: "#F56809"
+      icon: { blue: "#0477BE", white: "#011733" }
+    dark:
+      icon_key: cooling_original
+      text: "#FFFFFF"
+      accent: "#F56809"
+      icon: { blue: "#0477BE", white: "#FFFFFF" }

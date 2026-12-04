@@ -273,9 +273,8 @@ class LogosNavbarLogoTest < Minitest::Test
     assert_match(/unknown text :third/, refusal { industries.svg(text: :third) })
     assert_match(/unknown tone :sepia/, refusal { industries.svg(tone: :sepia) })
     assert_match(/no glyph for "Ü" at weight 800/, refusal { Logo.new("x", styles: style.(name: "McRITCHIE STÜDIO")) })
-    assert_match(/exactly two words, got 3/, refusal { Logo.new("x", styles: style.(name: "McRITCHIE STUDIO LABS")) })
-    assert_match(/exactly two words, got 1/, refusal { Logo.new("x", styles: style.(name: "STUDIO")) })
-    assert_match(/exactly two words, got 0/, refusal { Logo.new("x", styles: style.(name: nil)) })
+    assert_match(/a first word and an ending of one or more words, got 1/, refusal { Logo.new("x", styles: style.(name: "STUDIO")) })
+    assert_match(/a first word and an ending of one or more words, got 0/, refusal { Logo.new("x", styles: style.(name: nil)) })
     assert_match(/no icon "anvil"/, refusal { Logo.new("x", styles: style.(icon: "anvil")) })
     assert_match(/highlight must be one of weight, colour/, refusal { Logo.new("x", styles: style.(highlight: "size")) })
     assert_match(/no Montserrat weight 950/, refusal { Logo.new("x", styles: style.(heavy: 950)) })
@@ -429,8 +428,29 @@ class LogosNavbarLogoTest < Minitest::Test
     assert_equal ["COMMERCIAL", "WELDING"], Logo.new("x", styles: welding_style(name: "COMMERCIAL WELDING")).words, "an ending of one traced word"
   end
 
-  def test_a_name_set_in_a_font_is_still_exactly_two_words
-    assert_match(/exactly two words, got 3/, refusal { Logo.new("x", styles: { "x" => Logo.styles.fetch("studio").merge("name" => "McRITCHIE STUDIO LABS") }) })
+  # Task cooling-brand-kit (Alex McRitchie 2026-12-03: "'Colorado' line 1 and on line 2 'Commercial Cooling'"): a name set
+  # in Montserrat may end in several words, as a traced one may. Until then it was refused as "exactly two words, got 3".
+  # The ending is one part (one colour, one weight); its words sit GAP_CAPS apart, ink to ink, the same half cap height
+  # that parts the first word from the ending, so the name is evenly spaced.
+  def test_a_name_set_in_a_font_may_end_in_several_words_spaced_as_the_first_gap
+    logo = Logo.new("x", styles: { "x" => Logo.styles.fetch("studio").merge("name" => "McRITCHIE STUDIO LABS") })
+    assert_equal ["McRITCHIE", "STUDIO LABS"], logo.words
+    box = logo.layout(rule: 4, text: :first)
+    cap = box.cap
+    runs = box.letters.reject { |l| l[:d].empty? }.chunk_while { |a, b| a[:word] == b[:word] }.to_a
+    assert_equal [0, 1], runs.map { |run| run.first[:word] }, "two parts: the ending is one word to the logo"
+    # Under text: :first, Studio's first word is heavy (800) and its ending light (300).
+    ink = lambda do |letter, char, weight|
+      glyph = Logo.glyphs.fetch(weight.to_s).fetch("glyphs").fetch(char)
+      [letter[:x] + glyph["l"] * cap, letter[:x] + glyph["r"] * cap]
+    end
+    ending = runs.last
+    o, l = ending[5], ending[6]   # the O of STUDIO, the L of LABS
+    gap = ink.(l, "L", 300).first - ink.(o, "O", 300).last
+    assert_in_delta Logo::GAP_CAPS * cap, gap, 1e-6, "STUDIO and LABS half a cap apart, ink to ink"
+    first_gap = ink.(ending.first, "S", 300).first - ink.(runs.first.last, "E", 800).last
+    assert_in_delta first_gap, gap, 1e-6, "the same gap as between the first word and the ending"
+    assert_equal Logo.new("studio").svg(rule: 4), Logo.new("studio").svg(rule: 4), "a two-word name draws as before"
   end
 
   def test_tracking_is_added_to_every_advance_but_not_to_the_ink_edge
@@ -482,7 +502,7 @@ class LogosNavbarLogoTest < Minitest::Test
     layers = Logo.icons.values.flat_map { |icon| icon.fetch("layers") }
     glyphs = Logo.glyphs.values.flat_map { |set| set.fetch("glyphs").values }
     traced = Logo.letterings.values.flat_map { |lettering| lettering.fetch("words").values.flatten }
-    assert_equal [12, 25, 6 * 95, 20], [Logo.icons.size, layers.size, glyphs.size, traced.size]
+    assert_equal [15, 29, 6 * 95, 20], [Logo.icons.size, layers.size, glyphs.size, traced.size]
 
     (layers + glyphs + traced).each { |item| assert_match Logo::PATH, item.fetch("d") }
     assert_empty layers.map { |l| l["fill_rule"] }.uniq - Logo::FILL_RULES

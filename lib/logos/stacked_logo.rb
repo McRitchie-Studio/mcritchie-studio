@@ -24,11 +24,22 @@ module Logos
   #                       space is one) to 60% of the name's ink width; the icon
   #                       is as tall as the tagline is wide. The tagline takes the
   #                       tone's `quiet` fill (`text` without one).
+  #   three_line          (style `stacked: three_line`, with a `tagline` and a `lines:` map; task cooling-brand-kit,
+  #                       Colorado Commercial Cooling's COLORADO / COMMERCIAL / COOLING SYSTEMS) the first word as the
+  #                       big line at 3u; then the ending's FIRST word alone, in the second word's fill; then the
+  #                       tagline, in its fill. The ending's later words must begin the tagline, so the stack still
+  #                       says the whole name (COMMERCIAL, then COOLING SYSTEMS). Its sizes are the brand's own art's,
+  #                       not the 3-2-1 bands: `lines:` gives each share of the big line's ink width W, measured on the
+  #                       source (#checked_lines). The icon is `icon.width` of W wide, `icon.gap` above the big line.
+  #                       The brand's only form; the Navbar Logo still sets the whole name on one line.
   #
   # Every form draws in either proportion (`proportion:`), which sets only the icon's size; the lines and the 2u
   # gaps above are the same in both (Alex McRitchie 2026-10-14 12:07: "space of 2 vertically between").
   #
-  #   three_two_one (default)  as above: the icon's height comes from the small line's width; every gap is 2u.
+  #   three_two_one (default)  as above: the icon's height comes from the small line's width; every gap is 2u. An
+  #                            icon so wide that, that tall, it would overhang the name (a landscape mark, such as
+  #                            Colorado Commercial Cooling's mountain range) takes its WIDTH from the small line
+  #                            instead: as wide as the small line is wide, its height following its aspect.
   #   rule_of_three            three copies of the icon side by side span exactly the big line's ink width W, so the
   #                            icon is W/3 wide (its height follows from its own aspect), centred. Top to bottom:
   #                            icon, 2u, big line(, 2u, small line).
@@ -61,7 +72,7 @@ module Logos
     BIG = 3                                    # the big line's capitals, in u
     GAP = 2                                    # every gap, in u
     SPAN = 0.6                                 # the small line's width, and the icon's height, as a share of the big line's width
-    FORMS = %w[two_line one_line].freeze       # a style's own form; `tagline` is offered beside it, never named in a style
+    FORMS = %w[two_line one_line three_line].freeze   # a style's own form; `tagline` is offered beside the first two, never named in a style
     TAGLINE_WEIGHT = 500                       # every brand's tagline is Montserrat at this weight
     PROPORTIONS = %i[three_two_one rule_of_three].freeze   # the first is the default
     THIRDS = 3                                 # rule_of_three: this many icons side by side are as wide as the big line
@@ -90,22 +101,44 @@ module Logos
     # its glyph's ink edges `l` and `r`. The ruler's ghosts and the icon-height proof are copies of it.
     # `icon_width` is the icon's drawn width, and `proportion` the proportion it was laid out in.
     # `proof` and `proof_width` are the line the icon-height proof turns on end: `line` itself, except under Match,
-    # where it is the small line as 3-2-1 sets it (the icon's height comes from that line's width).
+    # where it is the small line as 3-2-1 sets it (the icon's height comes from that line's width). `icon_side` is the
+    # side of the icon 3-2-1 sized from that line: :height, or :width for an icon too wide to take its height from it
+    # (its proof then lies flat above the icon); nil in the rule of three.
+    # `foot` is the last line's lowest ink; `height` is the logo's foot: `foot`, or the ornament's, where the brand has
+    # one. `ornament` is nil, or the mark's box { x:, y:, width:, height: } and its `rules`, each [x, y, width, height].
     Layout = Struct.new(:form, :proportion, :small_line, :letter_spacing, :width, :height, :icon_width, :icon_height, :icon_left, :edges,
-                        :letters, :line, :line_width, :proof, :proof_width, keyword_init: true)
+                        :letters, :line, :line_width, :proof, :proof_width, :icon_side, :foot, :ornament, :side_rules, keyword_init: true)
+
+    # A brand's optional STACKED ORNAMENT (style `ornament:`; task cooling-brand-kit, Colorado Commercial Cooling's
+    # snowflake): a small mark centred under the last line, a rule either side of it, drawn in the Stacked Logo only.
+    # Every length is a share of the big line's ink width W, as the brand's own art measures it.
+    #   icon    a single-layer icon in the icon data (its box is its ink), the mark
+    #   width   the mark's width
+    #   gap     from the last line's lowest ink to the mark's top
+    #   rule    optional { length, thickness, gap }: a rule each side, `gap` from the mark, through the icon's
+    #           `rule_y` (down from its top; the box's middle when the icon gives none), kept inside the mark's rows
+    #   (a three-line brand's `lines.second.rule` draws a rule either side of its second line the same way: ORNAMENT_RULE_KEYS)
+    #   original  the mark's (and rules') fill in the Original colouring; in Alt it takes the icon's own colour (an icon
+    #           colour edit included), and in a watermark the one fill, as the icon does
+    ORNAMENT_KEYS = %w[icon width gap rule original].freeze
+    ORNAMENT_RULE_KEYS = %w[length thickness gap].freeze
+    # The three-line form's measured sizes (style `lines:`), every number a share of the big line's ink width.
+    LINES_KEYS = { "icon" => %w[width gap], "second" => %w[cap width gap rule], "third" => %w[cap width gap] }.freeze
 
     undef_method :examples                     # the Navbar Logo's list: its keys name a rule, which this has none of
 
     # A name the form cannot set is refused here, with the rest of the brand's data, not at draw time.
-    def initialize(...)
+    def initialize(brand, icons: self.class.icons, **rest)
       super
+      @ornament = checked_ornament(icons)
       form = @style["stacked"] || FORMS.first
       raise Error, "brand #{brand}: stacked must be one of #{FORMS.join(', ')}, got #{form.inspect}" unless FORMS.include?(form)
 
       @form = form.to_sym
       @tagline = checked_tagline
-      @forms = [@form, (:two_line if @form == :one_line), (:tagline if @tagline)].compact
-      @forms.delete(:two_line) unless @form == :two_line || two_line_draws?
+      @lines = checked_lines
+      @forms = @form == :three_line ? [:three_line] : [@form, (:two_line if @form == :one_line), (:tagline if @tagline)].compact
+      @forms.delete(:two_line) unless @form != :one_line || two_line_draws?
       TEXTS.product(TONES, forms) { |text, tone, each| layout(text:, tone:, form: each) }
       TEXTS.product(BAKED, forms) { |text, tone, each| layout(text:, tone:, form: each, colouring: :original) } if original?
     end
@@ -132,6 +165,8 @@ module Logos
       check_setting(small_line, SMALL_LINES, "small line")
       check_setting(letter_spacing, LETTER_SPACINGS, "letter spacing")
       edits = checked_edits(edits)
+      return three_line_layout(look, text, proportion, small_line, letter_spacing, edits) if form == :three_line
+
       first, second = @words.zip(edited_weights(text, edits)).map { |word, weight| letters(word, weight) }
       tracking = letter_spacing == :open ? open_tracking(form == :two_line ? [first] : [first, second]) : @tracking
       cap = BIG * U
@@ -145,22 +180,31 @@ module Logos
         { tagline: -> { tagline_line(width, weight, span) }, two_line: -> { second_line(second, width, span) } }[form]&.call
       end
       small = set_small.call(small_line == :match ? 1.0 : SPAN)
-      icon_width, icon_height = icon_box(look, width, proportion, form == :two_line ? [SPAN * width, place(second, U, 0, 1, 0).last].max : SPAN * width)
+      icon_width, icon_height, icon_side = icon_box(look, width, proportion, form == :two_line ? [SPAN * width, place(second, U, 0, 1, 0).last].max : SPAN * width)
       edges = [0, icon_height, icon_height + GAP * U, icon_height + (GAP + BIG) * U]
       placed = big.map { |letter| letter.merge(baseline: edges.last, cap:) }
       line = [big, first + second, cap]
       proof = nil
+      last = [big, cap]
       if small
         edges += [edges.last + GAP * U, edges.last + (GAP + 1) * U]
         placed += small.map { |letter| letter.merge(baseline: edges.last, cap: U) } unless form == :tagline && edits.dig(:tagline, :visible) == false
         glyphs = form == :tagline ? tagline_glyphs(weight) : second
         line = [small, glyphs, U]
+        last = [small, U]
         proof = unit_line(set_small.call(SPAN), glyphs, U) if small_line == :match
       end
       line, line_width = unit_line(*line)
       proof, proof_width = proof || [line, line_width]
-      Layout.new(form:, proportion:, small_line:, letter_spacing:, width:, height: edges.last, icon_width:, icon_height:,
-                 icon_left: (width - icon_width) / 2, edges:, letters: placed, line:, line_width:, proof:, proof_width:)
+      # The logo's foot is the last line's lowest INK, not its baseline: a round letter (O, C, G, S) dips about 1% of a
+      # cap height below the baseline, and a box that stopped at the baseline cut it off (task cooling-brand-kit). A
+      # hidden tagline still sets the foot, so hiding it never moves the box.
+      letters, line_cap = last
+      foot = edges.last + ([letters.map { |letter| ink_foot(letter[:d]) }.max.to_f, 0.0].max * line_cap)
+      ornament = ornament_box(width, foot)
+      Layout.new(form:, proportion:, small_line:, letter_spacing:, width:, height: ornament ? ornament[:y] + ornament[:height] : foot,
+                 foot:, ornament:, icon_width:, icon_height:,
+                 icon_left: (width - icon_width) / 2, edges:, letters: placed, line:, line_width:, proof:, proof_width:, icon_side:)
     end
 
     def svg(text: :homogeneous, tone: :light, guides: false, form: self.form, proportion: PROPORTIONS.first, small_line: SMALL_LINES.first,
@@ -194,6 +238,81 @@ module Logos
     end
 
     def tagline_glyphs(weight = TAGLINE_WEIGHT) = tagline.each_char.map { |char| glyph(char, weight) }
+
+    # THE THREE-LINE FORM (see the class comment). Every size comes from `lines:` as a share of the big line's ink
+    # width W. Top to bottom: icon, icon.gap, big line (3u), second.gap, the ending's first word (cap second.cap,
+    # tracked to second.width), third.gap, the tagline (cap third.cap, tracked to third.width). Match tracks both small
+    # lines to W. The guides' line and proof are the second line, at a cap of 1.
+    def three_line_layout(look, text, proportion, small_line, letter_spacing, edits)
+      first_weight, second_weight = edited_weights(text, edits)
+      first = letters(@words.first, first_weight)
+      second = letters(@words.last.split.first, second_weight)
+      weight = edits.dig(:tagline, :weight) || TAGLINE_WEIGHT
+      cap = BIG * U
+      big, width = place(first, cap, 0, 0, letter_spacing == :open ? open_tracking([first]) : @tracking)
+      icon, two, three = @lines.values_at("icon", "second", "third")
+      two_cap = two["cap"] * width
+      three_cap = three["cap"] * width
+      match = small_line == :match
+      middle = tracked(second, width, 1, span: match ? 1.0 : two["width"], cap: two_cap) do |why|
+        "the second line #{@words.last.split.first.inspect} cannot be tracked out to #{(two['width'] * 100).round}% of the first word's width (#{why})"
+      end
+      bottom = tagline_line(width, weight, match ? 1.0 : three["width"], cap: three_cap)
+      icon_width, icon_height, icon_side = icon_box(look, width, proportion, icon["width"] * width)
+      top = icon_height + (icon["gap"] * width)
+      edges = [0, icon_height, top, top + cap, top + cap + (two["gap"] * width), top + cap + (two["gap"] * width) + two_cap]
+      edges += [edges.last + (three["gap"] * width), edges.last + (three["gap"] * width) + three_cap]
+      placed = big.map { |letter| letter.merge(baseline: edges[3], cap:) } + middle.map { |letter| letter.merge(baseline: edges[5], cap: two_cap) }
+      placed += bottom.map { |letter| letter.merge(baseline: edges[7], cap: three_cap) } unless edits.dig(:tagline, :visible) == false
+      line, line_width = unit_line(middle, second, two_cap)
+      foot = edges.last + ([bottom.map { |letter| ink_foot(letter[:d]) }.max.to_f, 0.0].max * three_cap)   # a hidden tagline still sets it
+      ornament = ornament_box(width, foot)
+      Layout.new(form: :three_line, proportion:, small_line:, letter_spacing:, width:, height: ornament ? ornament[:y] + ornament[:height] : foot,
+                 foot:, ornament:, icon_width:, icon_height:, icon_left: (width - icon_width) / 2, edges:, letters: placed, line:,
+                 line_width:, proof: line, proof_width: line_width, icon_side:, side_rules: match ? [] : side_rules(middle, second, two, edges[5] - (two_cap / 2), two_cap, width))
+    end
+
+    # A rule either side of the second line's ink (`lines.second.rule`), level with its capitals' middle, or none.
+    # Under Match the line spans W and its rules would fall outside the box, so the layout draws none (review zap).
+    def side_rules(placed, glyphs, two, middle, cap, width)
+      rule = two["rule"] or return []
+      left = placed.first[:x] + (glyphs.first["l"] * cap)
+      right = placed.last[:x] + (glyphs.last["r"] * cap)
+      length, thick, gap = rule.values_at("length", "thickness", "gap").map { |share| share * width }
+      y = middle - (thick / 2)
+      [[left - gap - length, y, length, thick], [right + gap, y, length, thick]]
+    end
+
+    # The style's `lines:` (LINES_KEYS), checked when the brand loads: given exactly when `stacked: three_line`, with a
+    # tagline that the ending's later words begin, every share positive and no line wider than the big line.
+    def checked_lines
+      given = @style["lines"]
+      bad = ->(why) { raise Error, "brand #{brand}: #{why}" }
+      unless @form == :three_line
+        bad.("lines is for `stacked: three_line` only") if given
+        return
+      end
+      bad.("stacked: three_line needs a tagline, its third line") unless @tagline
+      later = @words.last.split.drop(1)
+      unless @tagline.split.first(later.size) == later
+        bad.("the three-line form sets #{@words.last.split.first.inspect} alone, so the tagline must begin with the rest of the name, #{later.join(' ').inspect}")
+      end
+      unless given.is_a?(Hash) && given.keys.sort == LINES_KEYS.keys.sort &&
+             given.all? { |key, line| line.is_a?(Hash) && (line.keys - LINES_KEYS[key]).empty? && (LINES_KEYS[key] - %w[rule] - line.keys).empty? }
+        bad.("lines must be a map of #{LINES_KEYS.map { |key, keys| "#{key} (#{keys.join(', ')})" }.join(', ')}, got #{given.inspect[0, 80]}")
+      end
+      positive = ->(value) { value.is_a?(Numeric) && value.positive? && value.finite? }
+      given.each do |key, line|
+        line.except("rule").each { |name, value| bad.("lines.#{key}.#{name} must be a share of the big line's width greater than 0, got #{value.inspect}") unless positive.(value) }
+        bad.("lines.#{key}.width must be at most the big line's width, got #{line['width']}") if line["width"] > 1
+      end
+      if (rule = given["second"]["rule"])
+        bad.("lines.second.rule must be a map of #{ORNAMENT_RULE_KEYS.join(', ')}") unless rule.is_a?(Hash) && rule.keys.sort == ORNAMENT_RULE_KEYS.sort && rule.values.all?(&positive)
+        span = given["second"]["width"] + (2 * (rule["gap"] + rule["length"]))
+        bad.("lines.second and its rules span #{format('%g', span.round(4))} of the big line's width: more than all of it") if span > 1
+      end
+      given
+    end
 
     # Placed letters set at `cap` from their glyphs, brought to a cap of 1 with the first letter's ink at x = 0. Each
     # keeps its glyph's ink edges. Returns them and the run's ink width (at a cap of 1).
@@ -258,8 +377,8 @@ module Logos
 
     # The tagline, set like the small word: Montserrat at TAGLINE_WEIGHT (or its edited weight), every character (a
     # space too) one glyph. Its paths are font outlines, so they keep the font's fill rule whatever the name is set in.
-    def tagline_line(width, weight = TAGLINE_WEIGHT, span = SPAN)
-      tracked(tagline_glyphs(weight), width, 2, span:) do |why|
+    def tagline_line(width, weight = TAGLINE_WEIGHT, span = SPAN, cap: U)
+      tracked(tagline_glyphs(weight), width, 2, span:, cap:) do |why|
         "the tagline #{tagline.inspect} cannot be tracked out to #{(span * 100).round}% of the name's width (#{why}): " \
           "shorten it, or leave it out of the brand's style"
       end.map { |letter| letter.merge(fill_rule: "nonzero") }
@@ -268,17 +387,17 @@ module Logos
     # A run of glyphs at 1u, tracked out between them to `span` (SPAN unless Match) of `width` and centred on it. Never
     # tracked in: the block words the refusal when the run is already wider, or cannot be tracked at all. With
     # `natural_over`, a run already wider than the span (but no wider than `width`) is set at its own width, centred.
-    def tracked(glyphs, width, index, span: SPAN, natural_over: false)
+    def tracked(glyphs, width, index, span: SPAN, natural_over: false, cap: U)
       target = span * width
-      natural = place(glyphs, U, 0, index, 0).last   # its ink width: `place` starts the ink at 0
+      natural = place(glyphs, cap, 0, index, 0).last   # its ink width: `place` starts the ink at 0
       gaps = glyphs.size - 1
       steps = glyphs[0...-1].sum { |glyph| steps(glyph) }   # a word gap inside a traced ending takes two (NavbarLogo#place)
-      return place(glyphs, U, (width - natural) / 2, index, 0).first if natural_over && natural > target && natural <= width && gaps.positive?
+      return place(glyphs, cap, (width - natural) / 2, index, 0).first if natural_over && natural > target && natural <= width && gaps.positive?
       if natural > target || gaps.zero?
         raise Error, "brand #{brand}: #{yield(gaps.zero? ? 'it has one letter' : "it is #{(100 * natural / width).round}% already")}"
       end
 
-      place(glyphs, U, (width - target) / 2, index, (target - natural) / (steps * U)).first
+      place(glyphs, cap, (width - target) / 2, index, (target - natural) / (steps * cap)).first
     end
 
     # [each icon layer role's fill, [first word's, second word's, the tagline's fill]]: the tagline is quiet, unless
@@ -292,27 +411,91 @@ module Logos
       [icon, colours + [original_look?(look) ? gradient_ref(look, tagline) : tagline]]
     end
 
-    # [the icon's width, its height] over a big line `width` wide. 3-2-1: as tall as the small line is wide (`small`:
-    # SPAN of the width, or a small word set at its own wider width), refused when that makes it wider than the name.
-    # Rule of three: a third of the width, as tall as its aspect makes it.
+    # [the icon's width, its height, the side the small line sized] over a big line `width` wide. 3-2-1: as tall as
+    # the small line is wide (`small`: SPAN of the width, or a small word set at its own wider width); an icon that
+    # tall would overhang the name, so it is as WIDE as the small line instead (task cooling-brand-kit: no brand
+    # drew such an icon before, so no drawing moved). Rule of three: a third of the width, as tall as its aspect makes it.
     def icon_box(look, width, proportion, small = SPAN * width)
       icon = @icons.fetch(look)
       if proportion == :rule_of_three
         wide = width / THIRDS
-        return [wide, wide * icon.fetch("h") / icon.fetch("w")]
+        return [wide, wide * icon.fetch("h") / icon.fetch("w"), nil]
       end
 
-      height = small
-      wide = icon.fetch("w") * height / icon.fetch("h")
-      raise Error, "brand #{brand}: the icon is too wide to stack (#{f(wide / width)} of the name's width at this height)" if wide > width
+      wide = icon.fetch("w") * small / icon.fetch("h")   # this arithmetic, in this order: every pinned drawing is its bytes
+      return [small, small * icon.fetch("h") / icon.fetch("w"), :width] if wide > width
 
-      [wide, height]
+      [wide, small, :height]
     end
 
     def drawing(box, icon_look, icon_fills, colours)
       icon = icon_markup(@icons.fetch(icon_look), icon_fills, box.icon_height)
       %(<g transform="translate(#{f(box.icon_left)},0)">#{icon}</g>) +
-        box.letters.map { |l| letter_markup(l, l[:baseline], l[:cap], colours[l[:word]]) }.join
+        box.letters.map { |l| letter_markup(l, l[:baseline], l[:cap], colours[l[:word]]) }.join +
+        Array(box.side_rules).map { |x, y, w, h| rect_path(x, y, w, h, colours[1]) }.join +
+        ornament_markup(box, icon_look, icon_fills)
+    end
+
+    # The ornament's mark and rules in one fill: the style's `original` in an Original icon colouring, else the colour
+    # the icon's own first layer takes (its Alt colour, an icon colour edit, a watermark's one fill).
+    def ornament_markup(box, icon_look, icon_fills)
+      mark = box.ornament or return ""
+      fill = original_look?(icon_look) ? @ornament["original"] : icon_fills[@icons.fetch(icon_look).fetch("layers").first["role"]]
+      shape = icon_markup(@ornament_icon, Hash.new(fill), mark[:height])
+      rules = mark[:rules].map { |x, y, w, h| rect_path(x, y, w, h, fill) }
+      %(<g class="ornament"><g transform="translate(#{f(mark[:x])},#{f(mark[:y])})">#{shape}</g>#{rules.join}</g>)
+    end
+
+    # A filled rectangle as a path (no strokes: a logo is paths only).
+    def rect_path(x, y, w, h, fill)
+      %(<path d="M#{f(x)},#{f(y)}L#{f(x + w)},#{f(y)}L#{f(x + w)},#{f(y + h)}L#{f(x)},#{f(y + h)}Z" fill="#{paint(fill)}" fill-rule="nonzero"/>)
+    end
+
+    # The ornament's box under a big line `width` wide whose last line's ink ends at `foot`, or nil for a brand with none.
+    def ornament_box(width, foot)
+      return unless @ornament
+
+      mark_width = @ornament["width"] * width
+      mark_height = mark_width * @ornament_icon.fetch("h") / @ornament_icon.fetch("w")
+      rule_y = @ornament_icon.fetch("rule_y", @ornament_icon.fetch("h") / 2.0)   # where the rules cross the mark: its centre
+      x = (width - mark_width) / 2
+      y = foot + (@ornament["gap"] * width)
+      rules = []
+      if (rule = @ornament["rule"])
+        length = rule["length"] * width
+        thick = rule["thickness"] * width
+        gap = rule["gap"] * width
+        # Centred on the icon's `rule_y`, but never past the mark's own rows: a rule at a flat cut (rule_y 0) lies level
+        # with it, its top on the mark's top, so the rules and the cut read as one line and add no height.
+        middle = (y + (mark_height * rule_y / @ornament_icon.fetch("h")) - (thick / 2)).clamp(y, y + mark_height - thick)
+        rules = [[x - gap - length, middle, length, thick], [x + mark_width + gap, middle, length, thick]]
+      end
+      { x:, y:, width: mark_width, height: mark_height, rules: }
+    end
+
+    # The style's optional `ornament:`, checked when the brand loads (ORNAMENT_KEYS): a single-layer icon, positive
+    # shares, rules that fit inside the big line, an Original fill only for a brand with an Original.
+    def checked_ornament(icons)
+      given = @style["ornament"] or return
+      bad = ->(why) { raise Error, "brand #{brand}: ornament #{why}" }
+      bad.("must be a map of #{ORNAMENT_KEYS.join(', ')}, got #{given.inspect[0, 80]}") unless given.is_a?(Hash) && (given.keys - ORNAMENT_KEYS).empty?
+      @ornament_icon = checked_icon(given["icon"], icons)
+      bad.("icon #{given['icon']} must have one layer") unless @ornament_icon.fetch("layers").size == 1
+      rule_y = @ornament_icon.fetch("rule_y", @ornament_icon.fetch("h") / 2.0)
+      bad.("icon #{given['icon']}'s rule_y must lie inside its box, got #{rule_y.inspect}") unless rule_y.is_a?(Numeric) && rule_y.between?(0, @ornament_icon.fetch("h"))
+      positive = ->(value) { value.is_a?(Numeric) && value.positive? && value.finite? }
+      %w[width gap].each { |key| bad.("#{key} must be a share of the big line's width greater than 0, got #{given[key].inspect}") unless positive.(given[key]) }
+      if (rule = given["rule"])
+        bad.("rule must be a map of #{ORNAMENT_RULE_KEYS.join(', ')}") unless rule.is_a?(Hash) && rule.keys.sort == ORNAMENT_RULE_KEYS.sort && rule.values.all?(&positive)
+        span = given["width"] + (2 * (rule["gap"] + rule["length"]))
+        bad.("and its rules span #{format('%g', span.round(4))} of the big line's width: more than all of it") if span > 1
+      end
+      if original?
+        bad.("needs an original fill, a #hex colour, since the brand has an Original") unless HEX.match?(given["original"].to_s)
+      elsif given.key?("original")
+        bad.("has an original fill, but the brand has no Original")
+      end
+      given
     end
 
     # The guide drawing: the logo, then the ghosts in one translucent group (all on the plate, beside the logo), then
@@ -325,8 +508,10 @@ module Logos
       return thirds_render(box, height, body, look, icon_look) if box.proportion == :rule_of_three
 
       ghosts = ghost_group(look, ruler_markup(box, ghost_fill(look)) + proof_markup(box, ghost_fill(look)))
-      left = [GUIDE_PAD[:left], GUIDE_PAD[:left] / 2 - bracket_x(box)].max   # room for the turned line and its bracket
-      document(with_defs(def_look(look, icon_look), body + ghosts + line_group(guide_markup(box))), box.width, height, **GUIDE_PAD, left:,
+      flat = box.icon_side == :width
+      left = flat ? GUIDE_PAD[:left] : [GUIDE_PAD[:left], GUIDE_PAD[:left] / 2 - bracket_x(box)].max   # room for the turned line and its bracket
+      top = flat ? GUIDE_PAD[:top] - flat_label_y(box) : GUIDE_PAD[:top]   # room for the flat line, its bracket and the 1
+      document(with_defs(def_look(look, icon_look), body + ghosts + line_group(guide_markup(box))), box.width, height, **GUIDE_PAD, left:, top:,
                right: ruler_right(box) - box.width + GUIDE_PAD[:right])
     end
 
@@ -349,28 +534,47 @@ module Logos
     # the small line at its own size (1u): the icon is as tall as the small line is wide, by construction. The one-line
     # form has no small line, so it is the whole name at the size whose width is the icon's height (60% of the name).
     # Under Match it is the small line as 3-2-1 would set it (Layout#proof), which is what sized the icon.
-    def proof_cap(box) = box.icon_height / box.proof_width
+    # An icon sized by its width (Layout#icon_side :width) is proved the same way, not turned: the line lies flat,
+    # its baseline PROOF_GAP above the icon's top and its ink from the icon's left edge to its right, under a bracket
+    # ticked at both edges.
+    def proof_cap(box) = (box.icon_side == :width ? box.icon_width : box.icon_height) / box.proof_width
     def proof_x(box) = box.icon_left - PROOF_GAP
 
     def proof_markup(box, fill)
       cap = proof_cap(box)
+      if box.icon_side == :width
+        letters = box.proof.map { |letter| letter_markup(letter.merge(x: box.icon_left + letter[:x] * cap), -PROOF_GAP, cap, fill) }.join
+        return %(<g class="guide-proof">#{letters}</g>)
+      end
+
       letters = box.proof.map { |letter| letter_markup(letter.merge(x: letter[:x] * cap), 0, cap, fill) }.join
       %(<g class="guide-proof" transform="translate(#{f(proof_x(box))},#{f(box.icon_height)}) rotate(-90)">#{letters}</g>)
     end
 
     def bracket_x(box) = proof_x(box) - proof_cap(box) - BRACKET_GAP
+    def bracket_y(box) = -PROOF_GAP - proof_cap(box) - BRACKET_GAP   # the flat line's bracket, above its cap line
+    def flat_label_y(box) = bracket_y(box) - TICK                      # the 1 above that bracket
 
     # A bracket beside the turned line, its ticks at the icon's top and foot: the line is as long as the icon is tall.
+    # Over a flat line, its ticks at the icon's left and right edges: the line is as long as the icon is wide.
     def bracket_markup(box)
+      if box.icon_side == :width
+        y = bracket_y(box)
+        left = box.icon_left
+        right = box.icon_left + box.icon_width
+        return [guide_line(left, y, right, y), guide_line(left, y, left, y + TICK), guide_line(right, y, right, y + TICK)]
+      end
+
       x = bracket_x(box)
       [guide_line(x, 0, x, box.icon_height), guide_line(x, 0, x + TICK, 0), guide_line(x, box.icon_height, x + TICK, box.icon_height)]
     end
 
     # A line at each band boundary, across the logo and the ruler; the icon's centre line; the turned line's bracket;
-    # each ruler copy's number; and a 1 at the icon's top.
+    # each ruler copy's number; and a 1 at the icon's top (above the flat line's bracket, when the line lies flat).
     def guide_markup(box)
-      lines = edge_lines(box) + [guide_line(box.width / 2, -20, box.width / 2, box.height + 20)]
-      (lines + bracket_markup(box) + ruler_numbers(box) + [guide_label(box.width / 2 + 10, -10, 1)]).join
+      top = box.icon_side == :width ? flat_label_y(box) : -10
+      lines = edge_lines(box) + [guide_line(box.width / 2, [-20, top].min, box.width / 2, box.height + 20)]
+      (lines + bracket_markup(box) + ruler_numbers(box) + [guide_label(box.width / 2 + 10, top, 1)]).join
     end
 
     def edge_lines(box) = box.edges.map { |y| guide_line(-20, y, ruler_right(box) + 20, y) }

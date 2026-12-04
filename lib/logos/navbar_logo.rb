@@ -106,7 +106,7 @@ module Logos
     NUMBER = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/
     CALL = /(?:translate|scale|rotate|matrix)\(#{NUMBER}(?:[ ,]#{NUMBER})*\)/
     TRANSFORM = /\A#{CALL}(?: #{CALL})*\z/
-    ICON_FILES = %w[brand_icons.json brand_icons_turf_welding.json brand_icons_turf_mono.json brand_icons_originals.json brand_icons_welding_v2.json].freeze
+    ICON_FILES = %w[brand_icons.json brand_icons_turf_welding.json brand_icons_turf_mono.json brand_icons_originals.json brand_icons_welding_v2.json brand_icons_cooling.json brand_icons_cooling_snowflake.json].freeze
     ROOT = File.expand_path("../..", __dir__)
 
     # `gap` is both the icon gap (icon_width to name_left) and the word gap (word_left - gap to word_left).
@@ -488,20 +488,30 @@ module Logos
     end
 
     def letters(word, weight)
-      found = @lettering ? traced(word) : word.each_char.map { |char| glyph(char, weight) }
+      found = @lettering ? traced(word) : set(word, weight)
       found.each { |letter| check_path(letter["d"], @fill_rule, "a letter of #{word.inspect}") }
     end
 
-    # The name's two parts: its first word, then its ending. The ending is one word, or, for a brand set in its own
-    # lettering, several traced words ("WELDING LLC") that the lettering's `spaces` set apart as the brand's art does.
+    # The name's two parts: its first word, then its ending, everything after it. The ending is one word or several
+    # (task cooling-brand-kit: Colorado Commercial Cooling's COMMERCIAL COOLING; Commercial Welding v1's traced WELDING
+    # LLC). It is one word to the logo: one colour, one weight, the half-cap gap only before it, the small line of the
+    # two-line Stacked Logo.
     def name_parts
       words = @style["name"].to_s.split
-      if @style["lettering"]
-        raise Error, "brand #{@brand}: the name must be a first word and an ending of one or more words, got #{words.size} (#{@style['name'].inspect})" if words.size < 2
-      elsif words.size != 2
-        raise Error, "brand #{@brand}: the name must be exactly two words, got #{words.size} (#{@style['name'].inspect})"
-      end
+      raise Error, "brand #{@brand}: the name must be a first word and an ending of one or more words, got #{words.size} (#{@style['name'].inspect})" if words.size < 2
+
       [words.first, words.drop(1).join(" ")]
+    end
+
+    # A part set in Montserrat: each word's glyphs, in order. Inside an ending of several words, each word's last letter
+    # is marked `word_end` and its advance set so the next word's ink starts GAP_CAPS after its ink: the same half cap
+    # height that parts the first word from the ending, so the whole name is evenly spaced, and tracking widens that
+    # gap twice (`place`), as it does a traced ending's.
+    def set(part, weight)
+      runs = part.split.map { |word| word.each_char.map { |char| glyph(char, weight) } }
+      runs.each_cons(2).map do |run, following|
+        run[0...-1] + [run.last.merge("adv" => run.last["r"] - following.first["l"] + GAP_CAPS, "word_end" => true)]
+      end.flatten + runs.last
     end
 
     # A part's traced letters: each word's, in order. Where one word ends and the next begins, the last letter's
@@ -523,6 +533,47 @@ module Logos
       return space if space.is_a?(Numeric) && space >= 0
 
       raise Error, "brand #{brand}: the #{@style['lettering']} lettering has no space between #{pair.join(' and ')} (a number of cap heights in `spaces`)"
+    end
+
+    # How far a letter's ink reaches below its baseline, in its own units (cap height 1, y down): 0 for a flat-footed
+    # letter, about 0.0115 for Montserrat's round ones. Exact: every on-curve point and each curve's turning point, in
+    # the absolute M, L, H, V, Q, C and Z the glyph and lettering data are written in. Anything else is refused.
+    def ink_foot(d)
+      (@ink_feet ||= {})[d] ||= begin
+        unless d.strip.empty? || d.match?(/\A\s*(?:[MLHVQCZ][-+\d.,eE\s]*)+\z/)
+          raise Error, "brand #{brand}: a letter's ink can be measured only in absolute M, L, H, V, Q, C and Z path data: #{d[0, 40].inspect}"
+        end
+
+        ys = []
+        x = y = 0.0
+        start = [0.0, 0.0]
+        d.scan(/([MLHVQCZ])([^MLHVQCZ]*)/).each do |command, numbers|
+          n = numbers.scan(IconInk::NUMBER).map(&:to_f)
+          case command
+          when "M", "L"
+            n.each_slice(2) { |px, py| ys << py; x, y = px, py }
+            start = [n[0], n[1]] if command == "M"
+          when "H" then x = n.last
+          when "V" then n.each { |py| ys << py }; y = n.last
+          when "Q"
+            n.each_slice(4) do |_, cy, px, py|
+              ys << py
+              denom = y - (2 * cy) + py
+              t = denom.abs < 1e-12 ? nil : (y - cy) / denom
+              ys << (((1 - t)**2) * y) + (2 * (1 - t) * t * cy) + ((t**2) * py) if t&.positive? && t < 1
+              x, y = px, py
+            end
+          when "C"
+            n.each_slice(6) do |_, c1, _, c2, px, py|
+              ys << py
+              ys.concat(IconInk.send(:extremes, y, c1, c2, py))
+              x, y = px, py
+            end
+          when "Z" then x, y = start
+          end
+        end
+        ys.max.to_f
+      end
     end
 
     def weight_set(weight)
@@ -632,7 +683,7 @@ module Logos
       [placed, right]
     end
 
-    # Tracking steps after a letter: two at a traced ending's word gap, one elsewhere.
+    # Tracking steps after a letter: two at an ending's word gap (traced or Montserrat), one elsewhere.
     def steps(glyph) = glyph["word_end"] ? 2 : 1
 
     def letter_markup(letter, baseline, cap, fill)

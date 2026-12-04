@@ -31,25 +31,27 @@ class LogosStackedLogoTest < Minitest::Test
   # logos_brand_pins_test.rb.
   PINNED = %w[studio industries turf welding].freeze
   # Re-taken DELIBERATELY by task welding-llc-and-v2-helmet, when Commercial Welding v1 took its whole name, COMMERCIAL WELDING LLC (Alex McRitchie, item 5); were f066b3ee… (two-line) and cc5f5a64… (tagline). Studio and Industries did not move (logos_brand_pins_test.rb).
-  # Re-taken again by the same task's review fix: v1's tracked small line keeps its WELDING LLC word gap (two tracking
-  # steps plus the kit's); was 56b61a90…. Studio and Industries still did not move.
+  # Re-taken again by its review fix (v1's WELDING LLC word gap); was 56b61a90…. Studio and Industries did not move.
   # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
   # 2026-10-14 12:16): Studio, Turf Monster and Commercial Welding moved, Industries did not; was 96644c91….
   # Re-taken DELIBERATELY by task turf-two-lines-and-welding-blue: Commercial Welding's dark drawings draw the two-colour
   # helmet (Alex McRitchie 2026-10-28); was d1307be4…; every other drawing in it is byte for byte as before (the per-brand pins say which).
   # Re-taken DELIBERATELY by task welding-helmet-even-rim, when the Commercial Welding helmet's rim became one width and its peaks moved onto the midline; was e04bfca7….
-  TWO_LINE_DIGEST = "0ab38bf5ecd1c89188e4d2755610081641ff12903bd5abad8e105818c096fba6"
+  # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 0ab38bf5….
+  TWO_LINE_DIGEST = "b206efd5096f3022551239f5b5e737c3d0be4d224e00ee87cd84e2ae6c734df1"
   # Re-taken DELIBERATELY by task logo-original-and-alt, when Turf Monster's Alt became its single-colour head (turf_mono in the brand green); was b21a2b80….
   # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
   # 2026-10-14 12:16): Studio, Turf Monster and Commercial Welding moved, Industries did not; was e2af15cd….
-  ONE_LINE_DIGEST = "c87bf0cd3deff085bb7b191365ddce3fb5080dc54d014d33e5258a198a982563"
+  # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was c87bf0cd….
+  ONE_LINE_DIGEST = "ce4aa57071f676f5698134ca0162f2528f1aaa28b56e3395ee7d80eacb33c489"
   # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
   # 2026-10-14 12:16): Studio, Turf Monster and Commercial Welding moved, Industries did not; was 4a47fdc7….
   # Re-taken DELIBERATELY by task turf-two-lines-and-welding-blue: Commercial Welding's dark drawings draw the two-colour
   # helmet (Alex McRitchie 2026-10-28) and v1's tagline is Spark Orange, as the client's logo sets it; was 435ae8ae…;
   # every other drawing in it is byte for byte as before.
   # Re-taken DELIBERATELY by task welding-helmet-even-rim, when the Commercial Welding helmet's rim became one width and its peaks moved onto the midline; was 190c7eda….
-  TAGLINE_DIGEST = "280098695ced2132b4bb829797d8807e0b8696b28accb6857c78d7c541616cde"
+  # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 28009869….
+  TAGLINE_DIGEST = "5ee3ea2523c62e2951958f5af9fabd45036ed2d8de50960954ce186a5d9d6f7c"
   # Re-taken DELIBERATELY by task logo-original-and-alt, when Turf Monster's Alt became its single-colour head; was 4196eaad….
   # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
   # 2026-10-14 12:16): Studio, Turf Monster and Commercial Welding moved, Industries did not; was c3b29586….
@@ -67,7 +69,7 @@ class LogosStackedLogoTest < Minitest::Test
     ["welding", :homogeneous] => 1.3284, ["welding", :first] => 1.3284, ["welding", :second] => 1.3284   # 1.2867 before LLC
   }.freeze
   TAGLINES = { "studio" => "BUILD SMARTER", "industries" => "BUILD BETTER", "welding" => "BUILDING STRONG CONNECTIONS", "turf" => nil,
-               "welding_v2" => "BUILDING STRONG CONNECTIONS" }.freeze
+               "welding_v2" => "BUILDING STRONG CONNECTIONS", "cooling" => "COOLING SYSTEMS" }.freeze
 
   def stacked(brand) = (@stacked ||= {})[brand] ||= Stacked.new(brand)
   def doc(svg) = Nokogiri::XML(svg) { |config| config.strict }
@@ -100,7 +102,7 @@ class LogosStackedLogoTest < Minitest::Test
     Navbar::TEXTS.each do |text|
       box = stacked("turf").layout(text:)
       assert_in_delta 1.28, box.width / box.height, 0.02, "turf #{text}"
-      assert_in_delta 3 * (box.width / (3 * U)) / (1.8 * (box.width / (3 * U)) + 5), box.width / box.height, 1e-9, "turf #{text}: the one-line closed form"
+      assert_in_delta 3 * (box.width / (3 * U)) / (1.8 * (box.width / (3 * U)) + 5), box.width / box.edges.last, 1e-9, "turf #{text}: the one-line closed form"
     end
   end
 
@@ -110,7 +112,7 @@ class LogosStackedLogoTest < Minitest::Test
     Navbar::TEXTS.each do |text|
       box = stacked("welding").layout(text:)
       assert_in_delta n * 3 * U, box.width, 1e-9, text
-      assert_in_delta 3 * n / (1.8 * n + 8), box.width / box.height, 1e-9, text
+      assert_in_delta 3 * n / (1.8 * n + 8), box.width / box.edges.last, 1e-9, text
     end
   end
 
@@ -122,7 +124,7 @@ class LogosStackedLogoTest < Minitest::Test
     assert_in_delta 0.6 * box.width, box.icon_height, 1e-9
     top = box.icon_height
     assert_equal [0, top, top + 2 * U, top + 5 * U, top + 7 * U, top + 8 * U], box.edges
-    assert_in_delta 0.6 * box.width + 8 * U, box.height, 1e-9
+    assert_in_delta 0.6 * box.width + 8 * U, box.edges.last, 1e-9
 
     first, second = box.letters.partition { |letter| letter[:word].zero? }
     assert_equal [[top + 5 * U, 3 * U]], first.map { |l| [l[:baseline], l[:cap]] }.uniq, "the big line: capitals 3u, on the fourth edge"
@@ -160,8 +162,8 @@ class LogosStackedLogoTest < Minitest::Test
     assert_equal :one_line, stacked("turf").form
     assert_in_delta 0.6 * box.width, box.icon_height, 1e-9
     assert_equal [0, box.icon_height, box.icon_height + 2 * U, box.icon_height + 5 * U], box.edges
-    assert_in_delta 0.6 * box.width + 5 * U, box.height, 1e-9
-    assert_equal [[box.height, 3 * U]], box.letters.map { |l| [l[:baseline], l[:cap]] }.uniq, "one line, capitals 3u"
+    assert_in_delta 0.6 * box.width + 5 * U, box.edges.last, 1e-9
+    assert_equal [[box.edges.last, 3 * U]], box.letters.map { |l| [l[:baseline], l[:cap]] }.uniq, "one line, capitals 3u"
 
     navbar = Navbar.new("turf").layout(rule: 4, text: :second)
     scale = 3 * U / navbar.cap
@@ -192,7 +194,9 @@ class LogosStackedLogoTest < Minitest::Test
 
   def test_text_versions_and_tones_take_the_navbar_logos_weights_and_fills
     Navbar.brands.product(Navbar::TEXTS, Navbar::TONES).each do |brand, text, tone|
+      next if stacked(brand).form == :three_line   # its lines differ from the Navbar Logo's: #test_the_three_line_form_*
       mine = doc(stacked(brand).svg(text:, tone:))
+      mine.css("g.ornament").each(&:remove)   # the Stacked Logo's own ornament: #test_the_ornament_*
       theirs = doc(Navbar.new(brand).svg(rule: 4, text:, tone:))
       look = ->(xml, css) { xml.css(css).map { |p| [p["d"], p["fill"], p["fill-rule"]] } }
       where = "#{brand} #{text} #{tone}"
@@ -268,7 +272,7 @@ class LogosStackedLogoTest < Minitest::Test
       tops = box.edges.drop(1)
       expected = bands.zip(tops).flat_map { |size, top| (1..size).map { |row| (top + row * U).round(2) } }
       assert_equal expected, rows.keys.sort, "#{brand}: a copy on every unit from the icon's foot to the logo's foot, edge to edge"
-      assert_in_delta box.height, rows.keys.max, 0.01, brand
+      assert_in_delta box.edges.last, rows.keys.max, 0.01, brand
       rows.each_value do |copy|
         assert_equal [format("scale(%.4f)", U)], copy.map { |p| p["transform"][/scale.*/] }.uniq, "#{brand}: each copy is 1u"
         assert_equal line.delete(" ").size, copy.size, "#{brand}: the whole small line"
@@ -287,7 +291,10 @@ class LogosStackedLogoTest < Minitest::Test
       where = "#{brand} #{form} #{tone}"
       real = small_line(box).reject { |l| l[:d].empty? }
       real_width = box.line_width * real.first[:cap]
-      small = form == :one_line ? box.width : [0.6 * box.width, natural_width(brand, real.first[:word], :second)].max
+      small = if form == :one_line then box.width
+              elsif form == :three_line then Navbar.styles.dig(brand, "lines", "second", "width") * box.width   # its art's own share
+              else [0.6 * box.width, natural_width(brand, real.first[:word], :second)].max
+              end
       assert_in_delta(small, real_width, 1e-6, "#{where}: the real small line's ink width (60%, or a wider word's own)")
       ruler_rows(xml, box).each do |baseline, copy|
         assert_equal real.map { |l| l[:d] }, copy.map { |p| p["d"] }, "#{where} #{baseline}: the whole small line"
@@ -313,7 +320,252 @@ class LogosStackedLogoTest < Minitest::Test
   def translate(node) = node["transform"][/translate\(([-\d.]+),([-\d.]+)\)/, 0].then { |t| t.scan(/[-\d.]+/).map(&:to_f) }
 
   # The small line as the logo itself draws it: the second word, the tagline, or in the one-line form the whole name.
-  def small_line(box) = box.letters.select { |l| { two_line: [1], tagline: [2], one_line: [0, 1] }.fetch(box.form).include?(l[:word]) }
+  def small_line(box) = box.letters.select { |l| { two_line: [1], tagline: [2], one_line: [0, 1], three_line: [1] }.fetch(box.form).include?(l[:word]) }
+  # The forms set in the 3-2-1 bands (every gap 2u, the small line 1u); the three-line form takes its brand's measured sizes.
+  def banded(brand) = stacked(brand).forms - [:three_line]
+
+  # Task cooling-brand-kit (the coordinator, 2026-12-03, on review-brand/stacked-dark-on-1A1535.png: "its letters look
+  # cut off at the baseline, the G and the C bowls especially"). The box ended on the last line's baseline, so every
+  # round letter's dip below it (0.0198 of a cap in Montserrat 800) was cut off, in every brand. The foot is now the
+  # last line's lowest ink. Checked here against the letters' own path data, not the library's measure: the largest y
+  # any letter's path names (on-curve or control point), which for these glyphs is the bottom of the bowl.
+  def test_the_box_reaches_the_last_lines_lowest_ink_in_every_form_and_tone
+    number = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/
+    # [the lowest on-curve point, the lowest point of any kind]: the ink's foot lies between them (a cubic's control
+    # points reach past its curve; Montserrat's bowls bottom out on an on-curve point, so for it the two agree).
+    lowest = lambda do |d|
+      segments = d.scan(/([A-Za-z])([^A-Za-z]*)/).map { |command, numbers| [command.upcase, numbers.scan(number).map(&:to_f)] }
+      ys = ->(only_ends) do
+        segments.flat_map do |command, n|
+          step = { "Q" => 4, "C" => 6 }.fetch(command, 2)
+          next n if command == "V"
+          next [] if %w[H Z].include?(command)
+          only_ends ? n.each_slice(step).map(&:last) : n.each_slice(2).map(&:last)
+        end.max.to_f
+      end
+      [ys.(true), ys.(false)]
+    end
+    dipped = 0
+    Navbar.brands.each do |brand|
+      stacked(brand).forms.product(Navbar::TEXTS, Navbar::TONES, Stacked::PROPORTIONS).each do |form, text, tone, proportion|
+        box = stacked(brand).layout(form:, text:, tone:, proportion:)
+        where = "#{brand} #{form} #{text} #{tone} #{proportion}"
+        last = box.letters.select { |l| (l[:baseline] - box.edges.last).abs < 1e-9 && !l[:d].empty? }
+        refute_empty last, where
+        on_curve, any = last.map { |l| lowest.(l[:d]).map { |y| y * l[:cap] } }.transpose.map(&:max)
+        assert_operator box.foot, :>=, box.edges.last + [on_curve, 0].max - 1e-6, "#{where}: no letter's ink below the foot"
+        assert_operator box.foot, :<=, box.edges.last + [any, 0].max + 1e-6, "#{where}: and no margin below the ink"
+        dip = on_curve
+        assert_in_delta box.ornament ? box.ornament[:y] + box.ornament[:height] : box.foot, box.height, 1e-9, "#{where}: the box ends on its lowest ink"
+        _, _, _, height = doc(stacked(brand).svg(form:, text:, tone:, proportion:)).root["viewBox"].split.map(&:to_f)
+        assert_in_delta box.height, height, 0.006, "#{where}: the viewBox reaches it"
+        dipped += 1 if dip.positive?
+      end
+    end
+    assert_operator dipped, :>, 0, "some last line has a round letter, so the box grew below its baseline"
+    cooling = stacked("cooling").layout(text: :second)
+    assert_in_delta 0.0115 * cooling.letters.last[:cap], cooling.foot - cooling.edges.last, 1e-3, "COOLING SYSTEMS' O, G and S, Montserrat 500"
+  end
+
+  # Task cooling-brand-kit (Alex McRitchie 2026-12-03: "your missing the snow flake detail"): Colorado Commercial
+  # Cooling's snowflake and its two rules, the library's one STACKED ORNAMENT. Every point of the ornament's ink, after
+  # its transform, lies inside the viewBox, in every form, text, tone, colouring and proportion; the flake's foot is the
+  # box's foot (its box is its ink), and it sits under the last line, centred, its rules level with its middle.
+  def test_the_ornament_ink_sits_inside_the_viewbox_in_every_form_and_tone
+    logo = stacked("cooling")
+    icon = Navbar.icons.fetch("cooling_snowflake")
+    points = ->(d) { d.scan(/[-+]?(?:\d+\.?\d*|\.\d+)/).map(&:to_f).each_slice(2).to_a }
+    logo.forms.product(Navbar::TEXTS, Navbar::TONES, Stacked::PROPORTIONS, logo.colourings).each do |form, text, tone, proportion, colouring|
+      where = "cooling #{form} #{text} #{tone} #{proportion} #{colouring}"
+      box = logo.layout(form:, text:, tone:, proportion:, colouring:)
+      root = doc(logo.svg(form:, text:, tone:, proportion:, colouring:)).root
+      _, _, width, height = root["viewBox"].split.map(&:to_f)
+      ornament = root.at_css("g.ornament") or flunk("#{where}: no ornament")
+      mark, *rules = ornament.element_children
+      dx, dy = mark["transform"][/translate\(([^)]+)\)/, 1].split(",").map(&:to_f)
+      scale = mark.element_children.first["transform"][/scale\(([^)]+)\)/, 1].to_f
+      ink = points.(mark.at_css("path")["d"]).map { |x, y| [dx + (x * scale), dy + (y * scale)] } + rules.flat_map { |r| points.(r["d"]) }
+      xs, ys = ink.transpose
+      assert_operator xs.min, :>=, 0, where
+      assert_operator xs.max, :<=, width + 0.01, where
+      assert_operator ys.min, :>=, box.foot - 1e-6, "#{where}: under the last line's ink"
+      assert_in_delta height, ys.max, 0.01, "#{where}: the flake's foot is the box's foot"
+      assert_in_delta width / 2, dx + (icon["w"] * scale / 2), 0.01, "#{where}: centred"
+      assert_equal 2, rules.size, where
+      rules.each { |r| assert_in_delta dy, points.(r["d"]).map(&:last).min, 0.01, "#{where}: a rule level with the flake's flat top" }
+      fill = { %w[light original] => "#0477BE", %w[dark original] => "#0477BE", %w[light alt] => "#011733", %w[dark alt] => "#FFFFFF" }
+               .fetch([tone.to_s, colouring.to_s], logo.watermark["fill"])
+      assert_equal [fill], ornament.css("path").map { |p| p["fill"] }.uniq, "#{where}: one fill"
+    end
+  end
+
+  # Review zap (task cooling-brand-kit): the second line's side rules sit inside the box under both small lines; Match
+  # tracks COMMERCIAL out to W, so it draws none rather than rules past the box's edges.
+  def test_the_three_line_side_rules_stay_inside_the_box_under_every_small_line
+    logo = stacked("cooling")
+    Stacked::SMALL_LINES.product(Stacked::PROPORTIONS) do |small_line, proportion|
+      box = logo.layout(form: :three_line, small_line:, proportion:)
+      assert_equal(small_line == :match ? 0 : 2, box.side_rules.size, "#{small_line} #{proportion}")
+      box.side_rules.each { |x, _, w, _| assert_operator(x, :>=, 0); assert_operator(x + w, :<=, box.width + 1e-6) }
+    end
+  end
+
+  # Alex McRitchie 2026-12-03: "for the CCC lets try to make the stack with three plus the lower half snowflake". The
+  # source's three lines, each at the size its art measures (style `lines:`, shares of COLORADO's ink width W):
+  # COLORADO as the Navbar Logo sets it, COMMERCIAL in the second word's fill between two rules, COOLING SYSTEMS.
+  def test_the_three_line_form_sets_the_sources_lines_at_their_measured_sizes
+    logo = stacked("cooling")
+    lines = Navbar.styles.fetch("cooling").fetch("lines")
+    two, three = lines.values_at("second", "third")
+    navbar = Navbar.new("cooling")
+    Navbar::TEXTS.product(Navbar::TONES, Stacked::PROPORTIONS).each do |text, tone, proportion|
+      where = "cooling #{text} #{tone} #{proportion}"
+      box = logo.layout(text:, tone:, proportion:)
+      w = box.width
+      words = box.letters.group_by { |l| l[:word] }
+      weights = logo.send(:edited_weights, text, Navbar::NO_EDITS)
+      assert_equal navbar.send(:letters, "COLORADO", weights[0]).map { |g| g["d"] }, words[0].map { |l| l[:d] }, "#{where}: COLORADO"
+      assert_equal [Stacked::BIG * U], words[0].map { |l| l[:cap] }.uniq, where
+      assert_equal navbar.send(:letters, "COMMERCIAL", weights[1]).map { |g| g["d"] }, words[1].map { |l| l[:d] }, "#{where}: COMMERCIAL alone"
+      assert_equal "COOLING SYSTEMS".chars.map { |c| glyph(c, Stacked::TAGLINE_WEIGHT)["d"] }, words[2].map { |l| l[:d] }, "#{where}: the tagline"
+      [[1, two, "COMMERCIAL", weights[1]], [2, three, "COOLING SYSTEMS", Stacked::TAGLINE_WEIGHT]].each do |index, line, chars, weight|
+        glyphs = index == 1 ? navbar.send(:letters, chars, weight) : chars.chars.map { |c| glyph(c, weight) }
+        left, right = ink(words[index], glyphs)
+        assert_in_delta line["cap"] * w, words[index].first[:cap], 1e-9, "#{where}: line #{index + 1}'s capitals"
+        assert_in_delta line["width"] * w, right - left, 1e-6, "#{where}: line #{index + 1} tracked to its share"
+        assert_in_delta w / 2, (left + right) / 2, 1e-6, "#{where}: line #{index + 1} centred"
+      end
+      icon_bottom, top = box.edges.values_at(1, 2)
+      assert_in_delta lines.dig("icon", "gap") * w, top - icon_bottom, 1e-9, where
+      assert_in_delta two["gap"] * w, box.edges[4] - box.edges[3], 1e-9, where
+      assert_in_delta three["gap"] * w, box.edges[6] - box.edges[5], 1e-9, where
+      assert_equal box.edges[3..].values_at(0, 2, 4), [words[0], words[1], words[2]].map { |run| run.first[:baseline] }, "#{where}: each line on its band's baseline"
+      assert_in_delta lines.dig("icon", "width") * w, box.icon_width, 1e-9, where unless proportion == :rule_of_three
+
+      left, right = ink(words[1], navbar.send(:letters, "COMMERCIAL", weights[1]))
+      rule = two.fetch("rule")
+      assert_equal 2, box.side_rules.size, where
+      (rx, ry, rw, rh), (sx, sy, sw, sh) = box.side_rules
+      assert_in_delta rule["length"] * w, rw, 1e-9, where
+      assert_in_delta rule["thickness"] * w, rh, 1e-9, where
+      assert_in_delta left - (rule["gap"] * w), rx + rw, 1e-6, "#{where}: the left rule, gap from COMMERCIAL"
+      assert_in_delta right + (rule["gap"] * w), sx, 1e-6, "#{where}: the right rule"
+      assert_equal [ry, rw, rh], [sy, sw, sh], "#{where}: a matched pair"
+      assert_in_delta box.edges[5] - (two["cap"] * w / 2), ry + (rh / 2), 1e-6, "#{where}: level with COMMERCIAL's middle"
+      assert_operator rx, :>=, 0, where
+      assert_operator sx + sw, :<=, w, where
+    end
+    root = doc(logo.svg(text: :second, tone: :dark))
+    commercial = root.css("path[transform]").select { |p| p["fill"] == "#F56809" }
+    assert_equal 10, commercial.size, "COMMERCIAL leads in Signal Orange"
+    assert_equal 2, root.css("path:not([transform])").count { |p| p["fill"] == "#F56809" }, "its two rules too"
+    assert_equal 8 + 14, root.css("path[transform]").count { |p| p["fill"] == "#FFFFFF" }, "COLORADO and COOLING SYSTEMS (its space draws nothing) in the text's white"
+    hidden = logo.layout(edits: { tagline: { visible: false } })
+    assert_equal logo.layout.height, hidden.height, "hiding the tagline keeps every band"
+    assert_equal 18, hidden.letters.size, "COLORADO and COMMERCIAL only"
+  end
+
+  def test_a_bad_three_line_style_is_refused_when_the_brand_loads
+    cooling = Navbar.styles.fetch("cooling")
+    lines = cooling.fetch("lines")
+    {
+      style("studio", lines:) => /lines is for `stacked: three_line` only/,
+      style("cooling", tagline: nil) => /stacked: three_line needs a tagline/,
+      style("cooling", tagline: "SYSTEMS") => /the tagline must begin with the rest of the name, "COOLING"/,
+      style("cooling", lines: lines.except("third")) => /lines must be a map of icon \(width, gap\), second/,
+      style("cooling", lines: lines.merge("third" => { "cap" => 0.03, "width" => 0.7 })) => /lines must be a map/,
+      style("cooling", lines: lines.merge("third" => lines["third"].merge("width" => 1.2))) => /lines.third.width must be at most/,
+      style("cooling", lines: lines.merge("icon" => { "width" => 0, "gap" => 0.03 })) => /lines.icon.width must be a share/,
+      style("cooling", lines: lines.merge("second" => lines["second"].merge("rule" => { "length" => 0.3, "thickness" => 0.01, "gap" => 0.05 }))) => /lines.second and its rules span/
+    }.each { |styles, message| assert_match message, refusal { Stacked.new("x", styles:) } }
+  end
+
+  def test_the_ornament_is_opt_in_and_stacked_only
+    assert_equal %w[cooling], Navbar.brands.select { |brand| stacked(brand).layout.ornament }, "no other brand has one"
+    refute_includes Navbar.new("cooling").svg(rule: 4), "ornament", "never in the Navbar Logo"
+    refute_includes Navbar.new("cooling").icon_svg, "cooling_snowflake", "never in the Icon"
+    big = stacked("cooling").layout(text: :second)
+    assert_in_delta 0.128 * big.width, big.ornament[:width], 1e-9, "a share of the big line's width"
+  end
+
+  # Alex McRitchie 2026-12-03: "to save space cut out the top of the snow flake": the flake is cut along a level line
+  # through its centre and only the lower half kept. Its flat top is the box's top and where the rules run; it is
+  # mirror-symmetric left to right, and keeps the whole flake's width (its lower diagonal arms reach as far).
+  def test_the_snowflake_is_its_lower_half_symmetric_left_to_right
+    flake = Navbar.icons.fetch("cooling_snowflake")
+    points = flake.fetch("layers").first.fetch("d").scan(/[-+]?(?:\d+\.?\d*|\.\d+)/).map(&:to_f).each_slice(2).to_a
+    points.each do |x, y|
+      assert points.any? { |mx, my| (mx - (flake["w"] - x)).abs < 0.02 && (my - y).abs < 0.02 }, "#{x},#{y} has its mirror"
+    end
+    assert_equal 0, flake["rule_y"], "the rules run along the cut"
+    top = points.select { |_, y| y.abs < 1e-9 }.map(&:first)
+    assert_operator top.max - top.min, :>, 20, "a flat top: the cut ring's straight edge"
+    assert_in_delta 100, flake["h"], 0.01, "the bottom arm's reach, no more: nothing above the centre"
+  end
+
+  def test_a_bad_ornament_is_refused_when_the_brand_loads
+    style = ->(ornament) { Navbar.styles.merge("cooling" => Navbar.styles.fetch("cooling").merge("ornament" => ornament)) }
+    good = Navbar.styles.fetch("cooling").fetch("ornament")
+    [[good.merge("size" => 1), /must be a map of icon, width, gap, rule, original/],
+     [good.merge("icon" => "cooling_original"), /icon cooling_original must have one layer/],
+     [good.merge("width" => 0), /width must be a share/],
+     [good.merge("rule" => { "length" => 0.5, "thickness" => 0.01, "gap" => 0.05 }), /more than all of it/],
+     [good.merge("rule" => { "length" => 0.2 }), /rule must be a map of length, thickness, gap/],
+     [good.except("original"), /needs an original fill/]].each do |ornament, message|
+      assert_match message, refusal { Stacked.new("cooling", styles: style.(ornament)) }
+    end
+    no_original = Navbar.styles.fetch("studio").merge("ornament" => good)
+    assert_match(/has an original fill, but the brand has no Original/, refusal { Stacked.new("studio", styles: Navbar.styles.merge("studio" => no_original)) })
+  end
+
+  # Task cooling-brand-kit: Colorado Commercial Cooling's mountain range is about three times as wide as it is tall, so
+  # as tall as the small line is wide it would overhang the name (1.76 of COLORADO's width). 3-2-1 sizes such an icon by
+  # its WIDTH instead: as wide as the small line, its height from its own aspect. The proof is the same small line,
+  # laid flat above the icon rather than turned beside it, under a bracket ticked at the icon's two edges.
+  def test_an_icon_too_wide_for_its_height_takes_its_width
+    icon = Navbar.icons.fetch("cooling")
+    assert_operator icon["w"] / icon["h"], :>, 2.5, "the mountain range is landscape"
+    # Colorado Commercial Cooling as it first stacked, on two lines (its own form is now three lines, sized from its art).
+    two = Stacked.new("x", styles: { "x" => Navbar.styles.fetch("cooling").except("stacked", "lines", "tagline") })
+    assert_equal [:two_line], two.forms
+    %i[two_line].product(Navbar::TONES).each do |form, tone|
+      where = "cooling #{form} #{tone}"
+      box = two.layout(form:, tone:, text: :first)
+      assert_equal :width, box.icon_side, where
+      # COMMERCIAL COOLING at 1u is already wider than 60% of COLORADO, so it is set at its own width (as Turf Monster's
+      # "Monster" is), and the icon is that wide.
+      assert_operator box.line_width * U, :>, Stacked::SPAN * box.width, where
+      assert_in_delta box.line_width * U, box.icon_width, 1e-6, "#{where}: the small line is the icon's width"
+      assert_in_delta box.icon_width * icon["h"] / icon["w"], box.icon_height, 1e-9, "#{where}: its height from its aspect"
+      assert_in_delta (box.width - box.icon_width) / 2, box.icon_left, 1e-9, "#{where}: centred"
+
+      xml = doc(two.svg(form:, tone:, text: :first, guides: true)).remove_namespaces!
+      proof = xml.css("g.guide-ghosts > g.guide-proof")
+      assert_equal 1, proof.size, where
+      assert_nil proof.first["transform"], "#{where}: not turned"
+      paths = proof.first.css("path")
+      caps = paths.map { |p| p["transform"][/scale\(([\d.]+)\)/, 1].to_f }.uniq
+      assert_equal 1, caps.size, where
+      assert_in_delta U, caps.first, 0.01, "#{where}: the small line at its own 1u"
+      assert_equal [format("%.2f", -Stacked::PROOF_GAP)], paths.map { |p| translate(p).last }.uniq.map { |y| format("%.2f", y) }, "#{where}: its baseline above the icon"
+      run = box.line.reject { |l| l[:d].empty? }
+      first_ink = translate(paths.first).first + (run.first[:l] * caps.first)
+      last_ink = translate(paths.last).first + (run.last[:r] * caps.first)
+      assert_in_delta box.icon_left, first_ink, 0.02, "#{where}: from the icon's left edge"
+      assert_in_delta box.icon_left + box.icon_width, last_ink, 0.02, "#{where}: to its right edge"
+
+      bracket_y = -Stacked::PROOF_GAP - caps.first - Stacked::BRACKET_GAP
+      drawn = xml.css("g.guide-lines line").map { |l| %w[x1 y1 x2 y2].map { |k| l[k].to_f } }
+      [[box.icon_left, bracket_y, box.icon_left + box.icon_width, bracket_y],
+       [box.icon_left, bracket_y, box.icon_left, bracket_y + Stacked::TICK]].each do |line|
+        assert(drawn.any? { |got| line.zip(got).all? { |want, have| (want - have).abs < 0.02 } }, "#{where}: the bracket #{line.inspect}")
+      end
+      _, top, = xml.root["viewBox"].split.map(&:to_f)
+      label = xml.css("g.guide-lines text").last
+      assert_equal "1", label.text, where
+      assert_operator top, :<, label["y"].to_f - Stacked::GUIDE_FONT + 0.01, "#{where}: the 1 above the bracket is inside the drawing"
+    end
+  end
 
   # Item 4a (task navbar-spacing-and-rotated-guides): Alex McRitchie's annotated screenshot asked for the line ITSELF, spaced
   # exactly as in the logo, turned 90 degrees beside the icon, not its letters spelled downwards in a column. Review
@@ -321,6 +573,8 @@ class LogosStackedLogoTest < Minitest::Test
   def test_the_small_line_turned_on_end_spans_the_icon_beside_it
     guided.each do |brand, form, tone|
       box = stacked(brand).layout(form:, tone:, text: :first)
+      next if box.icon_side == :width   # a landscape icon's proof lies flat (#test_an_icon_too_wide_for_its_height_takes_its_width)
+
       xml = doc(stacked(brand).svg(form:, tone:, text: :first, guides: true)).remove_namespaces!
       where = "#{brand} #{form} #{tone}"
       proof = xml.css("g.guide-ghosts > g.guide-proof")
@@ -416,7 +670,7 @@ class LogosStackedLogoTest < Minitest::Test
     small = box.letters.select { |letter| letter[:cap] == U }
     left = small.first[:x] + box.line.first[:l] * U
     assert_in_delta (box.width - natural) / 2, left, 1e-6, "centred under the first word"
-    assert_equal 2 + 3 + 2 + 1, (box.height - box.icon_height) / U, "icon, 2u, Turf 3u, 2u, Monster 1u"
+    assert_equal 2 + 3 + 2 + 1, (box.edges.last - box.icon_height) / U, "icon, 2u, Turf 3u, 2u, Monster 1u"
     assert_match(/<svg/, turf.svg(form: :two_line, proportion: :rule_of_three))
   end
 
@@ -428,7 +682,7 @@ class LogosStackedLogoTest < Minitest::Test
 
   def test_other_refusals_name_what_is_wrong
     ["stacked", "One_line", 1, true, ["one_line"]].each do |form|
-      assert_match(/brand x: stacked must be one of two_line, one_line, got/, refusal { Stacked.new("x", styles: style("studio", stacked: form)) }, form.inspect)
+      assert_match(/brand x: stacked must be one of two_line, one_line, three_line, got/, refusal { Stacked.new("x", styles: style("studio", stacked: form)) }, form.inspect)
     end
     assert_match(/unknown text :third: expected one of homogeneous, first, second/, refusal { stacked("studio").svg(text: :third) })
     assert_match(/unknown tone :sepia: expected one of light, dark, watermark/, refusal { stacked("studio").svg(tone: :sepia) })
@@ -438,17 +692,21 @@ class LogosStackedLogoTest < Minitest::Test
     assert_match(/takes text, tone, form, proportion, small_line, letter_spacing, guides, edits, colouring and icon_colouring, not rule, weight/, refusal { stacked("studio").svg(tone: :dark, rule: 4, weight: 800) })
     assert_match(/takes text, tone, form, proportion, small_line, letter_spacing, edits, colouring and icon_colouring, not guides/, refusal { stacked("studio").layout(guides: true) })
 
-    # Studio's icon stretched three times as wide, its box trimmed to the stretched ink (an icon's box is its ink).
+    # Studio's icon stretched three times as wide, its box trimmed to the stretched ink (an icon's box is its ink). It
+    # was refused as "too wide to stack (2.22 of the name's width at this height)" until task cooling-brand-kit; now
+    # 3-2-1 sizes it by its width, as wide as the small line (#test_an_icon_too_wide_for_its_height_takes_its_width).
     studio = Navbar.icons.fetch("studio")
     wide = Navbar.icons.merge("studio" => Logos::IconInk.trim(studio.merge("transform" => "scale(3,1) #{studio['transform']}")))
-    assert_match(/brand studio: the icon is too wide to stack \(2\.22 of the name's width at this height\)/, refusal { Stacked.new("studio", icons: wide) })
+    box = Stacked.new("studio", icons: wide).layout(text: :first)
+    assert_equal :width, box.icon_side
+    assert_in_delta Stacked::SPAN * box.width, box.icon_width, 1e-9
     refute_respond_to stacked("studio"), :examples
     assert_respond_to Navbar.new("studio"), :examples
   end
 
   def test_every_shipped_brand_stacks_in_the_form_its_style_names
     assert_equal({ "studio" => :two_line, "industries" => :two_line, "turf" => :one_line, "welding" => :two_line,
-                   "welding_v2" => :two_line },
+                   "welding_v2" => :two_line, "cooling" => :three_line },
                  Navbar.brands.to_h { |brand| [brand, stacked(brand).form] })
   end
 
@@ -514,10 +772,10 @@ class LogosStackedLogoTest < Minitest::Test
     TAGLINE_RATIOS.each do |(brand, text), ratio|
       box = stacked(brand).layout(text:, form: :tagline)
       n = box.width / (3 * U)
-      assert_in_delta ratio, box.width / box.height, 5e-5, "#{brand} #{text}: measured"
-      assert_in_delta 3 * n / (1.8 * n + 8), box.width / box.height, 1e-9, "#{brand} #{text}: the closed form"
+      assert_in_delta ratio, box.width / box.edges.last, 5e-5, "#{brand} #{text}: measured"
+      assert_in_delta 3 * n / (1.8 * n + 8), box.width / box.edges.last, 1e-9, "#{brand} #{text}: the closed form"
       _, _, width, height = doc(stacked(brand).svg(text:, form: :tagline)).root["viewBox"].split.map(&:to_f)
-      assert_in_delta ratio, width / height, 5e-4, "#{brand} #{text} viewBox"
+      assert_in_delta box.width / box.height, width / height, 5e-4, "#{brand} #{text} viewBox: the bands and the last line's dip"
     end
   end
 
@@ -528,7 +786,7 @@ class LogosStackedLogoTest < Minitest::Test
       assert_equal :tagline, box.form, where
       top = box.icon_height
       assert_equal [0, top, top + 2 * U, top + 5 * U, top + 7 * U, top + 8 * U], box.edges, where
-      assert_in_delta 0.6 * box.width + 8 * U, box.height, 1e-9, where
+      assert_in_delta 0.6 * box.width + 8 * U, box.edges.last, 1e-9, where
       name, line = box.letters.partition { |letter| letter[:word] < 2 }
       assert_equal [[top + 5 * U, 3 * U]], name.map { |l| [l[:baseline], l[:cap]] }.uniq, "#{where}: the name, capitals 3u"
       assert_equal [[top + 8 * U, U, "nonzero"]], line.map { |l| [l[:baseline], l[:cap], l[:fill_rule]] }.uniq, "#{where}: the tagline, capitals 1u"
@@ -587,7 +845,7 @@ class LogosStackedLogoTest < Minitest::Test
     assert_equal "brand studio: no stacked form :one_line (it draws two_line and tagline)", refusal { stacked("studio").layout(form: :one_line) }
     assert_equal "brand studio: no stacked form \"tagline\" (it draws two_line and tagline)", refusal { stacked("studio").svg(form: "tagline") }
     assert_equal({ "studio" => %i[two_line tagline], "industries" => %i[two_line tagline], "turf" => %i[one_line two_line], "welding" => %i[two_line tagline],
-                   "welding_v2" => %i[two_line tagline] },
+                   "welding_v2" => %i[two_line tagline], "cooling" => %i[three_line] },
                  Navbar.brands.to_h { |brand| [brand, stacked(brand).forms] })
     assert_equal stacked("studio").svg, stacked("studio").svg(form: :two_line), "a brand's own form is the default"
   end
@@ -597,7 +855,7 @@ class LogosStackedLogoTest < Minitest::Test
   # (Alex McRitchie 2026-10-14 12:07: "space of 2 vertically between"), and the lines are set exactly as in 3-2-1.
   def test_the_rule_of_three_draws_the_icon_a_third_of_the_name_wide_and_keeps_the_2u_gaps
     Navbar.brands.each do |brand|
-      stacked(brand).forms.product(Navbar::TONES) do |form, tone|
+      banded(brand).product(Navbar::TONES) do |form, tone|
         three = stacked(brand).layout(form:, tone:, proportion: :rule_of_three)
         old = stacked(brand).layout(form:, tone:)
         why = "#{brand} #{form} #{tone}"
@@ -625,7 +883,14 @@ class LogosStackedLogoTest < Minitest::Test
       end
       box = stacked(brand).layout
       assert_equal :three_two_one, box.proportion
-      assert_in_delta Stacked::SPAN * box.width, box.icon_height, 1e-9
+      # Colorado Commercial Cooling's mountain range is too wide to be that tall, so it takes the 60% as its width.
+      if box.form == :three_line
+        assert_in_delta Navbar.styles.dig(brand, "lines", "icon", "width") * box.width, box.icon_width, 1e-9, brand
+      elsif box.icon_side == :width
+        assert_in_delta box.line_width * U, box.icon_width, 1e-6, brand   # Colorado Commercial Cooling: as wide as its small line
+      else
+        assert_in_delta Stacked::SPAN * box.width, box.icon_height, 1e-9
+      end
     end
   end
 
@@ -640,7 +905,7 @@ class LogosStackedLogoTest < Minitest::Test
 
   def test_the_rule_of_threes_guides_draw_three_icons_across_the_name
     Navbar.brands.each do |brand|
-      stacked(brand).forms.each do |form|
+      banded(brand).each do |form|
         box = stacked(brand).layout(form:, proportion: :rule_of_three)
         xml = doc(stacked(brand).svg(form:, guides: true, proportion: :rule_of_three))
         thirds = xml.css("g.guide-third")
@@ -704,7 +969,7 @@ class LogosStackedLogoTest < Minitest::Test
   def ink_boxes(brand, box, text)
     logo = stacked(brand)
     weights = logo.send(:edited_weights, text, Navbar::NO_EDITS)
-    words = box.form == :two_line ? [0] : [0, 1]
+    words = %i[two_line three_line].include?(box.form) ? [0] : [0, 1]
     words.map do |index|
       glyphs = logo.send(:letters, logo.words[index], weights[index])
       placed = box.letters.select { |l| l[:word] == index && l[:cap] == Stacked::BIG * U }
