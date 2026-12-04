@@ -5,6 +5,7 @@ require "fileutils"
 require "json"
 require "net/http"
 require "open3"
+require "openssl"
 require "time"
 require "uri"
 
@@ -25,6 +26,7 @@ require "uri"
 #     /Private folder, and the top three levels (/Shared/Businesses/<entity>)
 #     are never moved, renamed or deleted;
 #   - put never overwrites unless --overwrite (Egnyte then keeps the old version);
+#   - get writes 0600 and never replaces a local file unless --overwrite;
 #   - mv and cp never land on an existing path;
 #   - rm is a dry run unless --yes; a folder also needs --recursive. Egnyte puts
 #     a deleted item in its trash; it is not gone at once.
@@ -65,7 +67,7 @@ module EgnyteCli
       whoami                                   the Egnyte user the token acts as
       ls PATH                                  a folder's folders and files
       stat PATH                                one file or folder's metadata
-      get PATH [--to DIR]                      download a file (default $TMPDIR/egnyte)
+      get PATH [--to DIR] [--overwrite]        download a file, 0600 (default $TMPDIR/egnyte)
       search 'TEXT' [-n N]                     Egnyte search, names and content
     Write
       put LOCAL FOLDER [--as NAME] [--overwrite]   upload a file into FOLDER
@@ -124,7 +126,7 @@ module EgnyteCli
     when "whoami" then print_whoami(opts)
     when "ls" then print_listing(list(path!(args.first)), opts)
     when "stat" then print_stat(stat(path!(args.first)), opts)
-    when "get" then say(get(path!(args.first), to: opts[:to]))
+    when "get" then say(get(path!(args.first), to: opts[:to], overwrite: opts[:overwrite]))
     when "search" then print_search(search(need!(args, "TEXT"), top: opts[:top]), opts)
     when "put" then say(put(need!(args, "LOCAL"), path!(args[1]), as: opts[:as], overwrite: opts[:overwrite]))
     when "mkdir" then say(mkdir(path!(args.first), parents: opts[:parents]))
@@ -139,6 +141,9 @@ module EgnyteCli
     0
   rescue Error => e
     warn "bin/egnyte: #{e.message}"
+    1
+  rescue StandardError => e # an unsafe cache folder, a network fault: one line, no backtrace
+    warn "bin/egnyte: #{e.class}: #{e.message.to_s.lines.first.to_s.strip}"
     1
   end
 
@@ -170,18 +175,35 @@ module EgnyteCli
     meta
   end
 
-  def get(path, to: nil)
+  # The download is written 0600 (company files hold personal and financial
+  # data), through a temporary file renamed into place. An existing local file
+  # is replaced only with overwrite: true (--overwrite).
+  def get(path, to: nil, overwrite: false)
     meta = stat(path)
     raise Error, "#{path} is a folder; get downloads one file" if meta["is_folder"]
 
     dir = to || File.join(ENV.fetch("TMPDIR", "/tmp"), "egnyte")
     FileUtils.mkdir_p(dir)
     target = File.join(dir, safe_name(meta["name"]))
+    if (File.exist?(target) || File.symlink?(target)) && !overwrite
+      raise Error, "#{target} already exists; pass --overwrite to replace it, or --to another folder"
+    end
+    raise Error, "#{target} is a folder; pass --to another folder" if File.directory?(target)
+
     status, body = request("GET", "#{API}/fs-content#{escape(path)}")
     raise Error, "download of #{path} answered HTTP #{status}" unless status.between?(200, 299)
 
-    File.binwrite(target, body)
+    write_private(target, body)
     "#{path} → #{target} (#{body.bytesize} bytes)"
+  end
+
+  def write_private(target, body)
+    temp = "#{target}.egnyte-#{Process.pid}-#{rand(1 << 32).to_s(16)}"
+    File.open(temp, File::WRONLY | File::CREAT | File::EXCL | File::BINARY, 0o600) { |f| f.write(body) }
+    File.chmod(0o600, temp)
+    File.rename(temp, target)
+  ensure
+    File.unlink(temp) if temp && File.exist?(temp)
   end
 
   def search(text, top: 20)
@@ -266,16 +288,14 @@ module EgnyteCli
     me = whoami
     say "token: OK, acts as #{me['username']} (#{me['user_type']})"
     cached = EgnyteCli.token_store.read
-    if cached && cached["expires_at"]
-      days = ((Time.iso8601(cached["expires_at"]) - Time.now) / 86_400).floor
-      say "token: cached, expires #{cached['expires_at']} (#{days} days)"
-    end
+    expires = cached_expiry(cached)
+    say "token: cached, expires #{cached['expires_at']} (#{((expires - Time.now) / 86_400).floor} days)" if expires
     shared = list("/Shared")
     say "/Shared: read OK, #{Array(shared['folders']).size} folders"
     say "doctor: all clear"
     0
-  rescue Error => e
-    problems << e.message
+  rescue StandardError => e
+    problems << (e.is_a?(Error) ? e.message : "#{e.class}: #{e.message.to_s.lines.first.to_s.strip}")
     problems.each { |p| say "PROBLEM: #{p}" }
     say "doctor: #{problems.size} problem(s)"
     1
@@ -334,26 +354,36 @@ module EgnyteCli
     raise Error, "Egnyte answered HTTP #{status} to #{method} #{path.split('?').first}: #{detail}"
   end
 
-  # Egnyte allows 2 calls a second per token ("spike arrest"): calls are spaced
-  # MIN_GAP apart, and a 429 (or the older 403 "Developer Over Qps") is retried
-  # with a growing wait. A 401 (a revoked or expired token) mints a new token once.
-  def request(method, url, headers = {}, body = nil, attempt: 0, reminted: false)
+  # Egnyte allows 2 calls a second per token ("spike arrest"): every call,
+  # the sign-in included, goes through #send_paced, which spaces calls MIN_GAP
+  # apart and retries a 429 (or the older 403 "Developer Over Qps") with a
+  # growing wait. A 401 (a revoked or expired token) mints a new token once.
+  # The spacing is per process: two bin/egnyte runs at once do not see each other.
+  def request(method, url, headers = {}, body = nil, reminted: false)
     raise Error, "refusing a URL outside #{HOST}: #{url}" unless url.start_with?("#{HOST}/")
 
-    pace!
-    status, raw = EgnyteCli.http.call(method, url, headers.merge("Authorization" => "Bearer #{access_token}"), body)
-    status = status.to_i
+    token = access_token
+    status, raw = send_paced(method, url, headers.merge("Authorization" => "Bearer #{token}"), body)
     if status == 401 && !reminted
       forget_token!
-      return request(method, url, headers, body, attempt: attempt, reminted: true)
+      return request(method, url, headers, body, reminted: true)
     end
-    if rate_limited?(status, raw) && attempt < RETRIES
-      EgnyteCli.sleeper.call(attempt + 1)
-      return request(method, url, headers, body, attempt: attempt + 1, reminted: reminted)
-    end
-    raise Error, "Egnyte's rate limit held after #{RETRIES} retries (2 calls a second, and a daily quota); wait and try again" if rate_limited?(status, raw)
 
     [status, raw]
+  end
+
+  def send_paced(method, url, headers, body)
+    attempt = 0
+    loop do
+      pace!
+      status, raw = EgnyteCli.http.call(method, url, headers, body)
+      status = status.to_i
+      return [status, raw] unless rate_limited?(status, raw)
+      raise Error, "Egnyte's rate limit held after #{RETRIES} retries (2 calls a second, and a daily quota); wait and try again" if attempt >= RETRIES
+
+      attempt += 1
+      EgnyteCli.sleeper.call(attempt)
+    end
   end
 
   def rate_limited?(status, raw) = status == 429 || (status == 403 && raw.to_s.include?("Over Qps"))
@@ -373,10 +403,17 @@ module EgnyteCli
 
   def cached_token
     data = EgnyteCli.token_store.read
-    return nil unless data && data["access_token"] && data["domain"] == DOMAIN
+    return nil unless data.is_a?(Hash) && data["access_token"] && data["domain"] == DOMAIN
 
-    expires = Time.iso8601(data["expires_at"].to_s)
-    expires - Time.now > RENEW_BEFORE ? data["access_token"] : nil
+    expires = cached_expiry(data)
+    expires && expires - Time.now > RENEW_BEFORE ? data["access_token"] : nil
+  end
+
+  # A missing or unreadable expires_at counts as expired: a new token is minted.
+  def cached_expiry(data)
+    return nil unless data.is_a?(Hash) && data["expires_at"].is_a?(String)
+
+    Time.iso8601(data["expires_at"])
   rescue ArgumentError
     nil
   end
@@ -389,8 +426,8 @@ module EgnyteCli
       password: read_secret(LOGIN_VAULT, LOGIN_ITEM, "password"),
       grant_type: "password"
     )
-    status, raw = EgnyteCli.http.call("POST", "#{HOST}/puboauth/token",
-                                      { "Content-Type" => "application/x-www-form-urlencoded" }, form)
+    status, raw = send_paced("POST", "#{HOST}/puboauth/token",
+                             { "Content-Type" => "application/x-www-form-urlencoded" }, form)
     data = parse(raw)
     unless status.to_i == 200 && data["access_token"]
       detail = data["errorMessage"] || data["message"] || "no detail"
@@ -430,7 +467,7 @@ module EgnyteCli
     req.body = body if body
     res = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 120) { |h| h.request(req) }
     [res.code.to_i, res.body.to_s]
-  rescue SocketError, SystemCallError, Net::OpenTimeout, Net::ReadTimeout => e
+  rescue SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError, Net::HTTPBadResponse, Net::OpenTimeout, Net::ReadTimeout => e
     raise Error, "cannot reach #{uri.host}: #{e.class}: #{e.message}"
   end
 

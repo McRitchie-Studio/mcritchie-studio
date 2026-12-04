@@ -6,7 +6,7 @@
 # Egnyte Drive mount is the fallback only. The logic is in bin/lib/egnyte_cli.rb;
 # the SOP and its rules in docs/agents/modules/egnyte.md (bin/sop egnyte).
 #
-#   bin/egnyte whoami | ls PATH | stat PATH | get PATH [--to DIR] | search 'TEXT'
+#   bin/egnyte whoami | ls PATH | stat PATH | get PATH [--to DIR] [--overwrite] | search 'TEXT'
 #   bin/egnyte put LOCAL FOLDER [--as NAME] [--overwrite]
 #   bin/egnyte mkdir PATH [--parents] | mv SRC DEST | cp SRC DEST
 #   bin/egnyte rm PATH [--yes] [--recursive]
@@ -48,7 +48,7 @@ begin
     o.banner = EgnyteCli::USAGE
     o.on("--to DIR", "get: the folder to save into (default $TMPDIR/egnyte)") { |v| opts[:to] = v }
     o.on("--as NAME", "put: the file name in Egnyte (default the local name)") { |v| opts[:as] = v }
-    o.on("--overwrite", "put: add a new version over an existing file") { opts[:overwrite] = true }
+    o.on("--overwrite", "put: add a new version over an existing file; get: replace a local file") { opts[:overwrite] = true }
     o.on("--parents", "mkdir: make missing parent folders") { opts[:parents] = true }
     o.on("--yes", "rm: really delete (without it rm is a dry run)") { opts[:yes] = true }
     o.on("--recursive", "rm: allow deleting a folder and its contents") { opts[:recursive] = true }

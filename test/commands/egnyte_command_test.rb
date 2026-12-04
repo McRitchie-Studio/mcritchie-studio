@@ -38,7 +38,9 @@ class EgnyteCommandTest < Minitest::Test
       "TOKEN" => [200, { access_token: "tok", expires_in: 2_592_000 }],
       "GET /userinfo" => [200, { username: "mcritchie", email: "agent@example.test", user_type: "admin" }],
       "GET #{HR}" => [200, { path: "/Shared/Businesses/Commercial Welding LLC/Human Resouces", is_folder: true,
-                             folders: [{ name: "Employee Onboarding" }], files: [{ name: "Org.pdf", size: 9 }] }]
+                             folders: [{ name: "Employee Onboarding" }], files: [{ name: "Org.pdf", size: 9 }] }],
+      "GET #{HR}/Org.pdf?list_content=false" => [200, { path: "/Shared/x/Org.pdf", name: "Org.pdf", is_folder: false, size: 9 }],
+      "GET /fs-content#{HR.delete_prefix('/fs')}/Org.pdf" => [200, "org chart"]
     ))
   end
 
@@ -69,6 +71,29 @@ class EgnyteCommandTest < Minitest::Test
     assert_equal 1, status.exitstatus
     assert_match(/structure; never moved, renamed or deleted/, err)
     refute_match(/DELETE/, File.exist?("#{@routes}.log") ? File.read("#{@routes}.log") : "")
+  end
+
+  def test_get_saves_0600_and_refuses_to_replace_a_local_file_without_overwrite
+    dir = File.join(@root, "downloads")
+    remote = "/Shared/Businesses/Commercial Welding LLC/Human Resouces/Org.pdf"
+    target = File.join(dir, "Org.pdf")
+
+    out, err, status = run_cli("get", remote, "--to", dir)
+    assert status.success?, err
+    assert_match(/Org.pdf \(9 bytes\)/, out)
+    assert_equal "org chart", File.read(target)
+    assert_equal 0o600, File.stat(target).mode & 0o777
+
+    File.write(target, "my edits")
+    _out, err, status = run_cli("get", remote, "--to", dir)
+    assert_equal 1, status.exitstatus
+    assert_match(/already exists; pass --overwrite/, err)
+    assert_equal "my edits", File.read(target)
+    assert_equal 1, File.read("#{@routes}.log").scan("/fs-content/").size, "the refusal downloads nothing"
+
+    _out, err, status = run_cli("get", remote, "--to", dir, "--overwrite")
+    assert status.success?, err
+    assert_equal "org chart", File.read(target)
   end
 
   def test_usage_and_a_bad_flag_exit_2
