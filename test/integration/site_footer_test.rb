@@ -49,7 +49,7 @@ class SiteFooterTest < ActionDispatch::IntegrationTest
     get root_path
     lockup = Studio.site_footer.call(controller.view_context)[:lockup]
 
-    assert_equal({ light: "/brand/stacked-light.svg", dark: "/brand/stacked-dark.svg", width: 942, height: 885 }, lockup)
+    assert_equal({ light: "/brand/stacked-light.svg", dark: "/brand/stacked-dark.svg", width: 942, height: 886 }, lockup)
     %w[stacked-light stacked-dark].each do |file|
       svg = Rails.public_path.join("brand/#{file}.svg").read
       view_box = svg[/viewBox="0 0 ([\d.]+) ([\d.]+)"/] && [ $1, $2 ].map { |n| Float(n).round }
@@ -65,8 +65,8 @@ class SiteFooterTest < ActionDispatch::IntegrationTest
     assert_select "footer[data-site-footer] .ftr-brand" do
       if lockup_engine?
         assert_select "a[href='#{root_path}'][aria-label='McRitchie Studio'] img", 2
-        assert_select "img.ftr-lockup.ftr-lockup-light[src='/brand/stacked-light.svg'][alt='McRitchie Studio'][width='942'][height='885']", 1
-        assert_select "img.ftr-lockup.ftr-lockup-dark[src='/brand/stacked-dark.svg'][alt='McRitchie Studio'][width='942'][height='885']", 1
+        assert_select "img.ftr-lockup.ftr-lockup-light[src='/brand/stacked-light.svg'][alt='McRitchie Studio'][width='942'][height='886']", 1
+        assert_select "img.ftr-lockup.ftr-lockup-dark[src='/brand/stacked-dark.svg'][alt='McRitchie Studio'][width='942'][height='886']", 1
         assert_select "img.ftr-logo", 0
         assert_select ".ftr-wordmark", 0
       else

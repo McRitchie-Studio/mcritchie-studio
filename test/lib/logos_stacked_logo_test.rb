@@ -31,21 +31,18 @@ class LogosStackedLogoTest < Minitest::Test
   # logos_brand_pins_test.rb.
   PINNED = %w[studio industries turf welding].freeze
   # Re-taken DELIBERATELY by task welding-llc-and-v2-helmet, when Commercial Welding v1 took its whole name, COMMERCIAL WELDING LLC (Alex McRitchie, item 5); were f066b3ee… (two-line) and cc5f5a64… (tagline). Studio and Industries did not move (logos_brand_pins_test.rb).
-  # Re-taken again by the same task's review fix: v1's tracked small line keeps its WELDING LLC word gap (two tracking
-  # steps plus the kit's); was 56b61a90…. Studio and Industries still did not move.
+  # Re-taken again by its review fix (v1's WELDING LLC word gap); was 56b61a90…. Studio and Industries did not move.
   # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
   # 2026-10-14 12:16): Studio, Turf Monster and Commercial Welding moved, Industries did not; was 96644c91….
   # Re-taken DELIBERATELY by task turf-two-lines-and-welding-blue: Commercial Welding's dark drawings draw the two-colour
   # helmet (Alex McRitchie 2026-10-28); was d1307be4…; every other drawing in it is byte for byte as before (the per-brand pins say which).
   # Re-taken DELIBERATELY by task welding-helmet-even-rim, when the Commercial Welding helmet's rim became one width and its peaks moved onto the midline; was e04bfca7….
-  # Re-taken DELIBERATELY by task cooling-brand-kit, when the box's foot became the last line's lowest ink, not its
-  # baseline (round letters' bowls were cut off; #test_the_box_reaches_the_last_lines_lowest_ink_in_every_form_and_tone); was 0ab38bf5….
+  # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 0ab38bf5….
   TWO_LINE_DIGEST = "b206efd5096f3022551239f5b5e737c3d0be4d224e00ee87cd84e2ae6c734df1"
   # Re-taken DELIBERATELY by task logo-original-and-alt, when Turf Monster's Alt became its single-colour head (turf_mono in the brand green); was b21a2b80….
   # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
   # 2026-10-14 12:16): Studio, Turf Monster and Commercial Welding moved, Industries did not; was e2af15cd….
-  # Re-taken DELIBERATELY by task cooling-brand-kit, when the box's foot became the last line's lowest ink, not its
-  # baseline (round letters' bowls were cut off; #test_the_box_reaches_the_last_lines_lowest_ink_in_every_form_and_tone); was c87bf0cd….
+  # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was c87bf0cd….
   ONE_LINE_DIGEST = "ce4aa57071f676f5698134ca0162f2528f1aaa28b56e3395ee7d80eacb33c489"
   # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie
   # 2026-10-14 12:16): Studio, Turf Monster and Commercial Welding moved, Industries did not; was 4a47fdc7….
@@ -53,8 +50,7 @@ class LogosStackedLogoTest < Minitest::Test
   # helmet (Alex McRitchie 2026-10-28) and v1's tagline is Spark Orange, as the client's logo sets it; was 435ae8ae…;
   # every other drawing in it is byte for byte as before.
   # Re-taken DELIBERATELY by task welding-helmet-even-rim, when the Commercial Welding helmet's rim became one width and its peaks moved onto the midline; was 190c7eda….
-  # Re-taken DELIBERATELY by task cooling-brand-kit, when the box's foot became the last line's lowest ink, not its
-  # baseline (round letters' bowls were cut off; #test_the_box_reaches_the_last_lines_lowest_ink_in_every_form_and_tone); was 28009869….
+  # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 28009869….
   TAGLINE_DIGEST = "5ee3ea2523c62e2951958f5af9fabd45036ed2d8de50960954ce186a5d9d6f7c"
   # Re-taken DELIBERATELY by task logo-original-and-alt, when Turf Monster's Alt became its single-colour head; was 4196eaad….
   # Re-taken DELIBERATELY by task stacked-rule-of-three, when every icon's box became its ink (Logos::IconInk; Alex McRitchie

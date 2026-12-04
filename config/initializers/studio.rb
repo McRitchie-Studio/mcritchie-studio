@@ -220,7 +220,7 @@ Studio.configure do |config|
       # older engine ignores the key and draws those two, so no respond_to?
       # guard is needed. width/height are the files' viewBox, rounded; a kit
       # reinstall that changes the shape fails test/integration/site_footer_test.rb.
-      lockup: { light: "/brand/stacked-light.svg", dark: "/brand/stacked-dark.svg", width: 942, height: 885 },
+      lockup: { light: "/brand/stacked-light.svg", dark: "/brand/stacked-dark.svg", width: 942, height: 886 },
       home_path: view.root_path,
       # No tagline: Alex McRitchie 2026-10-15 08:21 dropped "Software & Marketing
       # Solutions" with the stacked logo (task footer-stacked-logo).
