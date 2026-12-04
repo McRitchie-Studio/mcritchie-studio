@@ -199,10 +199,10 @@ Power User, not an admin, and this key does not reach it. Do not write there.
 
 - **The key's secret:** regenerate at developers.egnyte.com (Alex McRitchie's
   account), update `api-secret` in the key item, then `bin/egnyte doctor`.
-  A new secret ends every token the key issued, the cached one too.
+  Egnyte's docs do not say that a new secret ends tokens already issued.
 - **The bot's password:** generate a new one in `egnyte.bot.commercial-welding`,
-  set it in Egnyte (Settings → Users → `team`), and save. The cached token stays
-  good until it expires or Egnyte revokes it, and a 401 then signs in again.
+  set it in Egnyte (Settings → Users → `team`), and save. Egnyte's docs say a
+  password change revokes the user's tokens at once; the next 401 signs in again.
 - **To drop the cached token:** delete
   `/Users/alex/projects/.secret-cache/egnyte.welding.token.json`. Deleting it
   does not stop the token: Egnyte still accepts it for up to 30 days.
@@ -214,15 +214,15 @@ Power User, not an admin, and this key does not reach it. Do not write there.
 A copy of the token works from anywhere until Egnyte revokes it. It acts as
 `team`, an admin. Revoke it in Egnyte, then delete the cache file:
 
-1. **Revoke the token.** Any one of these:
-   - An admin revokes it in Egnyte's web app (Settings → Users → `team`): end
-     the user's sessions and access tokens. A new password alone does not
-     end a token.
-   - Rotate the key's secret (above). This ends every token for the key.
-   - `POST https://welding.egnyte.com/pubapi/v1/tokens/revoke` with the token and
-     the key's `client_secret` revokes that one token (Egnyte's authentication
-     docs; the hub's Disconnect uses the same call, `workspace-provision.md`
+1. **Revoke the token.** Do one of these (Egnyte's authentication docs):
+   - `POST https://welding.egnyte.com/pubapi/v1/tokens/revoke`, form-encoded,
+     with `token` (the leaked token) and the key's `client_secret`, revokes that
+     one token. The hub's Disconnect uses the same call (`workspace-provision.md`
      section 10).
+   - Change the bot's password (above): Egnyte revokes the user's tokens at once.
+
+   Do not count on a new key secret alone; Egnyte does not document that it ends
+   tokens already issued.
 2. Delete `egnyte.welding.token.json` (above).
 3. Run `bin/egnyte doctor`: it signs in again and caches a new token.
 4. Read Egnyte's audit log for `team` from the leak onward, and tell Alex McRitchie.
