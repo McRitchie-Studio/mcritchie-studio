@@ -337,7 +337,7 @@ the brand loads. Tests: `test_the_ornament_ink_sits_inside_the_viewbox_in_every_
   | `second` `{ cap, width, gap, rule }` | the second line's cap height, its tracked ink width, the gap above it; `rule` (optional, as the [ornament's](#the-stacked-ornament)) draws a rule either side, level with its capitals' middle, in its fill |
   | `third` `{ cap, width, gap }` | the tagline's, likewise |
 
-  It is the brand's only form. Match tracks both small lines to W; open letter spacing and the rule of three apply
+  It is the brand's only form. Match tracks both small lines to W and drops the second line's side rules, which would then fall outside the box; open letter spacing and the rule of three apply
   as in the other forms; hiding the tagline keeps every band. The ruler and the proof use the second line. A bad
   `lines:` (or one without `stacked: three_line`) is refused when the brand loads. Only Colorado Commercial Cooling
   draws it ([below](#colorado-commercial-cooling)).
