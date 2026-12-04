@@ -34,6 +34,7 @@ class EgnyteCliTest < Minitest::Test
     @calls = []
     @routes = { "GET /userinfo" => [200, ME] }
     @token_posts = 0
+    @token_replies = []
     @store = MemoryStore.new
     @sleeps = []
     EgnyteCli.secret = ->(_vault, _item, field) { SECRETS.fetch(field) }
@@ -42,6 +43,10 @@ class EgnyteCliTest < Minitest::Test
     EgnyteCli.http = lambda do |method, url, headers, body|
       @calls << { method:, url:, headers:, body: }
       if url.end_with?("/puboauth/token")
+        if (held = @token_replies.shift)
+          next [held[0], JSON.generate(held[1])]
+        end
+
         @token_posts += 1
         next [200, JSON.generate(access_token: "tok#{@token_posts}", expires_in: 2_592_000)]
       end
@@ -115,6 +120,61 @@ class EgnyteCliTest < Minitest::Test
     assert_match(/rate limit held after 3 retries/, error.message)
   end
 
+  def test_the_sign_in_after_a_401_is_paced_and_retries_a_rate_limit
+    @store.data = { "domain" => "welding.egnyte.com", "access_token" => "stale", "expires_at" => (Time.now + 86_400 * 10).utc.iso8601 }
+    @routes["GET /userinfo"] = [[401, {}], [200, ME]]
+    @token_replies = [[429, { fault: { faultstring: "Spike arrest violation" } }]]
+    assert_equal "mcritchie", EgnyteCli.whoami["username"]
+    assert_equal 1, @token_posts, "the 429 on the sign-in was retried, not raised"
+    assert_equal 2, @calls.count { |c| c[:url].end_with?("/puboauth/token") }
+    assert_includes @sleeps, 1, "the retry waited like any other call's"
+    pacing = @sleeps.reject { |s| s.is_a?(Integer) }
+    assert_equal @calls.size - 1, pacing.size, "every call after the first, the sign-ins too, waited for MIN_GAP"
+    assert(pacing.all? { |s| s.positive? && s <= EgnyteCli::MIN_GAP })
+  end
+
+  def test_a_sign_in_that_stays_rate_limited_gives_up_after_the_retries
+    @token_replies = [[429, {}]] * 5
+    error = assert_raises(EgnyteCli::Error) { EgnyteCli.whoami }
+    assert_match(/rate limit held after 3 retries/, error.message)
+    assert_equal 4, @calls.size
+    assert_empty api_calls
+  end
+
+  def test_a_bad_cached_expiry_counts_as_expired
+    ["not-a-time", nil, 12_345, ""].each do |bad|
+      EgnyteCli.reset!
+      setup_again_with(@store.tap { |s| s.data = { "domain" => "welding.egnyte.com", "access_token" => "cached", "expires_at" => bad } })
+      before = @token_posts
+      assert_equal "mcritchie", EgnyteCli.whoami["username"], bad.inspect
+      assert_equal before + 1, @token_posts, "#{bad.inspect} mints a new token"
+      assert_operator Time.iso8601(@store.data["expires_at"]), :>, Time.now
+    end
+    @store.data = ["not", "a", "hash"]
+    EgnyteCli.reset!
+    setup_again_with(@store)
+    assert_equal "mcritchie", EgnyteCli.whoami["username"]
+  end
+
+  def test_an_error_that_is_not_ours_exits_1_with_one_line
+    require_relative "../../bin/lib/secret_cache"
+    unsafe = SecretCache::Unsafe
+    EgnyteCli.token_store = Object.new.tap do |o|
+      o.define_singleton_method(:read) { raise unsafe, "cache folder is group-readable\nsecond line" }
+    end
+    out, err = capture_io { assert_equal 1, EgnyteCli.run("whoami", [], EgnyteCli.default_options) }
+    assert_equal "bin/egnyte: SecretCache::Unsafe: cache folder is group-readable\n", err
+    assert_empty out
+    refute_match(/\.rb:\d+/, err, "no backtrace")
+
+    EgnyteCli.reset!
+    setup_again_with(@store)
+    EgnyteCli.http = ->(*) { raise Errno::ECONNRESET }
+    _out, err = capture_io { assert_equal 1, EgnyteCli.run("whoami", [], EgnyteCli.default_options) }
+    assert_equal 1, err.lines.size
+    assert_match(/ECONNRESET/, err)
+  end
+
   def test_no_call_leaves_the_welding_domain
     error = assert_raises(EgnyteCli::Error) { EgnyteCli.request("GET", "https://evil.example.test/pubapi/v1/userinfo") }
     assert_match(/outside https:\/\/welding.egnyte.com/, error.message)
@@ -156,6 +216,59 @@ class EgnyteCliTest < Minitest::Test
       end
     end
     assert_empty writes
+  end
+
+  # ── get ────────────────────────────────────────────────────────────────
+
+  def get_routes(body)
+    route("GET #{HR_URL}/a.txt?list_content=false", 200, file_meta("#{HR}/a.txt"))
+    route("GET /fs-content#{HR_URL.delete_prefix('/fs')}/a.txt", 200, body)
+  end
+
+  def downloads = api_calls.count { |c| c[:url].include?("/fs-content/") }
+
+  def test_get_writes_the_download_0600
+    get_routes("secret payroll")
+    Dir.mktmpdir do |dir|
+      File.umask.then do |old|
+        File.umask(0o022)
+        assert_match(/a.txt \(14 bytes\)/, EgnyteCli.get("#{HR}/a.txt", to: dir))
+      ensure
+        File.umask(old)
+      end
+      target = File.join(dir, "a.txt")
+      assert_equal "secret payroll", File.read(target)
+      assert_equal 0o600, File.stat(target).mode & 0o777
+      assert_equal ["a.txt"], Dir.children(dir), "no temporary file is left behind"
+    end
+  end
+
+  def test_get_refuses_to_replace_a_local_file_without_overwrite
+    get_routes("new")
+    Dir.mktmpdir do |dir|
+      target = File.join(dir, "a.txt").tap { |f| File.write(f, "mine") }
+      File.chmod(0o644, target)
+      error = assert_raises(EgnyteCli::Error) { EgnyteCli.get("#{HR}/a.txt", to: dir) }
+      assert_match(/already exists; pass --overwrite/, error.message)
+      assert_equal "mine", File.read(target)
+      assert_equal 0, downloads, "nothing is downloaded when the answer is no"
+
+      EgnyteCli.get("#{HR}/a.txt", to: dir, overwrite: true)
+      assert_equal "new", File.read(target)
+      assert_equal 0o600, File.stat(target).mode & 0o777, "a replaced file is 0600 too"
+    end
+  end
+
+  def test_get_does_not_write_through_a_symlink
+    get_routes("new")
+    Dir.mktmpdir do |dir|
+      elsewhere = File.join(dir, "elsewhere").tap { |f| File.write(f, "keep") }
+      File.symlink(elsewhere, File.join(dir, "a.txt"))
+      assert_raises(EgnyteCli::Error) { EgnyteCli.get("#{HR}/a.txt", to: dir) }
+      EgnyteCli.get("#{HR}/a.txt", to: dir, overwrite: true)
+      assert_equal "keep", File.read(elsewhere), "the link is replaced, not followed"
+      refute File.symlink?(File.join(dir, "a.txt"))
+    end
   end
 
   # ── writes ─────────────────────────────────────────────────────────────
