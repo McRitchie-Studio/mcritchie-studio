@@ -7,8 +7,10 @@
 #
 # The client's PNG has a small blue snowflake under the wordmark, but it is a blurry, lopsided raster, so it is not
 # traced: it is DRAWN here, symmetric, in the source's style (Alex McRitchie 2026-12-03: "your missing the snow flake
-# detail"). Six arms, one pointing straight down as the source's stem does; each arm is a bar with two pairs of V
-# branches, and the centre is a small open hexagon. Every part is a filled polygon (no strokes), wound the same way,
+# detail"). A six-armed flake, one arm pointing straight down as the source's stem does, each arm a bar with two pairs
+# of V branches round a small open hexagon, then CUT along a level line through its centre: only the lower half is kept
+# (Alex McRitchie 2026-12-03: "to save space cut out the top of the snow flake"; the client's navbar logo shows the flake
+# hanging below its rules the same way). The flat cut is the box's top; the flake stays symmetric left to right. Every part is a filled polygon (no strokes), wound the same way,
 # so `nonzero` unions them; the centre's inner hexagon is wound the other way, so it is a hole. Absolute M/L/Z only,
 # and the box is the ink (docs/topics/logos.md, "An icon's box is its ink").
 require "json"
@@ -54,9 +56,22 @@ def arm
 end
 
 hexagon = ->(radius) { (0...6).map { |k| rotate([0, radius], k * 60) } }
+# Sutherland-Hodgman against the half-plane y >= 0 (y down: below the centre). A convex polygon stays convex and keeps
+# its winding, so the ring's hole is still a hole.
+def lower_half(points)
+  out = []
+  points.each_with_index do |(x1, y1), i|
+    x2, y2 = points[(i + 1) % points.size]
+    out << [x1, y1] if y1 >= 0
+    out << [x1 + ((x2 - x1) * (0 - y1) / (y2 - y1)), 0.0] if (y1 >= 0) != (y2 >= 0)
+  end
+  out
+end
+
 polygons = (0...6).flat_map { |k| arm.map { |shape| shape.map { |point| rotate(point, k * 60) } } }
 polygons << wound(hexagon.(RING_OUT))
 polygons << wound(hexagon.(RING_IN), positive: false)
+polygons = polygons.map { |pts| lower_half(pts) }.select { |pts| pts.size >= 3 && area(pts).abs > 1e-6 }
 
 xs = polygons.flatten(1).map(&:first)
 ys = polygons.flatten(1).map(&:last)
@@ -66,8 +81,10 @@ data = {
   "cooling_snowflake" => {
     "w" => (xs.max - xs.min).round(2),
     "h" => (ys.max - ys.min).round(2),
+    # Where the ornament's rules run, down from the box's top: the cut, through the flake's centre.
+    "rule_y" => (-ys.min).round(2).abs,
     "source" => "drawn by script/draw_cooling_snowflake.rb, symmetric, in the style of the snowflake on the client's " \
-                "colorado-commercial-cooling-systems-logo.png (six arms, two V branch pairs each, an open centre); " \
+                "colorado-commercial-cooling-systems-logo.png (six arms, two V branch pairs each, an open centre), cut through its centre, the lower half kept; " \
                 "Colorado Commercial Cooling's stacked ornament",
     "layers" => [{ "role" => "primary", "fill_rule" => "nonzero", "d" => d }]
   }

@@ -107,7 +107,8 @@ module Logos
     #   icon    a single-layer icon in the icon data (its box is its ink), the mark
     #   width   the mark's width
     #   gap     from the last line's lowest ink to the mark's top
-    #   rule    optional { length, thickness, gap }: a rule each side, centred on the mark, `gap` from it
+    #   rule    optional { length, thickness, gap }: a rule each side, `gap` from the mark, through the icon's
+    #           `rule_y` (down from its top; the box's middle when the icon gives none), kept inside the mark's rows
     #   original  the mark's (and rules') fill in the Original colouring; in Alt it takes the icon's own colour (an icon
     #           colour edit included), and in a watermark the one fill, as the icon does
     ORNAMENT_KEYS = %w[icon width gap rule original].freeze
@@ -363,6 +364,7 @@ module Logos
 
       mark_width = @ornament["width"] * width
       mark_height = mark_width * @ornament_icon.fetch("h") / @ornament_icon.fetch("w")
+      rule_y = @ornament_icon.fetch("rule_y", @ornament_icon.fetch("h") / 2.0)   # where the rules cross the mark: its centre
       x = (width - mark_width) / 2
       y = foot + (@ornament["gap"] * width)
       rules = []
@@ -370,7 +372,9 @@ module Logos
         length = rule["length"] * width
         thick = rule["thickness"] * width
         gap = rule["gap"] * width
-        middle = y + (mark_height / 2) - (thick / 2)
+        # Centred on the icon's `rule_y`, but never past the mark's own rows: a rule at a flat cut (rule_y 0) lies level
+        # with it, its top on the mark's top, so the rules and the cut read as one line and add no height.
+        middle = (y + (mark_height * rule_y / @ornament_icon.fetch("h")) - (thick / 2)).clamp(y, y + mark_height - thick)
         rules = [[x - gap - length, middle, length, thick], [x + mark_width + gap, middle, length, thick]]
       end
       { x:, y:, width: mark_width, height: mark_height, rules: }
@@ -384,6 +388,8 @@ module Logos
       bad.("must be a map of #{ORNAMENT_KEYS.join(', ')}, got #{given.inspect[0, 80]}") unless given.is_a?(Hash) && (given.keys - ORNAMENT_KEYS).empty?
       @ornament_icon = checked_icon(given["icon"], icons)
       bad.("icon #{given['icon']} must have one layer") unless @ornament_icon.fetch("layers").size == 1
+      rule_y = @ornament_icon.fetch("rule_y", @ornament_icon.fetch("h") / 2.0)
+      bad.("icon #{given['icon']}'s rule_y must lie inside its box, got #{rule_y.inspect}") unless rule_y.is_a?(Numeric) && rule_y.between?(0, @ornament_icon.fetch("h"))
       positive = ->(value) { value.is_a?(Numeric) && value.positive? && value.finite? }
       %w[width gap].each { |key| bad.("#{key} must be a share of the big line's width greater than 0, got #{given[key].inspect}") unless positive.(given[key]) }
       if (rule = given["rule"])

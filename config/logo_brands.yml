@@ -299,11 +299,11 @@ cooling:
   typefaces:
     - { role: Display, family: Montserrat, weight: 800 }
     - { role: Text, family: Montserrat, weight: 400 }
-  # The source's bottom detail (Alex McRitchie 2026-12-03: "your missing the snow flake detail"): a snowflake centred
-  # under the wordmark, a thin rule each side, in the Stacked Logo only (too small to read in the Navbar Logo or the
-  # Icon). The flake is drawn, not traced (script/draw_cooling_snowflake.rb). Every share is of COLORADO's ink width,
-  # measured on the PNG (COLORADO 1116 px): the flake 143 px wide, 24 px under the line above, each rule 310 px long
-  # and 5 px thick, 27 px from the flake. Glacier Blue in the Original; the range's own colour in Alt.
+  # The source's bottom detail (Alex McRitchie 2026-12-03: "your missing the snow flake detail"): a snowflake under the
+  # wordmark, a thin rule each side, in the Stacked Logo only. Cut through its centre, the lower half kept ("to save
+  # space cut out the top of the snow flake"), its flat top level with the rules (script/draw_cooling_snowflake.rb).
+  # Shares of COLORADO's ink width, measured on the PNG (1116 px): the flake 143 px wide, the rules 310 px long and
+  # 5 px thick, 27 px from it; the gap under COMMERCIAL COOLING is the whole flake's earlier one. Glacier Blue in the Original.
   ornament:
     icon: cooling_snowflake
     width: 0.128

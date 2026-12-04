@@ -282,7 +282,7 @@ per-brand pins prove it. The keys, every length a share of the big line's ink wi
 | `icon` | a single-layer icon from the icon data, its box its ink: the mark |
 | `width` | the mark's width |
 | `gap` | from the last line's lowest ink (`Layout#foot`) to the mark's top |
-| `rule` | optional `{ length, thickness, gap }`: a rule each side, level with the mark's middle, `gap` from it |
+| `rule` | optional `{ length, thickness, gap }`: a rule each side, `gap` from the mark, through the icon's `rule_y` (down from its top; its middle when the icon gives none), kept inside the mark's rows |
 | `original` | the mark's fill in an Original icon colouring (required when the brand has an Original, refused when not) |
 
 In Alt the mark and rules take the colour of the icon's first layer (an icon colour edit included); in a watermark,
@@ -626,14 +626,18 @@ range's width. The source's range is 0.59 of COLORADO's width. The guide drawing
 ticked at the icon's two edges, and the 1 above the bracket. No brand drew such an icon before, so no other drawing
 moved (`test/lib/logos_brand_pins_test.rb`).
 
-**The snowflake.** Alex McRitchie, 2026-12-03: "your missing the snow flake detail". The source's bottom detail, a
-Glacier Blue snowflake under the wordmark with a thin blue rule each side, is the brand's
-[stacked ornament](#the-stacked-ornament). The source's flake is a blurry, lopsided AI raster, so it is DRAWN, not
-traced: `script/draw_cooling_snowflake.rb` writes `cooling_snowflake`, six symmetric arms (one pointing down, as the
-source's stem does), each a bar with two pairs of V branches, round a small open hexagon. Filled polygons only, no
-strokes. The sizes are measured on the PNG, as shares of COLORADO's 1116 px of ink: the flake 143 px wide (0.128),
-24 px under the line above (0.0215), each rule 310 px long (0.2778) and 5 px thick (0.0045), 27 px from the flake
-(0.0242). Glacier Blue in the Original; the range's own colour in Alt. Stacked Logo only.
+**The snowflake.** Alex McRitchie, 2026-12-03: "your missing the snow flake detail", then "to save space cut out the
+top of the snow flake". The source's bottom detail, a Glacier Blue snowflake under the wordmark with a thin blue rule
+each side, is the brand's [stacked ornament](#the-stacked-ornament). As in the client's navbar logo, only the flake's
+lower half shows: it is cut along a level line through its centre, and its flat top and the two rules form one level
+line. The source's flake is a blurry, lopsided AI raster, so it is DRAWN, not traced: `script/draw_cooling_snowflake.rb`
+draws six symmetric arms (one pointing down, as the source's stem does), each a bar with two pairs of V branches, round
+a small open hexagon, then keeps the half below the centre (`rule_y` 0: the rules run along the cut). Filled polygons
+only, no strokes, symmetric left to right. The sizes are measured on the PNG, as shares of COLORADO's 1116 px of ink:
+the flake 143 px wide (0.128), each rule 310 px long (0.2778) and 5 px thick (0.0045), 27 px from the flake (0.0242).
+The cut sits 0.0215 of the width under COMMERCIAL COOLING's ink, the gap the whole flake had. Cutting it took the
+Stacked Logo from 737.77 to 662.75 units tall (10.2% shorter). Glacier Blue in the Original; the range's own colour in
+Alt. Stacked Logo only.
 
 **Left out.** The two orange rules beside COMMERCIAL: the library's lines have no rules beside them. The palette keeps
 their colour.

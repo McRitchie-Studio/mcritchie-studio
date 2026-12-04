@@ -386,7 +386,7 @@ class LogosStackedLogoTest < Minitest::Test
       assert_in_delta height, ys.max, 0.01, "#{where}: the flake's foot is the box's foot"
       assert_in_delta width / 2, dx + (icon["w"] * scale / 2), 0.01, "#{where}: centred"
       assert_equal 2, rules.size, where
-      rules.each { |r| ry = points.(r["d"]).map(&:last); assert_in_delta dy + (icon["h"] * scale / 2), (ry.min + ry.max) / 2, 0.01, "#{where}: a rule level with the flake's middle" }
+      rules.each { |r| assert_in_delta dy, points.(r["d"]).map(&:last).min, 0.01, "#{where}: a rule level with the flake's flat top" }
       fill = { %w[light original] => "#0477BE", %w[dark original] => "#0477BE", %w[light alt] => "#011733", %w[dark alt] => "#FFFFFF" }
                .fetch([tone.to_s, colouring.to_s], logo.watermark["fill"])
       assert_equal [fill], ornament.css("path").map { |p| p["fill"] }.uniq, "#{where}: one fill"
@@ -399,6 +399,21 @@ class LogosStackedLogoTest < Minitest::Test
     refute_includes Navbar.new("cooling").icon_svg, "cooling_snowflake", "never in the Icon"
     big = stacked("cooling").layout(text: :second)
     assert_in_delta 0.128 * big.width, big.ornament[:width], 1e-9, "a share of the big line's width"
+  end
+
+  # Alex McRitchie 2026-12-03: "to save space cut out the top of the snow flake": the flake is cut along a level line
+  # through its centre and only the lower half kept. Its flat top is the box's top and where the rules run; it is
+  # mirror-symmetric left to right, and keeps the whole flake's width (its lower diagonal arms reach as far).
+  def test_the_snowflake_is_its_lower_half_symmetric_left_to_right
+    flake = Navbar.icons.fetch("cooling_snowflake")
+    points = flake.fetch("layers").first.fetch("d").scan(/[-+]?(?:\d+\.?\d*|\.\d+)/).map(&:to_f).each_slice(2).to_a
+    points.each do |x, y|
+      assert points.any? { |mx, my| (mx - (flake["w"] - x)).abs < 0.02 && (my - y).abs < 0.02 }, "#{x},#{y} has its mirror"
+    end
+    assert_equal 0, flake["rule_y"], "the rules run along the cut"
+    top = points.select { |_, y| y.abs < 1e-9 }.map(&:first)
+    assert_operator top.max - top.min, :>, 20, "a flat top: the cut ring's straight edge"
+    assert_in_delta 100, flake["h"], 0.01, "the bottom arm's reach, no more: nothing above the centre"
   end
 
   def test_a_bad_ornament_is_refused_when_the_brand_loads

@@ -46,15 +46,10 @@ class LogosBrandPinsTest < Minitest::Test
     # Re-taken DELIBERATELY by task welding-helmet-even-rim, when the helmet's rim became one width and its peaks moved onto the midline, and v2's lens frame became the middle third; was 683dd0cf….
     # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 83b592a3….
     "welding_v2" => "d698869cfa6cb27dc2b0816b9b6a1166f2780b208ff87d4fe9e260f9a8d02cc3",
-    # Added by task cooling-brand-kit: Colorado Commercial Cooling as it first shipped (the mountain range traced by
-    # script/trace_cooling_icon.rb; 3-2-1 sizing that landscape icon by its width).
-    # Re-taken DELIBERATELY in the same task, when the name became COLORADO COMMERCIAL COOLING (an ending of two
-    # Montserrat words) and the tagline was dropped (Alex McRitchie 2026-12-03: "'Colorado' line 1 and on line 2
-    # 'Commercial Cooling'"); was bf9a4d2b…. No other brand moved.
-    # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was 8a754f85….
-    # Re-taken DELIBERATELY by task cooling-brand-kit, when its Stacked Logo gained the snowflake ornament (Alex McRitchie
-    # 2026-12-03: "your missing the snow flake detail"); its Navbar Logos and icons did not move; was 5cf7ef10….
-    "cooling" => "51405fe8ee63eea617ae55c964fb805c29735143a8dabc5b9bcbd7872b3a5a46"
+    # Added by task cooling-brand-kit: Colorado Commercial Cooling (the range traced by script/trace_cooling_icon.rb;
+    # COLORADO over COMMERCIAL COOLING, no tagline; the snowflake's lower half under the Stacked Logo). No other brand
+    # moved for it; its in-task re-takes are in PR 2541's history.
+    "cooling" => "bbcf98b3ec99b9b27588622175394de9ba11cf023e786068d372a9e56b34c16d"
   }.freeze
 
   def self.drawings(brand)
@@ -101,14 +96,10 @@ class LogosBrandPinsTest < Minitest::Test
     # Re-taken DELIBERATELY by task welding-helmet-even-rim, when the helmet's rim became one width and its peaks moved onto the midline, and v2's lens frame became the middle third; was c7edf77b….
     # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was b40aa5b7….
     "welding_v2" => "e95934e578439d76484a00100a16c3b781f0326213d8ea631f9663e67710e2a9",
-    # Added by task cooling-brand-kit: the two-colour range (blue faces under white ridges, the ridges navy on light).
-    # Re-taken DELIBERATELY in the same task, when the name became COLORADO COMMERCIAL COOLING (an ending of two
-    # Montserrat words) and the tagline was dropped (Alex McRitchie 2026-12-03: "'Colorado' line 1 and on line 2
-    # 'Commercial Cooling'"); was 0efb0f0f…. No other brand moved.
-    # Re-taken DELIBERATELY by task cooling-brand-kit: the stacked foot is the last line's lowest ink; was c7ac2329….
-    # Re-taken DELIBERATELY by task cooling-brand-kit, when its Stacked Logo gained the snowflake ornament (Alex McRitchie
-    # 2026-12-03: "your missing the snow flake detail"); its Navbar Logos and icons did not move; was 9c80b4f1….
-    "cooling" => "01f5e08a254b3edbcfa71e34ba8387be5609c2ead54088ad2db48962c4f67a1e"
+    # Added by task cooling-brand-kit: Colorado Commercial Cooling (the range traced by script/trace_cooling_icon.rb;
+    # COLORADO over COMMERCIAL COOLING, no tagline; the snowflake's lower half under the Stacked Logo). No other brand
+    # moved for it; its in-task re-takes are in PR 2541's history.
+    "cooling" => "91fa4048e459defaafe64e77c4d543174066cd20aa9e89b02f69bffe97b2903b"
   }.freeze
 
   def self.original_drawings(brand)
