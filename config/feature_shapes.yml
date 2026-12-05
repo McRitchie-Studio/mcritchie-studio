@@ -73,6 +73,10 @@
 #     hub's reusable-ci.yml with `playwright: false`, and its system lane runs
 #     `bin/rails db:test:prepare test test:system` (Capybara, test/system/). A `ui+db` task
 #     here has the same gap as Industries above, and the same `test/system/` fallback.
+#   · colorado-commercial-cooling — NO playwright lane. NO e2e/ directory.  e2e **NOT COLLECTED**.
+#     Added 2026-12-05 with its QA copy. Commercial Welding's shape exactly: its ci.yml calls
+#     the hub's reusable-ci.yml with `playwright: false`, and its system lane runs
+#     `bin/rails db:test:prepare test test:system` (Capybara, test/system/), the same fallback.
 #   · rolio           — NO playwright lane. NO e2e/ directory AT ALL.      e2e **NOT COLLECTED**.
 #     A `ui+db` task in rolio therefore demands the `e2e` tier that nothing in rolio runs;
 #     it may cite `test/system/`, the same fallback, and no bare `[e2e]` tag is credited.
