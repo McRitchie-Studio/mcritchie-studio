@@ -388,14 +388,15 @@ apps:
     repo: McRitchie-Studio/colorado-commercial-cooling
     heroku_app: null
     production_url: null
-    qa_url: null
+    # QA provisioned 2026-12-05 on Alex McRitchie's yes; production waits for a domain.
+    qa_url: https://colorado-commercial-cooling-qa-89fd94e7f46d.herokuapp.com
     engine: true
     hosted: false
     workspace: null
-    database: false
+    database: true
     backups: false
     restore_drilled: null
-    description: Colorado Commercial Cooling Systems' company site on studio-engine; not deployed yet
+    description: Colorado Commercial Cooling Systems' company site on studio-engine; on QA, not yet in production
 
 libraries:
   - slug: studio-engine

@@ -149,8 +149,36 @@ qa_environments:
       # before DNS.
       APP_HOST: qa.commercialwelding.llc
       APP_HOSTS: qa.commercialwelding.llc,commercial-welding-qa-179b587e0fb1.herokuapp.com
-    # No mail secret: the app has no sending domain yet (it sends from a
-    # .invalid address), so no RESEND_* is declared until Alex McRitchie picks a sender.
+    # No mail secret is declared here yet: Alex McRitchie ruled 2026-10-28 that
+    # app mail sends from team@ (team@commercialwelding.llc is the site's public
+    # address since 2026-12-03); add RESEND_* when that sender is wired on QA.
+    required_secrets:
+      - RAILS_MASTER_KEY
+
+  colorado-commercial-cooling:
+    display_name: Colorado Commercial Cooling QA
+    repo: colorado-commercial-cooling
+    heroku_app: colorado-commercial-cooling-qa
+    heroku_domain: colorado-commercial-cooling-qa-89fd94e7f46d.herokuapp.com
+    qa_url: https://colorado-commercial-cooling-qa-89fd94e7f46d.herokuapp.com
+    # No custom domain: Alex McRitchie, 2026-12-05, chose the herokuapp host for
+    # QA ("Perfect that works"); the site has no production domain yet.
+    custom_domains: []
+    production_app: null
+    production_url: null
+    deploy_provider: heroku
+    addons:
+      - heroku-postgresql:essential-0
+    dynos:
+      web: 1
+    # Provisioned 2026-12-05 on Alex McRitchie's yes ("Yes please create").
+    safety_profile: private-pre-launch-noindex
+    required_config:
+      # production.rb defaults APP_HOST and APP_HOSTS to cocommercialcooling.com,
+      # so QA MUST override both or it mints production links and refuses its
+      # own host.
+      APP_HOST: colorado-commercial-cooling-qa-89fd94e7f46d.herokuapp.com
+      APP_HOSTS: colorado-commercial-cooling-qa-89fd94e7f46d.herokuapp.com
     required_secrets:
       - RAILS_MASTER_KEY
 
