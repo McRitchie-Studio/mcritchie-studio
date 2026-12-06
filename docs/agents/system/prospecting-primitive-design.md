@@ -10,22 +10,22 @@ The page has two parts, in Alex's words: **Clients** ("Company or Company + Pers
 
 ## 1. What exists today
 
-### Commercial Welding (desk `.worktrees/outreach-clients-and-news-tabs`, not merged)
+### Commercial Welding (PR #76, task `outreach-clients-and-news-tabs`; migration `20261206020000`)
 
 - **`outreach_leads`** (`db/migrate/20261205120000_create_outreach_leads.rb`) has these columns: company (unique), segment, location, person_name, person_title, phone, email, hook, angle, opener, sources, rank, status (default `to_call`), next_step, next_step_on. A YAML file seeds 19 leads (`db/data/outreach_leads_2026-12-04.yml`).
-- **`outreach_notes`** (same file, `:40-45`) holds body and author. The model never edits a note, so the notes are the call log (`app/models/outreach_note.rb`).
+- **`outreach_notes`** (same migration file) holds body and author. The model never edits a note, so the notes are the call log (`app/models/outreach_note.rb`).
 - **`outreach_news_items`** (`db/migrate/20261205180000_create_outreach_news_items.rb`) holds published_on, headline, url, source and summary, with an index on (outreach_lead_id, published_on). Its header says the fields "match the planned engine primitive."
 - **`outreach_contacts`** (`db/migrate/20261206020000_create_outreach_contacts.rb`) holds name, title, phone, email, link and note, with many people per company. The migration copied each lead's person_name, person_title and email into a first contact. Those three columns are now listed in `ignored_columns` in `app/models/outreach_lead.rb`, which says they get "dropped in a later release."
 - **`OutreachLead`** (`app/models/outreach_lead.rb`) holds `STATUSES` (to_call, voicemail, follow_up, meeting, bid_list, not_a_fit), `STATUS_TONES` and `FIELDS`. The `call_order` scope puts ranked leads first and the unranked "bench" after them. It also has phone helpers (`dial_digits`).
 - **Routes** (`config/routes.rb`): `GET /admin/outreach/news`, plus `resources :outreach_leads, path: "outreach"` with nested notes, people (contacts) and news. The URLs use numeric ids.
-- **Controllers:** `Admin::OutreachLeadsController` (index, show, new, create, edit, update) and `Admin::OutreachNewsController#index` (`:5-11`, one feed of every lead's news, newest first). Notes, contacts and news items each have a small create or destroy controller.
+- **Controllers:** `Admin::OutreachLeadsController` (index, show, new, create, edit, update) and `Admin::OutreachNewsController#index` (one feed of every lead's news, newest first). Notes, contacts and news items each have a small create or destroy controller.
 - **Views:** `app/views/admin/outreach_leads/_tabs.html.erb` draws the Clients and News tabs. The index uses `studio/page_header` and `Studio::BadgeComponent`.
 - **Other CW records:**
   - `Lead` (`app/models/lead.rb`) is a proposal request from the public form. It opens a Prospect `Project` (`Shop::Prospect`, `project_slug`).
   - `Client` (`app/models/client.rb`) is a QuickBooks Time jobcode. A `prospect` boolean marks a provisional client (`db/migrate/20261204010200_add_prospect_to_clients.rb`).
   - `ClientContact` holds a client's key people (name, title, email, phone, address, notes, primary, billing, position).
   - Outreach comes before all three: it covers a company we call before it asks for anything.
-- **Engine version:** CW pins `studio-engine "~> 0.130"` (`Gemfile:36`) and runs 0.146.0.
+- **Engine version:** CW pins `studio-engine "~> 0.130"` (`Gemfile`) and runs 0.146.0.
 
 ### Hub (`/Users/alex/projects/mcritchie-studio`)
 
@@ -41,16 +41,16 @@ The page has two parts, in Alex's words: **Clients** ("Company or Company + Pers
   - The token lives in `ENV["HEALTH_TOKEN_<SLUG>"]` (`app/services/daily_app_report.rb`).
   - The job is scheduled in `config/recurring.yml` at 07:00 America/Denver.
   - The hub has no push API to apps today. This design adds the first one, and it copies the pull's auth shape.
-- **App registry:** `config/apps.yml` (commercial-welding, production_url `https://commercialwelding.llc`) and `:381` (colorado-commercial-cooling, QA only, no production yet).
+- **App registry:** `config/apps.yml` (commercial-welding, production_url `https://commercialwelding.llc`) and its colorado-commercial-cooling entry (, QA only, no production yet).
 
-### studio-engine 0.146.0 (`/opt/homebrew/lib/ruby/gems/3.3.0/gems/studio-engine-0.146.0`)
+### studio-engine 0.146.0 (repo `studio-engine`; the version CW runs)
 
 - **Server-to-server endpoint pattern:** `Studio::HealthReportsController < ActionController::API` (`app/controllers/studio/health_reports_controller.rb`).
   - It is off by default: with no token it answers 404.
   - A wrong bearer token gets 401, checked in constant time.
   - It runs none of the host's before_actions.
   - The route is drawn in `lib/studio.rb`.
-- **Opt-in admin surfaces:** `Studio.draw_admin_survey_routes`, `draw_knowledge_routes` and similar flags (`lib/studio.rb`, `:2270`). Each defaults to off "so no app grows an admin page it never asked for."
+- **Opt-in admin surfaces:** `Studio.draw_admin_survey_routes`, `draw_knowledge_routes` and similar flags (`lib/studio.rb`). Each defaults to off "so no app grows an admin page it never asked for."
 - **Configuration:** host config comes through `Studio.configure` (`lib/studio.rb`) using `mattr_accessor`. CW's file is `config/initializers/studio.rb`.
 - **Models:** engine models are `Studio::*` with an explicit `self.table_name = "studio_*"` (e.g. `app/models/studio/survey_response.rb`). `Studio::Enumeral` is a shared DB-backed list of labelled values. `Studio::ModelPage` is a registry the host opts into.
 - **Migrations:** they ship in `db/migrate` and the host copies them with `bin/rails studio_engine:install:migrations` (CW files end `.studio_engine.rb`). The engine already has "ensure" migrations (`20261006120001_ensure_error_logs_table.rb`) that create a table only when it is missing. That pattern lets CW create the tables first and the engine adopt them later.
@@ -60,7 +60,7 @@ The page has two parts, in Alex's words: **Clients** ("Company or Company + Pers
 ### Rules
 
 - `docs/agents/modules/testing.md` applies: a model or migration test for every copy step, and a Playwright check for each touched admin page.
-- The brief cites a 2026-11-06 ruling that deprecations take 14 days or 2 releases. I did not find its text in `docs/agents/modules/` or `docs/agents/system/gem-release-flow.md`. This design assumes it, and section 5 marks each step where it applies.
+- Alex McRitchie's ruling of 2026-11-06 (the refactor review) gives a deprecated alias, local or partial 14 days or 2 engine releases, whichever is longer. The written convention elsewhere is one release (`api/v1/base_controller.rb`, the engine README). This design applies the 14-day / 2-release window to columns and tables too; decision 11 records it as his to confirm.
 
 ---
 
@@ -176,7 +176,7 @@ Indexes: (organization_id, published_on), (published_on), (score) and unique ext
 | Route | Page |
 |---|---|
 | `GET  <path>` | Clients tab: the list in call order, status filter badges, columns Rank, Company, Person, Status, Recent news, Last note |
-| `GET  <path>/news` | News tab: every item newest first, with company badge, score badge and source. Filters: matched, unmatched, dismissed, min score |
+| `GET  <path>/news` (drawn before `/:slug`; `news` and `new` are reserved slugs) | News tab: every item newest first, with company badge, score badge and source. Filters: matched, unmatched, dismissed, min score |
 | `GET  <path>/new`, `POST <path>`, `GET <path>/:slug/edit`, `PATCH <path>/:slug` | Organization form |
 | `GET  <path>/:slug` | Organization page: status card, people, call log, news, pitch fields |
 | `POST <path>/:slug/interactions` | Add a call-log entry |
@@ -263,15 +263,17 @@ commercial-welding:
    - It canonicalizes the URL: lowercase host, strip `utm_*`/`fbclid`/fragment, follow one Google News redirect.
    - It upserts `prospect_feed_items` on url_key.
    - Then it enqueues ProcessJob.
+   - A feed timeout or a bad feed rescues into `ErrorLog` (the error alerts fire) and the run goes on to the next feed.
 2. **Dedupe** happens in two steps:
    - first by url_key;
    - then by headline: a normalized headline (lowercase, no punctuation, stop words dropped) that matches 0.8 or more by Jaccard against an item from the past 72 hours folds into it. That catches syndicated copies.
    - It never re-scores an item the app already has.
 3. **`ProspectNews::ProcessJob`** does three things:
    - **Prefilter, no model call.** It keeps an item that names a watch-list organization or domain, or that matches a query or segment keyword. Everything else gets a `skipped` delivery.
-   - **Summarize** once per item with Haiku 5.5 (`claude-haiku-5-5`; the sports agents still pin `claude-haiku-4-5-20251001`). That gives 1-2 sentences, which go in `summary`.
+   - **Summarize** once per item with the current Haiku (`claude-haiku-5-5`). Card 5 adds its pricing row to `lib/usage_pricing.rb`, which prices only `claude-haiku-4-5` today: an unpriced model id meters as $0. That gives 1-2 sentences, which go in `summary`.
    - **Score** once per (item, app) with Haiku. The input is the app's ICP plus the summary. The output is JSON `{score, reason, segment, subject_name, subject_domain}`.
    - **Matching** happens in code: domain first, then a case-insensitive name match against the profile's organizations.
+   - A model error, a bad JSON answer or a cost-cap stop rescues into `ErrorLog` with the item and app, and leaves the delivery `unscored` for the next run.
 4. **`ProspectNews::PushJob`** runs per app after processing.
    - It takes every `scored` delivery with score ≥ min_score and sends batches of up to 50.
    - On a failure it retries 3 times with backoff (`retry_on`).
@@ -435,12 +437,13 @@ The remaining defaults stand until he says otherwise:
 8. Slug URLs, with a permanent 301 from the old ids.
 9. "Make client" makes a provisional `Client` only, never a project.
 10. Statuses stay in code config; revisit `Studio::Enumeral` when a second app wants its own.
+11. **The deprecation window for columns and tables** is 14 days or 2 releases, whichever is longer (his 2026-11-06 ruling, extended from aliases and partials to data). It gates section 5 steps 1, 4 and 6. Alex McRitchie owns this one: say so if one release is enough.
 
 **Build order.** Card 1 (`outreach-drop-person-columns`) is first, after the Clients/News release is live. The others are cut one at a time as each lands, so the board holds only the next card.
 
 ### Critical Files for Implementation
-- /Users/alex/projects/commercial-welding/.worktrees/outreach-clients-and-news-tabs/app/models/outreach_lead.rb
-- /Users/alex/projects/commercial-welding/.worktrees/outreach-clients-and-news-tabs/db/migrate/20261206020000_create_outreach_contacts.rb
-- /Users/alex/projects/commercial-welding/.worktrees/outreach-clients-and-news-tabs/config/routes.rb
-- /Users/alex/projects/mcritchie-studio/app/services/daily_app_report/fetcher.rb
-- /opt/homebrew/lib/ruby/gems/3.3.0/gems/studio-engine-0.146.0/app/controllers/studio/health_reports_controller.rb
+- `commercial-welding/app/models/outreach_lead.rb`
+- `commercial-welding/db/migrate/20261206020000_create_outreach_contacts.rb` (PR #76)
+- `commercial-welding/config/routes.rb`
+- `mcritchie-studio/app/services/daily_app_report/fetcher.rb`
+- `studio-engine/app/controllers/studio/health_reports_controller.rb`

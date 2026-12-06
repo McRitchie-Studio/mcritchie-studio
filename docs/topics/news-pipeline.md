@@ -2,6 +2,8 @@
 
 > **When to read this:** Adding/modifying News services or agents, debugging the intake/review/process/refine/conclude flow, or adjusting the AI-call shape.
 
+Prospect news for the apps (company news scored for an app's customers and pushed to its Outreach News tab) is a separate worker, `ProspectNews`, and never touches the `News` table: [`prospecting-primitive-design.md`](../agents/system/prospecting-primitive-design.md).
+
 `app/services/news/` contains 5 service classes + 3 AI agents (reopening the `News` class, not a module). Services take a News record, accept a fields hash, update fields, and advance the stage. AI agents call Claude API to generate the fields, then delegate to the corresponding service.
 
 ## Services + Agents
