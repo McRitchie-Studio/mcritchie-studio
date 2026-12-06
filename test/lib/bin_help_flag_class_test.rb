@@ -162,6 +162,9 @@ class BinHelpFlagClassTest < Minitest::Test
     # CLAIMS a message on the board; bin/agent-inbox only reads. Both guard first.
     "heartbeat"              => :cli_arg_guard,
     "dispatcher"             => :cli_arg_guard,
+    # The weekly CW warm-lead sweep (docs/agents/agents/alex/sops/lead-sweep.md). Every
+    # subcommand is guarded before the dispatch; run's token read, GET and POST follow it.
+    "lead-sweep"             => :cli_arg_guard,
     # A scoped run's MCP tool server (Scopes::Server), started by `claude -p`.
     # OptionParser with a -h arm; help prints and exits before any tool is served,
     # and a stray positional argument refuses. It writes nothing in any case.
@@ -552,6 +555,9 @@ class BinHelpFlagClassTest < Minitest::Test
     "dispatcher"          => "AgentMailbox::LaunchAgent.new",
     # The same shape: install is the first arm that writes, and run's claims come after it.
     "client-build-launcher" => "ClientBuildLauncher::LaunchAgent.new",
+    # install (launchctl, a ~/Library/LaunchAgents write) is the first arm that writes;
+    # run's keep-awake hold, token read and POST come after it.
+    "lead-sweep"          => "LeadSweep::LaunchAgent.new",
     # The first 1Password read; every Cloudflare and Heroku write follows it.
     "domain-cutover"      => "DomainCutover::Credentials.cloudflare",
     # The first 1Password read; the domain-check and the registration POST follow it.

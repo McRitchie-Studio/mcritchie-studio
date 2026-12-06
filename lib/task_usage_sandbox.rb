@@ -126,6 +126,9 @@ module TaskUsageSandbox
     # flock, history.log, op-probe.log + op-probe.noted, the compiled menu-bar
     # indicator)
     "keep-awake" => %w[MCR_KEEP_AWAKE_DIR CLAUDE_PROJECTS_DIR],
+    # bin/lib/lead_sweep.rb — the weekly CW lead sweep's run folders and state.json
+    # (<projects>/.agents/epics/lead-sweeps)
+    "lead-sweeps" => %w[LEAD_SWEEP_ROOT CLAUDE_PROJECTS_DIR],
     # bin/lib/agent_mailbox.rb — each soul's Claude folder (~/.agents/mailbox/<soul>)
     "agent-mailbox" => %w[AGENT_MAILBOX_HOME]
   }.freeze

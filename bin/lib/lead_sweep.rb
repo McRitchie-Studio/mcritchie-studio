@@ -26,6 +26,7 @@ require "openssl"
 require "time"
 require "uri"
 require_relative "projects_root"
+require_relative "../../lib/task_usage_sandbox"
 
 module LeadSweep
   LABEL = "studio.mcritchie.lead-sweep"
@@ -49,11 +50,20 @@ module LeadSweep
     dir.empty? ? ProjectsRoot.default_projects_dir : dir
   end
 
-  # Where run folders and the state file live.
+  STORE = "lead-sweeps"
+
+  # Where run folders and the state file live. The one seam: a sandboxed (test)
+  # process that has not pinned LEAD_SWEEP_ROOT or CLAUDE_PROJECTS_DIR aborts
+  # rather than write the operator's real <projects>/.agents.
   def out_root(env = ENV)
-    root = env["LEAD_SWEEP_ROOT"].to_s.strip
-    root.empty? ? File.join(projects_dir(env), ".agents/epics/lead-sweeps") : root
+    TaskUsageSandbox.enforce!(store_location(env), store: STORE, env: TaskUsageSandbox.guard_env(env))
   end
+
+  def store_location(env)
+    root = env["LEAD_SWEEP_ROOT"].to_s.strip
+    root.empty? ? File.join(projects_dir(env), ".agents/epics/lead-sweeps") : File.expand_path(root)
+  end
+  private_class_method :store_location
 
   def log_path(env = ENV, home: Dir.home)
     path = env["LEAD_SWEEP_LOG"].to_s.strip
@@ -375,17 +385,26 @@ module LeadSweep
 
     Result = Struct.new(:ok, :exit_status, :result_text, :reason, keyword_init: true)
 
-    def settings
-      { "permissions" => { "allow" => [ "WebSearch", "WebFetch", "Read(./**)", "Write(./**)" ],
-                           "deny" => DENIED.dup, "defaultMode" => "acceptEdits" },
+    # The allow rules name the run folder by its absolute path. A rule's path with
+    # ONE leading slash is relative to the settings root, so an absolute path takes
+    # two (`//Users/...`). A bare `Read` or `Write` would allow every path, so the
+    # file tools appear only in this scoped form; dontAsk denies whatever no rule
+    # allows.
+    def allowed(dir)
+      root = File.realpath(dir)
+      [ "WebSearch", "WebFetch", "Read(/#{root}/**)", "Edit(/#{root}/**)", "Write(/#{root}/**)" ]
+    end
+
+    def settings(dir)
+      { "permissions" => { "allow" => allowed(dir), "deny" => DENIED.dup, "defaultMode" => "dontAsk" },
         "enableAllProjectMcpServers" => false }
     end
 
-    def argv(claude)
+    def argv(claude, dir)
       [ claude, "-p", "--safe-mode", "--strict-mcp-config", "--no-session-persistence",
-        "--tools", TOOLS.join(","), "--allowedTools", TOOLS.join(","), "--disallowedTools", DENIED.join(","),
-        "--permission-mode", "acceptEdits", "--permission-prompts", "none",
-        "--settings", JSON.generate(settings), "--output-format", "stream-json", "--verbose" ]
+        "--tools", TOOLS.join(","), "--allowedTools", allowed(dir).join(","), "--disallowedTools", DENIED.join(","),
+        "--permission-mode", "dontAsk", "--permission-prompts", "none",
+        "--settings", JSON.generate(settings(dir)), "--output-format", "stream-json", "--verbose" ]
     end
 
     # `claude` on the caller's PATH, as an absolute path, or nil.
@@ -407,7 +426,7 @@ module LeadSweep
       result_text = nil
       error = nil
       stream = File.open(File.join(dir, "claude-stream.jsonl"), "w")
-      Open3.popen3(env(claude, source_env), *argv(claude), chdir: dir, unsetenv_others: true,
+      Open3.popen3(env(claude, source_env), *argv(claude, dir), chdir: dir, unsetenv_others: true,
                                                             pgroup: true) do |stdin, stdout, stderr, wait|
         begin
           stdin.write(prompt)
@@ -514,7 +533,7 @@ module LeadSweep
     # token: a lambda returning the bearer token (nil when absent). keep_awake and
     # notifier: lambdas the tests replace. clock: the run's Time.
     def initialize(token:, claude:, base_url: BASE_URL, root: LeadSweep.out_root, sop_path: LeadSweep.sop_path,
-                   log: $stdout, keep_awake: ->(_action) {}, notifier: ->(_line) {}, clock: -> { Time.now },
+                   log: $stdout, keep_awake: ->(_action) { }, notifier: ->(_line) { }, clock: -> { Time.now },
                    claude_timeout: CLAUDE_TIMEOUT, source_env: ENV)
       @token = token
       @claude = claude
