@@ -207,6 +207,9 @@
                 </details>
               <% end %>
             </div>
+            <%# Intuit's disclosure rides the QuickBooks card itself, so a visitor sees it
+                the day the card leaves `dark` (IntuitBrandingHelper; INTUIT_BRANDING=false hides it). %>
+            <%= intuit_disclosure(css: "mt-2 text-xs text-muted") if entry.key == IntegrationsController::QUICKBOOKS_CARD %>
           </article>
         <% end %>
       </div>

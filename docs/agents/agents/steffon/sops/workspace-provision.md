@@ -672,6 +672,14 @@ production questionnaire. Rotate either through
 `QUICKBOOKS_STAND_IN=1` walks the whole flow against a stand-in
 (`config/initializers/quickbooks_connect_stand_in.rb`) whose token endpoint
 honours only the last refresh token it issued; nothing reaches Intuit.
+
+**The Intuit disclosure.** Intuit's Developer Group (2026-12-05) requires the
+words "provided by Intuit Payments Inc." on marketing and product material. The
+hub shows "QuickBooks services provided by Intuit Payments Inc." on the
+QuickBooks card on `/integrations` and on `/admin/quickbooks`
+(`IntuitBrandingHelper`). `INTUIT_BRANDING` is its switch: unset or `true` shows
+it; `false` hides every copy. Set it with `heroku config:set INTUIT_BRANDING=false`:
+the config change restarts the dynos, and no deploy is needed.
 ## 12. Microsoft 365 by admin approval — users, Teams and SharePoint (dark)
 
 The `admin_grant` method for a Microsoft 365 tenant (`MsgraphConnection`,
