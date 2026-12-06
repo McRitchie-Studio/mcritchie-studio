@@ -20,10 +20,12 @@
 # with it — fine-grained PATs died because they cannot call the check-runs API
 # at all, which the CI gates read. Two app identities exist:
 #   github.mcritchie-agent    — build/review lanes: contents + pull-requests +
-#                               checks-read + actions + workflows. The DEFAULT.
-#   github.mcritchie-admin    — ship lane: contents + actions + checks-read +
-#                               secrets. NO pull-request scope — the deployer
-#                               cannot open or merge PRs by design.
+#                               checks-read + actions + workflows +
+#                               administration. The DEFAULT.
+#   github.mcritchie-admin    — ship lane (GitHub App `mcritchie-admin`):
+#                               contents + actions + checks-read + secrets +
+#                               environments + administration. NO pull-request
+#                               scope — it cannot open or merge PRs by design.
 # bin/gh-app-git-credential resolves either item from 1Password and feeds this
 # script; GH_APP_ITEM selects the identity there. GitHub Actions mints the same
 # way via actions/create-github-app-token instead of this script.
