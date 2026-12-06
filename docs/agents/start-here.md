@@ -19,6 +19,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Guard catalog (decided, with deviations awaiting Alex McRitchie's call; every refusal with delete, by construction or keep, and a mark per row) | `mcritchie-studio/docs/agents/system/guard-catalog.md` |
 | Knowledge layer design (proposed, awaiting Alex McRitchie's review; five tiers, the Drive shelf, the walker, who reads what) | `mcritchie-studio/docs/agents/system/knowledge-layer-design.md` |
 | Context layers design (proposed; general, situational and specific context, when to re-pull, must-do is mechanical and judgment is a dream, SOP-step moment cards next) | `mcritchie-studio/docs/agents/system/context-layers-design.md` |
+| Prospecting primitive design (decided 2026-12-05; CW builds first, engine extraction when a second app needs it; the hub news worker and its push API) | `mcritchie-studio/docs/agents/system/prospecting-primitive-design.md` |
 | Ecosystem build script | `mcritchie-studio/docs/agents/system/ecosystem-build.md` |
 | Agent culture | `mcritchie-studio/docs/agents/modules/culture.md` |
 | Credentials and 1Password | `mcritchie-studio/docs/agents/modules/credentials.md` |
