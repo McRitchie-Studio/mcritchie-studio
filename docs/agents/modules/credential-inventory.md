@@ -198,8 +198,9 @@ wrong.** Both Apps have profile pages that answer anonymously
 (`https://github.com/apps/mcritchie-agent` and `https://github.com/apps/mcritchie-admin`, both
 `200`), but neither page prints the numeric id. `GET /apps/mcritchie-agent`
 *does* return `{"id":4431410}` — to that App's **own** installation token, which
-is a self-read; the same call for `mcritchie-admin` from the agent's token is
-`403`. So do not repeat "GitHub publishes these": what is demonstrated is that
+is a self-read. The same call for `mcritchie-admin` from the agent's token was
+`403` on 2026-08-30 and returned its id on 2026-12-05; anonymously, both
+`api.github.com/apps/<slug>` reads answer `404`. So do not repeat "GitHub publishes these": what is demonstrated is that
 the ids are **low-sensitivity internal identifiers**, not that a stranger can
 fetch them.
 
