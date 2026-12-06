@@ -5,6 +5,16 @@ module QuickbooksConnectFakes
   CREDS = { "INTUIT_CLIENT_ID" => "test-intuit-id", "INTUIT_CLIENT_SECRET" => "test-intuit-secret" }.freeze
   REALM = "1234500000000001".freeze
 
+  # Sets INTUIT_BRANDING (nil unsets it) for the block and restores it after,
+  # so an off state never leaks into another test.
+  def with_intuit_branding(value)
+    original = ENV["INTUIT_BRANDING"]
+    value.nil? ? ENV.delete("INTUIT_BRANDING") : ENV["INTUIT_BRANDING"] = value
+    yield
+  ensure
+    original.nil? ? ENV.delete("INTUIT_BRANDING") : ENV["INTUIT_BRANDING"] = original
+  end
+
   def with_quickbooks_env(creds: true, environment: nil)
     names = CREDS.keys + [ Quickbooks::OAuthClient::ENVIRONMENT_ENV ]
     originals = names.index_with { |k| ENV[k] }
