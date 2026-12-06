@@ -24,6 +24,17 @@ class GithubAppDocsGuardTest < Minitest::Test
     assert_match(/GitHub App `mcritchie-admin`/, admin)
   end
 
+  def test_both_rows_say_all_repositories
+    assert_match(/All repositories/, row("github.mcritchie-agent"))
+    assert_match(/All repositories/, row("github.mcritchie-admin"))
+  end
+
+  def test_source_control_tells_agents_how_to_read_grants
+    doc = File.read(File.expand_path("../../docs/agents/modules/source-control.md", __dir__))
+    assert_match(/All repositories, both apps/, doc)
+    assert_match(%r{gh api apps/mcritchie-agent --jq \.permissions}, doc)
+  end
+
   def test_no_app_page_under_the_retired_deployer_name
     refute_match(%r{github\.com/apps/mcritchie-deployer|same for `-deployer`}, inventory)
   end
