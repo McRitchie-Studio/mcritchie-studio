@@ -82,6 +82,24 @@ class LeadSweepTest < Minitest::Test
     end
   end
 
+  def test_the_cw_model_limits_are_refused_first
+    refute validate("leads" => [ lead("contacts" => [ { "name" => "A", "email" => "not an email" } ]) ]).ok?
+    refute validate("leads" => [ lead("contacts" => [ { "name" => "A", "note" => "n" * 241 } ]) ]).ok?
+    refute validate("news" => [ news("source" => "s" * 301) ]).ok?
+    assert validate("leads" => [ lead("contacts" => [ { "name" => "A", "email" => "a@b.co" } ]) ]).ok?
+  end
+
+  def test_a_lead_outreach_already_holds_is_sent_as_news
+    result = LeadSweep::Payload.validate({ "leads" => [ lead("company" => "MOLTZ construction") ] },
+                                         batch_id: "b", ran_at: RAN_AT, today: TODAY, since: SINCE,
+                                         existing: [ "Moltz Construction" ])
+    assert result.ok?
+    assert_empty result.payload["leads"]
+    assert_equal [ "Moltz Construction" ], result.payload["news"].map { |n| n["company"] }
+    assert_equal "Metro approves digester covers", result.payload["news"].first["headline"]
+    assert_match(/already in CW Outreach/, result.dropped.first)
+  end
+
   def test_urls_must_be_http_or_https
     [ lead("sources" => "javascript:alert(1)"), lead("sources" => "see the agenda"),
       lead("news" => { "published_on" => "2026-12-08", "headline" => "h", "url" => "ftp://x.example/a" }),
@@ -144,6 +162,17 @@ class LeadSweepTest < Minitest::Test
       assert_equal "lead-sweep-2026-12-06", data["last_batch_id"]
       assert_equal "2026-11-26", data["last_since"]
       refute File.exist?("#{state.path}.tmp")
+    end
+  end
+
+  def test_a_failure_is_recorded_without_moving_the_window
+    Dir.mktmpdir do |dir|
+      state = LeadSweep::State.new(File.join(dir, "state.json"))
+      state.record_success!(ran_at: Time.new(2026, 12, 6, 18, 30, 0), batch_id: "b1", since: SINCE, run_dir: "/x")
+      state.record_failure!(ran_at: Time.new(2026, 12, 13, 18, 2, 0), reason: "GET answered 401", run_dir: "/y")
+      assert_equal Date.new(2026, 12, 6), state.since(today: TODAY)
+      assert_equal "GET answered 401", state.read["last_failure"]
+      assert_equal "b1", state.read["last_batch_id"]
     end
   end
 
@@ -267,6 +296,10 @@ class LeadSweepTest < Minitest::Test
       assert_includes calls, [ "bootstrap", "gui/501", a.plist_path ]
       assert_equal 0, a.status_report
       assert_match(/loaded, Sundays 18:00 local; 2 run\(s\); last exit 0/, out.string)
+      state = LeadSweep::State.new(File.join(home, "state.json"))
+      state.record_failure!(ran_at: Time.now, reason: "claude exited 1", run_dir: "/y")
+      a.status_report(state: state)
+      assert_match(/LAST RUN FAILED .*claude exited 1/, out.string)
       assert_equal 0, a.uninstall
       refute File.exist?(a.plist_path)
       assert_equal 3, a.status_report

@@ -16,6 +16,7 @@ require "stringio"
 require "rbconfig"
 require "open3"
 require_relative "../../bin/lib/lead_sweep"
+require_relative "../support/session_env"
 
 class LeadSweepRunTest < Minitest::Test
   BIN = File.expand_path("../../bin/lead-sweep", __dir__)
@@ -163,7 +164,8 @@ class LeadSweepRunTest < Minitest::Test
     assert_match(/invalid, nothing was posted/, outcome.line)
     assert_equal %w[GET], @inbox.requests.map { |r| r[:method] }
     assert File.file?(File.join(run_dir, "errors.txt"))
-    assert_empty state, "a failed run keeps the window open"
+    refute state.key?("last_success_at"), "a failed run keeps the window open"
+    assert_match(/invalid/, state["last_failure"], "status can show the failure")
     assert_equal %i[start stop], @hold, "the hold is released on failure too"
   end
 
@@ -181,7 +183,7 @@ class LeadSweepRunTest < Minitest::Test
     outcome = runner(stub_claude(GOOD)).run
     refute outcome.ok
     assert_match(/answered 422 \(a row was refused; nothing was saved; company is too long: X\)/, outcome.line)
-    assert_empty state
+    refute state.key?("last_success_at")
   end
 
   def test_a_wrong_token_or_none_fails_before_claude_runs
@@ -192,6 +194,14 @@ class LeadSweepRunTest < Minitest::Test
 
     outcome = runner(stub_claude(GOOD), token: nil).run
     assert_match(/no token: 1Password item cw.outreach-sweep-token/, outcome.line)
+  end
+
+  def test_a_repeated_batch_is_a_success
+    @inbox = Inbox.new(post_body: { "batch_id" => "lead-sweep-2026-12-13", "leads_created" => 1, "news_created" => 1,
+                                    "duplicate" => true })
+    outcome = runner(stub_claude(GOOD)).run
+    assert outcome.ok
+    assert_match(/a repeat batch: nothing new saved/, outcome.line)
   end
 
   def test_the_next_run_starts_at_the_last_success
@@ -213,9 +223,9 @@ class LeadSweepRunTest < Minitest::Test
     sweep["news"][0]["published_on"] = day
     claude = stub_claude(sweep)
     log = File.join(@dir, "lead-sweep.log")
-    env = { "PATH" => "#{File.dirname(claude)}:#{ENV.fetch('PATH')}", "LEAD_SWEEP_ROOT" => @root,
+    env = SessionEnv.neutralized("PATH" => "#{File.dirname(claude)}:#{ENV.fetch('PATH')}", "LEAD_SWEEP_ROOT" => @root,
             "LEAD_SWEEP_LOG" => log, "LEAD_SWEEP_KEEP_AWAKE" => "off", "LEAD_SWEEP_NOTIFY" => "off",
-            "LEAD_SWEEP_BASE_URL" => "http://127.0.0.1:9", "OP_SERVICE_ACCOUNT_TOKEN" => nil }
+            "LEAD_SWEEP_BASE_URL" => "http://127.0.0.1:9", "OP_SERVICE_ACCOUNT_TOKEN" => nil)
     out, err, status = Open3.capture3(env, RbConfig.ruby, BIN, "run", "--dry-run", "--since", (Date.today - 3).iso8601)
     assert status.success?, "#{out}\n#{err}"
     assert_match(/\(dry run\): 1 lead\(s\), 1 news validated, nothing posted/, out)
@@ -227,11 +237,11 @@ class LeadSweepRunTest < Minitest::Test
   end
 
   def test_the_script_refuses_bad_arguments_without_running
-    _, _, status = Open3.capture3(RbConfig.ruby, BIN, "run", "--since", "next week")
+    _, _, status = Open3.capture3(SessionEnv.neutralized, RbConfig.ruby, BIN, "run", "--since", "next week")
     assert_equal 2, status.exitstatus
-    _, _, status = Open3.capture3(RbConfig.ruby, BIN, "run", "--bogus")
+    _, _, status = Open3.capture3(SessionEnv.neutralized, RbConfig.ruby, BIN, "run", "--bogus")
     refute status.success?
-    out, _, status = Open3.capture3(RbConfig.ruby, BIN, "--help")
+    out, _, status = Open3.capture3(SessionEnv.neutralized, RbConfig.ruby, BIN, "--help")
     assert status.success?
     assert_includes out, "bin/lead-sweep run"
   end

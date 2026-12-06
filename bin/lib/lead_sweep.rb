@@ -111,9 +111,18 @@ module LeadSweep
     end
 
     def record_success!(ran_at:, batch_id:, since:, run_dir:)
+      save(read.merge("last_success_at" => ran_at.iso8601, "last_batch_id" => batch_id,
+                      "last_since" => since.iso8601, "last_run_dir" => run_dir))
+    end
+
+    # The Mac has no error log a person reads, so `status` shows the last failure
+    # beside the last success. It never moves the window.
+    def record_failure!(ran_at:, reason:, run_dir:)
+      save(read.merge("last_failure_at" => ran_at.iso8601, "last_failure" => reason, "last_failure_dir" => run_dir))
+    end
+
+    def save(data)
       FileUtils.mkdir_p(File.dirname(@path))
-      data = read.merge("last_success_at" => ran_at.iso8601, "last_batch_id" => batch_id,
-                        "last_since" => since.iso8601, "last_run_dir" => run_dir)
       tmp = "#{@path}.tmp"
       File.write(tmp, "#{JSON.pretty_generate(data)}\n")
       File.rename(tmp, @path)
@@ -127,7 +136,10 @@ module LeadSweep
     module_function
 
     LEAD_TEXT = %w[segment location phone hook angle opener].freeze
-    CONTACT_FIELDS = { "name" => 120, "title" => 240, "phone" => 80, "email" => 200, "link" => 500, "note" => 500 }.freeze
+    # The CW models' limits (OutreachContact, OutreachNewsItem); the server answers
+    # 422 past them and saves nothing, so the runner refuses first.
+    CONTACT_FIELDS = { "name" => 120, "title" => 240, "phone" => 80, "email" => 200, "link" => 500, "note" => 240 }.freeze
+    EMAIL = URI::MailTo::EMAIL_REGEXP
     NEWS_FIELDS = %w[published_on headline url source summary].freeze
     DATE = /\A\d{4}-\d{2}-\d{2}\z/.freeze
 
@@ -138,7 +150,10 @@ module LeadSweep
     # raw: the Hash Claude wrote. Returns a Result whose payload is the POST body
     # (with batch_id and ran_at) when errors is empty. dropped lists items cut on
     # purpose (dated before `since`, or a repeat), each with its reason.
-    def validate(raw, batch_id:, ran_at:, today:, since:)
+    #
+    # existing: the companies CW Outreach already holds (the GET). A "new" lead
+    # for one of them is not sent as a lead: its dated news goes in `news`.
+    def validate(raw, batch_id:, ran_at:, today:, since:, existing: [])
       errors = []
       dropped = []
       unless raw.is_a?(Hash)
@@ -154,12 +169,19 @@ module LeadSweep
       errors << "#{leads_in.size} leads is over the limit of #{MAX_LEADS}" if leads_in.size > MAX_LEADS
       errors << "#{news_in.size} news items is over the limit of #{MAX_NEWS}" if news_in.size > MAX_NEWS
 
+      held = existing.to_h { |name| [ name.to_s.strip.downcase, name.to_s.strip ] }
+      moved = []
       seen = {}
       leads = leads_in.each_with_index.filter_map do |row, i|
         lead = lead_row(row, "leads[#{i}]", errors, today)
         next unless lead
 
         key = lead["company"].downcase
+        if held[key]
+          moved << { "company" => held[key] }.merge(lead["news"])
+          dropped << "#{lead['company']}: already in CW Outreach; its news is sent as news instead"
+          next
+        end
         if seen[key]
           dropped << "#{lead['company']}: a repeat of an earlier lead in this run"
           next
@@ -179,6 +201,8 @@ module LeadSweep
         item
       end
 
+      news += moved.reject { |m| Date.iso8601(m["published_on"]) < since }
+      errors << "#{news.size} news items is over the limit of #{MAX_NEWS}" if news.size > MAX_NEWS && news_in.size <= MAX_NEWS
       payload = { "batch_id" => batch_id, "ran_at" => ran_at.iso8601, "leads" => leads, "news" => news }
       Result.new(payload: errors.empty? ? payload : nil, errors: errors, dropped: dropped)
     end
@@ -244,10 +268,12 @@ module LeadSweep
 
         out["url"] = url
       end
-      %w[source summary].each do |field|
-        value = text(row[field])
-        out[field] = value if value
-      end
+      source = text(row["source"])
+      return add(errors, "#{at}.source is over 300 characters") if source && source.length > 300
+
+      out["source"] = source if source
+      summary = text(row["summary"])
+      out["summary"] = summary if summary
       out
     end
 
@@ -266,6 +292,7 @@ module LeadSweep
         out[field] = value
       end
       return add(errors, "#{at}.link is not an http(s) URL") if out["link"] && !http_url?(out["link"])
+      return add(errors, "#{at}.email is not an email address") if out["email"] && !out["email"].match?(EMAIL)
 
       out
     end
@@ -558,6 +585,7 @@ module LeadSweep
         @keep_awake.call(:start)
         sweep(ran_at, today, run_dir, dry_run: dry_run, since_override: since)
       rescue Failure => e
+        state.record_failure!(ran_at: ran_at, reason: e.message, run_dir: run_dir) unless dry_run
         Outcome.new(ok: false, line: "lead-sweep: FAILED #{today.iso8601}: #{e.message}", run_dir: run_dir)
       ensure
         @keep_awake.call(:stop)
@@ -607,7 +635,8 @@ module LeadSweep
       raise Failure, "claude wrote no JSON sweep (no sweep.json, no JSON in its answer)" if raw.nil?
 
       write(run_dir, "raw-output.json", JSON.pretty_generate(raw))
-      checked = Payload.validate(raw, batch_id: batch, ran_at: ran_at, today: today, since: since)
+      held = Array(existing["leads"]).filter_map { |l| l["company"] if l.is_a?(Hash) }
+      checked = Payload.validate(raw, batch_id: batch, ran_at: ran_at, today: today, since: since, existing: held)
       unless checked.ok?
         write(run_dir, "errors.txt", "#{checked.errors.join("\n")}\n")
         raise Failure, "the sweep JSON is invalid, nothing was posted (#{checked.errors.size} error(s), " \
@@ -758,6 +787,10 @@ module LeadSweep
                 "#{last_exit ? "; last exit #{last_exit}" : ''}"
       last = state&.read || {}
       @out.puts(last["last_success_at"] ? "last success #{last['last_success_at']} (#{last['last_batch_id']})" : "no successful run recorded yet")
+      if last["last_failure_at"] && (last["last_success_at"].nil? ||
+                                     Time.iso8601(last["last_failure_at"]) > Time.iso8601(last["last_success_at"]))
+        @out.puts "LAST RUN FAILED #{last['last_failure_at']}: #{last['last_failure']}"
+      end
       0
     end
   end

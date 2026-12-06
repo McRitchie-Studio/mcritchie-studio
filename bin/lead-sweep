@@ -57,12 +57,11 @@ end
 parsed = CliArgGuard.guard!(ARGV.drop(1), program: "bin/lead-sweep #{command}", usage: USAGE,
                                           consequence: "nothing ran or was installed.", **spec)
 
-state = LeadSweep::State.new(File.join(LeadSweep.out_root, "state.json"))
-
 case command
 when "install" then exit LeadSweep::LaunchAgent.new.install
 when "uninstall" then exit LeadSweep::LaunchAgent.new.uninstall
-when "status" then exit LeadSweep::LaunchAgent.new.status_report(state: state)
+when "status"
+  exit LeadSweep::LaunchAgent.new.status_report(state: LeadSweep::State.new(File.join(LeadSweep.out_root, "state.json")))
 when "run"
   since = parsed.first("--since")
   if since && !(Date.iso8601(since) rescue nil)
