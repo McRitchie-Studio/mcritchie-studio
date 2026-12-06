@@ -70,7 +70,7 @@ The lane picks the identity through **`GH_APP_ITEM`**; precedence is
 | Identity (1Password item) | Lane | Can it touch PRs? |
 |---------------------------|------|-------------------|
 | `github.mcritchie-agent` (**default**) | build / review | **Yes** — Contents + **Pull requests** + Checks read + Actions + Workflows + Administration |
-| `github.mcritchie-admin` (`export GH_APP_ITEM=github.mcritchie-admin`) | ship / admin | **No `pull_requests` grant at all** — it cannot open or merge PRs, by design. Contents + Actions + Checks read + Secrets + Environments + Administration |
+| `github.mcritchie-admin` (`export GH_APP_ITEM=github.mcritchie-admin`) | ship / admin | **By design, no** — the design gives it no `pull_requests` grant. Live, it still holds Pull requests write (drift, below), so it can; never use it for a PR. Contents + Actions + Checks read + Secrets + Environments + Administration |
 
 **Repository access: All repositories, both apps** (Alex McRitchie, 2026-12-05).
 Every current and future McRitchie-Studio repo is reachable by both apps, so a
@@ -81,8 +81,8 @@ Before saying an app "can't" do something, read its grants:
 `gh api apps/mcritchie-agent --jq .permissions` (a repo's own `permissions`
 field reads all-false for an app token and proves nothing). The GitHub slugs are
 `mcritchie-agent` and `mcritchie-admin`; there is no `mcritchie-deployer` app.
-On 2026-12-05 the admin installation still listed Pull requests read/write,
-against the design in the table above; that grant is drift awaiting removal.
+On 2026-12-05 the admin app still held Pull requests write, against the
+design in the table above; that grant is drift awaiting removal.
 
 **Renamed 2026-09-26** (same app id, same key). Its lane is still called `deployer`
 in code (`--identity deployer`). The old item name is retired: `GH_APP_ITEM` is
