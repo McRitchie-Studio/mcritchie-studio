@@ -416,7 +416,9 @@ module LeadSweep
     # ONE leading slash is relative to the settings root, so an absolute path takes
     # two (`//Users/...`). A bare `Read` or `Write` would allow every path, so the
     # file tools appear only in this scoped form; dontAsk denies whatever no rule
-    # allows.
+    # allows. --restricted ignores the user, project and local settings files, so
+    # no ambient allow rule (e.g. a Read(//Users/...) in a settings.local.json)
+    # can widen these.
     def allowed(dir)
       root = File.realpath(dir)
       [ "WebSearch", "WebFetch", "Read(/#{root}/**)", "Edit(/#{root}/**)", "Write(/#{root}/**)" ]
@@ -428,7 +430,7 @@ module LeadSweep
     end
 
     def argv(claude, dir)
-      [ claude, "-p", "--safe-mode", "--strict-mcp-config", "--no-session-persistence",
+      [ claude, "-p", "--safe-mode", "--restricted", "--strict-mcp-config", "--no-session-persistence",
         "--tools", TOOLS.join(","), "--allowedTools", allowed(dir).join(","), "--disallowedTools", DENIED.join(","),
         "--permission-mode", "dontAsk", "--permission-prompts", "none",
         "--settings", JSON.generate(settings(dir)), "--output-format", "stream-json", "--verbose" ]

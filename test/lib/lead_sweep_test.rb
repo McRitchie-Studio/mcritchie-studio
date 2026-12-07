@@ -203,6 +203,7 @@ class LeadSweepTest < Minitest::Test
       assert_includes argv[argv.index("--disallowedTools") + 1].split(","), "Bash"
       assert_equal "dontAsk", argv[argv.index("--permission-mode") + 1]
       assert_equal "none", argv[argv.index("--permission-prompts") + 1]
+      assert_includes argv, "--restricted", "ambient settings files must not widen the allow rules"
       refute_includes argv, "--model", "the model is the subscription's default"
       settings = JSON.parse(argv[argv.index("--settings") + 1])
       assert_equal allowed, settings.dig("permissions", "allow")
