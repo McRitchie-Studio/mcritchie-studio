@@ -1,0 +1,139 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/lead-sweep run [--dry-run] [--since YYYY-MM-DD]
+# bin/lead-sweep install | uninstall | status
+#
+# The weekly Commercial Welding warm-lead sweep, on Alex McRitchie's Mac. `run`
+# reads the leads CW Outreach already holds, asks a headless `claude -p` (the
+# claude.ai subscription, never an API key) to research new ones by the SOP
+# docs/agents/agents/alex/sops/lead-sweep.md, validates the JSON it writes, and
+# posts it to https://commercialwelding.llc/_studio/outreach_sweep, where new
+# companies land on the bench. Library: bin/lib/lead_sweep.rb.
+#
+#   --dry-run  no token, no GET, no POST, no state change: Claude still
+#              researches, and the run folder holds the validated payload.
+#   --since    report events from this day on (default: the day of the last
+#              successful run, else 10 days back).
+#
+# A run's files: <projects>/.agents/epics/lead-sweeps/<YYYY-MM-DD>/ (prompt.md,
+# claude-stream.jsonl, raw-output.json, payload.json, response.json, summary.md).
+# Its log: ~/Library/Logs/lead-sweep.log. It holds the shared keep-awake hold
+# (--by lead-sweep) while it runs. Token: 1Password item cw.outreach-sweep-token,
+# field credential, in the agent vault, read through the secret cache; never printed.
+#
+# `install` renders config/launchd/studio.mcritchie.lead-sweep.plist into
+# ~/Library/LaunchAgents and loads it: Sundays at 18:00 local. Alex McRitchie runs
+# it himself (a launchd job is persistence), from the fixed-path copy:
+#   /Users/alex/projects/.agents/bin/lead-sweep install
+#
+#   LEAD_SWEEP_ROOT, LEAD_SWEEP_LOG, LEAD_SWEEP_BASE_URL  overrides (tests)
+#   LEAD_SWEEP_KEEP_AWAKE=off, LEAD_SWEEP_NOTIFY=off      skip the hold or the notification
+#
+# Exit: 0 ok · 1 the run failed (one line says why) · 2 usage · 3 status: not installed.
+
+require_relative "lib/process_encoding"
+ProcessEncoding.force_utf8!
+
+require_relative "lib/cli_arg_guard"
+require_relative "lib/lead_sweep"
+
+USAGE = <<~TEXT
+  Usage:
+    bin/lead-sweep run [--dry-run] [--since YYYY-MM-DD]
+    bin/lead-sweep install | uninstall | status
+TEXT
+
+command = ARGV.first
+spec = case command
+       when "run" then { value: %w[--since], bool: %w[--dry-run] }
+       when "install", "uninstall", "status" then {}
+       end
+if spec.nil?
+  CliArgGuard.guard!(ARGV, program: "bin/lead-sweep", usage: USAGE, consequence: "nothing ran or was installed.")
+  warn USAGE
+  exit 2
+end
+parsed = CliArgGuard.guard!(ARGV.drop(1), program: "bin/lead-sweep #{command}", usage: USAGE,
+                                          consequence: "nothing ran or was installed.", **spec)
+
+case command
+when "install" then exit LeadSweep::LaunchAgent.new.install
+when "uninstall" then exit LeadSweep::LaunchAgent.new.uninstall
+when "status"
+  exit LeadSweep::LaunchAgent.new.status_report(state: LeadSweep::State.new(File.join(LeadSweep.out_root, "state.json")))
+when "run"
+  since = parsed.first("--since")
+  if since && !(Date.iso8601(since) rescue nil)
+    warn "bin/lead-sweep: --since takes YYYY-MM-DD (got #{since.inspect}); nothing ran."
+    exit 2
+  end
+
+  # The subscription, never an API key: the child gets an allow-listed environment.
+  ENV.delete("ANTHROPIC_API_KEY")
+
+  # The log file always; the terminal too when a person runs it by hand.
+  log_path = LeadSweep.log_path
+  FileUtils.mkdir_p(File.dirname(log_path))
+  log_file = File.open(log_path, "a")
+  log = Object.new
+  log.define_singleton_method(:puts) do |line|
+    log_file.puts(line)
+    log_file.flush
+    $stdout.puts(line) if $stdout.tty?
+  end
+
+  bin = __dir__
+  keep_awake = lambda do |action|
+    next if ENV["LEAD_SWEEP_KEEP_AWAKE"] == "off"
+
+    args = if action == :start
+             [ "start", "--by", "lead-sweep", "--reason", "weekly CW warm-lead sweep (bin/lead-sweep run)", "--for", "45m" ]
+           else
+             [ "stop", "--by", "lead-sweep" ]
+           end
+    system(File.join(bin, "keep-awake"), *args, out: File::NULL, err: File::NULL)
+    if action == :start
+      # The lease lasts 45 minutes; a sweep can run 90. Renew it while we run.
+      $lead_sweep_renewer = Thread.new do
+        loop do
+          sleep(20 * 60)
+          system(File.join(bin, "keep-awake"), "renew", "--by", "lead-sweep", "--for", "45m",
+                 out: File::NULL, err: File::NULL)
+        end
+      end
+    else
+      $lead_sweep_renewer&.kill
+    end
+  end
+
+  notifier = lambda do |line|
+    next if ENV["LEAD_SWEEP_NOTIFY"] == "off" || !File.executable?("/usr/bin/osascript")
+
+    # The line travels as an osascript ARGUMENT, never interpolated into the script.
+    system("/usr/bin/osascript", "-e", "on run argv",
+           "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run",
+           "Lead Sweep", line, out: File::NULL, err: File::NULL)
+  end
+
+  token = lambda do
+    require_relative "lib/op_vaults"
+    require_relative "lib/secret_cache"
+    SecretCache.read_ref(OpVaults.ref(LeadSweep::ITEM, LeadSweep::FIELD), via: "lead-sweep", op_bin: "op")
+  rescue StandardError => e
+    log.puts("lead-sweep: token read failed: #{e.class}")
+    nil
+  end
+
+  base_url = ENV["LEAD_SWEEP_BASE_URL"].to_s.strip
+  outcome = LeadSweep::Runner.new(
+    token: token, claude: LeadSweep::Researcher.which, base_url: base_url.empty? ? LeadSweep::BASE_URL : base_url,
+    log: log, keep_awake: keep_awake, notifier: notifier
+  ).run(dry_run: parsed.bool?("--dry-run"), since: since)
+  if outcome.ok
+    puts outcome.line unless $stdout.tty?
+    exit 0
+  end
+  warn outcome.line unless $stdout.tty?
+  exit 1
+end

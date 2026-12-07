@@ -166,6 +166,8 @@ class StateStoreContainmentTest < Minitest::Test
     "bin/lib/keep_awake.rb" => [:ruby, "the shared keep-the-Mac-awake hold: location is PRIVATE and dir, the " \
                                        "one seam every state, lock, history and indicator path hangs off, " \
                                        "enforce!s"],
+    "bin/lib/lead_sweep.rb" => [:ruby, "the weekly CW lead sweep's run folders and state.json: store_location is " \
+                                       "PRIVATE and out_root, the one seam every run path hangs off, enforce!s"],
     "bin/lib/credential_helper_install.rb" => [:ruby, "credential-helper snapshot: it NAMES the op-reads " \
                                                       "log to write that path as a STRING into the " \
                                                       "snapshot's env stamp, because a snapshot's __dir__ " \
@@ -255,6 +257,11 @@ class StateStoreContainmentTest < Minitest::Test
     },
     "bin/agents-backup" => {
       "default_sources" => "READ — the roots a backup copies FROM; nothing writes under them"
+    },
+    "bin/lib/lead_sweep.rb" => {
+      "store_location" => "BUILDER — private; out_root launders it, and every run path is built from out_root",
+      "bin_dir" => "READ — the fixed tooling path (<projects>/.agents/bin) the plist names; install only " \
+                   "checks that lead-sweep is executable there and writes nothing under it"
     },
     "bin/lib/op_meter.rb" => {
       "log_path" => "BUILDER — private; append launders it at the write seam",

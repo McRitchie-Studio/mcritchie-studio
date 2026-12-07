@@ -25,12 +25,14 @@ and ship what Alex brings in. Anything a prescription needs in code (a tracking
 link, a landing page, an analytics read-back) is a task on the board, built by a
 Pokémon through the DevOps cycle.
 
-Three more of Alex's SOPs run only when Alex McRitchie names them:
+Four more of Alex's SOPs run only when Alex McRitchie names them, or on a schedule:
 
 - [`focus-session`](sops/focus-session.md) - hold an epic with Alex McRitchie.
 - [`brand-kit-rollout`](sops/brand-kit-rollout.md) - apply a saved brand kit to one or more apps.
 - [`marketing-kit`](sops/marketing-kit.md) - build a brand's marketing kit in Drive: guidelines PDF,
   doc and slide templates, tracker, from one spec (`bin/marketing-kit`).
+- [`lead-sweep`](sops/lead-sweep.md) - the weekly Commercial Welding warm-lead research. `bin/lead-sweep`
+  runs it each Sunday at 18:00 and posts new leads to the CW Outreach bench.
 
 The Operations acts (`share-insights`, `grade-events`, `full-cycle`, `clean-up`,
 `dream-swap`, and `ship-clock`, which moved from Alex on 2026-10-28) are Mason's, the

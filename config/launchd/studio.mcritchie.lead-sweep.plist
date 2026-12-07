@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  TEMPLATE for bin/lead-sweep's weekly launchd job: the Commercial Welding
+  warm-lead sweep (SOP docs/agents/agents/alex/sops/lead-sweep.md). Never copy
+  this file by hand: `bin/lead-sweep install` fills the double-braced
+  placeholders (LeadSweep::LaunchAgent#render) and loads the result from
+  ~/Library/LaunchAgents. Alex McRitchie runs the install himself:
+
+    /Users/alex/projects/.agents/bin/lead-sweep install
+
+  It runs Sundays at 18:00 local time. A Mac asleep then runs it at wake. The
+  login shell (zsh -l) loads ~/.zprofile: the agent vault's
+  OP_SERVICE_ACCOUNT_TOKEN (the CW token) and Homebrew's PATH (claude, op). The
+  script is the fixed-path tooling copy, which every production ship refreshes.
+  LANG and LC_ALL: launchd passes no locale, and Ruby then reads UTF-8 as
+  US-ASCII. The run log is ~/Library/Logs/lead-sweep.log; this job's own
+  stdout and stderr go to the log named below.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{LABEL}}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>-lc</string>
+    <string>exec {{BIN}}/lead-sweep run</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>{{PROJECTS}}</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>{{HOME}}</string>
+    <key>LANG</key>
+    <string>en_US.UTF-8</string>
+    <key>LC_ALL</key>
+    <string>en_US.UTF-8</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Weekday</key>
+    <integer>0</integer>
+    <key>Hour</key>
+    <integer>18</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>{{LOG}}</string>
+  <key>StandardErrorPath</key>
+  <string>{{LOG}}</string>
+</dict>
+</plist>
