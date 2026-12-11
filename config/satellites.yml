@@ -250,9 +250,10 @@ satellites:
     # --list offered 3400-3499, but ports-and-processes.md keeps 3200-4799 from
     # reuse. Production app created 2026-12-10 on Alex McRitchie's "Go for it";
     # it serves its herokuapp host, noindex, until cocommercialcooling.com cuts over.
+    # The row stays `reserved` until that launch, so /links does not list it.
     heroku_app: colorado-commercial-cooling
     production_url: https://colorado-commercial-cooling-7fc905d16df8.herokuapp.com
     role: "viewer"
     description: "Colorado Commercial Cooling Systems' company site; studio-engine app, pre-launch on Heroku"
     deploy_provider: "heroku"
-    status: "active"
+    status: "reserved"
