@@ -498,9 +498,9 @@ apps:
     ladder: three-rung
     # Colorado Commercial Cooling Systems' site on studio-engine, shaped like
     # commercial-welding: Heroku apps `colorado-commercial-cooling` (production,
-    # created 2026-12-10 on Alex McRitchie's "Go for it") and
-    # `colorado-commercial-cooling-qa` (2026-12-05), Basic web + essential-0
-    # Postgres each, QA through config/qa_environments.yml under the same slug.
+    # provisioned on Alex McRitchie's word) and `colorado-commercial-cooling-qa`,
+    # Basic web + essential-0 Postgres each, QA through config/qa_environments.yml
+    # under the same slug.
     # Pre-launch: production serves only its herokuapp host, noindex
     # (SITE_INDEXABLE unset), while cocommercialcooling.com stays on Netlify until
     # Alex McRitchie names a launch day; the domain cutover then moves smoke_url.
