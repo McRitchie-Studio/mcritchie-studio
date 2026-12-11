@@ -495,11 +495,27 @@ apps:
     test_cmd: bin/rails db:test:prepare test
     qa_evidence: exempt
   colorado-commercial-cooling:
-    # Colorado Commercial Cooling Systems' site on studio-engine, with main,
-    # accepted and release on origin, but no Heroku app or
-    # production host yet: both wait for his approval. `dormant` is that state, as
-    # commercial-welding's entry was before its Heroku apps: PRs land on `accepted`
-    # and stay there, unswept. When the Heroku app exists, replace this entry with
-    # the one `bin/register-app colorado-commercial-cooling --heroku-app <app>
-    # --smoke-url https://<host> --write` generates (profile standalone-heroku).
-    ladder: dormant
+    ladder: three-rung
+    # Colorado Commercial Cooling Systems' site on studio-engine, shaped like
+    # commercial-welding: Heroku apps `colorado-commercial-cooling` (production,
+    # provisioned on Alex McRitchie's word) and `colorado-commercial-cooling-qa`,
+    # Basic web + essential-0 Postgres each, QA through config/qa_environments.yml
+    # under the same slug.
+    # Pre-launch: production serves only its herokuapp host, noindex
+    # (SITE_INDEXABLE unset), while cocommercialcooling.com stays on Netlify until
+    # Alex McRitchie names a launch day; the domain cutover then moves smoke_url.
+    # Migrations ride the Procfile's `release: bin/rails db:migrate`.
+    # git_push_heroku runs no tests, so both gates name CI's system-command
+    # verbatim, and the two strings stay equal.
+    # Consumes studio-engine (config/apps.yml engine: true): a release that publishes
+    # the engine bumps this app's lock to the published version, through
+    # bin/release.rb#bump_consumer_locks_for_qa when the release carries the app and
+    # bin/release.rb#relock_cardless_consumers (the final, on accepted) when it does not;
+    # the next full prepare then carries it with no member (Release::LockOnlyConsumers).
+    test_cmd: bin/rails db:test:prepare test test:system
+    qa_test_cmd: bin/rails db:test:prepare test test:system
+    prod_deploy:
+      strategy: git_push_heroku
+      remote: https://git.heroku.com/colorado-commercial-cooling.git
+      branch: main
+      smoke_url: https://colorado-commercial-cooling-7fc905d16df8.herokuapp.com

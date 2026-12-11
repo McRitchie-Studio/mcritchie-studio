@@ -870,10 +870,9 @@ class Release::ReposTest < ActiveSupport::TestCase
     "commercial-welding" => "git_push_heroku",
     "alex-build" => "git_push_heroku",
     "voicebox" => "git_push_heroku",
-    # Parked `dormant` with no prod_deploy until its Heroku app exists; then
-    # bin/register-app writes its standalone-heroku entry and this reads
-    # git_push_heroku (task register-cooling-app-ports).
-    "colorado-commercial-cooling" => nil
+    # Dormant until its Heroku apps existed, then three-rung, bespoke and shaped
+    # like commercial-welding (task ccc-joins-release-ladder, 2026-12-10).
+    "colorado-commercial-cooling" => "git_push_heroku"
   }.freeze
 
   test "every app keeps its production deploy strategy" do
