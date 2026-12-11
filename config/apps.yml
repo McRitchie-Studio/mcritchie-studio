@@ -375,9 +375,9 @@ apps:
   # Colorado Commercial Cooling Systems' site, moved off its static Netlify build
   # (McRitchie-Studio/colorado-commercial-cooling-systems, live at
   # cocommercialcooling.com) onto studio-engine by Alex McRitchie's decision of
-  # 2026-12-02. No Heroku app, host or database exists yet: those wait for his
-  # approval, and bin/register-app --write follows them. The tier is provisional
-  # (basic) until he names the plan.
+  # 2026-12-02. Heroku apps for QA (2026-12-05) and production (2026-12-10), each
+  # with Postgres, exist on his approval; it rides the three-rung release ladder
+  # (config/release_repos.yml). The tier is provisional (basic) until he names the plan.
   - slug: colorado-commercial-cooling
     name: Colorado Commercial Cooling
     emoji: "❄️"
@@ -386,17 +386,19 @@ apps:
     status: active
     port: 4800
     repo: McRitchie-Studio/colorado-commercial-cooling
-    heroku_app: null
-    production_url: null
-    # QA provisioned 2026-12-05 on Alex McRitchie's yes; production waits for a domain.
+    heroku_app: colorado-commercial-cooling
+    # Production created 2026-12-10 on Alex McRitchie's "Go for it"; it serves its
+    # herokuapp host, noindex, until cocommercialcooling.com cuts over from Netlify.
+    production_url: https://colorado-commercial-cooling-7fc905d16df8.herokuapp.com
+    # QA provisioned 2026-12-05 on Alex McRitchie's yes.
     qa_url: https://colorado-commercial-cooling-qa-89fd94e7f46d.herokuapp.com
     engine: true
-    hosted: false
+    hosted: true
     workspace: null
     database: true
     backups: false
     restore_drilled: null
-    description: Colorado Commercial Cooling Systems' company site on studio-engine; on QA, not yet in production
+    description: Colorado Commercial Cooling Systems' company site on studio-engine; on QA and a pre-launch production app (herokuapp host, noindex)
 
 libraries:
   - slug: studio-engine

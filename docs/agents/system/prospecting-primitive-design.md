@@ -41,7 +41,7 @@ The page has two parts, in Alex's words: **Clients** ("Company or Company + Pers
   - The token lives in `ENV["HEALTH_TOKEN_<SLUG>"]` (`app/services/daily_app_report.rb`).
   - The job is scheduled in `config/recurring.yml` at 07:00 America/Denver.
   - The hub has no push API to apps today. This design adds the first one, and it copies the pull's auth shape.
-- **App registry:** `config/apps.yml` (commercial-welding, production_url `https://commercialwelding.llc`) and its colorado-commercial-cooling entry (, QA only, no production yet).
+- **App registry:** `config/apps.yml` (commercial-welding, production_url `https://commercialwelding.llc`) and its colorado-commercial-cooling entry (QA and a pre-launch production app on its herokuapp host).
 
 ### studio-engine 0.146.0 (repo `studio-engine`; the version CW runs)
 
