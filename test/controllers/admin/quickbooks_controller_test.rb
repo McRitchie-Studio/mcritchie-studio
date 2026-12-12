@@ -211,6 +211,19 @@ class Admin::QuickbooksControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "[integration] a refused data read names Intuit's intuit_tid on the page and in the error log" do
+    with_quickbooks_env do
+      store_quickbooks
+      quickbooks_tokens([ 200, quickbooks_grant(access_token: "qbo-page-access-tid") ])
+      Quickbooks::Reader.http = ->(_url, _token) { [ 403, JSON.generate(Fault: { Error: [ { Message: "ApplicationAuthorizationFailed" } ] }), "1-tid-page-403" ] }
+      get admin_quickbooks_path
+
+      assert_select "[data-test='quickbooks-section'][data-state='read_failed']"
+      assert_select "[data-test='quickbooks-read-error']", text: /ApplicationAuthorizationFailed \(intuit_tid 1-tid-page-403\)/
+      assert_match(/intuit_tid 1-tid-page-403/, ErrorLog.order(:id).last.message)
+    end
+  end
+
   test "[integration] Disconnect revokes at Intuit and deletes only that company" do
     with_quickbooks_env do
       first = store_quickbooks(refresh_token: "r-first")

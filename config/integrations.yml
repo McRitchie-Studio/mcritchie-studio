@@ -240,10 +240,10 @@ groups:
           - { key: post_updates, name: Post notifications and agent updates, via: [app_install], status: soon }
 
       # One person's own Intuit sign-in per QuickBooks Online company
-      # (QuickbooksConnection). Built and dark on our own hub (/admin/quickbooks)
-      # until the Intuit app is set up: `dark` keeps the tile off the public
-      # page, and `soon` keeps it honest. An admin sees the card's Connect
-      # (disabled until then) or each company's Disconnect
+      # (QuickbooksConnection). Live on our own hub (/admin/quickbooks) since
+      # 2026-12-11 with production keys; the public tile stays `dark` until its
+      # customer-facing copy is rewritten (docs/agents/modules/quickbooks.md).
+      # An admin sees the card's Connect or each company's Disconnect
       # (IntegrationsController::QUICKBOOKS_CARD).
       - key: quickbooks
         name: QuickBooks Online

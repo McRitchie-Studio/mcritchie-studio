@@ -28,7 +28,7 @@ section 11. This page is the operating standard.
 number of companies; each company is one `QuickbooksConnection` row, keyed by
 its Intuit `realm_id` (unique).
 
-1. Confirm the company is **ours** (an McRitchie entity). The app is reviewed as a
+1. Confirm the company is **ours** (a McRitchie entity). The app is reviewed as a
    *private* app. A client's company would make it a public app: stop and ask
    Alex McRitchie before connecting one.
 2. Alex McRitchie opens **https://mcritchie.studio/admin/quickbooks** and clicks
@@ -41,9 +41,7 @@ its Intuit `realm_id` (unique).
    profit and loss year to date. Connecting the same company again replaces its
    row; it never duplicates.
 5. An agent proves it with the [read check](#recipes) and reports the company
-   name and legal name. `Quickbooks::Reader` drops response headers, so it
-   cannot give the `intuit_tid`; when support needs one, read the `intuit_tid`
-   header from a direct `Net::HTTP` call.
+   name, legal name and the read's `intuit_tid` (`Reader#last_intuit_tid`).
 6. Update the "Connected companies" row above in the same task, and the
    privacy page's section 16, which names our companies, once that section is on
    production (`hub-privacy-covers-quickbooks`: reviewed 2026-12-11, not yet
@@ -75,9 +73,22 @@ op read "$REF/client-id-production"     | $B/heroku-secret-set mcritchie-studio 
 op read "$REF/client-secret-production" | $B/heroku-secret-set mcritchie-studio INTUIT_CLIENT_SECRET
 heroku config:set -a mcritchie-studio INTUIT_ENVIRONMENT=production >/dev/null   # not a secret
 fp(){ shasum -a 256 | cut -c1-8; }
-[ "$(heroku config -a mcritchie-studio --json | ruby -rjson -e 'print JSON.parse(STDIN.read)["INTUIT_CLIENT_ID"]' | fp)" = \
-  "$(op read "$REF/client-id-production" | tr -d '\n' | fp)" ] && echo "id matches"
+for pair in id:INTUIT_CLIENT_ID secret:INTUIT_CLIENT_SECRET; do
+  name=${pair#*:}; field=client-${pair%%:*}-production
+  app=$(heroku config -a mcritchie-studio --json | ruby -rjson -e "print JSON.parse(STDIN.read)['$name'].to_s" | fp)
+  vault=$(op read "$REF/$field" | tr -d '\n' | fp)
+  echo "$name $([ "$app" = "$vault" ] && echo matches || echo DIFFERS)"
+done
 ```
+
+A fresh `DIFFERS` right after a set is usually Heroku's read lag: re-read for up
+to two minutes before you act on it. Then prove the pair at Intuit with the
+[read check](#recipes); every read refreshes the token, and a refresh needs the
+secret.
+
+**Rotations.** The production secret was rotated on 2026-12-12 by Alex McRitchie
+(after it had passed through a command line on 2026-12-11), set on the hub by
+stdin, matched by fingerprint, and proven by a live read.
 
 Two traps, both met on 2026-12-11:
 
@@ -119,12 +130,12 @@ Answers as resubmitted 2026-12-11, read against the code:
 | API Usage | 1 Accounting API only · 2 **Only on-demand** (no job calls QuickBooks on a schedule) |
 | Accounting API | 1 No webhooks · 2 No CDC |
 | Error Handling | 1 Yes, `intuit_tid` captured · 2 Yes, support contact |
-
-Error Handling 1 is only partly true of the code. The engine's provider
-(`studio-engine/lib/studio/integrations/quickbooks.rb`) keeps the `intuit_tid` of
-every token, refresh and revoke call. `Quickbooks::Reader` drops it on data
-calls. Capturing it in `Reader#get` is owed.
 | Security | 1 No breach · 2 No security team · 3 Yes, secrets stored securely · 4 No MFA (magic-link sign-in) · 5 No Captcha · 6 No WebSocket · 7 "No, only for the benefit of the original customer" |
+
+Error Handling 1 is true of the code: the engine's provider
+(`studio-engine/lib/studio/integrations/quickbooks.rb`) keeps the `intuit_tid` of
+every token, refresh and revoke call, and `Quickbooks::Reader` keeps it on data
+calls (`#last_intuit_tid`, and in its error message).
 
 General question 6 text (no AI feature reads QuickBooks yet, so it says "plan"):
 
@@ -135,7 +146,8 @@ General question 6 text (no AI feature reads QuickBooks yet, so it says "plan"):
 **Owed when writes ship.** Alex McRitchie decided on 2026-12-11 that the paperwork
 will add creating and editing of **clients, projects and invoices**. In one pass
 with the feature: App Information 3 adds "It writes data"; question 6 replaces
-"read only" with what is written; the privacy page's section 16 replaces "We only
+"The agents will read the data on request and will not change it. The app only
+reads from QuickBooks; it does not write to it." with what is written; the privacy page's section 16 replaces "We only
 read". Never answer payments questions as if the app processes payments: it
 creates invoices, it does not charge them.
 
@@ -213,8 +225,9 @@ all.select { _1["IsProject"] }.each { puts [names[_1.dig("ParentRef", "value")],
 # A write (sparse update): POST JSON to "#{r.send(:base_url)}/customer?minorversion=75"
 # with Authorization "Bearer #{r.send(:token)}" and the body
 #   { "Id" => id, "SyncToken" => sync, "sparse" => true, "DisplayName" => "new name" }.
-# Read the record back with r.send(:get_json, "/customer/#{id}"). Take the intuit_tid
-# from the POST's own response header (response["intuit_tid"]); get_json drops headers.
+# Read the record back with r.send(:get_json, "/customer/#{id}"). Take the POST's
+# intuit_tid from its own response header (response["intuit_tid"]); a read's is
+# r.last_intuit_tid.
 # Invoice delete: POST { "Id" => id, "SyncToken" => sync } to "/invoice?operation=delete".
 ```
 
@@ -227,7 +240,7 @@ https://qbo.intuit.com/app/customerdetail?nameId=<id>.
 ## Open items
 
 - **Approval.** The questionnaire was resubmitted 2026-12-11; production keys were
-  already issued. Watch the Intuit Developer email and Chris Yun's support ticket.
+  already issued. Watch the Intuit Developer email and the Intuit support ticket.
 - **QuickBooks Reads For Agents:** wire `Quickbooks::Reader` into an agent tool,
   so the "plan" in question 6 becomes true; then change section 16's AI sentence
   from a limit to a description.

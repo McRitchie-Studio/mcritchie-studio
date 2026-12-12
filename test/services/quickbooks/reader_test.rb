@@ -49,7 +49,7 @@ class Quickbooks::ReaderTest < ActiveSupport::TestCase
   end
 
   test "[unit] the Reader has no write path: every request is a GET through the read seam" do
-    assert_empty Quickbooks::Reader.public_instance_methods(false) - %i[company_info profit_and_loss base_url realm_id environment]
+    assert_empty Quickbooks::Reader.public_instance_methods(false) - %i[company_info profit_and_loss base_url realm_id environment last_intuit_tid]
     source = File.read(Rails.root.join("app/services/quickbooks/reader.rb"))
     assert_no_match(/Net::HTTP::(Post|Put|Patch|Delete)/, source)
   end
@@ -91,5 +91,17 @@ class Quickbooks::ReaderTest < ActiveSupport::TestCase
 
     error = assert_raises(Quickbooks::OAuthClient::Error) { reader.company_info }
     assert_equal "Intuit answered 403: ApplicationAuthorizationFailed", error.message
+  end
+
+  test "[unit] the Reader keeps the intuit_tid of the last answer and names it in its error" do
+    r = reader
+    Quickbooks::Reader.http = ->(_url, _token) { [ 200, JSON.generate(COMPANY_INFO), "1-tid-ok" ] }
+    r.company_info
+    assert_equal "1-tid-ok", r.last_intuit_tid
+
+    Quickbooks::Reader.http = ->(_url, _token) { [ 403, JSON.generate(Fault: { Error: [ { Message: "Forbidden" } ] }), "1-tid-403" ] }
+    error = assert_raises(Quickbooks::OAuthClient::Error) { r.company_info }
+    assert_equal "Intuit answered 403: Forbidden (intuit_tid 1-tid-403)", error.message
+    assert_equal "1-tid-403", r.last_intuit_tid
   end
 end
