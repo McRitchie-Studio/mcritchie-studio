@@ -197,17 +197,11 @@ class AgentAudienceTest < ActiveSupport::TestCase
     assert_includes prompt(aud("public")), "The hub and its agents.", "a domain not marked internal stays"
   end
 
-  # The always-rules reach every prompt, strangers' included, so the deal must not
-  # be named anywhere a client or the public can read: not in the rules, not in a
-  # domain label or doc, not in a public.md, not in the code-written prompt text.
-  # Built against the REAL repo, for every soul the domains config or the
-  # Responder knows. "acquisition" may appear only inside Alex's approved
-  # always-rule ("Never discuss acquisitions, ..."), which names no deal.
-  #
-  # ONE EXCEPTION (alex-chat-sounds-like-me): Alex McRitchie's ownership of Commercial
-  # Welding is public since November 2026, and he cleared the soul `alex` to say so
-  # (2026-12-12). Only Alex's PERSONA block may name it; the rest of his prompt, and
-  # every other soul's, still may not.
+  # The always-rules reach every prompt, strangers' included, so no deal may be named
+  # where a client or the public can read. Built against the REAL repo, for every soul.
+  # "acquisition" may appear only inside the approved always-rule, which names no deal.
+  # Commercial Welding may be named only in Alex's PERSONA block: his ownership is
+  # public and Alex McRitchie cleared it (2026-12-12). Every other prompt still may not.
   test "a public or client prompt names no deal: no Commercial Welding, no acquisition outside the approved rule" do
     root = Rails.root.to_s
     config = YAML.safe_load_file(Rails.root.join("config/agent_domains.yml"))
