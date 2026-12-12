@@ -124,6 +124,44 @@ The token can do more than the tool allows: it acts as an Egnyte **admin**. The
 walls are policy. Change them only by a reviewed change to
 `bin/lib/egnyte_cli.rb`, never by a direct API call that goes around the tool.
 
+## Copy a file in from a local source
+
+Copy a file that is on this Mac into our Egnyte: a file on the **ReWild seller
+drive** (`~/Library/CloudStorage/Egnyte-ReWild`, the Commercial Welding
+acquisition's seller), in `~/Downloads`, or in a scratch folder. Reading from the
+seller drive is a read on their side; the only write is into our own domain.
+
+```bash
+B=/Users/alex/projects/.agents/bin
+CW="/Shared/Businesses/Commercial Welding LLC"
+STAGE=/private/tmp/claude-501/s/334295008661/scratchpad/egnyte-staging  # any scratch dir
+
+$B/egnyte doctor                                   # 1. key, login, a read of /Shared
+cp "<source>" "$STAGE/"                             # 2. stage a settled local copy
+shasum -a 256 "<source>" "$STAGE/<file>"           # 3. verify: the two checksums match
+$B/egnyte ls "$CW/<folder>"                         # 4. name the destination folder; look first
+$B/egnyte put "$STAGE/<file>" "$CW/<folder>"        # 5. upload (--as "Name" to rename)
+$B/egnyte stat "$CW/<folder>/<file>"                # 6. verify: size matches, uploader team
+```
+
+- **Stage, then upload.** Copy the seller-drive file to a scratch folder first, so
+  `put` reads a settled local file, not one Egnyte is still syncing.
+- **Name the folder; never guess.** Our Egnyte is the master for company records.
+  `put` refuses an existing name — choose a new name, `--as`, or `--overwrite` only
+  for a true new version of the same document. Match the folder's naming style.
+- **Never write to the seller drive.** Our key does not reach `cloud.rewildgroup.com`
+  and our login there is a Power User, not an admin (see [Fallback](#fallback-the-egnyte-drive-mount)).
+  Copy out only.
+- The **master project sheet** and the **sensitive folders** (Accounting, Human
+  Resources) keep the rules in [Change](#change-a-new-version) and [Read](#read).
+- Report the full destination path and the size from the tool's own output.
+
+**Audit trail.** Reading a file on the seller drive is recorded on the **seller's**
+Egnyte audit log, against the signed-in user's own login (a Power User), with the
+file, the time and the client. The upload into our domain is recorded on **our**
+audit log as the bot user `team`. Both are expected records of a copy; do not try
+to avoid them.
+
 ## Who the token acts as
 
 The token signs in as the Egnyte bot user **`team`** (`team@commercialwelding.llc`,
