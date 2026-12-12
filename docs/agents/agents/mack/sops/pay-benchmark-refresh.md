@@ -35,7 +35,7 @@ Do not run it to probe. The keyless BLS API allows 25 requests a day per IP.
 
 | Thing | Where |
 |---|---|
-| The page | https://mcritchie.industries/admin/pay (admins only) |
+| The page | https://east49th.com/admin/pay (admins only) |
 | Markets and benchmarks | `/admin/pay/markets` |
 | The refresh | `bin/rails pay:refresh_benchmarks` in the Industries app (Heroku app `mcritchie-industries`) |
 | The starter roles and markets | `bin/rails pay:seed_standards` (idempotent; holds no pay) |

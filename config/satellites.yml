@@ -84,7 +84,7 @@ satellites:
     emoji: "📐"
     port: 3500
     heroku_app: "mcritchie-industries"
-    production_url: "https://mcritchie.industries"
+    production_url: "https://east49th.com"
     role: "viewer"
     description: "Central business knowledge base — acquisitions (flagship), companies, financials, clients; version-controlled business-data/ files plus the app DB"
     deploy_provider: "heroku"

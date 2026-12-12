@@ -114,7 +114,7 @@ apps:
     port: 3500
     repo: McRitchie-Studio/mcritchie-industries
     heroku_app: mcritchie-industries
-    production_url: https://mcritchie.industries
+    production_url: https://east49th.com
     qa_url: https://qa.mcritchie.industries
     engine: true
     hosted: true

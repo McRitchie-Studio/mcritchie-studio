@@ -69,7 +69,7 @@ act SOP is a standalone procedure and does not run the heartbeat command itself.
    Each one goes in the handoff; a fix to `config/books.yml` or a parser runs the
    DevOps cycle as a task.
 4. **Pay benchmarks (April or May):** when bls.gov shows a May survey newer than
-   the newest year on `https://mcritchie.industries/admin/pay/markets`, run
+   the newest year on `https://east49th.com/admin/pay/markets`, run
    [`pay-benchmark-refresh`](sops/pay-benchmark-refresh.md). Otherwise skip it and
    say so.
 
