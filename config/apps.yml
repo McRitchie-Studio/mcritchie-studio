@@ -373,8 +373,8 @@ apps:
     description: Voicebox, a phone-first voice recorder that turns a spoken idea into a prompt posted to Slack; studio-engine satellite on Heroku
 
   # Colorado Commercial Cooling Systems' site, moved off its static Netlify build
-  # (McRitchie-Studio/colorado-commercial-cooling-systems, live at
-  # cocommercialcooling.com) onto studio-engine by Alex McRitchie's decision of
+  # (McRitchie-Studio/colorado-commercial-cooling-systems, which served
+  # cocommercialcooling.com until 2026-12-11) onto studio-engine by Alex McRitchie's decision of
   # 2026-12-02. Heroku apps for QA (2026-12-05) and production (2026-12-10), each
   # with Postgres, exist on his approval; it rides the three-rung release ladder
   # (config/release_repos.yml). The tier is provisional (basic) until he names the plan.

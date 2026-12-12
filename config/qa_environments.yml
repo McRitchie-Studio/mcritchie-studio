@@ -162,7 +162,8 @@ qa_environments:
     heroku_domain: colorado-commercial-cooling-qa-89fd94e7f46d.herokuapp.com
     qa_url: https://colorado-commercial-cooling-qa-89fd94e7f46d.herokuapp.com
     # No custom domain: Alex McRitchie, 2026-12-05, chose the herokuapp host for
-    # QA ("Perfect that works"); the site has no production domain yet.
+    # QA ("Perfect that works"). Production is on cocommercialcooling.com; the
+    # herokuapp fallback is colorado-commercial-cooling-7fc905d16df8.herokuapp.com.
     custom_domains: []
     production_app: colorado-commercial-cooling
     production_url: https://cocommercialcooling.com
