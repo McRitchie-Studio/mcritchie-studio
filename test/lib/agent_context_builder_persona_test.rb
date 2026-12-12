@@ -55,7 +55,9 @@ class AgentContextBuilderPersonaTest < ActiveSupport::TestCase
       assert_includes text, "A specific deal never is: no business, counterparty, lender, price or"
       assert_includes text, "wholly give my development cycle to AI"
       refute_match(/acquisition/i, text.sub(approved, ""))
-      refute_match(/welding/i, text)
+      # Public since November 2026 and cleared by Alex McRitchie (2026-12-12); its terms are not.
+      assert_includes text, "I'm the owner and CEO of Commercial Welding"
+      assert_includes text, "(price, terms, lender, sellers) stays private"
     end
   end
 

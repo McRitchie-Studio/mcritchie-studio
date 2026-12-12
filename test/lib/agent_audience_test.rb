@@ -203,6 +203,11 @@ class AgentAudienceTest < ActiveSupport::TestCase
   # Built against the REAL repo, for every soul the domains config or the
   # Responder knows. "acquisition" may appear only inside Alex's approved
   # always-rule ("Never discuss acquisitions, ..."), which names no deal.
+  #
+  # ONE EXCEPTION (alex-chat-sounds-like-me): Alex McRitchie's ownership of Commercial
+  # Welding is public since November 2026, and he cleared the soul `alex` to say so
+  # (2026-12-12). Only Alex's PERSONA block may name it; the rest of his prompt, and
+  # every other soul's, still may not.
   test "a public or client prompt names no deal: no Commercial Welding, no acquisition outside the approved rule" do
     root = Rails.root.to_s
     config = YAML.safe_load_file(Rails.root.join("config/agent_domains.yml"))
@@ -212,7 +217,9 @@ class AgentAudienceTest < ActiveSupport::TestCase
       [ aud("public"), aud("client", "turf_monster"), aud("client", "commercial_welding") ].each do |a|
         text = AgentMailbox::ContextBuilder.new(soul: soul, message: @message, action: @action, repo_root: root,
                                                 fence: FENCE, audience: a).prompt
-        refute_match(/welding/i, text, "#{soul} / #{a.label}")
+        persona = soul == "alex" ? AgentMailbox::AlexPersona.block(repo_root: root) : ""
+        assert_includes text, persona
+        refute_match(/welding/i, persona.empty? ? text : text.sub(persona, ""), "#{soul} / #{a.label}")
         assert_includes text, approved, "#{soul} / #{a.label}: the approved rule is printed"
         refute_match(/acquisition/i, text.sub(approved, ""), "#{soul} / #{a.label}")
       end
