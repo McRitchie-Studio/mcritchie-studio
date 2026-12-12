@@ -192,7 +192,7 @@ class EgnyteCliTest < Minitest::Test
   def test_nothing_is_written_into_another_users_private_folder
     Dir.mktmpdir do |dir|
       local = File.join(dir, "a.txt").tap { |f| File.write(f, "hello") }
-      error = assert_raises(EgnyteCli::Error) { EgnyteCli.put(local, "/Private/dmaree") }
+      error = assert_raises(EgnyteCli::Error) { EgnyteCli.put(local, "/Private/someoneelse") }
       assert_match(%r{only /Private/mcritchie is writable}, error.message)
     end
     assert_empty writes
@@ -210,7 +210,7 @@ class EgnyteCliTest < Minitest::Test
     Dir.mktmpdir do |dir|
       local = File.join(dir, "a.txt").tap { |f| File.write(f, "hello") }
       route("GET #{HR_URL}?list_content=false", 200, folder_meta(HR))
-      ["../../../../Private/dmaree/a.txt", "sub/a.txt", ".."].each do |name|
+      ["../../../../Private/someoneelse/a.txt", "sub/a.txt", ".."].each do |name|
         error = assert_raises(EgnyteCli::Error, name) { EgnyteCli.put(local, HR, as: name) }
         assert_match(/no '\/'|segments are not allowed/, error.message)
       end

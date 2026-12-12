@@ -1,7 +1,6 @@
-# The Commercial Welding business agent "Dawn" is renamed "Hank" (Alex,
-# 2026-10-20): the name collided with Dawn, the seller, in every deal
-# conversation. Every knowledge-layer access map in the hub is keyed by agent
-# slug, so each row's "dawn" key moves to "hank" with its level unchanged. The
+# The Commercial Welding business agent is renamed "Hank" (Alex McRitchie,
+# 2026-10-20). Every knowledge-layer access map in the hub is keyed by agent
+# slug, so each row's old key moves to "hank" with its level unchanged. The
 # sibling migration in mcritchie-industries does the same for its own table.
 #
 # ORDER IS SAFE EITHER WAY. A missing key reads as "none" (Studio::KnowledgeDoc

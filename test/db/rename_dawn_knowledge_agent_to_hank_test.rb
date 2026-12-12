@@ -1,8 +1,8 @@
 require "test_helper"
 require Rails.root.join("db/migrate/20261021060000_rename_dawn_knowledge_agent_to_hank").to_s
 
-# [unit] The business agent Dawn is renamed Hank: every hub access map moves its
-# "dawn" key to "hank" with the level unchanged, and down restores it.
+# [unit] The business agent is renamed Hank: every hub access map moves its
+# old key to "hank" with the level unchanged, and down restores it.
 class RenameDawnKnowledgeAgentToHankTest < ActiveSupport::TestCase
   def doc(access)
     Studio::KnowledgeDoc.create!(title: "Doc", entity: "commercial-welding-llc", path: "deal",
