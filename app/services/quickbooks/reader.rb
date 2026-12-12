@@ -18,6 +18,10 @@ module Quickbooks
   # the Reader. A caller that already holds a fresh access token (the callback,
   # straight from the code exchange) passes `token:`, `realm_id:` and
   # `environment:` and spends no refresh.
+  #
+  # INTUIT_TID. Intuit stamps every answer with an `intuit_tid` header, the id
+  # its support asks for. The Reader keeps the last one (#last_intuit_tid) and
+  # names it in its error, so a failed read can be traced at Intuit.
   class Reader
     API_URLS = { "sandbox" => "https://sandbox-quickbooks.api.intuit.com",
                  "production" => "https://quickbooks.api.intuit.com" }.freeze
@@ -37,7 +41,7 @@ module Quickbooks
       attr_accessor :http
     end
 
-    attr_reader :realm_id, :environment
+    attr_reader :realm_id, :environment, :last_intuit_tid
 
     def initialize(connection = nil, token: nil, realm_id: nil, environment: nil, oauth: OAuthClient)
       raise ArgumentError, "a Reader needs a connection or an access token and realm id" if connection.nil? && (token.nil? || realm_id.blank?)
@@ -101,10 +105,10 @@ module Quickbooks
     # The JSON of a 200, or OAuthClient::Error with Intuit's message.
     def get_json(path, query = {})
       url = "#{base_url}#{path}?#{URI.encode_www_form(query.merge(minorversion: MINOR_VERSION))}"
-      status, body = get(url, token)
+      status, body, @last_intuit_tid = get(url, token)
       json = JSON.parse(body.to_s) rescue {}
       json = {} unless json.is_a?(Hash)
-      raise OAuthClient::Error, "Intuit answered #{status}: #{fault(json)}" unless status == 200
+      raise OAuthClient::Error, "Intuit answered #{status}: #{fault(json)}#{" (intuit_tid #{@last_intuit_tid})" if @last_intuit_tid.present?}" unless status == 200
 
       json
     end
@@ -114,6 +118,7 @@ module Quickbooks
       error["Message"] || error["message"] || json["error"] || "no detail"
     end
 
+    # [status, body, intuit_tid]. A stand-in may answer two elements.
     def get(url, token)
       return self.class.http.call(url, token) if self.class.http
 
@@ -122,7 +127,7 @@ module Quickbooks
       request["Authorization"] = "Bearer #{token}"
       request["Accept"] = "application/json"
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 30) { _1.request(request) }
-      [ response.code.to_i, response.body ]
+      [ response.code.to_i, response.body, response["intuit_tid"].presence ]
     rescue *OAuthClient::NETWORK_ERRORS => e
       raise OAuthClient::Error, "Intuit could not be reached: #{e.class}"
     end
