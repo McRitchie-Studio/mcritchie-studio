@@ -248,12 +248,11 @@ satellites:
     # Colorado Commercial Cooling Systems' site on studio-engine (Alex McRitchie,
     # 2026-12-02). The block is 4800-4899, after Voicebox: register-satellite
     # --list offered 3400-3499, but ports-and-processes.md keeps 3200-4799 from
-    # reuse. Production app created 2026-12-10 on Alex McRitchie's "Go for it";
-    # it serves its herokuapp host, noindex, until cocommercialcooling.com cuts over.
-    # The row stays `reserved` until that launch, so /links does not list it.
+    # reuse. Launched on cocommercialcooling.com 2026-12-11 (Alex McRitchie, "Lets
+    # do it now"), so the row is active and /links lists it.
     heroku_app: colorado-commercial-cooling
-    production_url: https://colorado-commercial-cooling-7fc905d16df8.herokuapp.com
+    production_url: https://cocommercialcooling.com
     role: "viewer"
-    description: "Colorado Commercial Cooling Systems' company site; studio-engine app, pre-launch on Heroku"
+    description: "Colorado Commercial Cooling Systems' company site; studio-engine app on Heroku"
     deploy_provider: "heroku"
-    status: "reserved"
+    status: "active"

@@ -501,9 +501,8 @@ apps:
     # provisioned on Alex McRitchie's word) and `colorado-commercial-cooling-qa`,
     # Basic web + essential-0 Postgres each, QA through config/qa_environments.yml
     # under the same slug.
-    # Pre-launch: production serves only its herokuapp host, noindex
-    # (SITE_INDEXABLE unset), while cocommercialcooling.com stays on Netlify until
-    # Alex McRitchie names a launch day; the domain cutover then moves smoke_url.
+    # Production serves cocommercialcooling.com (DNS on Cloudflare: bin/domain-cutover;
+    # finalize moves APP_HOST after its ACM certificate issues), indexable.
     # Migrations ride the Procfile's `release: bin/rails db:migrate`.
     # git_push_heroku runs no tests, so both gates name CI's system-command
     # verbatim, and the two strings stay equal.
@@ -518,4 +517,4 @@ apps:
       strategy: git_push_heroku
       remote: https://git.heroku.com/colorado-commercial-cooling.git
       branch: main
-      smoke_url: https://colorado-commercial-cooling-7fc905d16df8.herokuapp.com
+      smoke_url: https://cocommercialcooling.com
