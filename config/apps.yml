@@ -387,9 +387,9 @@ apps:
     port: 4800
     repo: McRitchie-Studio/colorado-commercial-cooling
     heroku_app: colorado-commercial-cooling
-    # Production created 2026-12-10 on Alex McRitchie's "Go for it"; it serves its
-    # herokuapp host, noindex, until cocommercialcooling.com cuts over from Netlify.
-    production_url: https://colorado-commercial-cooling-7fc905d16df8.herokuapp.com
+    # Production created 2026-12-10 on Alex McRitchie's "Go for it"; launched on
+    # cocommercialcooling.com 2026-12-11 (DNS on Cloudflare, ACM certificate).
+    production_url: https://cocommercialcooling.com
     # QA provisioned 2026-12-05 on Alex McRitchie's yes.
     qa_url: https://colorado-commercial-cooling-qa-89fd94e7f46d.herokuapp.com
     engine: true
@@ -398,7 +398,7 @@ apps:
     database: true
     backups: false
     restore_drilled: null
-    description: Colorado Commercial Cooling Systems' company site on studio-engine; on QA and a pre-launch production app (herokuapp host, noindex)
+    description: Colorado Commercial Cooling Systems' company site on studio-engine; live on cocommercialcooling.com, with a QA copy
 
 libraries:
   - slug: studio-engine
