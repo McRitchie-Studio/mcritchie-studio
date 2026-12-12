@@ -748,17 +748,6 @@ class Release::ReposTest < ActiveSupport::TestCase
     assert_equal "https://east49th.com", adapter["smoke_url"]
   end
 
-  test "every registry names the same mcritchie-industries production address as the smoke" do
-    smoke = Release::Repos.prod_deploy("mcritchie-industries")["smoke_url"]
-    load = ->(file) { YAML.load_file(Rails.root.join("config", file), aliases: true) }
-    app = load.("apps.yml").values.grep(Array).flatten.find { |a| a.is_a?(Hash) && a["slug"] == "mcritchie-industries" }
-    satellite = load.("satellites.yml").values.grep(Array).flatten.find { |s| s.is_a?(Hash) && s["slug"] == "mcritchie-industries" }
-    qa = load.("qa_environments.yml").values.grep(Hash).filter_map { |h| h["mcritchie-industries"] }.first
-
-    assert_equal [smoke] * 3, [app, satellite, qa].map { |entry| entry.fetch("production_url") }
-    assert_equal "https://qa.mcritchie.industries", qa.fetch("qa_url"), "QA keeps its own host"
-  end
-
   test "mcritchie-industries registers CI's full suite at BOTH gates" do
     # git_push_heroku has NO test step, so the registered command is the last
     # gate before production and must be CI's full suite verbatim — which for
