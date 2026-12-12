@@ -277,7 +277,7 @@ apps:
       strategy: git_push_heroku
       remote: https://git.heroku.com/mcritchie-industries.git
       branch: main
-      smoke_url: https://mcritchie.industries
+      smoke_url: https://east49th.com
   cyvasse:
     profile: standalone-heroku # config/app_profiles.yml; repos_test.rb holds this entry to it
     ladder: three-rung

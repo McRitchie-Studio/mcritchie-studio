@@ -96,7 +96,7 @@ qa_environments:
     custom_domains:
       - qa.mcritchie.industries
     production_app: mcritchie-industries
-    production_url: https://mcritchie.industries
+    production_url: https://east49th.com
     deploy_provider: heroku
     addons:
       - heroku-postgresql:essential-0
@@ -104,8 +104,8 @@ qa_environments:
       web: 1
     safety_profile: auth-gated-confidential-deal-data
     required_config:
-      # production.rb defaults APP_HOST to www.mcritchie.industries — the QA app
-      # MUST override it or QA mints www links. VERIFIED LIVE 2026-09-02:
+      # production.rb defaults APP_HOST to east49th.com — the QA app
+      # MUST override it or QA mints production links. VERIFIED LIVE 2026-09-02:
       # `heroku config:get APP_HOST -a mcritchie-industries-qa` returns
       # qa.mcritchie.industries, so the 2026-07-29 "unset" note this replaced is
       # stale.
