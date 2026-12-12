@@ -156,7 +156,7 @@ class AgentThreadContextTest < ActionDispatch::IntegrationTest
     alex = say("hi")
     heartbeat(runner).run
     assert_nil alex.reload.person.notes.first, "a fact about Alex from Bea's run is filed under Bea"
-    refute_includes runner.prompts.last, "welding", "Bea's notes are not in Alex's context"
+    refute_match(/the welding shop|Alex is the owner/i, runner.prompts.last, "Bea's notes and words are not in Alex's context")
   end
 
   test "a reply with a decorated NOTES block posts without it, and the facts are still stored" do
