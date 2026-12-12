@@ -41,7 +41,9 @@ its Intuit `realm_id` (unique).
    profit and loss year to date. Connecting the same company again replaces its
    row; it never duplicates.
 5. An agent proves it with the [read check](#recipes) and reports the company
-   name, legal name and the `intuit_tid` of the read.
+   name and legal name. `Quickbooks::Reader` drops response headers, so it
+   cannot give the `intuit_tid`; when support needs one, read the `intuit_tid`
+   header from a direct `Net::HTTP` call.
 6. Update the "Connected companies" row above in the same task, and the
    privacy page's section 16, which names our companies, once that section is on
    production (`hub-privacy-covers-quickbooks`: reviewed 2026-12-11, not yet
@@ -117,6 +119,11 @@ Answers as resubmitted 2026-12-11, read against the code:
 | API Usage | 1 Accounting API only · 2 **Only on-demand** (no job calls QuickBooks on a schedule) |
 | Accounting API | 1 No webhooks · 2 No CDC |
 | Error Handling | 1 Yes, `intuit_tid` captured · 2 Yes, support contact |
+
+Error Handling 1 is only partly true of the code. The engine's provider
+(`studio-engine/lib/studio/integrations/quickbooks.rb`) keeps the `intuit_tid` of
+every token, refresh and revoke call. `Quickbooks::Reader` drops it on data
+calls. Capturing it in `Reader#get` is owed.
 | Security | 1 No breach · 2 No security team · 3 Yes, secrets stored securely · 4 No MFA (magic-link sign-in) · 5 No Captcha · 6 No WebSocket · 7 "No, only for the benefit of the original customer" |
 
 General question 6 text (no AI feature reads QuickBooks yet, so it says "plan"):
@@ -206,7 +213,8 @@ all.select { _1["IsProject"] }.each { puts [names[_1.dig("ParentRef", "value")],
 # A write (sparse update): POST JSON to "#{r.send(:base_url)}/customer?minorversion=75"
 # with Authorization "Bearer #{r.send(:token)}" and the body
 #   { "Id" => id, "SyncToken" => sync, "sparse" => true, "DisplayName" => "new name" }.
-# Read the record back with r.send(:get_json, "/customer/#{id}") and report its intuit_tid.
+# Read the record back with r.send(:get_json, "/customer/#{id}"). Take the intuit_tid
+# from the POST's own response header (response["intuit_tid"]); get_json drops headers.
 # Invoice delete: POST { "Id" => id, "SyncToken" => sync } to "/invoice?operation=delete".
 ```
 
