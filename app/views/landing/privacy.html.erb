@@ -8,7 +8,7 @@
       than through the engine's studio/_legal_page, which is not released yet. A root
       page: no trail. hub-ops-page-headers. %>
   <%= render "studio/page_header", title: "Privacy Policy and Messaging Terms and Conditions" %>
-  <p class="text-muted text-sm mt-2 mb-8">Last updated: November 1, 2026</p>
+  <p class="text-muted text-sm mt-2 mb-8">Last updated: December 11, 2026</p>
 
   <div class="space-y-6 text-body leading-relaxed">
     <section>
@@ -52,6 +52,7 @@
       <ul class="list-disc pl-6 space-y-1">
         <li><strong>Service providers</strong> that host the Service, store its files, deliver its email, and carry its phone calls and text messages, and OpenAI, which turns a message you speak to an agent into text. They process information for us, only to provide that service.</li>
         <li><strong>Sign-in providers:</strong> Google, when you choose Google sign-in or connect a Google account.</li>
+        <li><strong>Business systems we connect for ourselves:</strong> Intuit (QuickBooks Online), for our own company's books only (section 16).</li>
         <li><strong>Platforms you direct us to:</strong> social media platforms, when an account holder instructs the Service to publish content.</li>
         <li><strong>AI providers:</strong> when an account holder uses an AI feature, the content of that request is sent to the AI provider to produce the result. That includes Google data an agent reads for you, under terms that do not allow the provider to train on it (section 15). Contact form submissions and mobile numbers are not sent to AI providers.</li>
         <li><strong>Legal:</strong> if required by law or to protect rights, safety and property.</li>
@@ -134,8 +135,20 @@
       <p data-test="google-limited-use">McRitchie Studio's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener" class="text-primary hover:underline" data-test="google-limited-use-link">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
     </section>
 
+    <section id="quickbooks-data" data-test="quickbooks-privacy">
+      <h2 class="text-xl font-semibold text-heading mb-2">16. QuickBooks Online (Intuit)</h2>
+      <p>We connect our own QuickBooks Online companies, including McRitchie Industries and its Commercial Welding division, to the Service's back office, a set of pages open only to our administrators. This is our own accounting data, not a visitor's or a customer's. Nothing a visitor does on the public pages reaches it.</p>
+      <ul class="list-disc pl-6 space-y-1">
+        <li><strong>What we read:</strong> each company's information (its name, legal name and country) and its reports, such as profit and loss. We only read: the Service never creates, changes or deletes anything in QuickBooks.</li>
+        <li><strong>How a connection is made:</strong> only an administrator signed in to the Service can connect or disconnect a company, by signing in to Intuit on Intuit's own page (OAuth).</li>
+        <li><strong>How we use it:</strong> only to show our own administrators our books on request, such as summaries, month-end close preparation and reporting. When we use an AI feature to answer one of our staff's questions about our books, the data that answer needs is sent to the AI provider only for that request, under terms that do not allow it to train on that data.</li>
+        <li><strong>How we store it:</strong> we store which company it is, who connected it and when, and whether it is a test or a live company. The tokens Intuit issues are stored encrypted and never shown on a page or written to a log. We keep them until the company is disconnected; disconnecting revokes the token with Intuit and deletes it.</li>
+        <li><strong>What we never do:</strong> we do not sell QuickBooks data, share it with other customers, use it for advertising, or use it to train any AI model.</li>
+      </ul>
+    </section>
+
     <section>
-      <h2 class="text-xl font-semibold text-heading mb-2">16. Contact</h2>
+      <h2 class="text-xl font-semibold text-heading mb-2">17. Contact</h2>
       <p>McRitchie Studio LLC (doing business as McRitchie Studio)<br>3000 Lawrence St, Denver, CO 80205<br>Email: <a href="mailto:alex@mcritchie.studio" class="text-primary hover:underline">alex@mcritchie.studio</a><br>Phone: (303) 222-2113</p>
     </section>
   </div>

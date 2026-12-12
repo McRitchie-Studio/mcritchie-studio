@@ -177,7 +177,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "h1", text: "Privacy Policy and Messaging Terms and Conditions"
-    assert_includes response.body, "Last updated: November 1, 2026"
+    assert_includes response.body, "Last updated: December 11, 2026"
     text = css_select("[data-test='privacy-page']").text.squish
     assert_includes text, "McRitchie Studio LLC (doing business as McRitchie Studio)"
     assert_includes text, "3000 Lawrence St, Denver, CO 80205"
