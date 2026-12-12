@@ -1,6 +1,6 @@
 require "test_helper"
 
-# [integration] Hank, the Commercial Welding business agent (renamed from Dawn),
+# [integration] Hank, the Commercial Welding business agent,
 # is seeded from config/souls.yml and the agents page draws his badger portrait
 # and links his soul doc. The avatar is DATA, so a wrong path would 404 and
 # _agent_avatar's onerror would silently fall back to initials.

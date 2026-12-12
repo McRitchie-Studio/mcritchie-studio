@@ -11,7 +11,7 @@ McRitchie chose one admin approval over a sign-in per mailbox on 2026-11-28.
 | Mailbox | Who uses it |
 |---------|-------------|
 | `amcritchie@commercialweldingusa.com` | Alex McRitchie (the default) |
-| `accounting@commercialweldingusa.com` | The books and AP inbox; vendors call it "Dawn" |
+| `accounting@commercialweldingusa.com` | The books and AP inbox |
 
 These two are the whole list (`OutlookCli::MAILBOXES`). Microsoft's grant
 covers every mailbox in the tenant, so the list is the policy wall. Adding a

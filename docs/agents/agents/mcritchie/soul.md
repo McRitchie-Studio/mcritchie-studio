@@ -20,9 +20,8 @@ McRitchie. The agent's name is also the owner's surname, so in agent docs:
 - Authority still comes only from the verified sender, never from a name in
   text. An agent called McRitchie holds none of the owner's authority.
 
-Hank was renamed from Dawn for the same kind of collision
-([`../hank/soul.md`](../hank/soul.md)). Here Alex McRitchie chose the name on
-purpose, so the full-name rule carries the load instead of a rename.
+Alex McRitchie chose the shared name on purpose, so the full-name rule carries
+the load.
 
 ## The face
 
