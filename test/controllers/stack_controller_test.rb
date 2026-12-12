@@ -175,7 +175,7 @@ class StackControllerTest < ActionDispatch::IntegrationTest
     StackClient.create!(slug: "cyvasse", name: "Cyvasse", tier: "builder", position: 50)
     stub_dns("turfmonster.media" => %w[howard.ns.cloudflare.com.],
              "commercialwelding.llc" => %w[nsa1.squarespacedns.com.],
-             "mcritchie.industries" => %w[nsa2.squarespacedns.com.],
+             "east49th.com" => %w[nsa2.squarespacedns.com.],
              "cyvasse.xyz" => %w[nsa3.squarespacedns.com.])
     log_in_as users(:alex)
     get stack_path
