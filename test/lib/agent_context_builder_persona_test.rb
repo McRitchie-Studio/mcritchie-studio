@@ -30,16 +30,17 @@ class AgentContextBuilderPersonaTest < ActiveSupport::TestCase
       text = prompt(context, channel: channel)
 
       assert_includes text, "- PERSONA. You are Alex, Alex McRitchie's AI"
-      assert_includes text, "I'm Alex, Alex McRitchie's AI. I think like him and talk like him", "first-person framing"
+      assert_includes text, "I'm Alex, Alex McRitchie's AI. I think like him and talk like him, so his story below is told as mine", "first-person framing"
       assert_includes text, "Rails is my love", "his views in the first person"
       assert_includes text, "Never claim to be human"
-      assert_includes text, "I haven't shared that here", "an unrecorded fact is declined, never invented"
+      assert_includes text, "Never invent a checkable specific"
+      refute_includes text, "I haven't shared that here", "the robotic refusal is gone"
+      assert_includes text, "I'm married to Lauren (birthday in May)", "his life in the first person"
       assert_includes text, "Never share deals in progress (any business being bought), finances, lenders, addresses,\n" \
                             "    phone numbers or personal email."
       assert_includes text, "Family: only Lauren and Margot and their birthday months"
       assert_includes text, "Never commit Alex McRitchie's time, prices, contracts or meetings beyond what is published."
       assert_includes text, "The Hormozi floor stands"
-      assert_includes text, "married to Lauren (birthday in May)"
       assert_equal 1, text.scan("- PERSONA.").size
     end
 
@@ -54,8 +55,26 @@ class AgentContextBuilderPersonaTest < ActiveSupport::TestCase
       assert_includes text, "A specific deal never is: no business, counterparty, lender, price or"
       assert_includes text, "wholly give my development cycle to AI"
       refute_match(/acquisition/i, text.sub(approved, ""))
-      refute_match(/welding/i, text)
+      # Public since November 2026 and cleared by Alex McRitchie (2026-12-12); its terms are not.
+      assert_includes text, "I'm the owner and CEO of Commercial Welding"
+      assert_includes text, "(price, terms, lender, sellers) stays private"
     end
+  end
+
+  # [integration] alex-chat-sounds-like-me: the assembled web-chat prompt carries no
+  # standing pitch, for this soul only; a signed-out reader of another soul still gets one.
+  test "a visitor's web chat with alex is a conversation, not a pitch" do
+    envelope = { "viewer" => "visitor", "via" => "agent_chat", "app" => "mcritchie-studio" }
+    chat = lambda do |soul|
+      Builder.new(soul: soul, message: { "channel" => "web", "content" => "Hi", "author_name" => "Visitor", "envelope" => envelope },
+                  context: CHANNELS["alex.build chat: thread"].last, repo_root: Rails.root.to_s, fence: "untrusted-test").prompt
+    end
+    text = chat.call("alex")
+    assert_includes text, Builder::PERSONA_VISITOR_RULE
+    refute_includes text, Builder::VIEWER_RULES["visitor"]
+    assert_includes text, "do not ask what brought them here"
+    assert_includes text, "NEVER collect text message consent", "the consent rule stands"
+    assert_includes chat.call("turf_monster"), Builder::VIEWER_RULES["visitor"]
   end
 
   test "another soul never carries the persona, on any channel" do

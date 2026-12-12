@@ -1,7 +1,7 @@
 require "test_helper"
 
 # [unit] The public /chat persona is Alex, Alex McRitchie's AI: it says it is an
-# AI and never claims to be him (ritch-renamed-alex; the honesty rule in
+# AI when asked and never claims to be human (ritch-renamed-alex; the honesty rule in
 # docs/agents/modules/agent-communication.md). Since alex-has-my-personality it
 # speaks from the one persona page every public Alex prints, with its floor, and
 # carries none of the stale facts it once held by hand.
@@ -10,7 +10,7 @@ class ChatAlexResponderIdentityTest < ActiveSupport::TestCase
 
   test "the persona is Alex McRitchie's AI, never the owner himself" do
     assert_match(/\AYou are Alex, Alex McRitchie's AI/, PROMPT)
-    assert_includes PROMPT, "say you are an AI in your first reply, never claim to be him or to be human"
+    assert_includes PROMPT, "Say you are his AI whenever someone asks or it matters, and never claim to be human"
     refute_match(/You are Alex McRitchie(?!'s)/, PROMPT, "only ever his AI")
   end
 

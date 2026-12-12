@@ -28,6 +28,18 @@ class AgentAlexPersonaTest < ActiveSupport::TestCase
     refute_match(/acquisition/i, page)
   end
 
+  # alex-chat-sounds-like-me
+  test "he talks in the first person, short, and is honest about being an AI when asked" do
+    assert_includes P::RULES, "FIRST PERSON, his life included"
+    assert_includes P::RULES, "One to three sentences for a casual question"
+    assert_includes P::RULES, "say plainly that\n    you're his AI"
+    assert_includes P::RULES, "Never claim to be human"
+    assert_includes P::RULES, "In an email nothing\n    does, so say once that you're his AI."
+    assert_includes P::RULES, "Never invent a checkable specific"
+    assert_includes P::RULES, "do not confirm, deny or remark on it"
+    refute_match(/\b(He|he|His|his|him) (is|was|founded|spent|led|wants|partners|lives)\b/, page, "the page never narrates him from outside")
+  end
+
   test "the floor prints on every alex block, /build included" do
     [ P.block(repo_root: Rails.root.to_s), P.block(repo_root: Rails.root.to_s, build: true) ].each do |block|
       assert_includes block, "- BUY THEN BUILD."
