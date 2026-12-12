@@ -61,18 +61,20 @@ and deletes our row even if Intuit does not confirm.
 
 Any value of `INTUIT_ENVIRONMENT` other than `production` means the sandbox.
 
-**Set or rotate them without printing them.** Read from 1Password into shell
-variables, send `heroku config:set` output to `/dev/null`, then compare SHA-256
+**Set or rotate them without printing them, and never on a command line**
+(`ps` shows arguments to every local process). Pipe each value from 1Password
+into `bin/heroku-secret-set`, which takes it on stdin, then compare SHA-256
 fingerprints, never values:
 
 ```bash
-ID=$(op read "op://studio-applications/intuit.industries.applications/Production/client-id-production")
-SECRET=$(op read "op://studio-applications/intuit.industries.applications/Production/client-secret-production")
-heroku config:set -a mcritchie-studio INTUIT_CLIENT_ID="$ID" INTUIT_CLIENT_SECRET="$SECRET" INTUIT_ENVIRONMENT=production >/dev/null
-fp(){ printf %s "$1" | shasum -a 256 | cut -c1-8; }
-J=$(heroku config -a mcritchie-studio --json)
-[ "$(fp "$(printf %s "$J" | ruby -rjson -e 'print JSON.parse(STDIN.read)["INTUIT_CLIENT_ID"]')")" = "$(fp "$ID")" ] && echo "id matches"
-unset ID SECRET J
+B=/Users/alex/projects/.agents/bin       # or the hub's bin/
+REF=op://studio-applications/intuit.industries.applications/Production
+op read "$REF/client-id-production"     | $B/heroku-secret-set mcritchie-studio INTUIT_CLIENT_ID
+op read "$REF/client-secret-production" | $B/heroku-secret-set mcritchie-studio INTUIT_CLIENT_SECRET
+heroku config:set -a mcritchie-studio INTUIT_ENVIRONMENT=production >/dev/null   # not a secret
+fp(){ shasum -a 256 | cut -c1-8; }
+[ "$(heroku config -a mcritchie-studio --json | ruby -rjson -e 'print JSON.parse(STDIN.read)["INTUIT_CLIENT_ID"]' | fp)" = \
+  "$(op read "$REF/client-id-production" | tr -d '\n' | fp)" ] && echo "id matches"
 ```
 
 Two traps, both met on 2026-12-11:
