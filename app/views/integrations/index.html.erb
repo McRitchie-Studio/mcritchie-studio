@@ -95,6 +95,11 @@
               <p class="mt-1 text-sm font-bold text-heading [overflow-wrap:anywhere]" data-test="entry-price"><%= entry.price_label %></p>
             <% end %>
 
+            <%# Intuit's disclosure rides the QuickBooks card itself, above its action row so
+                the card's buttons line up with its row and Details never covers it; a visitor
+                sees it the day the card leaves `dark` (IntuitBrandingHelper; INTUIT_BRANDING=false hides it). %>
+            <%= intuit_disclosure(css: "mt-1 text-xs text-muted") if entry.key == IntegrationsController::QUICKBOOKS_CARD %>
+
             <%# The action row: a signed-in user's real Connect or Disconnect on a
                 Google tile (an admin's on the Fathom, Egnyte, Microsoft 365 and QuickBooks tiles), else the tile's button.
                 The Details toggle is a native <details> (no script) whose summary
@@ -207,9 +212,6 @@
                 </details>
               <% end %>
             </div>
-            <%# Intuit's disclosure rides the QuickBooks card itself, so a visitor sees it
-                the day the card leaves `dark` (IntuitBrandingHelper; INTUIT_BRANDING=false hides it). %>
-            <%= intuit_disclosure(css: "mt-2 text-xs text-muted") if entry.key == IntegrationsController::QUICKBOOKS_CARD %>
           </article>
         <% end %>
       </div>

@@ -1,8 +1,8 @@
 # Intuit's required disclosure for the QuickBooks integration. Intuit's
 # Developer Group (support reply, 2026-12-05) named the wording "provided by
 # Intuit Payments Inc." for both marketing and product material; it named no
-# place on the page and no logo, so it is plain text beside each QuickBooks
-# Connect.
+# place on the page and no logo, so it is plain text: on /admin/quickbooks under
+# the intro, and on the /integrations QuickBooks card above its action row.
 #
 # INTUIT_BRANDING is the off switch: unset or anything but "false" shows the
 # line; INTUIT_BRANDING=false hides every copy of it. It is read on each

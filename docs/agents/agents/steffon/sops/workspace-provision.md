@@ -666,8 +666,9 @@ redirect URI. Any value of `INTUIT_ENVIRONMENT` other than `production` means th
 sandbox, so a typo never points sandbox keys at live books. Each connection
 stores the environment it was made in, and its reads go to the matching API
 host. The pairs live in `intuit.industries.applications` (`studio-applications`):
-the Development pair is filed (2026-11-08); the Production pair waits on Intuit's
-production questionnaire. Rotate either through
+the Development pair is filed (2026-11-08); the Production pair is filed and set
+on production (`mcritchie-studio`, 2026-12-11), the hub being the QuickBooks agent
+integration hub. `mcritchie-industries` holds no Intuit keys. Rotate either through
 [`credential-filing`](credential-filing.md). Locally,
 `QUICKBOOKS_STAND_IN=1` walks the whole flow against a stand-in
 (`config/initializers/quickbooks_connect_stand_in.rb`) whose token endpoint
@@ -680,6 +681,7 @@ QuickBooks card on `/integrations` and on `/admin/quickbooks`
 (`IntuitBrandingHelper`). `INTUIT_BRANDING` is its switch: unset or `true` shows
 it; `false` hides every copy. Set it with `heroku config:set INTUIT_BRANDING=false`:
 the config change restarts the dynos, and no deploy is needed.
+
 ## 12. Microsoft 365 by admin approval — users, Teams and SharePoint (dark)
 
 The `admin_grant` method for a Microsoft 365 tenant (`MsgraphConnection`,
