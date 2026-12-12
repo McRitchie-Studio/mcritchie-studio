@@ -613,6 +613,11 @@ nothing reaches Egnyte.
 
 ## 11. QuickBooks Online by sign-in — company info and reports, read only
 
+> The operating standard (connect another company, the Intuit app's settings and
+> questionnaire answers, the keys, the tested write recipes) is
+> [`quickbooks.md`](../../../modules/quickbooks.md), `bin/sop quickbooks`. This
+> section keeps the connector's design.
+
 The same `sign_in` method for QuickBooks Online (`QuickbooksConnection`,
 `Quickbooks::OAuthClient`, `Quickbooks::Reader`): an Intuit sign-in per company,
 one ability (read the company's info and its reports). Intuit's only scope that

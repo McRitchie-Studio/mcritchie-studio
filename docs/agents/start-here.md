@@ -188,6 +188,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | `outlook` (read amcritchie@ and accounting@commercialweldingusa.com with bin/outlook; the Entra app, consent, rotation and the mailbox scope) | `mcritchie-studio/docs/agents/modules/outlook.md` |
 | `plain-technical-english` (STE-80: write every agent reply in plain technical English, about 80% of ASD-STE100) | `mcritchie-studio/docs/agents/modules/plain-technical-english.md` |
 | `process-backlog` (groom designed, build four wide) | `mcritchie-studio/docs/agents/modules/process-backlog.md` |
+| `quickbooks` (connect another QuickBooks company, the Intuit app and its questionnaire answers, the keys, the disclosure switch, and tested read and write recipes) | `mcritchie-studio/docs/agents/modules/quickbooks.md` |
 | `secret-cache` (read, refresh, forget and recover cached expiring credentials; 1Password is the fallback) | `mcritchie-studio/docs/agents/modules/secret-cache.md` |
 | `slack-capture` (connect, read, categorize a channel) | `mcritchie-studio/docs/agents/modules/slack-capture.md` |
 | `token-session` (GitHub token session broken: 401, `Bad credentials`, push refused) | `mcritchie-studio/docs/agents/modules/token-session.md` |
