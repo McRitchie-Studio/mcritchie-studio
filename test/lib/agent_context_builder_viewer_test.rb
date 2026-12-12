@@ -7,17 +7,25 @@ require Rails.root.join("bin/lib/agent_mailbox").to_s
 # [unit] The viewer tier's line in the web chat prompt: a tone for each tier, outside
 # the fence, and nothing for a row with no tier or an unknown one.
 class AgentContextBuilderViewerTest < ActiveSupport::TestCase
-  def prompt(viewer)
+  def prompt(viewer, soul: "alex")
     message = { "id" => 7, "channel" => "web", "author_name" => "A visitor", "content" => "what do you do?",
                 "envelope" => { "via" => "agent_chat", "viewer" => viewer }.compact }
-    AgentMailbox::ContextBuilder.new(soul: "alex", message: message, context: nil, repo_root: Dir.mktmpdir).prompt
+    AgentMailbox::ContextBuilder.new(soul: soul, message: message, context: nil, repo_root: Dir.mktmpdir).prompt
   end
 
   test "a visitor is sold on the agent" do
-    assert_includes prompt("visitor"), "NOT signed in"
-    assert_includes prompt("visitor"), "invite them"
+    text = prompt("visitor", soul: "avi")
+    assert_includes text, "NOT signed in"
+    assert_includes text, "invite them"
     # Absolute: a satellite's row reads this line too, and /build is a 404 on alex.build.
-    assert_includes prompt("visitor"), "https://mcritchie.studio/build"
+    assert_includes text, "https://mcritchie.studio/build"
+  end
+
+  # alex-chat-sounds-like-me: Alex is the owner's persona, so his visitor gets a conversation.
+  test "alex's visitor is talked with, not sold to, and can still be sent to /build" do
+    assert_includes prompt("visitor"), "NOT signed in"
+    refute_includes prompt("visitor"), "invite them"
+    assert_includes prompt("visitor"), "When they bring up something to build, offer https://mcritchie.studio/build once"
   end
 
   test "a member is shown more of the product" do
@@ -46,10 +54,10 @@ class AgentContextBuilderViewerTest < ActiveSupport::TestCase
     AgentMailbox::ContextBuilder.new(soul: soul, message: message, context: nil, repo_root: Dir.mktmpdir).prompt
   end
 
-  test "every tier on the hub's chat is told to ask the reason and direct it" do
+  test "every tier on the hub's chat is told to talk first and direct a topic the person raises" do
     [ "visitor", "member", "admin", nil ].each do |tier|
       rule = hub_prompt(tier)
-      assert_includes rule, "ask what brought them here", tier.inspect
+      assert_includes rule, "do not ask what brought them here", tier.inspect
       assert_includes rule, "Sales, pricing or something to build", tier.inspect
       assert_includes rule, "A support problem", tier.inspect
       assert_includes rule, "Text messages: point them to the sign-up form at https://mcritchie.studio/contact", tier.inspect

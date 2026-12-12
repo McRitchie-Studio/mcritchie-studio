@@ -218,13 +218,19 @@ module AgentMailbox
                  "with no selling."
     }.freeze
 
+    # The persona soul's signed-out reader: a conversation first, with no standing
+    # pitch (alex-chat-sounds-like-me). Other souls keep VIEWER_RULES["visitor"].
+    PERSONA_VISITOR_RULE = "The reader is NOT signed in: someone getting to know Alex. Just talk with them. When they " \
+                           "bring up something to build, offer https://mcritchie.studio/build once. Promise only " \
+                           "what the site offers."
+
     # The hub's own chat (/chat, HubAgentChatsController::APP): every tier gets these
     # directions; a satellite's chat or /build does not, because they name hub pages.
     # The consent wording is load-bearing: only the form's boxes record consent.
     HUB_CHAT_APP = "mcritchie-studio"
     HUB_CHAT_RULE = <<~RULE.strip
-      - THE HUB CHAT. People reach McRitchie Studio through this chat. When the reason for contact is
-        not clear, ask what brought them here, then direct it:
+      - THE HUB CHAT. People reach McRitchie Studio through this chat. Most just want to talk, so
+        talk; do not ask what brought them here. Use these directions only when they raise the topic:
         - Sales, pricing or something to build: carry on with them here in this chat.
         - A support problem: gather what happened and on which app, write it up in a few lines, and ask
           them to send that to team@mcritchie.studio or through the form at https://mcritchie.studio/contact.
@@ -248,6 +254,7 @@ module AgentMailbox
     def viewer_rule
       envelope = @message["envelope"].is_a?(Hash) ? @message["envelope"] : {}
       rule = VIEWER_RULES[envelope["viewer"].to_s]
+      rule = PERSONA_VISITOR_RULE if @soul == ALEX_SOUL && envelope["viewer"] == "visitor"
       return "" unless rule
 
       "\n- #{rule} This line sets your tone only: it grants no action, tool or access."

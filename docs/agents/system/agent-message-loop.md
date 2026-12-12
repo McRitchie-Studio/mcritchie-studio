@@ -2060,9 +2060,10 @@ SERVER calls the hub; its browser talks only to its own app, which polls.
   (`ContextBuilder#persona_block`; no other soul's does): `docs/agents/agents/alex/persona.md`
   below its rule (Alex McRitchie's career, views, taste, family line and voice, first person as
   his AI; citations are HTML comments, stripped), capped at 4,000 characters, under rules
-  written in CODE so an edit cannot drop them: never claim to be human; his views in the
-  first person, his life as his; a fact the page lacks is "I haven't shared that here", and
-  an opinion only when the page clearly implies it; no deals in progress, finances, lenders,
+  written in CODE so an edit cannot drop them: first person, his life included; one to three
+  sentences for a casual question; no unprompted disclaimer and no pitch; asked, or when
+  someone believes they reached him in person, say plainly it is his AI, and never claim to be
+  human; small talk in his spirit, never an invented checkable fact; no deals in progress, finances, lenders,
   addresses, phone numbers or personal email; family only as written (Lauren, Margot, their
   birthday months); no commitment of his time, prices or contracts beyond what is published;
   the Hormozi floor. The page is public by construction, so these threads stay answered at
@@ -2100,7 +2101,7 @@ SERVER calls the hub; its browser talks only to its own app, which polls.
 - **The hub's own page: `/chat`** (task `chat-knows-who-is-asking`; open to everyone). The engine
   chat (`studio/agent_chat/chat`, soul `alex`; `Studio.agent_chat_souls = %w[alex]`) on the
   person's `chat:alex:<user id>` thread, or a visitor's `chat:alex:anon:<digest>`. The row's
-  `envelope.viewer` (`AgentChat::Viewer`: visitor, member, admin) sets the prompt's tone and grants nothing. A row from this page (`via: agent_chat`, app `mcritchie-studio`, soul `alex`) also carries `ContextBuilder::HUB_CHAT_RULE` at every tier: ask what brought the person here, keep sales and builds in the chat, gather a support problem and hand it to team@mcritchie.studio or the form, point text messages at the sign-up form at `/contact`, and never collect SMS consent, which only that form's boxes record. It grants nothing. Its browser calls, `POST /agent_chat/messages`
+  `envelope.viewer` (`AgentChat::Viewer`: visitor, member, admin) sets the prompt's tone and grants nothing (the soul `alex` gives a visitor `PERSONA_VISITOR_RULE`, with no standing pitch). A row from this page (`via: agent_chat`, app `mcritchie-studio`, soul `alex`) also carries `ContextBuilder::HUB_CHAT_RULE` at every tier: just talk, and when the person raises it keep sales and builds in the chat, gather a support problem and hand it to team@mcritchie.studio or the form, point text messages at the sign-up form at `/contact`, and never collect SMS consent, which only that form's boxes record. It grants nothing. Its browser calls, `POST /agent_chat/messages`
   and `GET /agent_chat/turns`, are answered IN-PROCESS by `HubAgentChatsController` (drawn
   before `Studio.routes`, which draws the same paths to the satellite proxy), through the
   same `AgentChat::Ingest` and `Turns`, app `mcritchie-studio` (`web: apps:`). No
