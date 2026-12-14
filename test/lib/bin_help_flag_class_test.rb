@@ -386,6 +386,7 @@ class BinHelpFlagClassTest < Minitest::Test
     "bundle"                 => :delegates,
     "rubocop"                => :delegates,
     "brakeman"               => :delegates,
+    "bundler-audit"          => :delegates,
     "importmap"              => :delegates,
     "jobs"                   => :delegates,
     "dev"                    => :delegates,

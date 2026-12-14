@@ -250,11 +250,11 @@ recorded) · **HOLD** (needs its own task; do not take it from a Dependabot PR).
 | #557 | actions/setup-node | 4 → 7 | MAJOR | STALE-GREEN (retired gen) | 2144 | CAUSE-F | MERGE |
 | #556 | actions/download-artifact | 4 → 8 | MAJOR | STALE-GREEN (retired gen) | 2144 | CAUSE-F | MERGE |
 | #1199 | omniauth-google-oauth2 | 1.2.2 → 1.2.3 | patch | STALE-GREEN | 426 | CAUSE-G | MERGE |
-| #1098 | selenium-webdriver | 4.32.0 → 4.48.0 | minor | STALE-GREEN | 426 | CAUSE-G | MERGE |
+| #1098 | selenium-webdriver | 4.32.0 → 4.48.0 | minor | STALE-GREEN | 426 | CAUSE-G | MERGE (superseded: 4.55.0 landed by `hub-gem-security-updates`) |
 | #1099 | resend | 1.6.0 → 1.13.0 | minor | STALE-GREEN | 757 | CAUSE-G | MERGE |
 | #1246 | sentry-rails (+ sentry-ruby) | 6.7.0 → 7.0.0 | MAJOR | STALE-GREEN | 180 | CAUSE-C | HOLD |
 | #1245 | sentry-ruby | 6.7.0 → 7.0.0 | MAJOR | STALE-GREEN | 322 | CAUSE-C | CLOSE |
-| #1247 | image_processing | 1.14.0 → 2.1.0 | MAJOR | STALE-GREEN | 322 | CAUSE-G | HOLD |
+| #1247 | image_processing | 1.14.0 → 2.1.0 | MAJOR | STALE-GREEN | 322 | CAUSE-G | HOLD (superseded: 2.3.1 landed by `hub-gem-security-updates`) |
 | #1056 | brakeman | 7.1.1 → 8.0.6 | MAJOR | STALE-GREEN | 868 | CAUSE-G | HOLD |
 | #708 | puma | 7.2.0 → 8.0.2 | MAJOR | STALE-GREEN (retired gen) | 1782 | CAUSE-G | HOLD |
 | #1058 | redis | 5.4.1 → 6.0.0 | MAJOR | STALE-GREEN | 180 | CAUSE-A | CLOSE |
