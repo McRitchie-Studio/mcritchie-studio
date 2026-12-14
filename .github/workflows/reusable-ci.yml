@@ -64,7 +64,7 @@ on:
         default: ghcr.io/mcritchie-studio/postgres:17
       # ---- the static lane ----
       gem-audit-command:
-        description: An extra gem advisory scan for the static lane (bin/bundler-audit); empty runs none.
+        description: A caller's gem advisory scan for the static lane (bin/bundler-audit); empty runs none. The hub's own scan is a step of its own.
         type: string
         default: ""
       importmap-audit-command:
@@ -216,8 +216,18 @@ jobs:
       - name: Scan for common Rails security vulnerabilities using static analysis
         run: bin/brakeman --no-pager
 
-      # Off by default: the hub runs no gem advisory scan here. `always()` keeps it
-      # reporting beside the other scanners when a caller names one.
+      # THE HUB'S OWN GEM SCAN. `--update` pulls the advisory list first: a stale list
+      # reports a false clean. It is a step and not a `gem-audit-command` default, because
+      # some callers pass no such input and have no scan their lock would pass, so a
+      # default would turn their lane red. The condition reads the checked-out tree, as the
+      # guards step below does: only the repo that holds this file runs it.
+      # test/lib/ci_workflow_triggers_test.rb pins this step.
+      - name: Scan the hub's gems for known security advisories
+        if: ${{ always() && hashFiles('.github/workflows/reusable-ci.yml') != '' }}
+        run: bin/bundler-audit check --update
+
+      # A caller in another repo names its own scan here; empty runs none.
+      # `always()` keeps it reporting beside the other scanners.
       - name: Scan for known security vulnerabilities in gems used
         if: ${{ always() && inputs.gem-audit-command != '' }}
         run: ${{ inputs.gem-audit-command }}

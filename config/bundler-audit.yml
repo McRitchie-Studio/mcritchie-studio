@@ -1,0 +1,4 @@
+# Settings for the gem advisory scan (bin/bundler-audit; CI's static lane runs it).
+# An ignored advisory needs a comment: why it does not apply, or that no fix exists.
+# Update the gem first; the list stays empty while every advisory has a fix.
+ignore: []

@@ -4,6 +4,9 @@ ruby "3.3.11"
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
 gem "rails", "~> 8.1"
+# Pinned for its security floor: 2.21.2 carries the fix. The cap holds the major, so
+# json 3 (which also moves rubocop) arrives in its own change, not with a lock refresh.
+gem "json", "~> 2.21", ">= 2.21.2"
 # The modern asset pipeline for Rails [https://github.com/rails/propshaft]
 gem "propshaft", "~> 1.3"
 # Use postgresql as the database for Active Record
@@ -13,12 +16,13 @@ gem "solid_queue", "~> 1.4"
 # Websocket framing for the agent mailbox's Discord Gateway client
 # (AgentMessages::DiscordGateway). Already in the bundle through Action Cable;
 # named here because the app now calls it directly.
-gem "websocket-driver", "~> 0.8"
+gem "websocket-driver", "~> 0.9", ">= 0.9.2"
 # Database-backed cache store, used for Rack::Attack's throttle counters
 # (config/initializers/rack_attack.rb) so they are shared by every dyno.
 gem "solid_cache", "~> 1.0"
 # Use the Puma web server [https://github.com/puma/puma]
-gem "puma", ">= 5.0"
+# 7.2.3 carries the security fixes; the cap holds the major, which is its own change.
+gem "puma", "~> 7.2", ">= 7.2.3"
 # Use JavaScript with ESM import maps [https://github.com/rails/importmap-rails]
 gem "importmap-rails"
 # Hotwire's SPA-like page accelerator [https://turbo.hotwired.dev]
@@ -65,15 +69,15 @@ gem "tzinfo-data", platforms: %i[ mswin mswin64 mingw x64_mingw jruby ]
 gem "bootsnap", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
+gem "image_processing", "~> 2.0", ">= 2.0.3"
 # Declared DIRECTLY rather than left to image_processing to supply it. Active
 # Storage hardens libvips against untrusted content by calling
 # Vips.block_untrusted(true), but only when `require "ruby-vips"` succeeds
 # (activestorage/lib/active_storage/vips.rb). If the gem ever leaves the bundle
 # that require fails, VIPS_AVAILABLE flips to false, and the hardening silently
 # never runs — the app still boots and still handles images through mini_magick,
-# so nothing reports the loss. image_processing 1.14 happens to pull ruby-vips
-# in; 2.0 declares no such dependency, so bumping it alone would delete the gem.
+# so nothing reports the loss. image_processing 2 declares no ruby-vips
+# dependency, so this line is the only thing that keeps the gem in the bundle.
 # 2.2.1 is the floor that has block_untrusted.
 #
 # `require: false` is LOAD-BEARING, not tidiness. ruby-vips binds the libvips C
@@ -101,6 +105,10 @@ group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri mswin mswin64 mingw x64_mingw ], require: "debug/prelude"
 
+  # Audits gems for known security advisories (bin/bundler-audit; config/bundler-audit.yml
+  # holds the ignore list). CI's static lane runs it with a fresh advisory list.
+  gem "bundler-audit", require: false
+
   # Static analysis for security vulnerabilities [https://brakemanscanner.org/]
   gem "brakeman", require: false
 
@@ -117,6 +125,9 @@ group :test do
   # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
   gem "capybara"
   gem "selenium-webdriver"
+  # test/lib/lead_sweep_test.rb parses XML with it. Ruby 3.3 ships rexml as a bundled
+  # gem, so it must be named here: selenium-webdriver 4.55 no longer brings it.
+  gem "rexml"
   # minitest 6.0 dropped minitest/mock (Object#stub / Minitest::Mock); the suite
   # relies on Object#stub. Rails only needs >= 5.15, so pin to the 5.x line.
   gem "minitest", "~> 5.25"

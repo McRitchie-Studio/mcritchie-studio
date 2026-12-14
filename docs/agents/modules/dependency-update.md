@@ -15,7 +15,7 @@ Run this SOP when one of these happens, and only then.
 | # | Trigger | Where you see it |
 |---|---------|------------------|
 | 1 | **A security advisory** names a gem or action a repo uses | A GitHub Dependabot alert or security-update PR, a GitHub advisory, or a report from Alex McRitchie |
-| 2 | **bundler-audit is red** | The `ci / static` lane of a repo whose CI passes `gem-audit-command: bin/bundler-audit` (cyvasse, moms-app, voicebox), or `bin/bundler-audit` run in a desk |
+| 2 | **bundler-audit is red** | The `ci / static` lane of the hub (its own step in `reusable-ci.yml`, with a fresh advisory list on every run) or of a repo whose CI passes `gem-audit-command: bin/bundler-audit` (cyvasse, moms-app, voicebox), or `bin/bundler-audit` run in a desk |
 | 3 | **A builder needs a newer gem** | Your own task: a feature or a fix needs an API, a bug fix or a version a newer release has |
 | 4 | **Drift is reported at release** | `bin/release` prints `producer locks not settled`, a `relock_cardless_consumers` warning, or `assert_no_lock_drift!`; or studio-engine's `bin/gem-drift-check` reddens its PRs |
 
@@ -56,7 +56,7 @@ trigger 3: the run itself is the builder's need.
    ```bash
    cd <desk>
    bundle lock --update <gem> --conservative   # moves <gem> alone, not its neighbours
-   bin/bundler-audit                           # where the repo has it
+   bin/bundler-audit check --update            # where the repo has it; a stale list reports a false clean
    ```
 
    A major version is its own task. Read the gem's changelog first and say in the
