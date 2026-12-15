@@ -126,10 +126,10 @@ walls are policy. Change them only by a reviewed change to
 
 ## Copy a file in from a local source
 
-Copy a file that is on this Mac into our Egnyte: a file on the **ReWild seller
-drive** (`~/Library/CloudStorage/Egnyte-ReWild`, the Commercial Welding
-acquisition's seller), in `~/Downloads`, or in a scratch folder. Reading from the
-seller drive is a read on their side; the only write is into our own domain.
+Copy a file that is on this Mac into our Egnyte: a file on the **seller
+drive** (the second Egnyte mount under `~/Library/CloudStorage/`), in
+`~/Downloads`, or in a scratch folder. Reading from the seller drive is a read on
+their side; the only write is into our own domain.
 
 ```bash
 B=/Users/alex/projects/.agents/bin
@@ -149,7 +149,7 @@ $B/egnyte stat "$CW/<folder>/<file>"                # 6. verify: size matches, u
 - **Name the folder; never guess.** Our Egnyte is the master for company records.
   `put` refuses an existing name — choose a new name, `--as`, or `--overwrite` only
   for a true new version of the same document. Match the folder's naming style.
-- **Never write to the seller drive.** Our key does not reach `cloud.rewildgroup.com`
+- **Never write to the seller drive.** Our key does not reach its domain
   and our login there is a Power User, not an admin (see [Fallback](#fallback-the-egnyte-drive-mount)).
   Copy out only.
 - The **master project sheet** and the **sensitive folders** (Accounting, Human
@@ -230,7 +230,7 @@ or refuses, and name the fallback in your report. Its traps:
   folders one at a time; a parallel `find` times out.
 - The rules above still apply: the walls are policy, not just the tool's code.
 
-The ReWild domain (`cloud.rewildgroup.com`) is not ours. Our login there is a
+The seller drive's domain is not ours. Our login there is a
 Power User, not an admin, and this key does not reach it. Do not write there.
 
 ## Rotation
