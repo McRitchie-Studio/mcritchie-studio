@@ -101,12 +101,13 @@ class TaskCardComponentTest < ActionView::TestCase
     past = Task.create!(title: "Component reviewed block card", stage: "reviewed")
     Activity.create!(task_slug: past.slug, activity_type: "qa_feedback", description: "please fix it")
 
+    # Rails 8.1.4 resets `rendered` on each render, so each card is read right after its own.
     render_task_card(live.reload, crew_board: :build)
-    render_task_card(past.reload)
-
     assert_equal "blocked", card_for(live)["data-stage-glow"]
     assert_includes card_for(live)["class"].split, "border-danger/40"
     assert_equal "Spacing off on the chip", card_for(live).css("[data-test='blocker-summary']").text.strip
+
+    render_task_card(past.reload)
     assert_equal "reviewed", card_for(past)["data-stage-glow"], "the border stays the stage's"
     assert_includes card_for(past)["class"].split, "bg-danger/10"
     assert_not_includes card_for(past)["class"].split, "border-danger/40"
@@ -131,11 +132,11 @@ class TaskCardComponentTest < ActionView::TestCase
     reviewer = studio_session(reviewed, soul: "avi", issued_by: "review_claim")
 
     render_task_card(built.reload, crew_board: :build, agent_session: builder)
-    render_task_card(reviewed.reload, agent_session: reviewer)
-
     chip = card_for(built).css("[data-test='task-card-soul']").first
     assert_equal %w[carl task_claim], [chip["data-soul"], chip["data-login"]]
     assert_equal "Carl is logged in (builder login)", chip["title"]
+
+    render_task_card(reviewed.reload, agent_session: reviewer)
     assert_equal "Avi is logged in (reviewer login)", card_for(reviewed).css("[data-test='task-card-soul']").first["title"]
   end
 
@@ -168,9 +169,9 @@ class TaskCardComponentTest < ActionView::TestCase
 
     board = board_for([built, lapsed].map(&:reload))
     render board.card(built, crew_board: :build)
-    render board.card(lapsed, crew_board: :deploy)
-
     assert_equal "carl", card_for(built).css("[data-test='task-card-soul']").first["data-soul"]
+
+    render board.card(lapsed, crew_board: :deploy)
     assert_empty card_for(lapsed).css("[data-test='task-card-soul']")
   end
 
@@ -203,9 +204,12 @@ class TaskCardComponentTest < ActionView::TestCase
 
     loaded = Task.where(slug: [quiet.slug, busy.slug]).includes(:task_events, :gate_runs, :review_claim).to_a
     board = board_for(loaded)
-    loaded.each { |task| render board.card(task, crew_board: :deploy) }
+    by_slug = loaded.index_by(&:slug)
 
+    render board.card(by_slug.fetch(quiet.slug), crew_board: :deploy)
     assert_equal ["review"], card_for(quiet).css("[data-test='task-card-silent-claim']").map { |m| m["data-silent-kind"] }
+
+    render board.card(by_slug.fetch(busy.slug), crew_board: :deploy)
     assert_empty card_for(busy).css("[data-test='task-card-silent-claim']"), "control: a reviewer still writing"
   end
 

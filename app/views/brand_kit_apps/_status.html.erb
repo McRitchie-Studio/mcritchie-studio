@@ -5,7 +5,7 @@
     Locals: link (BrandKitApp), kit (its BrandKit, or nil: never saved), label (the brand's name). %>
 <% status = link.status(kit) %>
 <p class="flex items-baseline gap-1 min-w-0" data-test="kit-app-status" data-app="<%= link.app_slug %>" data-brand="<%= link.brand %>"
-   data-status="<%= status %>" title="<%= kit_app_status_title(link, kit, strip_tags(label.to_s).strip) %>">
+   data-status="<%= status %>" title="<%= kit_app_status_title(link, kit, Nokogiri::HTML5.fragment(label.to_s).text.strip) %>">
   <span class="truncate text-secondary"><%= label %></span>
   <span class="shrink-0 font-semibold <%= { applied: 'text-success-ink', changed: 'text-warning-ink', not_applied: 'text-muted' }.fetch(status) %>"><%= BrandKitApp::STATUSES.fetch(status) %></span>
 </p>

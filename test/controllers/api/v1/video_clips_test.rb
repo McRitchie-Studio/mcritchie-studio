@@ -185,7 +185,9 @@ module Api
                       [6, 50_000, 65_000], [7, 60_000, 72_000]],
                      body.dig("data", "chunks").map { |c| c.values_at("ordinal", "start_ms", "end_ms") }
         assert_equal "music_videos/test_artist_a/tiled_demo/chunks/tiled_demo_chunk_02_0010_0025.mp4", body.dig("data", "chunks", 1, "object_key")
-        assert(video.video_chunks.reload.all?(&:valid?))
+        # Reload the video, not only its chunks: the request re-tiled it, and since Rails 8.1.4
+        # each reloaded chunk validates against this in-memory video through inverse_of.
+        assert(video.reload.video_chunks.all?(&:valid?))
         assert_equal 1, video.clip_candidates.count
       end
 

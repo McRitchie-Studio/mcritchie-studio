@@ -73,6 +73,16 @@ class BrandKitAppStatusTest < ActionDispatch::IntegrationTest
     assert_select "[data-test='application-brand-kits'] a[href=?]", logo_brand_path("studio"), text: "McRitchie Studio"
   end
 
+  test "the status title names the brand in plain text, its quotes and ampersand escaped once" do
+    link = BrandKitApp.new(brand: "studio", app_slug: "turf-monster")
+    name = %(Mom's "Best" & Co)
+    [name, ActionController::Base.helpers.link_to(name, "/logos/studio")].each do |label|
+      html = ApplicationController.render(partial: "brand_kit_apps/status", locals: { link:, kit: nil, label: })
+      title = Nokogiri::HTML5.fragment(html).at_css("[data-test='kit-app-status']")["title"]
+      assert_equal "#{name}: Kit never saved; not applied yet", title
+    end
+  end
+
   test "an owner sees the status without the admin-only /logos link; an app with no kit has no card" do
     Agent.create!(slug: "turf-monster", name: "Turf Monster", status: "active", agent_type: "specialist")
     owner = User.create!(email: "owner@turfmonster.media", name: "Turf Owner", role: "viewer")

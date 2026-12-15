@@ -48,7 +48,7 @@ class AgentTypingComponentTest < ActionView::TestCase
     assert_select ".agent-typing[data-phase='typing']"
 
     render_typing(phase: "<script>")
-    assert_select ".agent-typing[data-phase='typing']", 2
+    assert_select ".agent-typing[data-phase='typing']", 1 # Rails 8.1.4 resets `rendered` on each render
     assert_no_match(/<script>/, rendered)
     assert_select ".agent-typing-orbit span", text: "A"
   end

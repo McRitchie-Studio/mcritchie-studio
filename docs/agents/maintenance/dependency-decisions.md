@@ -250,11 +250,11 @@ recorded) · **HOLD** (needs its own task; do not take it from a Dependabot PR).
 | #557 | actions/setup-node | 4 → 7 | MAJOR | STALE-GREEN (retired gen) | 2144 | CAUSE-F | MERGE |
 | #556 | actions/download-artifact | 4 → 8 | MAJOR | STALE-GREEN (retired gen) | 2144 | CAUSE-F | MERGE |
 | #1199 | omniauth-google-oauth2 | 1.2.2 → 1.2.3 | patch | STALE-GREEN | 426 | CAUSE-G | MERGE |
-| #1098 | selenium-webdriver | 4.32.0 → 4.48.0 | minor | STALE-GREEN | 426 | CAUSE-G | MERGE |
+| #1098 | selenium-webdriver | 4.32.0 → 4.48.0 | minor | STALE-GREEN | 426 | CAUSE-G | MERGE (superseded: 4.55.0 landed by `hub-gem-security-updates`) |
 | #1099 | resend | 1.6.0 → 1.13.0 | minor | STALE-GREEN | 757 | CAUSE-G | MERGE |
 | #1246 | sentry-rails (+ sentry-ruby) | 6.7.0 → 7.0.0 | MAJOR | STALE-GREEN | 180 | CAUSE-C | HOLD |
 | #1245 | sentry-ruby | 6.7.0 → 7.0.0 | MAJOR | STALE-GREEN | 322 | CAUSE-C | CLOSE |
-| #1247 | image_processing | 1.14.0 → 2.1.0 | MAJOR | STALE-GREEN | 322 | CAUSE-G | HOLD |
+| #1247 | image_processing | 1.14.0 → 2.1.0 | MAJOR | STALE-GREEN | 322 | CAUSE-G | HOLD (superseded: 2.3.1 landed by `hub-gem-security-updates`) |
 | #1056 | brakeman | 7.1.1 → 8.0.6 | MAJOR | STALE-GREEN | 868 | CAUSE-G | HOLD |
 | #708 | puma | 7.2.0 → 8.0.2 | MAJOR | STALE-GREEN (retired gen) | 1782 | CAUSE-G | HOLD |
 | #1058 | redis | 5.4.1 → 6.0.0 | MAJOR | STALE-GREEN | 180 | CAUSE-A | CLOSE |
@@ -300,7 +300,7 @@ Every MAJOR above, with what it would actually cost. Sorted cheapest first.
 | #461 | simplecov 0 → 1 | Nine deprecation warnings and a moved percentage: `add_group`/`add_filter` still work, and the only threshold is gated behind `ENFORCE_COVERAGE=1`, which CI does not set. |
 | #1056 · #463 | brakeman 7 → 8 | Landed at 8.1.0 (turf's version) by `hub-security-gates-pass`, which supersedes both PRs. Neither removed flag was in use, and the hub's warnings are triaged into code fixes and `config/brakeman.ignore`, so `static` now fails on a new finding. |
 | #708 · #459 | puma 7 → 8 | The production bind default moves from `0.0.0.0` to `::`, and both `config/puma.rb` files bind with a bare `port ENV.fetch("PORT", 3000)`, so it costs a QA dyno boot to confirm the web dyno still binds. |
-| #1247 | image_processing 1 → 2 | The soft-dependency half is already done in the Gemfile, leaving a visual check that sharpening-after-resize being off has not degraded generated variants. |
+| #1247 | image_processing 1 → 2 | The soft-dependency half is already done in the Gemfile, leaving a visual check that sharpening-after-resize being off has not degraded generated variants. Landed at 2.3.1 by `hub-gem-security-updates`: the hub generates no Active Storage variant, so there is nothing to eyeball. |
 | #1245 · #1246 | sentry 6 → 7 | Logs and metrics become on-by-default with their opt-out switches removed, so it costs one deliberate `config.rails.structured_logging.enabled = false` plus a Sentry quota and PII decision. |
 | #462 | sidekiq 7 → 8 | The code is fine and the deploy is the risk: timestamps move from epoch floats to milliseconds, so the queue must be drained before the prod deploy and `/admin/jobs` eyeballed on QA after Sidekiq::Web's CSS rewrite. |
 | #1058 · #460 | redis 5 → 6 | RESP3 becomes the default protocol underneath ActionCable's production WebSocket pub/sub on both apps, which is a deliberate cross-app task and not a lock bump. |

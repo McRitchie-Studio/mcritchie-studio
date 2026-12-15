@@ -2,7 +2,7 @@
     back to per-template defaults. Locals: hero_file, preheader, title, subtitle,
     and optionally hero_alt (the hero image's alt text; defaults to the title's
     text, entities decoded, as a plain String so the attribute escapes it:
-    strip_tags returns an html_safe String that keeps a raw double quote).
+    strip_tags returns an html_safe String that keeps its entities).
     A blank @broadcast field uses the default; the user value renders escaped,
     the default renders as given (may contain entities/markup). %>
 <% content_for :preheader, (@broadcast&.preview_text.presence || preheader) %>

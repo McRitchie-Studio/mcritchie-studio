@@ -1703,6 +1703,57 @@ class CiWorkflowTriggersTest < Minitest::Test
   # holds the suite file. A caller in another repo has no such file and skips the step.
   WORKFLOW_GUARD_IF = "${{ always() && hashFiles('.github/workflows/reusable-ci.yml') != '' }}"
 
+  # The hub's gem advisory scan. `--update` is part of the pin: bundler-audit reads a
+  # local copy of the advisory list, and a stale copy reports a false clean.
+  HUB_GEM_SCAN = "bin/bundler-audit check --update"
+
+  # Every way the static lane fails to run the hub's gem scan for real.
+  def hub_gem_scan_deviations(yaml_text)
+    steps = Array(jobs_of(yaml_text).dig("static", "steps")).grep(Hash)
+                                                           .select { |step| step["run"].to_s.strip == HUB_GEM_SCAN }
+    return ["#{steps.length} static steps run exactly `#{HUB_GEM_SCAN}`, not one"] unless steps.length == 1
+
+    step = steps.first
+    found = (step.keys - %w[name if run]).map { |key| "the scan step carries `#{key}:`" }
+    found << "the scan step carries `if: #{step["if"]}`" unless step["if"].to_s.strip == WORKFLOW_GUARD_IF
+    found
+  end
+
+  def test_integration_the_static_lane_scans_the_hubs_gems_with_a_fresh_list
+    assert_empty hub_gem_scan_deviations(suite_as_run)
+    assert File.executable?(File.expand_path("../../bin/bundler-audit", __dir__)), "bin/bundler-audit must be executable"
+  end
+
+  def test_unit_a_stale_skipped_or_silenced_gem_scan_is_a_deviation
+    intact = File.read(SUITE_YML)
+    stale = intact.sub("run: #{HUB_GEM_SCAN}", "run: bin/bundler-audit check")
+    silenced = intact.sub("run: #{HUB_GEM_SCAN}", "run: #{HUB_GEM_SCAN} || true")
+    tolerated = intact.sub("run: #{HUB_GEM_SCAN}", "continue-on-error: true\n        run: #{HUB_GEM_SCAN}")
+    skipped = intact.sub(/if: .*\n(\s+run: #{Regexp.escape(HUB_GEM_SCAN)})/) { "if: ${{ github.event_name == 'push' }}\n#{$1}" }
+
+    [stale, silenced, tolerated, skipped].each do |mutant|
+      refute_equal intact, mutant, "the mutation did not apply"
+      assert_equal 1, hub_gem_scan_deviations(mutant).length
+    end
+  end
+
+  # An ignored advisory needs a written reason in config/bundler-audit.yml. While every
+  # advisory has a fix the list is empty, and this pins that.
+  def test_integration_the_gem_scan_ignores_no_advisory
+    config = YAML.safe_load_file(File.expand_path("../../config/bundler-audit.yml", __dir__))
+    assert_equal({ "ignore" => [] }, config,
+                 "an ignored advisory hides a known hole: update the gem, or name the id here with the reason no fix exists")
+  end
+
+  # A caller in another repo runs no gem scan it did not name: several have no scan
+  # their lock would pass, and the hub's step reads the hub's tree.
+  def test_integration_a_caller_that_names_no_gem_scan_runs_none
+    named = Array(jobs_of(File.read(SUITE_YML)).dig("static", "steps")).grep(Hash)
+                                                                       .select { |s| s["run"].to_s.include?("inputs.gem-audit-command") }
+    assert_equal ["${{ always() && inputs.gem-audit-command != '' }}"], named.map { |s| s["if"] }
+    assert_equal "", SUITE_INPUTS.dig("gem-audit-command", "default")
+  end
+
   def test_integration_the_static_lane_runs_the_workflow_guards
     job = jobs_of(suite_as_run)["static"]
     refute_nil job, "no `static` job in reusable-ci.yml"
