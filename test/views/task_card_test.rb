@@ -491,10 +491,11 @@ class TaskCardTest < ActionView::TestCase
     first = Task.create!(title: "Alpha glow motion", stage: "assembled")
     second = Task.create!(title: "Omega glow motion", stage: "assembled")
 
-    render_task_card(first.reload, crew_board: :deploy)
-    render_task_card(second.reload, crew_board: :deploy)
-
-    styles = [first, second].map { |task| css_select("#card-#{task.slug}").first["style"] }
+    # Rails 8.1.4 resets `rendered` on each render, so each card is read right after its own.
+    styles = [first, second].map do |task|
+      render_task_card(task.reload, crew_board: :deploy)
+      css_select("#card-#{task.slug}").first["style"]
+    end
     offsets = styles.map { |style| style[/--studio-border-glow-offset: ([^;]+)/, 1] }
     durations = styles.map { |style| style[/--studio-border-glow-duration: ([^;]+)/, 1] }
     angles = styles.map { |style| style[/--studio-border-glow-angle: ([^;]+)/, 1] }

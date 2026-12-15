@@ -35,24 +35,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "active_storage_attachments", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "record_type", null: false
+    t.bigint "record_id", null: false
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
-    t.string "name", null: false
-    t.bigint "record_id", null: false
-    t.string "record_type", null: false
     t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
     t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
   end
 
   create_table "active_storage_blobs", force: :cascade do |t|
-    t.bigint "byte_size", null: false
-    t.string "checksum"
-    t.string "content_type"
-    t.datetime "created_at", null: false
-    t.string "filename", null: false
     t.string "key", null: false
+    t.string "filename", null: false
+    t.string "content_type"
     t.text "metadata"
     t.string "service_name", null: false
+    t.bigint "byte_size", null: false
+    t.string "checksum"
+    t.datetime "created_at", null: false
     t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
   end
 
@@ -154,61 +154,61 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "agent_dispatchers", force: :cascade do |t|
+    t.string "worker_id", null: false
+    t.string "host"
+    t.jsonb "souls", default: [], null: false
+    t.integer "running", default: 0, null: false
     t.integer "capacity"
+    t.datetime "paused_until"
+    t.string "pause_reason"
+    t.string "state"
+    t.string "version"
+    t.datetime "started_at"
+    t.datetime "last_seen_at", null: false
     t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "role", default: "primary", null: false
+    t.jsonb "standby_domains", default: [], null: false
+    t.boolean "op_ok"
     t.boolean "gh_ok"
+    t.string "power_source"
     t.datetime "harness_checked_at"
     t.integer "harness_failing_beats", default: 0, null: false
-    t.string "host"
-    t.datetime "last_seen_at", null: false
-    t.boolean "op_ok"
-    t.string "pause_reason"
-    t.datetime "paused_until"
-    t.string "power_source"
-    t.string "role", default: "primary", null: false
-    t.integer "running", default: 0, null: false
-    t.jsonb "souls", default: [], null: false
-    t.jsonb "standby_domains", default: [], null: false
-    t.datetime "started_at"
-    t.string "state"
-    t.datetime "updated_at", null: false
-    t.string "version"
-    t.string "worker_id", null: false
     t.index ["last_seen_at"], name: "index_agent_dispatchers_on_last_seen_at"
     t.index ["worker_id"], name: "index_agent_dispatchers_on_worker_id", unique: true
     t.check_constraint "role::text = ANY (ARRAY['primary'::character varying::text, 'standby'::character varying::text])", name: "agent_dispatchers_role_known"
   end
 
   create_table "agent_domain_sessions", force: :cascade do |t|
-    t.integer "checkpoint_bytes"
-    t.datetime "checkpointed_at"
-    t.string "claude_session_id"
-    t.bigint "context_tokens", default: 0, null: false
-    t.datetime "created_at", null: false
     t.string "domain", null: false
+    t.string "holder"
+    t.datetime "lease_expires_at"
+    t.datetime "heartbeat_at"
+    t.string "claude_session_id"
     t.integer "generation", default: 1, null: false
+    t.integer "turns", default: 0, null: false
+    t.bigint "context_tokens", default: 0, null: false
+    t.datetime "checkpointed_at"
+    t.integer "checkpoint_bytes"
     t.datetime "handback_requested_at"
     t.string "handback_requested_by"
-    t.datetime "heartbeat_at"
-    t.string "holder"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "lease_key_digest"
     t.string "last_fault"
     t.datetime "last_fault_at"
-    t.datetime "lease_expires_at"
-    t.string "lease_key_digest"
-    t.integer "turns", default: 0, null: false
-    t.datetime "updated_at", null: false
     t.index ["domain"], name: "index_agent_domain_sessions_on_domain", unique: true
   end
 
   create_table "agent_domain_summaries", force: :cascade do |t|
-    t.bigint "context_tokens"
-    t.datetime "created_at", null: false
     t.string "domain", null: false
     t.integer "generation", null: false
-    t.string "source_session_id"
     t.text "text", null: false
+    t.string "source_session_id"
     t.integer "turns_covered", default: 0, null: false
+    t.bigint "context_tokens"
     t.string "written_by"
+    t.datetime "created_at", null: false
     t.index ["domain", "generation"], name: "index_agent_domain_summaries_on_domain_and_generation", unique: true
   end
 
@@ -221,8 +221,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.datetime "decided_at"
     t.string "decided_by"
     t.string "harness_session_id", null: false
-    t.string "kind", default: "admin_login", null: false
-    t.string "label"
     t.string "phrase_digest", null: false
     t.string "refusal_reason"
     t.datetime "requested_at", null: false
@@ -230,6 +228,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.string "soul", null: false
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
+    t.string "kind", default: "admin_login", null: false
+    t.string "label"
     t.index ["agent_session_slug"], name: "index_agent_login_requests_on_agent_session_slug"
     t.index ["slug"], name: "index_agent_login_requests_on_slug", unique: true
     t.index ["status", "requested_at"], name: "index_agent_login_requests_on_status_and_requested_at"
@@ -237,20 +237,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "agent_mailbox_incidents", force: :cascade do |t|
-    t.datetime "alert_posted_at"
-    t.datetime "created_at", null: false
-    t.jsonb "detail", default: {}, null: false
-    t.bigint "episode_id"
-    t.datetime "escalated_at"
-    t.datetime "final_posted_at"
-    t.datetime "final_recovery_at"
-    t.datetime "flap_posted_at"
     t.string "kind", null: false
+    t.jsonb "detail", default: {}, null: false
     t.datetime "opened_at", null: false
-    t.datetime "recovery_posted_at"
     t.datetime "resolved_at"
-    t.string "subject"
+    t.datetime "alert_posted_at"
+    t.datetime "recovery_posted_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "subject"
+    t.bigint "episode_id"
+    t.datetime "flap_posted_at"
+    t.datetime "escalated_at"
+    t.datetime "final_recovery_at"
+    t.datetime "final_posted_at"
     t.index ["episode_id"], name: "index_agent_mailbox_incidents_on_episode_id"
     t.index ["kind", "subject"], name: "index_agent_mailbox_incidents_one_open_per_subject", unique: true, where: "((resolved_at IS NULL) AND (subject IS NOT NULL))"
     t.index ["kind"], name: "index_agent_mailbox_incidents_one_open_per_kind", unique: true, where: "((resolved_at IS NULL) AND (subject IS NULL))"
@@ -259,63 +259,63 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
 
   create_table "agent_message_cursors", force: :cascade do |t|
     t.string "channel", null: false
-    t.datetime "created_at", null: false
-    t.string "cursor"
-    t.text "last_error"
-    t.datetime "polled_at"
     t.string "source_ref", null: false
+    t.string "cursor"
+    t.datetime "polled_at"
+    t.text "last_error"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["channel", "source_ref"], name: "index_agent_message_cursors_on_channel_and_source_ref", unique: true
   end
 
   create_table "agent_message_events", force: :cascade do |t|
-    t.string "actor"
     t.bigint "agent_message_id", null: false
-    t.datetime "created_at", null: false
-    t.jsonb "detail", default: {}, null: false
     t.string "kind", null: false
+    t.string "actor"
+    t.jsonb "detail", default: {}, null: false
+    t.datetime "created_at", null: false
     t.index ["agent_message_id", "id"], name: "index_agent_message_events_on_agent_message_id_and_id"
     t.index ["agent_message_id"], name: "index_agent_message_events_on_agent_message_id"
     t.index ["kind", "created_at"], name: "index_agent_message_events_on_kind_and_created_at"
   end
 
   create_table "agent_messages", force: :cascade do |t|
-    t.text "action_summary"
-    t.integer "attempts", default: 0, null: false
-    t.string "author_name"
-    t.string "author_ref"
     t.string "channel", null: false
-    t.string "channel_ref", null: false
-    t.datetime "claimed_at"
-    t.string "claimed_by"
-    t.string "claude_cwd"
-    t.string "claude_session_id"
-    t.datetime "completed_at"
-    t.text "content", default: "", null: false
-    t.datetime "created_at", null: false
-    t.jsonb "envelope", default: {}, null: false
     t.string "external_id", null: false
     t.string "guild_id"
-    t.datetime "hold_released_at"
-    t.string "hold_released_by"
-    t.jsonb "intake_card"
-    t.datetime "lease_expires_at"
-    t.jsonb "mentions", default: {}, null: false
-    t.bigint "person_id"
-    t.text "reasoning"
-    t.string "reply_external_id"
-    t.string "reply_nonce"
-    t.datetime "reply_posted_at"
-    t.string "reply_status"
-    t.text "response_text"
-    t.string "routed_by"
-    t.jsonb "run_meta", default: {}, null: false
-    t.datetime "sent_at"
-    t.string "soul_slug"
-    t.string "status", default: "received", null: false
+    t.string "channel_ref", null: false
     t.string "thread_key", null: false
+    t.string "author_ref"
+    t.string "author_name"
+    t.text "content", default: "", null: false
+    t.jsonb "mentions", default: {}, null: false
+    t.string "soul_slug"
+    t.string "routed_by"
+    t.string "status", default: "received", null: false
+    t.string "claimed_by"
+    t.datetime "claimed_at"
+    t.datetime "lease_expires_at"
+    t.integer "attempts", default: 0, null: false
+    t.text "response_text"
+    t.text "action_summary"
+    t.string "reply_nonce"
+    t.string "reply_external_id"
+    t.string "reply_status"
+    t.datetime "reply_posted_at"
+    t.datetime "completed_at"
+    t.datetime "sent_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "usage_refunds", default: 0, null: false
+    t.string "claude_session_id"
+    t.string "claude_cwd"
+    t.text "reasoning"
+    t.jsonb "run_meta", default: {}, null: false
+    t.bigint "person_id"
+    t.datetime "hold_released_at"
+    t.string "hold_released_by"
+    t.jsonb "envelope", default: {}, null: false
+    t.jsonb "intake_card"
     t.index ["channel", "external_id"], name: "index_agent_messages_on_channel_and_external_id", unique: true
     t.index ["soul_slug", "completed_at"], name: "index_agent_messages_on_soul_and_completed_at"
     t.index ["soul_slug", "person_id", "created_at"], name: "index_agent_messages_on_person_ledger"
@@ -327,22 +327,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "agent_people", force: :cascade do |t|
-    t.string "client_domain"
-    t.datetime "created_at", null: false
     t.string "display_name", null: false
-    t.string "role", default: "public", null: false
-    t.datetime "updated_at", null: false
     t.bigint "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "role", default: "public", null: false
+    t.string "client_domain"
     t.index ["user_id"], name: "index_agent_people_on_user_id", unique: true
     t.check_constraint "role::text = ANY (ARRAY['owner'::character varying::text, 'team'::character varying::text, 'client'::character varying::text, 'public'::character varying::text])", name: "agent_people_role_known"
   end
 
   create_table "agent_person_identities", force: :cascade do |t|
     t.bigint "agent_person_id", null: false
-    t.datetime "created_at", null: false
-    t.string "display_name"
-    t.string "external_id", null: false
     t.string "platform", null: false
+    t.string "external_id", null: false
+    t.string "display_name"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["agent_person_id"], name: "index_agent_person_identities_on_agent_person_id"
     t.index ["platform", "external_id"], name: "index_agent_person_identities_on_platform_and_external_id", unique: true
@@ -351,36 +351,36 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   create_table "agent_person_notes", force: :cascade do |t|
     t.bigint "agent_person_id", null: false
     t.string "body", null: false
-    t.datetime "created_at", null: false
-    t.string "domain", default: "", null: false
     t.string "fingerprint", null: false
-    t.datetime "noted_at", null: false
-    t.string "soul_slug"
     t.bigint "source_message_id"
+    t.string "soul_slug"
+    t.datetime "noted_at", null: false
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "domain", default: "", null: false
     t.index ["agent_person_id", "domain", "fingerprint"], name: "index_agent_person_notes_on_person_domain_fingerprint", unique: true
     t.index ["agent_person_id", "noted_at"], name: "index_agent_person_notes_on_agent_person_id_and_noted_at"
   end
 
   create_table "agent_proposals", force: :cascade do |t|
-    t.string "capability", null: false
+    t.string "thread_key", null: false
     t.string "channel", null: false
-    t.string "channel_ref", null: false
-    t.bigint "confirm_message_id"
-    t.datetime "created_at", null: false
-    t.datetime "expires_at", null: false
     t.string "guild_id"
-    t.string "kind", null: false
-    t.jsonb "params", default: {}, null: false
+    t.string "channel_ref", null: false
+    t.string "soul_slug", null: false
     t.bigint "person_id"
-    t.jsonb "result", default: {}, null: false
+    t.bigint "source_message_id"
+    t.bigint "confirm_message_id"
+    t.string "kind", null: false
+    t.string "capability", null: false
+    t.jsonb "params", default: {}, null: false
+    t.string "summary"
+    t.string "status", default: "proposed", null: false
+    t.datetime "expires_at", null: false
     t.datetime "settled_at"
     t.string "settled_by"
-    t.string "soul_slug", null: false
-    t.bigint "source_message_id"
-    t.string "status", default: "proposed", null: false
-    t.string "summary"
-    t.string "thread_key", null: false
+    t.jsonb "result", default: {}, null: false
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["confirm_message_id"], name: "index_agent_proposals_on_confirm_message_id"
     t.index ["person_id"], name: "index_agent_proposals_on_person_id"
@@ -396,7 +396,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.string "harness_session_id"
     t.datetime "issued_at", null: false
     t.string "issued_by", null: false
-    t.string "label"
     t.datetime "revoked_at"
     t.string "revoked_by"
     t.string "slug", null: false
@@ -404,6 +403,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.string "task_slug"
     t.string "tier", null: false
     t.datetime "updated_at", null: false
+    t.string "label"
     t.index ["slug"], name: "index_agent_sessions_on_slug", unique: true
     t.index ["soul", "tier"], name: "index_agent_sessions_on_soul_and_tier"
     t.index ["task_slug", "revoked_at"], name: "index_agent_sessions_on_task_slug_and_revoked_at"
@@ -411,11 +411,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
 
   create_table "agent_setup_steps", force: :cascade do |t|
     t.bigint "agent_setup_id", null: false
-    t.datetime "created_at", null: false
-    t.datetime "done_at"
-    t.string "done_by"
     t.string "key", null: false
     t.integer "position", null: false
+    t.string "done_by"
+    t.datetime "done_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["agent_setup_id", "key"], name: "index_agent_setup_steps_on_agent_setup_id_and_key", unique: true
     t.index ["agent_setup_id"], name: "index_agent_setup_steps_on_agent_setup_id"
@@ -423,21 +423,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
 
   create_table "agent_setups", force: :cascade do |t|
     t.string "agent_slug", null: false
-    t.datetime "closed_at"
-    t.string "closed_by"
-    t.datetime "created_at", null: false
-    t.jsonb "details", default: {}, null: false
     t.string "kind", null: false
-    t.string "opened_by", null: false
-    t.datetime "ready_at"
-    t.string "status", default: "pending", null: false
-    t.text "status_reason"
-    t.datetime "submitted_at"
-    t.string "submitted_by"
     t.string "target", null: false
-    t.datetime "updated_at", null: false
-    t.datetime "verified_at"
+    t.string "status", default: "pending", null: false
+    t.jsonb "details", default: {}, null: false
+    t.text "status_reason"
+    t.string "opened_by", null: false
+    t.string "submitted_by"
+    t.datetime "submitted_at"
     t.string "verified_by"
+    t.datetime "verified_at"
+    t.datetime "ready_at"
+    t.string "closed_by"
+    t.datetime "closed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["agent_slug", "kind", "target"], name: "index_agent_setups_one_live_per_target", unique: true, where: "(closed_at IS NULL)"
     t.index ["status"], name: "index_agent_setups_on_status"
     t.check_constraint "kind::text = 'discord_bot'::text", name: "agent_setups_kind_known"
@@ -491,25 +491,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
 
   create_table "alt_videos", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.string "video_slug", null: false
     t.integer "number", null: false
     t.string "slug", null: false
     t.jsonb "swaps", default: [], null: false
     t.datetime "updated_at", null: false
-    t.string "video_slug", null: false
     t.index ["slug"], name: "index_alt_videos_on_slug", unique: true
     t.index ["video_slug", "number"], name: "index_alt_videos_on_video_slug_and_number", unique: true
   end
 
   create_table "app_credentials", force: :cascade do |t|
     t.string "app_slug", null: false
-    t.datetime "created_at", null: false
-    t.string "issued_by"
-    t.string "label"
-    t.datetime "last_used_at"
     t.string "purpose", null: false
+    t.string "token_digest", null: false
+    t.string "label"
+    t.string "issued_by"
+    t.datetime "last_used_at"
     t.datetime "revoked_at"
     t.string "revoked_by"
-    t.string "token_digest", null: false
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["app_slug", "purpose"], name: "index_app_credentials_one_live_per_app_purpose", unique: true, where: "(revoked_at IS NULL)"
     t.index ["token_digest"], name: "index_app_credentials_on_token_digest", unique: true
@@ -517,25 +517,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "app_ctos", force: :cascade do |t|
-    t.string "app_request_token"
     t.string "app_slug", null: false
-    t.datetime "created_at", null: false
-    t.jsonb "facts", default: {}, null: false
-    t.boolean "launch_animation_pending", default: false, null: false
     t.string "name", null: false
+    t.string "portrait"
     t.jsonb "palette", default: {}, null: false
     t.text "plan"
-    t.string "portrait"
+    t.jsonb "facts", default: {}, null: false
+    t.string "app_request_token"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "launch_animation_pending", default: false, null: false
     t.index ["app_slug"], name: "index_app_ctos_on_app_slug", unique: true
   end
 
   create_table "app_memberships", force: :cascade do |t|
     t.string "app_slug", null: false
-    t.datetime "created_at", null: false
-    t.string "role", default: "owner", null: false
-    t.datetime "updated_at", null: false
     t.string "user_slug", null: false
+    t.string "role", default: "owner", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["app_slug", "user_slug"], name: "index_app_memberships_on_app_slug_and_user_slug", unique: true
     t.index ["user_slug"], name: "index_app_memberships_on_user_slug"
     t.check_constraint "role::text = 'owner'::text", name: "app_memberships_role_known"
@@ -543,26 +543,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
 
   create_table "app_preview_versions", force: :cascade do |t|
     t.string "app_slug", null: false
-    t.integer "byte_size", null: false
-    t.datetime "created_at", null: false
+    t.string "version", null: false
+    t.string "published_by"
     t.integer "file_count", null: false
+    t.integer "byte_size", null: false
     t.jsonb "manifest", default: {}, null: false
     t.datetime "published_at", null: false
-    t.string "published_by"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.string "version", null: false
     t.index ["app_slug", "published_at"], name: "index_app_preview_versions_on_app_slug_and_published_at"
     t.index ["app_slug", "version"], name: "index_app_preview_versions_on_app_slug_and_version", unique: true
   end
 
   create_table "app_requests", force: :cascade do |t|
-    t.jsonb "answers", default: {}, null: false
     t.datetime "created_at", null: false
-    t.string "cto_avatar"
-    t.string "cto_name"
     t.datetime "discord_notified_at"
-    t.string "origin"
-    t.jsonb "palette", default: {}, null: false
     t.text "prompt", null: false
     t.datetime "queued_at"
     t.boolean "showcase", default: false, null: false
@@ -573,6 +568,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.string "token", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id"
+    t.string "cto_name"
+    t.string "cto_avatar"
+    t.jsonb "palette", default: {}, null: false
+    t.jsonb "answers", default: {}, null: false
+    t.string "origin"
     t.index ["status"], name: "index_app_requests_on_status"
     t.index ["subdomain"], name: "index_app_requests_on_holding_subdomain", unique: true, where: "((subdomain IS NOT NULL) AND ((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('building'::character varying)::text, ('live'::character varying)::text])))"
     t.index ["token"], name: "index_app_requests_on_token", unique: true
@@ -610,22 +610,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "appearance_uniform_photos", force: :cascade do |t|
+    t.string "slug", null: false
     t.string "appearance_slug", null: false
+    t.text "image_url", null: false
+    t.text "hosted_url"
+    t.text "thumb_url"
+    t.text "page_url"
+    t.text "title"
+    t.integer "width"
+    t.integer "height"
+    t.text "query"
+    t.string "provider"
+    t.integer "position"
     t.boolean "chosen", default: false, null: false
     t.datetime "chosen_at"
     t.datetime "created_at", null: false
-    t.integer "height"
-    t.text "hosted_url"
-    t.text "image_url", null: false
-    t.text "page_url"
-    t.integer "position"
-    t.string "provider"
-    t.text "query"
-    t.string "slug", null: false
-    t.text "thumb_url"
-    t.text "title"
     t.datetime "updated_at", null: false
-    t.integer "width"
     t.index ["appearance_slug", "chosen"], name: "index_uniform_photos_per_look"
     t.index ["appearance_slug", "image_url"], name: "index_uniform_photos_unique_per_look", unique: true
     t.index ["slug"], name: "index_appearance_uniform_photos_on_slug", unique: true
@@ -633,7 +633,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
 
   create_table "appearances", force: :cascade do |t|
     t.string "base_appearance_slug"
-    t.string "body_archetype_slug"
     t.string "character_slug"
     t.string "colorway"
     t.datetime "created_at", null: false
@@ -645,6 +644,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.datetime "higgsfield_reference_synced_at"
     t.boolean "iced", default: false, null: false
     t.integer "jersey_number"
+    t.string "video_slug"
     t.integer "performer_ordinal"
     t.string "person_slug"
     t.integer "position"
@@ -658,7 +658,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.string "stage"
     t.string "team_slug"
     t.datetime "updated_at", null: false
-    t.string "video_slug"
+    t.string "body_archetype_slug"
     t.index ["base_appearance_slug"], name: "index_appearances_one_live_twin_per_base", unique: true, where: "((base_appearance_slug IS NOT NULL) AND (retired_at IS NULL))"
     t.index ["character_slug", "descriptor"], name: "index_appearances_live_per_character", unique: true, where: "(retired_at IS NULL)"
     t.index ["character_slug"], name: "index_appearances_on_character_slug"
@@ -672,21 +672,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "apps", force: :cascade do |t|
-    t.jsonb "backup_status", default: {}, null: false
     t.string "color"
     t.datetime "created_at", null: false
-    t.datetime "cto_cap_lifted_at"
-    t.string "cto_cap_lifted_by"
     t.text "description"
     t.string "emoji"
     t.string "name", null: false
-    t.string "package_tier"
     t.integer "position", default: 0
-    t.string "preview_version"
     t.string "slug", null: false
     t.string "status", default: "active"
-    t.jsonb "theme_colors"
     t.datetime "updated_at", null: false
+    t.string "package_tier"
+    t.datetime "cto_cap_lifted_at"
+    t.string "cto_cap_lifted_by"
+    t.jsonb "theme_colors"
+    t.string "preview_version"
+    t.jsonb "backup_status", default: {}, null: false
     t.index ["slug"], name: "index_apps_on_slug", unique: true
   end
 
@@ -863,58 +863,58 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "body_archetypes", force: :cascade do |t|
-    t.bigint "billable_units"
-    t.datetime "created_at", null: false
-    t.text "description", null: false
-    t.datetime "generated_at"
-    t.text "generation_error"
-    t.datetime "generation_started_at"
-    t.string "generation_state"
-    t.text "image_prompt"
-    t.text "image_url"
-    t.string "name", null: false
-    t.integer "position", default: 0, null: false
-    t.string "position_hints", default: [], null: false, array: true
     t.string "slug", null: false
+    t.string "name", null: false
+    t.text "description", null: false
+    t.string "position_hints", default: [], null: false, array: true
+    t.integer "position", default: 0, null: false
+    t.text "image_url"
+    t.text "image_prompt"
+    t.datetime "generated_at"
+    t.bigint "billable_units"
+    t.string "generation_state"
+    t.datetime "generation_started_at"
+    t.text "generation_error"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["slug"], name: "index_body_archetypes_on_slug", unique: true
   end
 
   create_table "book_closes", force: :cascade do |t|
-    t.datetime "created_at", null: false
     t.string "entity", null: false
-    t.datetime "generated_at"
-    t.string "generated_by"
-    t.datetime "lender_generated_at"
-    t.string "lender_pdf_file_id"
-    t.string "lender_sheet_file_id"
     t.string "month", null: false
-    t.string "pdf_file_id"
-    t.string "sheet_file_id"
     t.string "status", null: false
-    t.jsonb "summary", default: {}, null: false
+    t.string "sheet_file_id"
+    t.string "pdf_file_id"
     t.integer "unclassified_count", default: 0, null: false
+    t.jsonb "summary", default: {}, null: false
+    t.string "generated_by"
+    t.datetime "generated_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "lender_sheet_file_id"
+    t.string "lender_pdf_file_id"
+    t.datetime "lender_generated_at"
     t.index ["entity", "month"], name: "index_book_closes_on_entity_and_month", unique: true
     t.check_constraint "status::text = ANY (ARRAY['draft'::character varying::text, 'final'::character varying::text])", name: "book_closes_status_known"
   end
 
   create_table "book_entries", force: :cascade do |t|
-    t.string "account_key", null: false
-    t.bigint "amount_cents", null: false
     t.bigint "book_statement_id", null: false
-    t.string "category"
-    t.datetime "classified_at"
-    t.string "classified_by"
-    t.datetime "created_at", null: false
-    t.string "description", null: false
     t.string "entity", null: false
-    t.text "note"
+    t.string "account_key", null: false
     t.integer "position", null: false
     t.date "posted_on", null: false
-    t.string "purpose"
+    t.bigint "amount_cents", null: false
     t.string "section", null: false
+    t.string "description", null: false
+    t.string "category"
+    t.string "purpose"
+    t.string "classified_by"
+    t.text "note"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "classified_at"
     t.index ["book_statement_id", "position"], name: "index_book_entries_on_book_statement_id_and_position", unique: true
     t.index ["book_statement_id"], name: "index_book_entries_on_book_statement_id"
     t.index ["entity", "category"], name: "index_book_entries_on_entity_and_category"
@@ -923,20 +923,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "book_statements", force: :cascade do |t|
+    t.string "entity", null: false
     t.string "account_key", null: false
-    t.bigint "closing_cents", null: false
-    t.datetime "created_at", null: false
+    t.date "period_start", null: false
+    t.date "period_end", null: false
+    t.bigint "opening_cents", null: false
     t.bigint "credits_cents", default: 0, null: false
     t.bigint "debits_cents", default: 0, null: false
-    t.string "drive_file_id"
-    t.string "entity", null: false
-    t.string "inbox_file_id"
-    t.bigint "opening_cents", null: false
-    t.date "period_end", null: false
-    t.date "period_start", null: false
     t.bigint "service_charges_cents", default: 0, null: false
-    t.string "source_name"
+    t.bigint "closing_cents", null: false
     t.string "source_sha256", null: false
+    t.string "source_name"
+    t.string "inbox_file_id"
+    t.string "drive_file_id"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["entity", "account_key", "period_start", "period_end"], name: "index_book_statements_on_period", unique: true
     t.index ["entity", "source_sha256"], name: "index_book_statements_on_entity_and_source_sha256", unique: true
@@ -944,39 +944,39 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "brand_kit_apps", force: :cascade do |t|
-    t.string "app_slug", null: false
-    t.datetime "applied_saved_at"
     t.string "brand", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
+    t.string "app_slug", null: false
     t.datetime "used_at"
     t.string "used_by"
+    t.datetime "applied_saved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["app_slug"], name: "index_brand_kit_apps_on_app_slug"
     t.index ["brand", "app_slug"], name: "index_brand_kit_apps_on_brand_and_app_slug", unique: true
   end
 
   create_table "brand_kits", force: :cascade do |t|
     t.string "brand", null: false
-    t.datetime "created_at", null: false
-    t.jsonb "icon_choice"
-    t.jsonb "motion_choice"
     t.jsonb "navbar_choice"
-    t.text "notes"
-    t.datetime "saved_at"
     t.jsonb "stacked_choice"
-    t.datetime "updated_at", null: false
+    t.text "notes"
     t.string "updated_by"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.jsonb "icon_choice"
+    t.datetime "saved_at"
+    t.jsonb "motion_choice"
     t.index ["brand"], name: "index_brand_kits_on_brand", unique: true
   end
 
   create_table "brand_marketing_kits", force: :cascade do |t|
     t.string "brand", null: false
-    t.datetime "created_at", null: false
     t.string "drive_url", null: false
     t.string "owner"
     t.datetime "published_at"
     t.string "published_by"
     t.datetime "published_saved_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["brand"], name: "index_brand_marketing_kits_on_brand", unique: true
   end
@@ -1168,10 +1168,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.boolean "sms_care_consent", default: false, null: false
     t.boolean "sms_declined", default: false, null: false
     t.boolean "sms_marketing_consent", default: false, null: false
-    t.jsonb "source", default: {}, null: false
     t.string "spam_reason"
     t.datetime "updated_at", null: false
     t.text "user_agent"
+    t.jsonb "source", default: {}, null: false
     t.index "lower((email)::text)", name: "index_contact_submissions_on_lower_email"
     t.index ["created_at"], name: "index_contact_submissions_on_created_at"
   end
@@ -1319,20 +1319,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "csp_reports", force: :cascade do |t|
-    t.string "blocked_uri", null: false
-    t.integer "count", default: 1, null: false
-    t.datetime "created_at", null: false
-    t.string "directive", null: false
-    t.string "disposition"
-    t.string "document_path", null: false
     t.string "fingerprint", null: false
-    t.datetime "first_seen_at", null: false
-    t.datetime "last_seen_at", null: false
+    t.string "document_path", null: false
+    t.string "directive", null: false
+    t.string "blocked_uri", null: false
+    t.string "source_file"
     t.integer "line_number"
     t.string "sample"
-    t.string "source_file"
-    t.datetime "updated_at", null: false
+    t.string "disposition"
     t.string "user_agent"
+    t.integer "count", default: 1, null: false
+    t.datetime "first_seen_at", null: false
+    t.datetime "last_seen_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["fingerprint"], name: "index_csp_reports_on_fingerprint", unique: true
     t.index ["last_seen_at"], name: "index_csp_reports_on_last_seen_at"
   end
@@ -1454,48 +1454,48 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "discord_channels", force: :cascade do |t|
-    t.datetime "archived_at"
-    t.string "category_name"
-    t.datetime "created_at", null: false
-    t.string "external_id", null: false
     t.string "guild_external_id", null: false
-    t.string "kind", null: false
+    t.string "external_id", null: false
     t.string "name", null: false
+    t.string "kind", null: false
     t.string "parent_external_id"
+    t.string "category_name"
     t.integer "position"
     t.boolean "postable", default: false, null: false
-    t.string "postable_souls", default: [], null: false, array: true
+    t.datetime "archived_at"
     t.datetime "synced_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "postable_souls", default: [], null: false, array: true
     t.index ["archived_at"], name: "index_discord_channels_on_archived_at"
     t.index ["guild_external_id", "external_id"], name: "index_discord_channels_on_guild_external_id_and_external_id", unique: true
   end
 
   create_table "dream_approvals", force: :cascade do |t|
-    t.datetime "applied_at"
-    t.datetime "approved_at", null: false
-    t.string "approved_by_slug"
-    t.text "clearance"
-    t.datetime "created_at", null: false
-    t.string "dream_home", null: false
     t.string "dream_slug", null: false
-    t.string "session_id"
+    t.string "dream_home", null: false
+    t.string "approved_by_slug"
+    t.datetime "approved_at", null: false
+    t.datetime "applied_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "via", default: "click", null: false
+    t.text "clearance"
+    t.string "session_id"
     t.index ["applied_at"], name: "index_dream_approvals_on_applied_at"
     t.index ["dream_home", "dream_slug"], name: "index_dream_approvals_on_dream_home_and_dream_slug", unique: true
     t.check_constraint "via::text = ANY (ARRAY['click'::character varying::text, 'chat'::character varying::text])", name: "dream_approvals_via"
   end
 
   create_table "dream_grades", force: :cascade do |t|
-    t.bigint "agent_action_id"
-    t.datetime "created_at", null: false
-    t.string "decision", null: false
     t.string "dream_slug", null: false
-    t.string "mascot"
     t.integer "score", null: false
+    t.string "decision", null: false
     t.string "session_id", null: false
+    t.bigint "agent_action_id"
     t.string "task_slug"
+    t.string "mascot"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["created_at"], name: "index_dream_grades_on_created_at"
     t.index ["dream_slug", "created_at"], name: "index_dream_grades_on_dream_slug_and_created_at"
@@ -1504,18 +1504,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "dream_retirements", force: :cascade do |t|
-    t.datetime "applied_at"
-    t.text "clearance"
-    t.datetime "created_at", null: false
     t.string "dream_home", null: false
     t.string "dream_slug", null: false
-    t.bigint "dream_swap_id"
-    t.datetime "retired_at", null: false
     t.string "retired_by_slug"
-    t.string "ruling", default: "retire", null: false
-    t.string "session_id"
+    t.datetime "retired_at", null: false
+    t.datetime "applied_at"
+    t.bigint "dream_swap_id"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "via", default: "click", null: false
+    t.text "clearance"
+    t.string "session_id"
+    t.string "ruling", default: "retire", null: false
     t.index ["applied_at"], name: "index_dream_retirements_on_applied_at"
     t.index ["dream_home", "dream_slug"], name: "index_dream_retirements_on_dream_home_and_dream_slug", unique: true
     t.index ["dream_swap_id"], name: "index_dream_retirements_on_dream_swap_id"
@@ -1524,18 +1524,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "dream_swaps", force: :cascade do |t|
-    t.datetime "approved_at"
-    t.string "approved_by_slug"
-    t.datetime "created_at", null: false
+    t.string "session_id", null: false
+    t.string "layer"
     t.string "in_home"
     t.string "in_slug"
-    t.string "layer"
-    t.string "mascot"
     t.string "out_home"
     t.string "out_slug"
     t.string "reason", null: false
-    t.string "session_id", null: false
     t.string "task_slug"
+    t.string "mascot"
+    t.datetime "approved_at"
+    t.string "approved_by_slug"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["approved_at"], name: "index_dream_swaps_on_approved_at"
     t.index ["created_at"], name: "index_dream_swaps_on_created_at"
@@ -1543,35 +1543,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "drive_filings", force: :cascade do |t|
-    t.string "action", null: false
-    t.boolean "applied", default: false, null: false
-    t.bigint "byte_size"
-    t.datetime "created_at", null: false
-    t.string "drive_file_id"
-    t.boolean "duplicate", default: false, null: false
-    t.text "error"
-    t.string "file_name"
-    t.string "folder_path", null: false
     t.string "mailbox", null: false
+    t.string "action", null: false
+    t.string "folder_path", null: false
+    t.string "file_name"
     t.string "md5"
-    t.string "requested_by", null: false
+    t.bigint "byte_size"
     t.string "source"
+    t.string "drive_file_id"
+    t.boolean "applied", default: false, null: false
+    t.boolean "duplicate", default: false, null: false
+    t.string "requested_by", null: false
+    t.text "error"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["mailbox", "created_at"], name: "index_drive_filings_on_mailbox_and_created_at"
     t.check_constraint "action::text = ANY (ARRAY['mkdir'::character varying::text, 'upload'::character varying::text])", name: "drive_filings_action_known"
   end
 
   create_table "egnyte_connections", force: :cascade do |t|
-    t.datetime "access_expires_at"
-    t.text "access_token", null: false
-    t.datetime "connected_at", null: false
-    t.string "connected_by"
-    t.datetime "created_at", null: false
     t.string "domain", null: false
-    t.datetime "last_refreshed_at"
-    t.text "refresh_token"
-    t.datetime "updated_at", null: false
     t.string "username"
+    t.text "access_token", null: false
+    t.datetime "access_expires_at"
+    t.text "refresh_token"
+    t.string "connected_by"
+    t.datetime "connected_at", null: false
+    t.datetime "last_refreshed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["domain"], name: "index_egnyte_connections_on_domain", unique: true
   end
 
@@ -1642,27 +1642,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "error_alerts", force: :cascade do |t|
-    t.string "alert_fingerprint", null: false
     t.string "app_slug", null: false
-    t.jsonb "backtrace", default: [], null: false
+    t.string "alert_fingerprint", null: false
+    t.string "kind", null: false
     t.string "category", null: false
+    t.string "error_class", null: false
+    t.text "message"
+    t.jsonb "backtrace", default: [], null: false
     t.jsonb "context", default: {}, null: false
-    t.datetime "created_at", null: false
+    t.jsonb "mail_transport"
     t.string "engine_version"
     t.string "environment"
-    t.string "error_class", null: false
-    t.datetime "first_seen_at", null: false
+    t.string "source_error_log"
+    t.integer "occurrences", default: 0, null: false
     t.integer "hour_occurrences", default: 0, null: false
     t.datetime "hour_started_at"
-    t.string "kind", null: false
-    t.string "last_post_error"
-    t.datetime "last_posted_at"
+    t.datetime "first_seen_at", null: false
     t.datetime "last_seen_at", null: false
-    t.jsonb "mail_transport"
-    t.text "message"
-    t.integer "occurrences", default: 0, null: false
+    t.datetime "last_posted_at"
     t.integer "posts_count", default: 0, null: false
-    t.string "source_error_log"
+    t.string "last_post_error"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["app_slug", "alert_fingerprint"], name: "index_error_alerts_on_app_slug_and_alert_fingerprint", unique: true
     t.index ["last_seen_at"], name: "index_error_alerts_on_last_seen_at"
@@ -1711,11 +1711,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
 
   create_table "fathom_connections", force: :cascade do |t|
     t.string "account", null: false
-    t.datetime "connected_at", null: false
-    t.string "connected_by"
-    t.datetime "created_at", null: false
-    t.datetime "last_refreshed_at"
     t.text "refresh_token", null: false
+    t.string "connected_by"
+    t.datetime "connected_at", null: false
+    t.datetime "last_refreshed_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["account"], name: "index_fathom_connections_on_account", unique: true
     t.index ["connected_at"], name: "index_fathom_connections_on_connected_at"
@@ -1869,28 +1869,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "gmail_changes", force: :cascade do |t|
-    t.string "action", null: false
-    t.boolean "applied", default: false, null: false
-    t.integer "changed_count", default: 0, null: false
-    t.datetime "created_at", null: false
-    t.text "error"
-    t.string "label"
     t.string "mailbox", null: false
-    t.integer "matched_count", default: 0, null: false
+    t.string "action", null: false
     t.text "query"
+    t.string "label"
+    t.integer "matched_count", default: 0, null: false
+    t.integer "changed_count", default: 0, null: false
+    t.boolean "applied", default: false, null: false
     t.string "requested_by", null: false
+    t.text "error"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["mailbox", "created_at"], name: "index_gmail_changes_on_mailbox_and_created_at"
     t.check_constraint "action::text = ANY (ARRAY['read'::character varying::text, 'unread'::character varying::text, 'archive'::character varying::text, 'inbox'::character varying::text, 'spam'::character varying::text, 'not_spam'::character varying::text, 'label'::character varying::text, 'unlabel'::character varying::text, 'move'::character varying::text, 'filter'::character varying::text, 'unsubscribe'::character varying::text])", name: "gmail_changes_action_known"
   end
 
   create_table "google_connections", force: :cascade do |t|
-    t.datetime "connected_at", null: false
-    t.string "connected_by"
-    t.datetime "created_at", null: false
     t.string "email", null: false
     t.text "refresh_token", null: false
     t.string "scope"
+    t.string "connected_by"
+    t.datetime "connected_at", null: false
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.index ["connected_at"], name: "index_google_connections_on_connected_at"
@@ -1899,15 +1899,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "google_drive_picks", force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.string "file_id", null: false
     t.bigint "google_connection_id", null: false
-    t.string "mime_type"
+    t.string "file_id", null: false
     t.string "name", null: false
-    t.datetime "picked_at", null: false
-    t.string "picked_by"
-    t.datetime "updated_at", null: false
+    t.string "mime_type"
     t.string "url"
+    t.string "picked_by"
+    t.datetime "picked_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["google_connection_id", "file_id"], name: "index_google_drive_picks_on_google_connection_id_and_file_id", unique: true
   end
 
@@ -1920,9 +1920,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.string "purpose", null: false
     t.string "s3_key", null: false
     t.string "source_url"
-    t.string "stored_in"
     t.datetime "updated_at", null: false
     t.string "variant", null: false
+    t.string "stored_in"
     t.index ["owner_type", "owner_id", "purpose", "variant"], name: "idx_image_caches_owner_purpose_variant", unique: true
     t.index ["owner_type", "owner_id"], name: "index_image_caches_on_owner"
     t.index ["s3_key"], name: "index_image_caches_on_s3_key", unique: true
@@ -1960,11 +1960,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "legacy_auth_uses", force: :cascade do |t|
-    t.string "caller", null: false
     t.date "day", null: false
     t.string "endpoint", null: false
-    t.datetime "last_used_at", null: false
+    t.string "caller", null: false
     t.integer "uses", default: 0, null: false
+    t.datetime "last_used_at", null: false
     t.index ["day", "endpoint", "caller"], name: "index_legacy_auth_uses_on_day_and_endpoint_and_caller", unique: true
   end
 
@@ -1995,12 +1995,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "msgraph_connections", force: :cascade do |t|
-    t.datetime "connected_at", null: false
-    t.string "connected_by"
-    t.datetime "created_at", null: false
-    t.string "display_name", null: false
     t.text "tenant_id", null: false
     t.string "tenant_key", null: false
+    t.string "display_name", null: false
+    t.string "connected_by"
+    t.datetime "connected_at", null: false
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["connected_at"], name: "index_msgraph_connections_on_connected_at"
     t.index ["tenant_key"], name: "index_msgraph_connections_on_tenant_key", unique: true
@@ -2160,15 +2160,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "quickbooks_connections", force: :cascade do |t|
-    t.string "company_name"
-    t.datetime "connected_at", null: false
-    t.string "connected_by"
-    t.datetime "created_at", null: false
-    t.string "environment", null: false
-    t.datetime "last_refreshed_at"
     t.string "realm_id", null: false
+    t.string "company_name"
+    t.string "environment", null: false
     t.text "refresh_token", null: false
     t.datetime "refresh_token_expires_at"
+    t.string "connected_by"
+    t.datetime "connected_at", null: false
+    t.datetime "last_refreshed_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["connected_at"], name: "index_quickbooks_connections_on_connected_at"
     t.index ["realm_id"], name: "index_quickbooks_connections_on_realm_id", unique: true
@@ -2181,10 +2181,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.string "claimed_session"
     t.datetime "created_at", null: false
     t.string "holder_label"
-    t.string "holder_soul"
     t.string "release_slug", null: false
     t.string "role", null: false
     t.datetime "updated_at", null: false
+    t.string "holder_soul"
     t.index ["release_slug", "role"], name: "index_release_conductor_claims_on_release_slug_and_role", unique: true
   end
 
@@ -2243,27 +2243,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.string "state", default: "assembling", null: false
     t.datetime "tested_at"
     t.datetime "testing_started_at"
-    t.string "train", default: "hub", null: false
     t.datetime "updated_at", null: false
+    t.string "train", default: "hub", null: false
     t.index ["slug"], name: "index_releases_on_slug", unique: true
     t.index ["train"], name: "index_releases_single_active", unique: true, where: "((state)::text = ANY (ARRAY[('assembling'::character varying)::text, ('assembled'::character varying)::text]))"
     t.check_constraint "state::text = ANY (ARRAY['assembling'::character varying::text, 'assembled'::character varying::text, 'shipped'::character varying::text, 'abandoned'::character varying::text])", name: "releases_state_known"
   end
 
   create_table "report_deliveries", force: :cascade do |t|
-    t.string "channel_external_id"
-    t.datetime "created_at", null: false
-    t.bigint "discord_channel_id"
-    t.text "error"
-    t.string "guild_external_id"
-    t.string "idempotency_key", null: false
-    t.string "message_external_id"
-    t.datetime "posted_at"
-    t.string "posted_via"
     t.string "report_key", null: false
-    t.datetime "soul_bot_refused_at"
+    t.string "idempotency_key", null: false
+    t.bigint "discord_channel_id"
+    t.string "guild_external_id"
+    t.string "channel_external_id"
+    t.string "message_external_id"
     t.string "status", null: false
+    t.text "error"
+    t.datetime "posted_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "posted_via"
+    t.datetime "soul_bot_refused_at"
     t.index ["discord_channel_id"], name: "index_report_deliveries_on_discord_channel_id"
     t.index ["idempotency_key"], name: "index_report_deliveries_on_idempotency_key", unique: true
     t.index ["report_key", "created_at"], name: "index_report_deliveries_on_report_key_and_created_at"
@@ -2271,12 +2271,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "report_destinations", force: :cascade do |t|
-    t.datetime "created_at", null: false
+    t.string "report_key", null: false
     t.bigint "discord_channel_id"
     t.boolean "enabled", default: true, null: false
-    t.string "report_key", null: false
-    t.datetime "updated_at", null: false
     t.string "updated_by"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["discord_channel_id"], name: "index_report_destinations_on_discord_channel_id"
     t.index ["report_key"], name: "index_report_destinations_on_report_key", unique: true
   end
@@ -2385,19 +2385,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "slack_posts", force: :cascade do |t|
-    t.bigint "agent_message_id"
     t.string "channel_id", null: false
-    t.datetime "created_at", null: false
-    t.string "idempotency_key"
-    t.string "kind", null: false
-    t.string "medium", default: "slack", null: false
-    t.string "reason"
-    t.string "release_slug"
-    t.string "soul_slug"
-    t.string "status", null: false
     t.string "thread_ts"
     t.string "ts"
+    t.string "soul_slug"
+    t.string "kind", null: false
+    t.string "status", null: false
+    t.string "reason"
+    t.string "idempotency_key"
+    t.bigint "agent_message_id"
+    t.string "release_slug"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "medium", default: "slack", null: false
     t.index ["channel_id", "soul_slug", "created_at"], name: "index_slack_posts_on_channel_id_and_soul_slug_and_created_at"
     t.index ["channel_id", "thread_ts", "created_at"], name: "index_slack_posts_on_channel_id_and_thread_ts_and_created_at"
     t.index ["idempotency_key"], name: "index_slack_posts_on_idempotency_key", unique: true
@@ -2629,19 +2629,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "studio_connections", force: :cascade do |t|
-    t.datetime "access_expires_at"
-    t.text "access_token"
+    t.string "provider", null: false
     t.string "account_key", null: false
     t.text "account_secret"
-    t.datetime "connected_at", null: false
-    t.string "connected_by"
-    t.datetime "created_at", null: false
     t.string "label"
-    t.datetime "last_refreshed_at"
-    t.json "metadata", default: {}, null: false
-    t.string "provider", null: false
-    t.datetime "refresh_expires_at"
+    t.text "access_token"
     t.text "refresh_token"
+    t.datetime "access_expires_at"
+    t.datetime "refresh_expires_at"
+    t.json "metadata", default: {}, null: false
+    t.string "connected_by"
+    t.datetime "connected_at", null: false
+    t.datetime "last_refreshed_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["provider", "account_key"], name: "index_studio_connections_on_provider_and_account_key", unique: true
   end
@@ -2666,21 +2666,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "studio_email_settings", force: :cascade do |t|
-    t.text "body"
-    t.datetime "created_at", null: false
-    t.string "cta_color"
-    t.boolean "cta_enabled"
-    t.string "cta_text"
-    t.string "discord_url"
     t.string "email_key", null: false
+    t.integer "scrim_percent"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.string "header"
     t.string "header_fallback"
-    t.boolean "hide_logo", default: false, null: false
-    t.string "logo_url"
-    t.integer "scrim_percent"
-    t.string "subject"
     t.string "subtext"
-    t.datetime "updated_at", null: false
+    t.string "logo_url"
+    t.boolean "hide_logo", default: false, null: false
+    t.string "subject"
+    t.text "body"
+    t.string "cta_text"
+    t.string "cta_color"
+    t.boolean "cta_enabled"
+    t.string "discord_url"
     t.index ["email_key"], name: "index_studio_email_settings_on_email_key", unique: true
   end
 
@@ -2701,11 +2701,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
 
   create_table "studio_geo_settings", force: :cascade do |t|
     t.string "app_name", null: false
+    t.boolean "enabled", default: false, null: false
     t.jsonb "banned_countries", default: []
     t.jsonb "banned_subdivisions", default: []
-    t.datetime "created_at", null: false
-    t.boolean "enabled", default: false, null: false
     t.string "slug"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["app_name"], name: "index_studio_geo_settings_on_app_name", unique: true
     t.index ["slug"], name: "index_studio_geo_settings_on_slug", unique: true
@@ -2713,28 +2713,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "studio_knowledge_docs", force: :cascade do |t|
-    t.jsonb "access", default: {}, null: false
-    t.bigint "byte_size"
-    t.string "category"
-    t.datetime "created_at", null: false
-    t.date "document_date"
+    t.string "title", null: false
     t.string "entity", null: false
-    t.bigint "expectation_id"
-    t.string "mime_type"
     t.string "path", default: "", null: false
-    t.bigint "recording_byte_size"
+    t.string "category"
+    t.string "mime_type"
+    t.date "document_date"
+    t.string "status", default: "inbox", null: false
+    t.jsonb "access", default: {}, null: false
+    t.jsonb "tags", default: [], null: false
+    t.text "summary"
+    t.string "source_note"
+    t.string "uploaded_by"
+    t.string "s3_key"
+    t.bigint "byte_size"
+    t.bigint "superseded_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "expectation_id"
     t.string "recording_key"
     t.string "recording_mime_type"
+    t.bigint "recording_byte_size"
     t.text "recording_source_url"
-    t.string "s3_key"
-    t.string "source_note"
-    t.string "status", default: "inbox", null: false
-    t.text "summary"
-    t.bigint "superseded_by_id"
-    t.jsonb "tags", default: [], null: false
-    t.string "title", null: false
-    t.datetime "updated_at", null: false
-    t.string "uploaded_by"
     t.index ["entity", "path"], name: "index_studio_knowledge_docs_on_entity_and_path"
     t.index ["entity", "status"], name: "index_studio_knowledge_docs_on_entity_and_status"
     t.index ["expectation_id"], name: "index_studio_knowledge_docs_on_expectation_id"
@@ -2745,15 +2745,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "studio_knowledge_expectations", force: :cascade do |t|
-    t.boolean "active", default: true, null: false
-    t.string "cadence", default: "once", null: false
-    t.string "category"
-    t.datetime "created_at", null: false
     t.string "entity", null: false
-    t.string "path", default: "", null: false
-    t.string "source_note"
-    t.date "start_on"
     t.string "title", null: false
+    t.string "path", default: "", null: false
+    t.string "category"
+    t.string "cadence", default: "once", null: false
+    t.date "start_on"
+    t.string "source_note"
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["entity", "active"], name: "index_studio_knowledge_expectations_on_entity_and_active"
   end
@@ -2776,10 +2776,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
 
   create_table "studio_site_identities", force: :cascade do |t|
     t.string "app_name", null: false
-    t.datetime "created_at", null: false
+    t.string "title"
     t.text "description"
     t.string "slug"
-    t.string "title"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["app_name"], name: "index_studio_site_identities_on_app_name", unique: true
     t.index ["slug"], name: "index_studio_site_identities_on_slug", unique: true
@@ -2787,18 +2787,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "studio_survey_responses", force: :cascade do |t|
-    t.jsonb "answers", default: {}, null: false
-    t.datetime "completed_at"
-    t.datetime "created_at", null: false
-    t.string "current_key"
-    t.string "email_ref"
-    t.string "session_token"
-    t.datetime "started_at", null: false
     t.string "survey_slug", null: false
     t.string "survey_version"
-    t.datetime "updated_at", null: false
-    t.string "user_agent_class"
+    t.jsonb "answers", default: {}, null: false
     t.bigint "user_id"
+    t.string "email_ref"
+    t.string "session_token"
+    t.string "user_agent_class"
+    t.string "current_key"
+    t.datetime "started_at", null: false
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["email_ref"], name: "index_studio_survey_responses_on_email_ref"
     t.index ["survey_slug", "completed_at"], name: "index_studio_survey_responses_on_survey_slug_and_completed_at"
     t.index ["survey_slug", "session_token"], name: "index_studio_survey_responses_one_open_per_session", unique: true, where: "((completed_at IS NULL) AND (session_token IS NOT NULL))"
@@ -2807,14 +2807,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "studio_user_sessions", force: :cascade do |t|
-    t.boolean "admin", default: false, null: false
-    t.datetime "created_at", null: false
-    t.datetime "last_seen_at", null: false
-    t.datetime "revoked_at"
-    t.string "sid"
-    t.datetime "started_at", null: false
-    t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.boolean "admin", default: false, null: false
+    t.datetime "started_at", null: false
+    t.datetime "last_seen_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "sid"
+    t.datetime "revoked_at"
     t.index ["last_seen_at"], name: "index_studio_user_sessions_on_last_seen_at"
     t.index ["sid"], name: "index_studio_user_sessions_on_sid"
     t.index ["user_id"], name: "index_studio_user_sessions_on_user_id"
@@ -2981,18 +2981,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "teams_conversations", force: :cascade do |t|
-    t.string "bot_id"
     t.string "conversation_id", null: false
     t.string "conversation_type"
-    t.datetime "created_at", null: false
-    t.string "installed_by_aad_object_id"
-    t.datetime "last_activity_at"
-    t.string "name"
     t.string "service_url", null: false
-    t.string "status", default: "installed", null: false
+    t.string "tenant_id"
     t.string "team_id"
     t.string "team_name"
-    t.string "tenant_id"
+    t.string "name"
+    t.string "bot_id"
+    t.string "installed_by_aad_object_id"
+    t.string "status", default: "installed", null: false
+    t.datetime "last_activity_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["conversation_id"], name: "index_teams_conversations_on_conversation_id", unique: true
     t.index ["team_id"], name: "index_teams_conversations_on_team_id"
@@ -3017,15 +3017,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   end
 
   create_table "tiktok_connections", force: :cascade do |t|
-    t.datetime "connected_at", null: false
-    t.string "connected_by"
-    t.datetime "created_at", null: false
-    t.string "display_name"
     t.string "open_id", null: false
-    t.datetime "refresh_expires_at"
     t.text "refresh_token", null: false
-    t.datetime "refreshed_at"
     t.string "scope"
+    t.string "display_name"
+    t.string "connected_by"
+    t.datetime "connected_at", null: false
+    t.datetime "refreshed_at"
+    t.datetime "refresh_expires_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["connected_at"], name: "index_tiktok_connections_on_connected_at"
     t.index ["open_id"], name: "index_tiktok_connections_on_open_id", unique: true
@@ -3152,10 +3152,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
   create_table "video_artists", force: :cascade do |t|
     t.string "artist_slug", null: false
     t.datetime "created_at", null: false
+    t.string "video_slug", null: false
     t.integer "position", default: 1, null: false
     t.string "role", null: false
     t.datetime "updated_at", null: false
-    t.string "video_slug", null: false
     t.index ["artist_slug"], name: "index_video_artists_on_artist_slug"
     t.index ["video_slug", "artist_slug"], name: "index_video_artists_on_video_slug_and_artist_slug", unique: true
   end
@@ -3166,12 +3166,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.datetime "created_at", null: false
     t.datetime "current_since", null: false
     t.integer "end_ms", null: false
+    t.string "video_slug", null: false
     t.integer "number", null: false
     t.string "object_key", null: false
     t.string "original_filename"
     t.integer "start_ms", null: false
     t.datetime "updated_at", null: false
-    t.string "video_slug", null: false
     t.index ["object_key"], name: "index_video_chunk_takes_on_object_key", unique: true
     t.index ["video_slug", "chunk_ordinal", "number"], name: "index_video_chunk_takes_on_video_chunk_and_number", unique: true
   end
@@ -3181,6 +3181,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.datetime "created_at", null: false
     t.integer "end_ms", null: false
     t.string "kind", default: "candidate", null: false
+    t.string "video_slug", null: false
     t.string "object_key", null: false
     t.integer "ordinal", null: false
     t.jsonb "performer_ordinals", default: [], null: false
@@ -3194,7 +3195,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.string "status", default: "proposed", null: false
     t.integer "target_performer"
     t.datetime "updated_at", null: false
-    t.string "video_slug", null: false
     t.index ["video_slug", "kind", "ordinal"], name: "index_video_clips_on_video_slug_and_kind_and_ordinal", unique: true
     t.check_constraint "status::text = ANY (ARRAY['proposed'::character varying::text, 'approved'::character varying::text, 'rejected'::character varying::text])", name: "video_clips_status_known"
   end
@@ -3205,6 +3205,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.datetime "created_at", null: false
     t.boolean "extra", default: false, null: false
     t.string "label", null: false
+    t.string "video_slug", null: false
     t.integer "ordinal", null: false
     t.string "recast_appearance_slug"
     t.boolean "recast_keep", default: false, null: false
@@ -3212,7 +3213,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.jsonb "sightings", default: [], null: false
     t.jsonb "still_object_keys", default: [], null: false
     t.datetime "updated_at", null: false
-    t.string "video_slug", null: false
     t.index ["artist_slug"], name: "index_video_performers_on_artist_slug"
     t.index ["recast_appearance_slug"], name: "index_video_performers_on_recast_appearance_slug"
     t.index ["recast_person_slug"], name: "index_video_performers_on_recast_person_slug"
@@ -3228,13 +3228,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.datetime "finished_at"
     t.string "frame_rate"
     t.integer "height"
+    t.string "video_slug", null: false
     t.integer "number", null: false
     t.string "object_key", null: false
     t.datetime "started_at"
     t.string "state", default: "requested", null: false
     t.jsonb "takes", default: [], null: false
     t.datetime "updated_at", null: false
-    t.string "video_slug", null: false
     t.jsonb "warnings", default: [], null: false
     t.integer "width"
     t.index ["alt_video_slug", "number"], name: "index_video_stitches_on_alt_video_slug_and_number", unique: true
@@ -3269,7 +3269,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.datetime "delegation_verified_at"
     t.string "domain", null: false
     t.string "entity"
-    t.string "folder_user_email"
     t.string "last_check_error"
     t.string "name"
     t.text "notes"
@@ -3277,6 +3276,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_190000) do
     t.string "status", default: "pending", null: false
     t.string "subject", null: false
     t.datetime "updated_at", null: false
+    t.string "folder_user_email"
     t.index ["domain"], name: "index_workspace_accounts_on_domain", unique: true
     t.index ["subject"], name: "index_workspace_accounts_on_subject", unique: true
     t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'active'::character varying::text, 'revoked'::character varying::text, 'severed'::character varying::text])", name: "workspace_accounts_status_known"
