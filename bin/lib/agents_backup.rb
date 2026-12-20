@@ -8,8 +8,10 @@ require "tempfile"
 require "time"
 
 # AgentsBackup — the nightly ENCRYPTED backup of this Mac's agent state that no
-# git repository holds: /Users/alex/projects/.agents and Claude Code's memory
-# folder (task safety-floor-settings, 2026-11-06; 11-02 system audit finding 8).
+# git repository holds: /Users/alex/projects/.agents, Claude Code's memory
+# folder and its archive, and the commercial-welding-llc notes folder (task
+# safety-floor-settings, 2026-11-06; 11-02 system audit finding 8; the last two
+# added by task agent-backup-fails-loud, 2026-12-20).
 #
 # Shape. Ruby picks the files (`plan`): regular files only, symlinks never
 # followed, and every token or secret file excluded by name (EXCLUDE_*). rclone
@@ -29,6 +31,13 @@ require "time"
 # access-key-id, secret-access-key, endpoint, crypt-password, crypt-salt), read
 # by the CLI and handed to rclone in the child's environment only. Nothing here
 # prints a value.
+#
+# Fails loud (task agent-backup-fails-loud). Every real run, good or bad, writes
+# a receipt (record_receipt): a credential read or rclone failure leaves
+# ok:false and a reason, and the last good stamp rides along in "last_good".
+# `status` (verdict) is red when the last run failed or the last good run is
+# older than STALE_HOURS. It once reported a stale green for weeks because a
+# failed 1Password read aborted before any receipt was written.
 module AgentsBackup
   BUCKET = "mcritchie-agents-backup"
   ITEM = "r2.#{BUCKET}"
@@ -36,10 +45,21 @@ module AgentsBackup
   STAMP_FORMAT = "%Y%m%dT%H%M%SZ"
   STAMP_RE = /\A\d{8}T\d{6}Z\z/
 
-  # The two sources. Their default roots live in bin/agents-backup
+  # The sources. Their default roots live in bin/agents-backup
   # (default_sources), not here: a shared lib may export no path into the
   # agent store (test/lib/state_store_containment_test.rb, LAYER 2a).
-  SOURCE_NAMES = %w[agents memory].freeze
+  SOURCE_NAMES = %w[agents memory memory-archive commercial-welding-llc].freeze
+  # Backed up only where the folder exists; a required source with no files
+  # fails the run, an absent optional one is simply not a source on this Mac.
+  OPTIONAL_SOURCES = %w[commercial-welding-llc].freeze
+
+  RECEIPT_FILE = "last-run.json"
+  # A nightly job: a good run older than this means at least one night missed.
+  STALE_HOURS = 36
+
+  # A credential or rclone setup failure, raised before any copy. Its message
+  # names the item and field, never a value.
+  class CredentialError < StandardError; end
 
   # Directories never entered. .secret-* covers the secret cache (live tokens),
   # should one ever be nested here; tooling/ and bin.pre-tooling-* are copies of
@@ -74,9 +94,12 @@ module AgentsBackup
 
   def excluded_file?(name) = EXCLUDE_FILE_GLOBS.any? { |g| File.fnmatch?(g, name, FNM) }
 
-  # +defaults+ is source name => root; AGENTS_BACKUP_<NAME>_DIR overrides a root.
+  # +defaults+ is source name => root; AGENTS_BACKUP_<NAME>_DIR overrides a root
+  # (dashes become underscores: AGENTS_BACKUP_MEMORY_ARCHIVE_DIR). An optional
+  # source whose root is not a folder is dropped.
   def sources(defaults, env = ENV)
-    SOURCE_NAMES.to_h { |name| [name, env.fetch("AGENTS_BACKUP_#{name.upcase}_DIR", defaults.fetch(name))] }
+    SOURCE_NAMES.to_h { |name| [name, env.fetch("AGENTS_BACKUP_#{name.upcase.tr('-', '_')}_DIR", defaults.fetch(name))] }
+                .reject { |name, root| OPTIONAL_SOURCES.include?(name) && !File.directory?(root) }
   end
 
   # The relative paths under +root+ a run copies, sorted. Symlinks (to files or
@@ -108,12 +131,79 @@ module AgentsBackup
 
   def stamp(now = Time.now.utc) = now.utc.strftime(STAMP_FORMAT)
 
+  def parse_stamp(stamp) = Time.strptime("#{stamp}+0000", "#{STAMP_FORMAT}%z")
+
+  # The receipt of a run that failed before any copy. +reason+ must name what
+  # failed, never a secret value.
+  def failure_receipt(reason, now: Time.now.utc, dry_run: false)
+    { "stamp" => stamp(now), "bucket" => BUCKET, "dry_run" => dry_run, "sources" => {}, "collected" => [],
+      "ok" => false, "reason" => reason }
+  end
+
+  # The receipt's last good stamp: its own when it is ok, else what it carries.
+  def last_good(receipt)
+    return nil unless receipt.is_a?(Hash)
+
+    receipt["ok"] ? receipt["stamp"] : receipt["last_good"]
+  end
+
+  # Writes +receipt+ as <dir>/last-run.json, carrying the last good stamp
+  # forward from the receipt it replaces. Returns what it wrote.
+  def record_receipt(dir, receipt)
+    path = File.join(dir, RECEIPT_FILE)
+    previous = begin
+      JSON.parse(File.read(path))
+    rescue Errno::ENOENT, JSON::ParserError
+      nil
+    end
+    written = receipt.merge("last_good" => receipt["ok"] ? receipt["stamp"] : last_good(previous))
+    FileUtils.mkdir_p(dir, mode: 0o700)
+    File.write(path, JSON.pretty_generate(written))
+    written
+  end
+
+  # [green?, lines] for `status`: red when the last run failed, when no good
+  # run is on record, or when the last good run is older than +stale_hours+.
+  def verdict(receipt, now: Time.now.utc, stale_hours: STALE_HOURS)
+    lines = []
+    ok = true
+    if receipt["ok"]
+      lines << "agents-backup: ok #{receipt['stamp']}"
+    else
+      ok = false
+      lines << "agents-backup: FAILED #{receipt['stamp']}: #{receipt['reason'] || 'no reason recorded'}"
+    end
+    good = last_good(receipt)
+    if good.nil? || !good.to_s.match?(STAMP_RE)
+      ok = false
+      lines << "agents-backup: no good run on record"
+    else
+      hours = ((now - parse_stamp(good)) / 3600.0).round(1)
+      lines << "agents-backup: last good run #{good} (#{hours} hours ago)" unless receipt["ok"]
+      if hours > stale_hours
+        ok = false
+        lines << "agents-backup: STALE: the last good run is older than #{stale_hours} hours"
+      end
+    end
+    [ok, lines]
+  end
+
+  # Why a runner receipt is not ok, from its sources; nil when it is ok.
+  def sources_reason(sources)
+    bad = sources.filter_map do |name, s|
+      if !s["rclone_exit"].zero? then "#{name}: rclone exit #{s['rclone_exit']}"
+      elsif !s["files"].positive? then "#{name}: no files (missing or empty folder #{s['root']})"
+      end
+    end
+    bad.empty? ? nil : bad.join("; ")
+  end
+
   # Archive stamps older than +days+ before +now+; anything not stamp-shaped is
   # never returned, so collection can only ever delete a stamp folder.
   def expired_stamps(names, now:, days: ARCHIVE_DAYS)
     cutoff = now - (days * 86_400)
     names.map { |n| n.to_s.strip.delete_suffix("/") }.select do |n|
-      n.match?(STAMP_RE) && Time.strptime("#{n}+0000", "#{STAMP_FORMAT}%z") < cutoff
+      n.match?(STAMP_RE) && parse_stamp(n) < cutoff
     end.sort
   end
 
@@ -158,7 +248,9 @@ module AgentsBackup
         rc = files.empty? ? 0 : copy(root, name, files, stamp, dry_run: dry_run)
         receipt["sources"][name] = { "root" => root, "files" => files.length, "rclone_exit" => rc }
       end
-      receipt["ok"] = receipt["sources"].values.all? { |s| s["rclone_exit"].zero? && s["files"].positive? }
+      reason = AgentsBackup.sources_reason(receipt["sources"])
+      receipt["ok"] = reason.nil?
+      receipt["reason"] = reason if reason
       receipt["collected"] = collect(now: now, dry_run: dry_run) if receipt["ok"]
       receipt
     end
