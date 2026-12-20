@@ -1,14 +1,9 @@
 # frozen_string_literal: true
 
-# [integration] bin/agents-backup plan — the dry run an operator reads before a
-# night: run as a process against temp source folders, it lists exactly the
-# files a run would copy, per source, and reads no credential (there is no `op`
-# or rclone call on this path: the fake op on PATH would record one).
-#
-# And `run` / `status` fail loud (task agent-backup-fails-loud): with a fake op
-# that cannot read the item, `run` writes a red receipt and exits 1, and
-# `status` exits 1 and says why. HOME is a temp folder, so the receipt and the
-# secret cache are the test's own; nothing reaches R2.
+# [integration] bin/agents-backup as a process. `plan` lists exactly the files a
+# run would copy, per source, and reads no credential. `run` with a fake op that
+# cannot read the item writes a red receipt and exits 1; `status` then exits 1.
+# HOME is a temp folder, so the receipt is the test's own; nothing reaches R2.
 
 require "minitest/autorun"
 require "open3"
