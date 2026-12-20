@@ -157,7 +157,9 @@ class ArtifactSweepTest < Minitest::Test
         write(File.join(repo, "tmp", "storage", "blob"), 10),
         write(File.join(repo, "db", "schema.rb"), 10),
         write(File.join(repo, "storage", "upload.png"), 10),
-        write(File.join(repo, ".env"), 10)
+        write(File.join(repo, ".env"), 10),
+        # turf-vault's program keypairs live in the gitignored build dir (never `cargo clean`)
+        write(File.join(repo, "target", "deploy", "turf_vault-keypair.json"), 10)
       ]
 
       targeted = ArtifactSweep.targets_for(repo).map(&:path)

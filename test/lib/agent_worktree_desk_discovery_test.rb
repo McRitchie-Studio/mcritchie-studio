@@ -250,6 +250,26 @@ class AgentWorktreeDeskDiscoveryTest < Minitest::Test
     assert_match %r{HELD gem-lib/notes: gitignored work changed since the desk was cut \(notes/\)}, out
   end
 
+  # [unit] turf-vault keeps its program keypairs in the gitignored target/deploy/. target/ is
+  # build output, but a teardown of a desk whose target/ holds a keypair deletes the key, so
+  # such a target/ is never regenerable. A target/ with no keypair still is (the control).
+  def test_a_target_holding_program_keypairs_holds_the_desk
+    gem = repo_with_origin("gem-lib", ignore: "target\n")
+    desk(gem, "keys") do |dir|
+      FileUtils.mkdir_p(File.join(dir, "target", "deploy"))
+      File.write(File.join(dir, "target", "deploy", "turf_vault-keypair.json"), "[1,2,3]")
+    end
+    desk(gem, "build-only") do |dir|
+      FileUtils.mkdir_p(File.join(dir, "target", "debug"))
+      File.write(File.join(dir, "target", "debug", "lib.rlib"), "x")
+    end
+
+    out = partition(idle: true, age: 2 * 3600)
+
+    assert_match %r{HELD gem-lib/keys: gitignored work changed since the desk was cut \(target/\)}, out
+    assert_includes out, "FREE gem-lib/build-only", "plain build output never holds a desk"
+  end
+
   # [unit] The playwright/ rule reads what is INSIDE the folder: a hand-written file there,
   # outside the test-output subfolders, still holds the desk.
   def test_a_hand_written_file_in_playwright_still_holds_the_desk

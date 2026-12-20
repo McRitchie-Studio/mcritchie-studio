@@ -2799,10 +2799,23 @@ def ignored_work_paths(dir)
       # (a resume can write it after the cut); a .npmrc of the builder's own still holds.
       (bare == DeskNodeModules::NPMRC && DeskNodeModules.own_npmrc?(File.join(dir, bare))) ||
       IGNORED_REGENERABLE_FILES.include?(File.basename(bare)) ||
-      IGNORED_REGENERABLE_DIRS.any? { |root| bare == root || bare.start_with?("#{root}/") } ||
+      (IGNORED_REGENERABLE_DIRS.any? { |root| bare == root || bare.start_with?("#{root}/") } &&
+        !holds_program_keypairs?(dir, bare)) ||
       File.basename(bare) == ".DS_Store" ||
       (path.end_with?("/") && generated_residue_dir?(dir, bare))
   end
+end
+
+# turf-vault keeps its program keypairs in the gitignored target/deploy/. Cargo calls
+# target/ build output, but a teardown of a desk whose target/ holds a keypair deletes the
+# key, so that target/ is never regenerable: the desk holds, and clean-infra removes it by
+# hand after comparing the keypair with the primary's.
+PROGRAM_KEYPAIR_GLOB = "target/deploy/*-keypair.json"
+
+def holds_program_keypairs?(dir, bare)
+  return false unless bare == "target" || bare.start_with?("target/deploy")
+
+  Dir.glob(File.join(dir, PROGRAM_KEYPAIR_GLOB)).any?
 end
 
 # True when an ignored DIRECTORY git listed whole is generated residue: it holds no file at

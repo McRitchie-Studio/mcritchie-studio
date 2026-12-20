@@ -184,7 +184,8 @@ For each survivor, with `<wt>` = `/Users/alex/projects/<app>/.worktrees/<slug>`:
 git -C <wt> status --porcelain                       # MUST be empty; a dirty desk EXITS this
                                                       # protocol — it may hold unlanded work
 git -C <wt> branch --show-current                     # EMPTY = detached → the block above, not this
-git -C <wt> rev-list --count origin/<branch>..HEAD    # UNPUSHED, vs the desk's OWN remote branch
+git -C <wt> rev-list --count HEAD --not --remotes=origin   # UNPUSHED: on no origin ref. Still
+                                                      # right once the merged branch is deleted
 bin/task show <slug>                                  # board stage
 ```
 
