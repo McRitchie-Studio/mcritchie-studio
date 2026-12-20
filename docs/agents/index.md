@@ -83,9 +83,6 @@ picks the SCRIPT, the cwd picks the TREE**: name the fixed-path script, stand in
 Nobody hand-stamps `merged`, `pr_url` or the author set: the board derives all three
 from GitHub and keeps the columns as a cache.
 
-`bin/ship` and `bin/ship-wait` are aliases of `bin/submit` and `bin/submit-wait` for one
-release; each prints a rename note and runs the new script.
-
 A cold submit takes about 12 minutes, so run it in the background with `bin/submit-wait`;
 do not hand-roll a pgrep watcher. Before the push it pre-checks the DoR rules and runs
 the one-minute `bin/fast-check` pre-flight; a red stops it (`--skip-preflight` overrides

@@ -1020,7 +1020,7 @@ module ClientBuildLauncher
     DENIED = [
       "Bash(git push *)", "Bash(git push)", "Bash(git reset --hard *)", "Bash(git checkout main *)",
       "Bash(gh pr merge *)", "Bash(gh api *)", "Bash(gh auth *)", "Bash(*bin/release *)", "Bash(*bin/release)",
-      "Bash(*bin/ship *)", "Bash(*bin/merge-permit *)", "Bash(heroku *)", "Bash(op *)", "Bash(*bin/secret *)",
+      "Bash(*bin/merge-permit *)", "Bash(heroku *)", "Bash(op *)", "Bash(*bin/secret *)",
       "WebFetch", "WebSearch"
     ].freeze
     Result = Struct.new(:outcome, :reason, :log, keyword_init: true)

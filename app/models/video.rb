@@ -3,8 +3,7 @@
 # The source MP4 lives in R2 under `source_object_key`, still under the
 # `music_videos/` prefix for every kind (Videos::ObjectKeys::PREFIX). caption_timing
 # is cue times and section markers only: lyric text is never stored.
-# Was MusicVideo (table music_videos) until 2026-10-12; app/models/music_video.rb
-# keeps the old constant as an alias.
+# Renamed from the music_videos table on 2026-10-12.
 class Video < ApplicationRecord
   # What each kind is called on screen (the kind badge). KINDS is its keys.
   KIND_LABELS = { "music_video" => "Music video", "cinematic" => "Cinematic", "movie_scene" => "Movie scene" }.freeze

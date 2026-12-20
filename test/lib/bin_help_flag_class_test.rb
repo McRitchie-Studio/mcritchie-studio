@@ -372,8 +372,6 @@ class BinHelpFlagClassTest < Minitest::Test
     "rails-executed-set-check" => :subcommand,
     # --- binstubs -------------------------------------------------------------
     "release"                => :delegates, # sh binstub: execs bin/release.rb, which owns --help
-    "ship"                   => :delegates, # sh alias: execs bin/submit, which owns --help
-    "ship-wait"              => :delegates, # sh alias: execs bin/submit-wait, which owns --help
     # RECLASSIFIED FROM :subcommand_gap, NOT DELETED (/tasks/atomic-event-help-mutates). An
     # 8-line shim that `load`s bin/atomic-event and calls the SAME AgentActivityCli#run, so the
     # guard is INSIDE `run`, not under `$PROGRAM_NAME == __FILE__`: ONE call guards both names.
@@ -586,9 +584,7 @@ class BinHelpFlagClassTest < Minitest::Test
   # History: task atomic-event-help-mutates.
   IN_REPO_DELEGATES = {
     "release"        => "release.rb",
-    "agent-activity" => "atomic-event",
-    "ship"           => "submit",
-    "ship-wait"      => "submit-wait"
+    "agent-activity" => "atomic-event"
   }.freeze
 
   # A target owns a REAL guard when it calls the shared guard or leaves an

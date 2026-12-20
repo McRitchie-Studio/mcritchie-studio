@@ -22,22 +22,15 @@ class WebsitesPageTest < ActionDispatch::IntegrationTest
     carousel = "section[data-test='websites-carousel'][aria-roledescription='carousel'][aria-label='Live apps']"
     assert_select carousel, count: 1
     assert_select "#{carousel}[data-studio-controller='carousel']", count: 1
-    # The cascade where the installed engine has it (Alex McRitchie, 2026-11-08), else the spotlight.
-    style = ActionController::Base.new.view_context.extend(WebsitesHelper).portfolio_carousel_style
-    assert_select "#{carousel}.carousel-#{style}", count: 1
+    # The cascade (Alex McRitchie, 2026-11-08).
+    assert_select "#{carousel}.carousel-cascade", count: 1
     assert_select "#{carousel} .carousel-slide[role='group']", count: BuildGallery.examples.size
     BuildGallery.examples.each do |example|
       assert_select "#{carousel} .carousel-slide[aria-label=?] [data-test='build-example']", example.name, count: 1
     end
-    # The row loops (both arrows always live). It opens on the first app once the engine's
-    # visual wrap is installed (a looping spotlight starts at slide 0); an engine before it
-    # opens a spotlight on the middle app. Either opening passes.
-    middle = BuildGallery.examples.size / 2
-    assert_operator middle, :>, 0, "one app has no middle to open on, so this measures nothing"
+    # The row loops (both arrows always live) and opens on the first app.
     assert_select "#{carousel} .carousel-slide[data-current]", count: 1
-    opened_name = css_select("#{carousel} .carousel-slide[data-current]").first["aria-label"]
-    opened = BuildGallery.examples.index { |example| example.name == opened_name }
-    assert_includes [ 0, middle ], opened, "the row opened on #{opened_name}, neither the first nor the middle app"
+    assert_select "#{carousel} .carousel-slide[data-current][aria-label=?]", BuildGallery.examples.first.name, count: 1
     assert_select "#{carousel} button[aria-label='Previous slide'][aria-controls='websites-apps'][aria-disabled='false']", count: 1
     assert_select "#{carousel} button[aria-label='Next slide'][aria-controls='websites-apps']", count: 1
     assert_select "#{carousel} button[aria-label='Next slide'][aria-disabled='true']", count: 0
@@ -101,24 +94,19 @@ class WebsitesPageTest < ActionDispatch::IntegrationTest
     assert_select "#{row} [role='status'][aria-live='polite']", count: 1
   end
 
-  # [component] The row is the helper's style, and it loops on either engine.
-  test "the Portfolio row renders in the helper's style and loops" do
+  # [component] The row is a looping cascade.
+  test "the Portfolio row renders as a cascade and loops" do
     get websites_path
 
-    style = ActionController::Base.new.view_context.extend(WebsitesHelper).portfolio_carousel_style
-    other = style == :cascade ? :spotlight : :cascade
     row = "section[data-test='websites-carousel']"
-    assert_select "#{row}.carousel-#{style}.portfolio-row[data-carousel-loop]", count: 1 # portfolio-row: the open card's ring
-    assert_select "#{row}.carousel-#{other}", count: 0
-    if style == :cascade
-      assert_select "#{row}[data-carousel-visible='5']", count: 1 # the engine drops to three on a phone
-      assert_select "#{row} .carousel-slide[data-cascade-step='0'][aria-label=?]", BuildGallery.examples.first.name, count: 1
-    end
+    assert_select "#{row}.carousel-cascade.portfolio-row[data-carousel-loop]", count: 1 # portfolio-row: the open card's ring
+    assert_select "#{row}.carousel-spotlight", count: 0
+    assert_select "#{row}[data-carousel-visible='5']", count: 1 # the engine drops to three on a phone
+    assert_select "#{row} .carousel-slide[data-cascade-step='0'][aria-label=?]", BuildGallery.examples.first.name, count: 1
   end
 
   # Alex McRitchie, 2026-11-08: the dots and the pause button go, so the row does not
-  # autoplay (moving content owes a visible pause, WCAG 2.2.2). The loop still rides
-  # carousel_optional_locals, so an engine without it still renders.
+  # autoplay (moving content owes a visible pause, WCAG 2.2.2).
   test "the row loops but never autoplays" do
     get websites_path
 

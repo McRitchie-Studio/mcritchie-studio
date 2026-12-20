@@ -44,7 +44,6 @@ runs the same scripts.
   the session's acting soul, else `pokemon`, and says so.
 - A cold submit takes about 12 minutes, so run it in the background with
   `bin/submit-wait`; do not hand-roll a pgrep watcher.
-- `bin/ship` and `bin/ship-wait` are one-release aliases that print a rename note.
 - `bin/submit` pre-checks the DoR rules and runs `bin/fast-check` before the push;
   a red stops it (`--skip-preflight` overrides the pre-flight). The cert gate
   (test-only included) still reads only the PR's settled green CI.

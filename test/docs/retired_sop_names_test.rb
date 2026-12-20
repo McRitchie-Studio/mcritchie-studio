@@ -3,8 +3,8 @@
 require "test_helper"
 require_relative "../../bin/lib/sop_registry"
 
-# Retired gate and SOP names resolve only in docs/agents/archive/, and the old
-# bin/ship spelling appears in a live doc only on a line that calls it an alias. A
+# Retired gate and SOP names resolve only in docs/agents/archive/. Retired commands
+# and other shims are dated in config/deprecations.yml (test/lib/deprecation_ledger_test.rb). A
 # retired name left in a live doc is an instruction an agent will follow: it resolves
 # the name, finds no registry row, and improvises.
 class RetiredSopNamesTest < ActiveSupport::TestCase
@@ -20,11 +20,6 @@ class RetiredSopNamesTest < ActiveSupport::TestCase
     "the archive-completed SOP alias (archive-shipped)" => /\barchive-completed\b/,
     "the Ray and Xan Heartbeat aliases (Alex Heartbeat since ritch-renamed-alex)" => /\b(?:Ray|Xan) Heartbeat\b/
   }.freeze
-
-  # bin/ship and bin/ship-wait are aliases of bin/submit and bin/submit-wait for one
-  # release. A live doc may name them only on a line that says so.
-  OLD_COMMAND = %r{\bbin/ship(?:-wait)?(?![-\w.])}
-  ALIAS_NOTE = /\balias/i
 
   def live_doc_lines
     Dir.glob(DOCS_ROOT.join("**/*.md")).sort.reject { |p| p.start_with?("#{ARCHIVE}/") }.flat_map do |path|
@@ -59,15 +54,5 @@ class RetiredSopNamesTest < ActiveSupport::TestCase
     ["dispatch `qa-deploy.yml`", "run `qa-release`", "`archive-shipped`", "`Alex Heartbeat`", "`Mason Heartbeat`"].each do |live|
       assert_empty retired_hits([["probe", live]]), "the scan refused a live name: #{live.inspect}"
     end
-  end
-
-  test "[unit] live docs name bin/submit; bin/ship appears only where a line calls it an alias" do
-    stale = live_doc_lines.select { |_, line| line.match?(OLD_COMMAND) && !line.match?(ALIAS_NOTE) }
-
-    assert_empty stale.map(&:first),
-                 "these live doc lines name bin/ship or bin/ship-wait; the commands are bin/submit and " \
-                 "bin/submit-wait (the old names are one-release aliases)"
-    assert_match OLD_COMMAND, "run /Users/alex/projects/.agents/bin/ship-wait x", "the pattern must bite"
-    refute_match OLD_COMMAND, "run bin/submit-wait x"
   end
 end

@@ -9,8 +9,6 @@
 <%# The apps ride the engine's carousel (studio/_carousel), the apps' standard for a
     set too long to grid, in its cascade style (Alex McRitchie, 2026-11-08): a looping
     3D stack, the open app in front and two each side stepping back (three on a phone).
-    portfolio_carousel_style picks it once the installed engine has it (task
-    carousel-cascade-style) and keeps the spotlight on an engine before it.
     Each slide is the app's still and nothing else (websites/_portfolio_card); the open
     card wears a violet ring. The open app's name, host and blurb are ONE caption under
     the stack (websites/_portfolio_caption, a stack of one per app in one place),
@@ -20,15 +18,12 @@
     has no dots (portfolio-row, build_cards.css). No autoplay (Alex McRitchie,
     2026-11-08, "we can drop this" of the dots and the pause button): moving content
     owes a visible pause (WCAG 2.2.2), so the arrows, a swipe or drag and a click on
-    a side card move it. The loop asks through carousel_optional_locals, which passes
-    only the locals the installed studio/_carousel declares. /build keeps its own
-    gallery card. %>
+    a side card move it. /build keeps its own gallery card. %>
 <div class="max-w-5xl mx-auto px-4" style="padding-bottom: 4rem;">
   <div class="portfolio-stage" data-portfolio-stage>
     <%= render layout: "studio/carousel",
-          locals: { label: "Live apps", items: @examples, per_view: 3, id: "websites-apps", style: portfolio_carousel_style, class_name: "portfolio-row",
-                    slide_label: ->(example) { example.name }, data: { test: "websites-carousel" } }
-                    .merge(carousel_optional_locals(loop: true)) do |example| %>
+          locals: { label: "Live apps", items: @examples, per_view: 3, id: "websites-apps", style: :cascade, loop: true, class_name: "portfolio-row",
+                    slide_label: ->(example) { example.name }, data: { test: "websites-carousel" } } do |example| %>
       <%= render "websites/portfolio_card", example: example %>
     <% end %>
     <div class="portfolio-captions" data-portfolio-captions>
