@@ -16,7 +16,7 @@ module Ci
       assert_includes repos, "studio-engine"
       assert_includes repos, "mcritchie-industries"
 
-      assert_includes repos, "rolio", "rolio is an active three-rung satellite again"
+      refute_includes repos, "rolio", "rolio was retired on 2026-12-20 and left the registry"
     end
 
     # THE RULE THIS ONCE ASSERTED, in the past tense: a three-rung repo mapping to nil
@@ -79,7 +79,7 @@ module Ci
       # created the same day (bespoke, shaped like commercial-welding).
       profile_repos = Release::Repos.config.fetch("apps", {})
                                     .select { |_repo, meta| meta.is_a?(Hash) && meta["profile"] }.keys
-      assert_equal (%w[alex-build colorado-commercial-cooling commercial-welding mcritchie-industries mcritchie-studio rolio solana-studio
+      assert_equal (%w[alex-build colorado-commercial-cooling commercial-welding mcritchie-industries mcritchie-studio solana-studio
                        studio-engine turf-monster turf-vault] + profile_repos).sort,
                    Ci::AppLadder.reportable_repos.sort
     end
@@ -87,7 +87,7 @@ module Ci
     test "ladder reads the registry for a gem and for an app alike" do
       assert_equal "three-rung", Release::Repos.ladder("studio-engine")
       assert_equal "three-rung", Release::Repos.ladder("mcritchie-studio")
-      assert_equal "three-rung", Release::Repos.ladder("rolio")
+      assert_equal "three-rung", Release::Repos.ladder("mcritchie-industries")
       assert_nil Release::Repos.ladder("not-a-real-repo")
     end
 

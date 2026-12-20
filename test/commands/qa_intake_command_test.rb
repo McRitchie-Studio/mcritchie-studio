@@ -171,21 +171,21 @@ class QaIntakeCommandTest < ActiveSupport::TestCase
   end
 
   test "[integration] qa-intake discovers release-managed apps outside the worktree registry" do
-    build_repo("rolio")
+    build_repo("mcritchie-industries")
     registry = write_registry_without_apps
-    fake_bin = write_fake_gh(branch: "feat/rolio-demo", merge_state: "CLEAN")
+    fake_bin = write_fake_gh(branch: "feat/industries-demo", merge_state: "CLEAN")
 
     out, err, status = Open3.capture3(
       OutboundSeams.env("PROJECTS_DIR" => @projects_dir, "PATH" => "#{fake_bin}:#{ENV.fetch("PATH", "")}"),
-      RbConfig.ruby, @script, "--registry", registry, "--apps", "rolio", "--json",
+      RbConfig.ruby, @script, "--registry", registry, "--apps", "mcritchie-industries", "--json",
       chdir: @projects_dir
     )
 
     assert status.success?, "#{out}\n#{err}"
     pr = JSON.parse(out).fetch("prs").first
 
-    assert_equal "rolio", pr.fetch("app")
-    assert_equal "McRitchie-Studio/rolio", pr.fetch("repo")
+    assert_equal "mcritchie-industries", pr.fetch("app")
+    assert_equal "McRitchie-Studio/mcritchie-industries", pr.fetch("repo")
     assert_equal "missing-local-branch", pr.fetch("status")
   end
 

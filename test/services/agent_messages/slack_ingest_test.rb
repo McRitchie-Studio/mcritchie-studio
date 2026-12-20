@@ -297,7 +297,7 @@ class AgentMessages::SlackIngestTest < ActiveSupport::TestCase
     assert_equal "general", shipped.channel_name("C0CD8ETBZBM")
     %w[C0CDEG43ECS C0CDJCN4L92].each { |id| assert_nil shipped.cleared_souls(id), "#{shipped.channel_name(id)} keeps today's behaviour" }
 
-    by_name = %w[turf-monster cyvasse commercial-welding alex-build rolio].to_h do |name|
+    by_name = %w[turf-monster cyvasse commercial-welding alex-build weekly-lock].to_h do |name|
       id = shipped.channel_id_named(name)
       assert id, "##{name} is configured"
       [ name, id ]
@@ -307,7 +307,7 @@ class AgentMessages::SlackIngestTest < ActiveSupport::TestCase
     assert_includes shipped.cleared_souls(by_name["cyvasse"]), "tywin"
     assert_equal "tywin", shipped.default_soul(by_name["cyvasse"])
     assert_includes shipped.cleared_souls(by_name["commercial-welding"]), "hank"
-    assert_equal shipped.core_souls, shipped.cleared_souls(by_name["rolio"])
+    assert_equal shipped.core_souls, shipped.cleared_souls(by_name["weekly-lock"])
     refute shipped.cleared?(by_name["cyvasse"], "turf_monster")
 
     soul = shipped.named("Hank, hello")

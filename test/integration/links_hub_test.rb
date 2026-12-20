@@ -11,19 +11,19 @@ class LinksHubTest < ActionDispatch::IntegrationTest
   end
 
   # A `reserved` satellite holds its port range and registry row but is not
-  # linked, so the public Apps section must not draw it. rolio is archived in
+  # linked, so the public Apps section must not draw it. tax-studio is archived in
   # config/apps.yml and reserved in config/satellites.yml; Turf Monster is the
   # active control that does render.
   test "[integration] a reserved satellite stays off the public Apps section" do
-    rolio = Satellite.find("rolio")
-    assert rolio, "precondition: rolio is registered in config/satellites.yml"
-    assert_equal "reserved", rolio.status
+    tax = Satellite.find("tax-studio")
+    assert tax, "precondition: tax-studio is registered in config/satellites.yml"
+    assert_equal "reserved", tax.status
 
     get links_path
     assert_response :success
     assert_match "Turf Monster", response.body, "control: an active satellite does render"
-    assert_no_match "Rolio", response.body
-    assert_select "a[href^=?]", rolio.url_for, count: 0
+    assert_no_match "Tax Studio", response.body
+    assert_select "a[href^=?]", tax.url_for, count: 0
   end
 
   test "anonymous link sidebar exposes only the public Apps section" do

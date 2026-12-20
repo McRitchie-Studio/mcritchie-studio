@@ -290,7 +290,6 @@ class ApplicationHelperTest < ActionView::TestCase
     assert_equal "💎", app_emoji("studio-engine")
     assert_equal "🏛️", app_emoji("turf-vault")
     assert_equal "🧱", app_emoji("solana-studio")
-    assert_equal "📇", app_emoji("rolio")
     assert_equal "📐", app_emoji("mcritchie-industries")
   end
 
@@ -403,9 +402,10 @@ class ApplicationHelperTest < ActionView::TestCase
   end
 
   # Component-tier: render the board card's slug-row markup (mirrors
-  # tasks/_board.html.erb) for a rolio-tagged task and assert the 📇 app badge
-  # rides the slug. Guards the reported bug — rolio cards rendering glyph-less.
-  test "board slug-row renders the 📇 app badge alongside a rolio task slug" do
+  # tasks/_board.html.erb) for a cyvasse-tagged task and assert the 🐉 app badge
+  # rides the slug. Guards the reported bug — satellite cards rendering glyph-less
+  # (first seen on the retired rolio's cards).
+  test "board slug-row renders the 🐉 app badge alongside a cyvasse task slug" do
     rendered = render(
       inline: <<~ERB,
         <div class="relative mt-0.5 mb-1.5">
@@ -413,12 +413,12 @@ class ApplicationHelperTest < ActionView::TestCase
           <%= app_emoji_badge(repositories, css: "absolute inset-y-0 right-0 z-10 flex items-center") %>
         </div>
       ERB
-      locals: { slug: "rolio-public-api", repositories: ["rolio"] }
+      locals: { slug: "cyvasse-public-api", repositories: ["cyvasse"] }
     )
 
-    assert_includes rendered, "rolio-public-api", "the card should still show the slug"
-    assert_includes rendered, "📇", "rolio's affected-app glyph should render on the card"
-    assert_includes rendered, %(title="rolio"), "the badge is titled with the affected repo"
+    assert_includes rendered, "cyvasse-public-api", "the card should still show the slug"
+    assert_includes rendered, "🐉", "cyvasse's affected-app glyph should render on the card"
+    assert_includes rendered, %(title="cyvasse"), "the badge is titled with the affected repo"
   end
 
   # Component-tier: render the shared _release_summary partial for an active
