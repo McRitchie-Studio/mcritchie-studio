@@ -76,7 +76,7 @@ class BrandKitExport
     lines += ["", "\"saved\" is the operator's saved kit choice; \"default\" is the brand's default, shown while nothing is saved for that logo.",
               "", "## Palette", ""] + style.palette.map { |swatch| "- #{swatch.name} #{swatch.hex}" }
     if style.alt_palette.any?
-      lines += ["", "## Alt colours", "", "For organizing (charts, calendars, labels), always with a label. Never in the logo.", ""]
+      lines += ["", "## Alt colours", "", "For organizing (charts, calendars, folders, labels), always with a label. Never in the logo.", ""]
       lines += style.alt_palette.map { |swatch| "- #{swatch.name} #{swatch.hex} (#{swatch.use})" }
     end
     lines += ["", "## Typefaces", ""] + style.typefaces.map { |face| "- #{face.role}: #{face.name}" }

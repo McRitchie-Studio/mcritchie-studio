@@ -22,7 +22,8 @@ sets in `config/initializers/studio.rb` (step 4a). The type scale is the
 standard for every app (Alex McRitchie, 2026-10-28). An app's theme colours (the
 engine's `theme_*` settings) and its fonts are still set by hand. For a new app on an existing brand, copy them
 from an app already on that brand, or from the brand's Colours and Spectrum cards
-on `/logos/<brand>`, in the same task.
+on `/logos/<brand>`, in the same task. The Alt Colours card is for
+organizing things (charts, calendars, labels); never take a theme colour from it.
 
 ## Preconditions
 
