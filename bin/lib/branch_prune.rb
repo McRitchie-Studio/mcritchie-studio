@@ -13,14 +13,17 @@ require_relative "gh_auth_retry"
 #
 #   * it is a feat/* branch (main, release, accepted and every other name are
 #     never candidates);
-#   * its tip is contained in origin/main (`git branch -r --merged origin/main`);
+#   * its tip is contained in origin/main (`git branch -r --merged origin/main`), or a
+#     merged PR's head SHA is exactly its tip. The second rule reaches the hub heads the
+#     08-13 history cut left outside main's ancestry (system audit 2026-11-02, finding 22):
+#     a PR merged at an older commit of the branch says nothing about commits after it;
 #   * its task is shipped or archived on the board (feat/<slug>, or the branch a
 #     task record names);
 #   * no open PR has it as its head;
 #   * no desk on this machine has it checked out (`git worktree list`).
 #
 # FAIL CLOSED: if any read fails (the agent token, the fetch, origin's branches,
-# the merged set, the desks from `git worktree list`, the open PRs or the board),
+# the merged set, the desks from `git worktree list`, the open or merged PRs, or the board),
 # the plan refuses and nothing is deleted. A failed read never reads as empty: an
 # empty desk list would make a desk's branch deletable. The delete pushes with a
 # lease on the tip the plan saw, so a branch that moved after planning is refused
@@ -35,6 +38,7 @@ module BranchPrune
   SAMPLE_SIZE = 20
   BATCH = 50
   SUMMARY_TAG = "BRANCH_PRUNE_SUMMARY"
+  MERGED_PR_LIMIT = 20_000
 
   Plan = Struct.new(:prune, :skipped, :refusal, keyword_init: true) do
     # prune: [{name:, sha:}]; skipped: {reason => count}
@@ -44,15 +48,17 @@ module BranchPrune
   module_function
 
   # PURE. +remote+ is {branch name => tip sha} for origin; the rest are sets of
-  # branch names (or task slugs for +done_slugs+).
-  def plan(remote:, merged:, open_pr_heads:, desk_branches:, done_slugs:, done_branches:)
+  # branch names (or task slugs for +done_slugs+). +merged_pr_tips+ is
+  # {branch name => set of head SHAs its merged PRs had}.
+  def plan(remote:, merged:, open_pr_heads:, desk_branches:, done_slugs:, done_branches:, merged_pr_tips: {})
     skipped = Hash.new(0)
     prune = []
     remote.keys.sort.each do |name|
       next if PROTECTED.include?(name) || !name.start_with?(PREFIX)
 
       reason =
-        if !merged.include?(name) then "not merged into main"
+        if !merged.include?(name) && !merged_pr_tips.fetch(name, Set.new).include?(remote[name])
+          "not merged into main"
         elsif open_pr_heads.include?(name) then "open PR"
         elsif desk_branches.include?(name) then "bound to a desk"
         elsif !(done_slugs.include?(name.delete_prefix(PREFIX)) || done_branches.include?(name))
@@ -139,6 +145,25 @@ module BranchPrune
     [Set.new(JSON.parse(out).map { |pr| pr["headRefName"].to_s }), nil]
   rescue JSON::ParserError, SystemCallError => e
     [nil, "open PRs could not be read (#{e.class}: #{e.message})"]
+  end
+
+  # {head branch name => set of head SHAs} over every merged PR. Returns [hash, refusal].
+  def merged_pr_tips(repo, env:)
+    slug = github_slug(repo)
+    cmd = ["gh", "pr", "list", "--state", "merged", "--limit", MERGED_PR_LIMIT.to_s, "--json", "headRefName,headRefOid"]
+    cmd += ["--repo", slug] if slug
+    out, err, status = Open3.capture3(env, *cmd, chdir: repo.to_s)
+    return [nil, "merged PRs could not be read (gh: #{err.strip})"] unless status.success?
+
+    tips = Hash.new { |h, k| h[k] = Set.new }
+    JSON.parse(out).each do |pr|
+      name = pr["headRefName"].to_s
+      sha = pr["headRefOid"].to_s
+      tips[name] << sha unless name.empty? || sha.empty?
+    end
+    [tips.to_h, nil]
+  rescue JSON::ParserError, SystemCallError => e
+    [nil, "merged PRs could not be read (#{e.class}: #{e.message})"]
   end
 
   # Slugs and branch names of every shipped or archived task. Returns [slugs, branches, refusal].
