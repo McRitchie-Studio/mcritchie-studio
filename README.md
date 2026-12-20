@@ -94,8 +94,7 @@ bin/register-satellite --list
 bin/register-satellite --slug next-app --port 3500 --description "One-line product summary" --dry-run
 ```
 
-Tax Studio is planned at `3200-3299`, Rolio is reserved at `3300-3399`, and
-Chain Ops is planned at `3400-3499`. See
+Tax Studio keeps its archived block at `3200-3299`. See
 [`docs/agents/modules/app-registry.md`](docs/agents/modules/app-registry.md).
 
 ---

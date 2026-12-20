@@ -87,7 +87,7 @@ read as follows (`gh api repos/McRitchie-Studio/<repo>/vulnerability-alerts` and
 `.../automated-security-fixes`):
 
 - Dependabot **alerts** are on for every public repo and off for every private
-  one (alex-build, commercial-welding, mcritchie-industries, rolio, voicebox).
+  one (alex-build, commercial-welding, mcritchie-industries, voicebox).
 - Dependabot **security-update PRs** are off on every repo.
 
 Turning either on is Alex McRitchie's decision

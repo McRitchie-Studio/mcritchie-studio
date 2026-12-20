@@ -39,7 +39,7 @@ cd /Users/alex/projects/mcritchie-studio
 bin/agent-activity start --category Workflow --reason "bucket-provision <app>"
 ```
 
-Inputs: the app slug (e.g. `rolio`) and Alex McRitchie's yes to provisioning (the
+Inputs: the app slug (e.g. `cyvasse`) and Alex McRitchie's yes to provisioning (the
 onboarding prompt, or his direct ask). Prerequisites on the machine: `op`,
 `python3` and the `aws` CLI v2 (for the verify probes).
 

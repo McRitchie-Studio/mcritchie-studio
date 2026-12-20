@@ -628,7 +628,7 @@ Adapter-agnostic:
 | adapter | isolated when… |
 |---------|----------------|
 | `postgresql` | the resolved database **name** is not the shared `<app>_test` |
-| `sqlite3` | the resolved database **file** resolves **inside the desk** (rolio — private by construction, and it needs no `TEST_DATABASE_URL` at all) |
+| `sqlite3` | the resolved database **file** resolves **inside the desk** (private by construction, and it needs no `TEST_DATABASE_URL` at all) |
 
 It **fails closed** *for a Rails desk*: if it cannot prove isolation either way — the app
 will not boot, `config/database.yml` is unreadable — it refuses and says so.

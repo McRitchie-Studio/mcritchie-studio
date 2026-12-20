@@ -444,7 +444,7 @@ bin/devops-cycle --scout-reports
 bin/devops-cycle --readiness
 bin/pr-review --run --codex-workdir "$PWD"          # pr-review-slow act (one PR at a time)
 bin/pr-review --run --fast --codex-workdir "$PWD"   # pr-review act (bounded waves)
-bin/qa-intake --refresh --apps mcritchie-studio,turf-monster,rolio
+bin/qa-intake --refresh --apps mcritchie-studio,turf-monster
 ```
 
 `bin/devops-cycle` is the high-level conductor snapshot. It reads the production
@@ -786,7 +786,7 @@ Work from /Users/alex/projects as the QA / Integration lane.
 Run the parallel-agent DevOps cycle:
 - read /Users/alex/projects/AGENTS.md and the app docs
 - pull latest main in mcritchie-studio and each affected app
-- run `bin/qa-intake --refresh --apps mcritchie-studio,turf-monster,rolio` from
+- run `bin/qa-intake --refresh --apps mcritchie-studio,turf-monster` from
   McRitchie Studio, adding any other app mentioned in the current work
 - use the QA intake queue to identify avi-ready, checks-review, merge-risk,
   needs-agent, missing-local-branch, ready-to-open-pr, and cleanup candidates;

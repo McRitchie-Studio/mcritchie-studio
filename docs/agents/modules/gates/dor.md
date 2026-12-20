@@ -69,7 +69,7 @@ allowlist:
 - **Classify by file TYPE, never by directory.** There is no "`docs/` is safe"
   rule: a directory allowlist is prose-by-*assertion*, the same
   declaration-over-evidence bug one granularity down. `docs/agents/setup.sh` is
-  mode 100755 and `rolio` ships `docs/build/workflow.js` — both **gate**.
+  mode 100755 and a repo may ship `docs/build/workflow.js` — both **gate**.
 - **Non-behavioral** — and the ONLY thing that skips: prose (`*.md`,
   `*.markdown`, `*.rdoc`), inert media (`*.png`, `*.svg`, `*.pdf`, …), and
   prose-by-convention basenames (`LICENSE`, `README.txt`, `CODEOWNERS`,
@@ -629,7 +629,7 @@ attempt n+1.
     both also triggered on `push` to `[accepted, release, main]`. On
     `origin/accepted` the rest follow: `studio-engine`'s `engine-ci.yml`
     (`name: Engine CI`) and `consumer-ci.yml` (`name: Consumer CI`), and `ci.yml`
-    in `mcritchie-studio`, `turf-monster`, and `rolio`. This bullet used to say
+    in `mcritchie-studio` and `turf-monster`. This bullet used to say
     `solana-studio` and `turf-vault` had **zero workflows**, so `none` was
     permanent there and a full cert was the only route; every part of that is
     false. `pr-review-primary.md` carried the same sentence and was corrected in

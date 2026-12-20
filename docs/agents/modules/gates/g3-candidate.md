@@ -61,13 +61,6 @@ run inside it rides the close:
     `bin/rails test test:system` parses `test:system` as a *path* and dies with
     `LoadError`; the leading non-command routes the line through rake, where the
     two tiers are separate tasks;
-  - **rolio** registers CI's FULL suite too, verbatim, and for the same reason:
-    it deploys via `git_push_heroku`, which runs **no tests**, so its registered
-    command is the **last gate before rolio production**. It once registered
-    `bin/rails test` (G4) and the integration subset (G3), **both of which skip
-    `test/system`** — so rolio's system tier could regress into prod ungated.
-    `repos_test.rb` parses **rolio's own** `.github/workflows/ci.yml` (read from
-    `origin/release`, not the working tree) and asserts the command matches it;
   - **turf-monster** registers the integration subset (`bin/rails test
     test/integration`); its full suite is CI's `test` job, which G4 reads as its
     `test_cmd` before the deploy. (It has no `test/system/` at all, so there is no
@@ -78,10 +71,8 @@ run inside it rides the close:
   reason is **per-app** — do not carry one app's mechanism to the other. The
   **hub** self-heals: `rails test`/`rails test:system` each run rake
   `test:prepare`, which tailwindcss-rails enhances with `tailwindcss:build`, so
-  the gitignored `app/assets/builds/tailwind.css` is built on demand. **Rolio**
-  needs no build at all: it is Propshaft + importmap with no Tailwind build, and
-  Propshaft's test-env server serves its stylesheets straight from tracked
-  sources. In both, Selenium Manager fetches
+  the gitignored `app/assets/builds/tailwind.css` is built on demand. Selenium
+  Manager fetches
   a chromedriver matched to the installed Chrome; a host with **no Chrome** fails
   at driver resolution — an **ENV error, NOT a release regression**: nothing to
   eject or revert. (The pre-v2 gate guarded this up front with a browser pre-check,
@@ -89,16 +80,13 @@ run inside it rides the close:
   Actions runner that always has Chrome.)
 
   **⚠ A gate is only as trustworthy as the suite it runs — and the suite must be
-  sized for THIS host.** Rolio's system tier was driven in its isolated gate
+  sized for THIS host.** The retired Rolio's system tier was driven in its isolated gate
   workspace *before* being registered, and it came back **red on green code**: its
   Capybara wait budget was the 2s gem default, calibrated for an idle CI runner,
   while this gate runs on a **shared dev Mac** where the browser stack measured
-  **~18x slower** under concurrent-agent load (4.6s idle → 85s loaded). Rolio's
-  gate is therefore safe only behind the wait-budget fix that sizes its suite
-  for the slow host: rolio task `size-rolio-system-wait-budget`
-  (McRitchie-Studio/rolio#23) is a **sequenced prerequisite** — the sweep lands it
-  into rolio's `release` **first**, so this widened gate never drives a
-  2s-budget suite. Widening a gate onto a suite you have not driven **here** is how
+  **~18x slower** under concurrent-agent load (4.6s idle → 85s loaded). Its gate
+  was safe only behind the wait-budget fix that sized its suite for the slow host
+  (task `size-rolio-system-wait-budget`), landed **first**. Widening a gate onto a suite you have not driven **here** is how
   a gate starts false-failing green code — and a red release gate hands out
   **eject/revert guidance**, bouncing a good PR out of the RC.
 - **QA boot smokes** (`qa_up_smoke` SOPs) — after each QA deploy, poll
@@ -194,7 +182,7 @@ bin/release prepare --yes
 In the repo's **isolated gate workspace** (`Release::GateWorkspace`): a private
 detached git worktree at `<repo>/.worktrees/_gate`, pinned at the origin/release
 SHA under test, with its **own test database** (`<repo>_gate_test` for a postgres
-app; for a SQLite app such as rolio, the test file already lives inside the
+app; for a SQLite app, the test file already lives inside the
 worktree). The primary checkout is **never** flipped to `release` — it stays on a
 clean `main`.
 
