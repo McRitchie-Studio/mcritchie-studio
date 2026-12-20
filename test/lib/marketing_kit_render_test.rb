@@ -54,6 +54,17 @@ class MarketingKitRenderTest < ActiveSupport::TestCase
     end
   end
 
+  # Task brand-kit-alt-colors: read from the brand's /logos data, so the spec carries no second list.
+  test "the Brand Guide lists the alt colours of the kit's /logos brand, and has no such section without any" do
+    load_kit(edit: ->(d) { d["brand"] = "welding_v2" }) do |spec|
+      html = MarketingKit::KitDocs.new(spec).brand_guide.html
+      assert_includes html, "Alt colours"
+      Logos::BrandKit.new("welding_v2").alt_palette.each { |s| assert_includes html, s.hex }
+    end
+    load_kit(edit: ->(d) { d["brand"] = "studio" }) { |spec| refute_includes MarketingKit::KitDocs.new(spec).brand_guide.html, "Alt colours" }
+    load_kit(edit: ->(d) { d.delete("brand") }) { |spec| refute_includes MarketingKit::KitDocs.new(spec).brand_guide.html, "Alt colours" }
+  end
+
   test "a doc listed in a folder outside the layout is refused" do
     load_kit(edit: ->(d) { d["docs"][0]["folder"] = "09 Misc" }) do |spec|
       assert_raises(MarketingKit::Error) { MarketingKit::KitDocs.new(spec).extras }

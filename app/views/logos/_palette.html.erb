@@ -4,13 +4,16 @@
     brand's colours. A click copies the hex (app/javascript/logo_gallery.js,
     data-copy-hex, through window.copyText from components/_copy_text_script,
     which the page renders once). Locals: kit;
+    swatches (the colours to show, the palette by default; logos/_alt_palette passes a group of alt colours), with
+    label and test naming that list;
     compact (true in the index table, task logos-table-columns-tidy: small swatches, four to a column, the columns
     running sideways in a strip that scrolls inside its cell, so any number of colours keeps the row's height). The
     strip is relative so each swatch's sr-only status (absolutely positioned) is clipped with it, not left hanging
     past the page's edge. %>
 <% compact = local_assigns.fetch(:compact, false) %>
-<ul class="<%= compact ? 'relative grid grid-flow-col grid-rows-4 auto-cols-[6rem] gap-x-1.5 gap-y-1 overflow-x-auto overscroll-x-contain pb-1' : 'grid grid-cols-2 sm:grid-cols-4 gap-3' %>" data-test="logo-palette" data-brand="<%= kit.brand %>" aria-label="Colours">
-  <% kit.palette.each do |swatch| %>
+<% swatches = local_assigns.fetch(:swatches, kit.palette) %>
+<ul class="<%= compact ? 'relative grid grid-flow-col grid-rows-4 auto-cols-[6rem] gap-x-1.5 gap-y-1 overflow-x-auto overscroll-x-contain pb-1' : 'grid grid-cols-2 sm:grid-cols-4 gap-3' %>" data-test="<%= local_assigns.fetch(:test, 'logo-palette') %>" data-brand="<%= kit.brand %>" aria-label="<%= local_assigns.fetch(:label, 'Colours') %>">
+  <% swatches.each do |swatch| %>
     <li class="min-w-0" data-test="logo-swatch" data-hex="<%= swatch.hex %>">
       <button type="button"
               class="group flex w-full min-w-0 text-left rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary <%= compact ? 'items-center gap-1.5' : 'flex-col gap-1.5' %>"

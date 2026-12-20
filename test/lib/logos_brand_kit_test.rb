@@ -35,6 +35,31 @@ class LogosBrandKitTest < Minitest::Test
     assert_equal [["Welding Blue", "#2D5E8E"], ["Spark Orange", "#D7602E"], ["Ember", "#F08A5A"], ["White", "#FFFFFF"]], palette("welding")
   end
 
+  # Task brand-kit-alt-colors: both Commercial Welding versions carry the list Alex McRitchie approved, in his order.
+  def test_welding_has_its_approved_alt_colours_and_a_brand_without_any_has_none
+    %w[welding welding_v2].each do |brand|
+      kit = BrandKit.new(brand)
+      assert_equal({ "Accents" => %w[#7040C0 #724403 #60BDE5 #C4477D #DBB431 #018381], "Status" => %w[#046A34 #AE0122], "Neutral" => %w[#5F6E7D] },
+                   kit.alt_groups.transform_values { |swatches| swatches.map(&:hex) }, brand)
+      assert_empty kit.palette.map(&:hex) & kit.alt_palette.map(&:hex), "#{brand}: alt colours stay out of the logo's palette"
+      assert_predicate kit.alt_palette, :frozen?
+    end
+    assert_equal [], BrandKit.new("studio").alt_palette
+    assert_equal({}, BrandKit.new("studio").alt_groups)
+  end
+
+  def test_bad_alt_colours_are_refused
+    good = { "name" => "Sky", "hex" => "#60BDE5", "use" => "accent" }
+    assert_equal ["Sky"], BrandKit.new("kit", styles: style(alt_palette: [good])).alt_palette.map(&:name)
+    assert_match(/alt_palette must be a list of at least one/, refusal(alt_palette: []))
+    assert_match(/map of name, hex and use/, refusal(alt_palette: [good.except("use")]))
+    assert_match(/use must be one of accent, status, neutral/, refusal(alt_palette: [good.merge("use" => "logo")]))
+    assert_match(/is not a #hex colour/, refusal(alt_palette: [good.merge("hex" => "sky")]))
+    assert_match(/alt colour name must be plain words/, refusal(alt_palette: [good.merge("name" => "<b>")]))
+    assert_match(/#1A1535 is already one of the brand's colours/, refusal(alt_palette: [good.merge("hex" => "#1a1535")]))
+    assert_match(/already one of the brand's colours/, refusal(alt_palette: [good, good.merge("name" => "Sky Two")]))
+  end
+
   def test_every_brand_has_a_kit
     assert_equal Logos::NavbarLogo.brands, BrandKit.all.map(&:brand)
   end

@@ -4,9 +4,10 @@ require_relative "navbar_logo"
 
 module Logos
   # A brand's KIT as the gallery shows it beside its logos: its colour PALETTE
-  # (one ordered list of named colours) and its TYPEFACE hierarchy (at most four
-  # levels, the most prominent first). Both are read from the brand's `palette:`
-  # and `typefaces:` in config/logo_brands.yml and checked on load, so bad data
+  # (one ordered list of named colours), its TYPEFACE hierarchy (at most four
+  # levels, the most prominent first) and, for a brand that has them, its ALT
+  # COLOURS. All are read from the brand's `palette:`, `typefaces:` and
+  # `alt_palette:` in config/logo_brands.yml and checked on load, so bad data
   # fails here and not in a page. Nothing here draws a logo: a logo's own fills
   # stay per tone in the style's `tones` (Logos::NavbarLogo).
   #
@@ -18,6 +19,12 @@ module Logos
     Error = NavbarLogo::Error
 
     Swatch = Data.define(:name, :hex)
+
+    # One alt colour (task brand-kit-alt-colors): a colour for organizing things (charts, calendars, labels), never for
+    # the logo. Kept out of #palette on purpose: the edit panel, the spectrum and the motion accent all read #palette,
+    # so an alt colour cannot reach a logo. `use` is the group it belongs to.
+    AltSwatch = Data.define(:name, :hex, :use)
+    ALT_USES = { "accent" => "Accents", "status" => "Status", "neutral" => "Neutral" }.freeze
 
     # One level of the hierarchy. A level set in a served font has a family and a weight and is named by them; a
     # level set in the brand's own traced lettering has neither, only a label that says so.
@@ -33,9 +40,10 @@ module Logos
     WEIGHT_NAMES = { 100 => "Thin", 200 => "ExtraLight", 300 => "Light", 400 => "Regular", 500 => "Medium",
                      600 => "SemiBold", 700 => "Bold", 800 => "ExtraBold", 900 => "Black" }.freeze
     SWATCH_KEYS = %w[hex name].freeze
+    ALT_SWATCH_KEYS = %w[hex name use].freeze
     TYPEFACE_KEYS = %w[role family weight label].freeze
 
-    attr_reader :brand, :palette, :typefaces
+    attr_reader :brand, :palette, :alt_palette, :typefaces
 
     def self.all = NavbarLogo.brands.map { |brand| new(brand) }
 
@@ -43,7 +51,13 @@ module Logos
       @brand = brand.to_s
       style = styles[@brand] or raise Error, "unknown brand #{@brand.inspect}: expected one of #{styles.keys.join(', ')}"
       @palette = checked_palette(style["palette"]).freeze
+      @alt_palette = checked_alt_palette(style["alt_palette"]).freeze
       @typefaces = checked_typefaces(style["typefaces"]).freeze
+    end
+
+    # The alt colours by group, in ALT_USES order, as { "Accents" => [swatches] }; a group with none is left out.
+    def alt_groups
+      ALT_USES.map { |use, title| [title, alt_palette.select { |swatch| swatch.use == use }] }.to_h.reject { |_, swatches| swatches.empty? }
     end
 
     private
@@ -54,6 +68,21 @@ module Logos
         refuse("each palette colour must be a map of name and hex, got #{entry.inspect[0, 80]}") unless entry.is_a?(Hash) && entry.keys.sort == SWATCH_KEYS
         Swatch.new(name: word(entry["name"], "palette colour name"), hex: hex(entry["hex"]))
       end
+    end
+
+    # Optional: no key is no alt colours. A key that is there must hold some, and none may repeat a colour the brand has.
+    def checked_alt_palette(given)
+      return [] if given.nil?
+
+      refuse("alt_palette must be a list of at least one {name, hex, use}, got #{given.inspect[0, 80]}") unless given.is_a?(Array) && given.any?
+      swatches = given.map do |entry|
+        refuse("each alt colour must be a map of name, hex and use, got #{entry.inspect[0, 80]}") unless entry.is_a?(Hash) && entry.keys.sort == ALT_SWATCH_KEYS
+        refuse("alt colour use must be one of #{ALT_USES.keys.join(', ')}, got #{entry['use'].inspect}") unless ALT_USES.key?(entry["use"])
+        AltSwatch.new(name: word(entry["name"], "alt colour name"), hex: hex(entry["hex"]), use: entry["use"])
+      end
+      repeated = (palette + swatches).map { |swatch| swatch.hex.upcase }.tally.find { |_, count| count > 1 }&.first
+      refuse("alt colour #{repeated} is already one of the brand's colours") if repeated
+      swatches
     end
 
     def checked_typefaces(given)

@@ -56,6 +56,12 @@
 #            logo-part-editor, docs/topics/logos.md). ORDER MATTERS to the
 #            spectrum too: the first colour with a hue is the brand's lead, and
 #            its white and black ramps lean toward it (Logos::Spectrum)
+# alt_palette  optional: the brand's alt colours, for organizing things (charts,
+#            calendars, folders, labels): an ordered list of {name, hex, use}.
+#            `use` is accent, status or neutral. Never in the logo: no fill, edit
+#            choice or spectrum reads them, and none may repeat a `palette` hex.
+#            Put accents in an order where neighbours are easy to tell apart, and
+#            always pair one with a label (Logos::BrandKit, docs/topics/logos.md)
 # typefaces  the brand's typeface hierarchy, most prominent first, 1 to 3 levels
 #            of {role, family, weight}. `family` is a face the hub serves
 #            (Montserrat). A level set in the brand's own traced lettering has no
@@ -192,6 +198,18 @@ welding:
     - { name: Spark Orange, hex: "#D7602E" }
     - { name: Ember, hex: "#F08A5A" }
     - { name: White, hex: "#FFFFFF" }
+  # Approved by Alex McRitchie, 2026-12-19. After Welding Blue and Spark Orange, neighbours in this order stay apart for
+  # colour-blind readers. Ember, the palette's own, is the warning colour between Go Green and Stop Red.
+  alt_palette:
+    - { name: Heat-Tint Violet, hex: "#7040C0", use: accent }
+    - { name: Copper Brown, hex: "#724403", use: accent }
+    - { name: Arc Sky, hex: "#60BDE5", use: accent }
+    - { name: Anodized Rose, hex: "#C4477D", use: accent }
+    - { name: Brass Gold, hex: "#DBB431", use: accent }
+    - { name: Argon Teal, hex: "#018381", use: accent }
+    - { name: Go Green, hex: "#046A34", use: status }
+    - { name: Stop Red, hex: "#AE0122", use: status }
+    - { name: Steel, hex: "#5F6E7D", use: neutral }
   typefaces:
     - { role: Display, label: Traced lettering (face not identified) }
     - { role: Tagline, family: Montserrat, weight: 500 }
@@ -244,6 +262,18 @@ welding_v2:
     - { name: Spark Orange, hex: "#D7602E" }
     - { name: Ember, hex: "#F08A5A" }
     - { name: White, hex: "#FFFFFF" }
+  # Approved by Alex McRitchie, 2026-12-19. After Welding Blue and Spark Orange, neighbours in this order stay apart for
+  # colour-blind readers. Ember, the palette's own, is the warning colour between Go Green and Stop Red.
+  alt_palette:
+    - { name: Heat-Tint Violet, hex: "#7040C0", use: accent }
+    - { name: Copper Brown, hex: "#724403", use: accent }
+    - { name: Arc Sky, hex: "#60BDE5", use: accent }
+    - { name: Anodized Rose, hex: "#C4477D", use: accent }
+    - { name: Brass Gold, hex: "#DBB431", use: accent }
+    - { name: Argon Teal, hex: "#018381", use: accent }
+    - { name: Go Green, hex: "#046A34", use: status }
+    - { name: Stop Red, hex: "#AE0122", use: status }
+    - { name: Steel, hex: "#5F6E7D", use: neutral }
   typefaces:
     - { role: Display, label: Traced lettering (face not identified) }
     - { role: Tagline, family: Montserrat, weight: 500 }
