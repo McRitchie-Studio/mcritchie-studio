@@ -5968,10 +5968,10 @@ if $PROGRAM_NAME == __FILE__
     values = with_worktree_lock { stack_values(app, task) }
     print_plan(app, task, values)
   when "sweep-orphan-dbs"
-    # DRY RUN BY DEFAULT, exactly like `cleanup --reclaim`. --yes is the only way
-    # to delete anything, and the run REFUSES outright if any repo or the cluster
-    # could not be enumerated.
-    act = ARGV.include?("--yes")
+    # DRY RUN BY DEFAULT, exactly like `cleanup --reclaim`. --yes (or its synonym
+    # --apply) is the only way to delete anything, and the run REFUSES outright if any
+    # repo or the cluster could not be enumerated.
+    act = ARGV.include?("--yes") || ARGV.include?("--apply")
     orphans, unreadable, keep = orphan_desk_databases
 
     unless unreadable.empty?
@@ -6001,7 +6001,7 @@ if $PROGRAM_NAME == __FILE__
 
     unless act
       puts ""
-      puts "DRY RUN — nothing was dropped. Re-run with --yes to drop the list above."
+      puts "DRY RUN — nothing was dropped. Re-run with --apply (or --yes) to drop the list above."
       puts "Each drop still refuses individually on a live or unreadable connection count."
       exit 0
     end

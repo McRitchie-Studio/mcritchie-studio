@@ -104,7 +104,8 @@ class OrphanDbSweepTest < ActiveSupport::TestCase
     body = src[/when "sweep-orphan-dbs"(.*?)when "/m, 1]
 
     refute_nil body, "the sweep-orphan-dbs dispatch moved — re-point this test"
-    assert_match(/act = ARGV\.include\?\("--yes"\)/, body, "there is no explicit opt-in flag")
+    assert_match(/act = ARGV\.include\?\("--yes"\) \|\| ARGV\.include\?\("--apply"\)/, body,
+                 "there is no explicit opt-in flag")
     assert_match(/DRY RUN — nothing was dropped/, body, "the default path does not say it was dry")
     assert_match(/unless act/, body, "the dry path is not gated on the flag")
     # The per-database refusals from the teardown are reused, so even --yes skips
