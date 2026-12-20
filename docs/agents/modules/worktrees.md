@@ -65,7 +65,7 @@ bin/agent-worktree bind-task <app> <task-slug> task-abc123def456
 bin/agent-worktree list | whereami | doctor | snapshot --write | scale status
 bin/agent-worktree cleanup [--write | --reclaim [--yes]]
 bin/agent-worktree remove <app> <task-slug> --yes
-bin/agent-worktree sweep-orphan-dbs          # dry run; --yes drops orphaned desk DBs
+bin/agent-worktree sweep-orphan-dbs          # dry run; --apply (or --yes) drops orphaned desk DBs
 ```
 
 ### A desk commits as its claiming soul
