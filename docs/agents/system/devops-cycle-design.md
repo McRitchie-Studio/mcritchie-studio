@@ -1260,10 +1260,9 @@ timing from `TaskEvents`, rework rounds = bounces into `blocked`, reviewers, and
 recorded `checks_run`), prompts a few judgment questions (what worked / what caused
 friction / follow-ups — `--worked`/`--friction`/`--followup` supply them from args,
 `--yes` runs fully non-interactive), and **writes a durable doc** at
-`docs/agents/audits/retro-<slug>.md`, then **commits that doc to `release`**
-(best-effort, non-fatal, only when the doc is the *sole* uncommitted change —
-`Release::ArtifactCommit`) so the generated retro ships next round rather than
-piling up as uncommitted dirt.
+`.agents/epics/retros/retro-<slug>.md`: private, outside every repo, so there is
+nothing to commit. Until 2026-12-20 it wrote into the public hub and committed the
+doc to `release`; git history keeps that design.
 
 **Where follow-ups land, and how they stay de-duplicated.** By default each
 `--followup` is filed as a **triage finding** (`bin/triage file`) — a finding costs

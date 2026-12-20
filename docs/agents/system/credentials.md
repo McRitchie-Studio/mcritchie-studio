@@ -117,7 +117,7 @@ cd ~/projects/turf-monster && bin/setup-cdp-key   # no args → reads the key fr
 
 **Prerequisites**: Install `brew install 1password-cli`, then enable "Integrate with 1Password CLI" in 1Password desktop app (Settings > Developer).
 
-**User ID** (what `--account` takes below; it accepts a user ID, a sign-in address or an account ID): `MWOV5OT5BRHATI4EGMN26C5DPA`. This is not the **account ID**: that is the `PCAILQ…` one `op account get` prints (26 uppercase characters), the `a=` of a 1Password deep link.
+**Account** (what `--account` takes below; it accepts a user ID, a sign-in address or an account ID): the sign-in address `alex@mcritchie.studio`. This is not the **account ID**: that is the `PCAILQ…` one `op account get` prints (26 uppercase characters), the `a=` of a 1Password deep link.
 
 **Vault layout**:
 - `studio-agents` — All agent wallet credentials (renamed from "🦞 Bots" 2026-05-03, and from `agents` 2026-08-28)
@@ -126,21 +126,21 @@ cd ~/projects/turf-monster && bin/setup-cdp-key   # no args → reads the key fr
 **Retrieve a wallet's private key** (items renamed 2026-05-03 to `agent.*` convention):
 ```bash
 # Alex (needs the ADMIN token — source ~/.zprofile.admin)
-op item get "agent.xan.solana" --vault "studio-agents-admin" --account MWOV5OT5BRHATI4EGMN26C5DPA --fields "private key"
+op item get "agent.xan.solana" --vault "studio-agents-admin" --account alex@mcritchie.studio --fields "private key"
 
 # Mason
-op item get "agent.mason.solana" --vault "studio-agents" --account MWOV5OT5BRHATI4EGMN26C5DPA --fields "private key"
+op item get "agent.mason.solana" --vault "studio-agents" --account alex@mcritchie.studio --fields "private key"
 
 # Mack
-op item get "solana.mack.agent" --vault "studio-agents" --account MWOV5OT5BRHATI4EGMN26C5DPA --fields "private key"
+op item get "solana.mack.agent" --vault "studio-agents" --account alex@mcritchie.studio --fields "private key"
 
 # Turf Monster — the three solana.turf.* items spell their labels with HYPHENS
 # (`private-key`, `wallet-address`), unlike every agent.* item above. `op` fails
 # the whole read on one wrong label rather than falling back, so the spelling is
 # not transferable between these two groups.
-op item get "solana.turf.admin" --vault "studio-agents" --account MWOV5OT5BRHATI4EGMN26C5DPA --fields "private-key"
-op item get "solana.turf.system" --vault "studio-agents" --account MWOV5OT5BRHATI4EGMN26C5DPA --fields "private-key"
-op item get "solana.turf.system.devnet" --vault "studio-agents" --account MWOV5OT5BRHATI4EGMN26C5DPA --fields "private-key"
+op item get "solana.turf.admin" --vault "studio-agents" --account alex@mcritchie.studio --fields "private-key"
+op item get "solana.turf.system" --vault "studio-agents" --account alex@mcritchie.studio --fields "private-key"
+op item get "solana.turf.system.devnet" --vault "studio-agents" --account alex@mcritchie.studio --fields "private-key"
 ```
 
 > **`agent.turf.solana` is gone as an address.** Two items still carry that exact
@@ -150,7 +150,7 @@ op item get "solana.turf.system.devnet" --vault "studio-agents" --account MWOV5O
 
 **Set as env var (one-liner)**:
 ```bash
-export SOLANA_ADMIN_KEY=$(op item get "solana.turf.admin" --vault "studio-agents" --account MWOV5OT5BRHATI4EGMN26C5DPA --fields "private-key")  # agent token; local/dev value
+export SOLANA_ADMIN_KEY=$(op item get "solana.turf.admin" --vault "studio-agents" --account alex@mcritchie.studio --fields "private-key")  # agent token; local/dev value
 ```
 
 **Item fields**: this is NOT uniform, and assuming it is breaks the read — `op` fails the whole call on one wrong label rather than falling back. The older `agent.*` wallets carry `recovery phrase`, `private key` and `wallet address`, SPACED. The three `solana.turf.*` items above carry `private-key` and `wallet-address`, HYPHENATED, plus `phantom-email` / `phantom-password`, and no recovery phrase (verified 2026-09-15). `solana.turf.alex` mixes the two spellings on one item. When in doubt read `--format json` and pick whichever spelling is present, which is what `KeyStore#op_read_item` does.

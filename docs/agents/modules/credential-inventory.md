@@ -99,8 +99,8 @@ and keep caveats in the purpose cell, so the marker is what a reader sees first.
 | `agent.managed_wallet` | `studio-agents` | Managed wallet encryption key | Turf Monster managed-wallet flows |
 | `agent.helius` | `studio-agents` | Devnet/mainnet Helius RPC URLs | Solana apps |
 | `agent.aws.mcritchie-ses` (RETIRED) | `studio-agents` | **Retired 2026-10-10**: the IAM user `mcritchie-ses`, its keys and every SES identity are deleted, and the item is tagged `retired`. App mail runs on Resend. What it was: Shared SES-scoped AWS API credentials, region `us-east-2`; runtime SMTP credentials are derived/stored separately | McRitchie, Turf Monster, and future app email delivery; `.env.example`: `SES_SMTP_USERNAME` |
-| `agent.aws` (RETIRED) | `studio-agents` | **Retired 2026-10-10**: the IAM user `mcritchie-s3` and its keys are deleted, no Heroku app holds an `AWS_*` variable, and the item is tagged `retired`. Object storage is the `r2.<app>` items. What it was: General AWS API credentials (S3 read/write, `us-east-2`); fields `access key` + `access secret key`. One IAM user, `mcritchie-s3`, backs **every** McRitchie app — read **Shared AWS identity** below before rotating or reusing it. Ignore the decoy `dont.use.agent.aws`. | Active Storage + reference-image (e.g. Pokémon) uploads, across hub, Turf Monster, Industries, and moms-app |
-| `AWS` | `studio-agents-admin` | **The one AWS credential still live, kept on purpose** after the fleet left AWS on 2026-10-10: the retirement session reports it as IAM user `agents-admin` holding `ViewOnlyAccess`, Alex McRitchie's read-only foothold in the account. The policy described below is what it held before that day. IAM user `studio-agents-admin` (account `534727954137`), created 2026-09-01. **Measured 2026-09-28: the key in this item answers `sts get-caller-identity` as `user/agents-admin`**, so either the user was renamed or the item holds a different user's key; reconcile before relying on the name. Fields `access-key` + `secret-access-key` (+ `account-id`, `region` = `us-east-2`). Policy `studio-agents-admin-provisioning`: `s3:*`, mint/rotate IAM users under path `/mcr/*`, account read-only. It sits outside `/mcr/`, so it cannot edit its own policy — that AWS constraint still holds. The 1Password side no longer does: this row said the admin service account's vault grant was READ-ONLY, which contradicted line 35 of this same table and the `credential-filing` SOP. The vault became admin-lane-writable on 2026-09-02 (a new admin service account with read+write), so `op item edit` succeeds and a refusal is now a symptom, not the expected result. | Steffon's S3-era `bucket-provision` sessions (that SOP provisions R2 since 2026-09-26; this key now serves legacy S3 audits and the per-app S3→R2 migrations) and fleet audits, via `source ~/.zprofile.admin` + the admin op token. Conventions: `modules/object-storage.md` |
+| `agent.aws` (RETIRED) | `studio-agents` | **Retired 2026-10-10**: the IAM user `mcritchie-s3` and its keys are deleted, no Heroku app holds an `AWS_*` variable, and the item is tagged `retired`. Object storage is the `r2.<app>` items. What it was: General AWS API credentials (S3 read/write, `us-east-2`); fields `access key` + `access secret key`. One IAM user, `mcritchie-s3`, backs **every** McRitchie app — never rotate or reuse it. Ignore the decoy `dont.use.agent.aws`. | Active Storage + reference-image (e.g. Pokémon) uploads, across hub, Turf Monster, Industries, and moms-app |
+| `AWS` | `studio-agents-admin` | **The one AWS credential still live, kept on purpose** after the fleet left AWS on 2026-10-10: the retirement session reports it as IAM user `agents-admin` holding `ViewOnlyAccess`, Alex McRitchie's read-only foothold in the account. The policy described below is what it held before that day. IAM user `studio-agents-admin` (account `<account id, in 1Password>`), created 2026-09-01. **Measured 2026-09-28: the key in this item answers `sts get-caller-identity` as `user/agents-admin`**, so either the user was renamed or the item holds a different user's key; reconcile before relying on the name. Fields `access-key` + `secret-access-key` (+ `account-id`, `region` = `us-east-2`). Policy `studio-agents-admin-provisioning`: `s3:*`, mint/rotate IAM users under path `/mcr/*`, account read-only. It sits outside `/mcr/`, so it cannot edit its own policy — that AWS constraint still holds. The 1Password side no longer does: this row said the admin service account's vault grant was READ-ONLY, which contradicted line 35 of this same table and the `credential-filing` SOP. The vault became admin-lane-writable on 2026-09-02 (a new admin service account with read+write), so `op item edit` succeeds and a refusal is now a symptom, not the expected result. | Steffon's S3-era `bucket-provision` sessions (that SOP provisions R2 since 2026-09-26; this key now serves legacy S3 audits and the per-app S3→R2 migrations) and fleet audits, via `source ~/.zprofile.admin` + the admin op token. Conventions: `modules/object-storage.md` |
 | `cloudflare.studio.provision` | `studio-agents-admin` | Filed and verified 2026-09-26. Account-owned Cloudflare API token on McRitchie Studio's account (dashboard name `mcritchie-studio-admin`, no expiry, no IP filter). Grants, account-wide: Workers R2 Storage read/write, Account API Tokens read/write, Account DNS Settings read/write, and Mass URL Redirects read/write (unused); on every zone in the account: DNS read/write (added the evening of 2026-09-26), Zone read/write, Zone Settings read/write, Zone WAF read/write and Dynamic URL Redirects read/write. The zone grants beyond DNS were widened on 2026-10-13 for the Cloudflare DNS move, so `domain-dns` creates zones, sets SSL and writes the `www` redirect by API. On 2026-10-19 Alex McRitchie widened it again with **Account > Registrar > Edit** (instead of filing a separate Registrar token), so it now checks and **registers domains**: its value can SPEND MONEY on the account's default card, and it is handled as a cost-bearing credential. Its grants now also include Registrar Domains (and Registrar Domains Sandbox) read and admin, Account SSL and Certificates read/write, and Zone SSL and Certificates read/write (the zone grant is the one the Origin CA certificate for `*.mcritchie.app` needed; [`client-app-host.md`](../system/client-app-host.md)). Every registration needs Alex McRitchie's per-domain OK at its price (`domain-purchase`). Fields `api-token` + `account-id` (the field labelled `credential` is 1Password's built-in and stays empty). Tier 2 of the R2 tiers in [`object-storage.md`](object-storage.md). Distinct from `agents.cloudflare` in `studio-agents`, whose grant is undescribed. | Steffon's `bucket-provision` (R2): creates bucket pairs, mints per-app tokens. Steffon's `domain-dns` § Cloudflare DNS: creates the zone, reconciles records, SSL Full (strict), the `www` single redirect, DNSSEC. Steffon's `domain-purchase` Path A: `bin/domain-register` checks, registers (cost) and reads the new zone back |
 | `r2.<app>` | `studio-agents` | One per app, filed by `bucket-provision` (R2) on 2026-09-26 for `mcritchie-studio`, `turf-monster`, `mcritchie-industries`, `commercial-welding`, `moms-app`. Fields `access-key-id-prod`, `secret-access-key-prod`, `access-key-id-dev`, `secret-access-key-dev` (S3-compatible keys derived from the Cloudflare tokens `r2-<app>-prod` / `r2-<app>-dev`), `endpoint`, `region` (`auto`). The dev pair writes dev and reads production only. Once `r2-backup` is enabled for the app, also `access-key-id-backup` + `secret-access-key-backup` (Cloudflare token `r2-<app>-backup`: reads production, writes `<app>-backup`, nothing else); `moms-app` has them since 2026-09-26. The nightly workflow reads copies of the backup pair from the hub repo's Actions secrets `R2_BACKUP_<APP>_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY`, plus the account-wide `R2_ENDPOINT` (set 2026-09-26 by the deployer identity; the agent App cannot write repo secrets). Rotate both copies together. | The app's Active Storage and `Studio::S3` after its Wave 2 cutover; local desks read the dev pair, which `bin/ecosystem-build` writes into a new primary's `.env.development` (the three dev fields only) |
 | `r2.mcritchie-studio-desk` | `studio-agents` | Filed by `bucket-provision` (R2) on 2026-09-29 for `DeskCapture`'s one private bucket, `mcritchie-studio-desk` (no dev/prod pair: only production captures mail). Fields `access-key-id`, `secret-access-key` (derived from the Cloudflare token `r2-mcritchie-studio-desk`: Bucket Item Write on that bucket alone), `endpoint`, `region` (`auto`), `bucket`. The hub's `r2.mcritchie-studio` keys are refused on this bucket, and this key is refused on theirs. | The hub's `DeskCapture`, always (R2 is its only backend since 2026-10-10), through `DESK_CAPTURE_R2_{ENDPOINT,ACCESS_KEY_ID,SECRET_ACCESS_KEY}`. Since 2026-10-10 it also holds `access-key-id-backup` / `secret-access-key-backup` (Cloudflare token `r2-mcritchie-studio-desk-backup`, for the nightly `r2-backup` run; copies in the repo secrets `R2_BACKUP_MCRITCHIE_STUDIO_DESK_*`); `.env.example`: `DESK_CAPTURE_R2_ENDPOINT` |
@@ -221,81 +221,6 @@ rebuilds from.
 FILE attachment on each item), the OAuth **client secret**, and any minted
 installation token. `client-id` is likewise not a secret, but none is recorded
 here, because nothing needs one.
-
-## Shared AWS identity — `agent.aws`
-
-> **History since 2026-10-10.** The IAM user `mcritchie-s3` is deleted and
-> `agent.aws` is retired; no app holds this identity. The section is kept for
-> what the shared identity cost while it existed.
-
-One IAM user, `mcritchie-s3` (account `534727954137`, region `us-east-2`),
-backs Active Storage for every McRitchie app. Sharing one identity across
-brands is Alex McRitchie's deliberate choice; this section records what that
-choice costs, so the next reader learns it here rather than during an incident.
-
-**Blast radius.** A leak of `agent.aws` exposes four brands at once — hub, Turf
-Monster, Industries, and moms-app — with read **and write** on all seven
-buckets below. Rotation is therefore an N-app coordinated change, not a single
-`heroku config:set`: every consumer must move in one window, or the ones left
-behind fail on their next upload.
-
-| Bucket | Consumer | Objects world-readable |
-|--------|----------|------------------------|
-| `mcritchie-studio-production` | `mcritchie-studio` (live) | Yes |
-| `mcritchie-studio-dev` | hub `amazon_dev` service | Yes |
-| `turf-monster-production` | `turf-monster-mainnet` (live) | Yes |
-| `turf-monster-dev` | Turf Monster dev | Yes |
-| `mcritchie-industries-production` | `mcritchie-industries` (per-app key since 2026-09-02); `mcritchie-industries-qa` Active Storage was CUT OVER to the dev bucket 2026-09-02 (`/tasks/industries-qa-bucket-cutover`), but its `Studio::S3` writers (`/admin/emails`, `/admin/knowledge`) STILL resolve this bucket and are still refused here — `Studio::S3.environment` reads `Rails.env`, not `QA_ENV` | **No** — flipped private 2026-09-01 while still empty |
-| `mcritchie-industries-dev` | Industries dev | **No** — flipped private 2026-09-01 while still empty |
-| `moms-app-production` | moms-app (deployed off the hub Heroku account) | **No** — the one private bucket |
-
-**Where the value lives.** 1Password, plus each deployed consumer's
-`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` config vars. As of 2026-08-13 only
-`mcritchie-studio` and `turf-monster-mainnet` carry them, and both are identical
-to the 1Password item. Industries' deployed apps carry per-app tier-4 keys
-instead (set 2026-09-02 — see **First migration landed** below), so Industries
-never joins this rotation list.
-
-**Object posture** (probed live 2026-08-13):
-
-- Every bucket is **`bucket-owner-enforced`**, so ACLs are **disabled**.
-  `put_object(acl: "public-read")` raises `AccessControlListNotSupported`, and
-  `public: true` in `storage.yml` makes every upload fail. Grant reads through
-  the bucket policy, never a per-object ACL.
-- Four of the seven — the studio and Turf Monster pairs — carry a standing
-  **`PublicReadGetObject`** on `arn:.../*` with `block_public_policy=false`, so
-  every object is world-readable. Three are exceptions, with no bucket policy and
-  public access fully blocked: `moms-app-production`, which never had one, and
-  both Industries buckets, flipped private 2026-09-01 (see the table above).
-- **On those four, `public: false` is not a privacy control.** Active Storage
-  hands out expiring presigned URLs and the expiry is genuine — the signed URL
-  starts returning 403 on schedule. The bucket policy, though, keeps the raw
-  object URL readable for as long as the object exists, so anyone holding the
-  plain path keeps access long after the signature dies. Reasoning about privacy
-  from `public: false` alone reaches the wrong conclusion; the only real fix is
-  removing `PublicReadGetObject` from that bucket.
-- Use **path-style** URLs (`https://s3.us-east-2.amazonaws.com/<bucket>/<key>`).
-  Both styles serve the same object, but the virtual-hosted host
-  (`<bucket>.s3.us-east-2.amazonaws.com`) resembles `mcritchie.studio` closely
-  enough that Chrome's lookalike-domain protection shows a "this site looks fake"
-  interstitial on direct navigation.
-
-**Successor convention (2026-09-01).** Per-app IAM users under path `/mcr/`,
-minted by the S3-era `bucket-provision` SOP (since 2026-09-26 that SOP
-provisions Cloudflare R2 instead; see `modules/object-storage.md`), replace this shared identity for
-every newly provisioned app; migrating an existing app off `mcritchie-s3` is
-ladder work, one app per task, coordinated with that app's config vars. Rules
-and tiers: `modules/object-storage.md`.
-
-**First migration landed 2026-09-02:** Industries' deployed apps now run
-`mcr-mcritchie-industries-{prod,dev}` via Heroku config vars and are OFF this
-shared identity's rotation list. The prod pair is filed as
-`mcritchie-industries.aws` in `studio-applications` (the applications vault
-superseded the earlier plan of `agent.mcritchie-industries.aws` in
-`industries-agents`). The **dev pair is still owed** — QA carries no AWS config
-vars, so its values live only in local `.env` files; file them into the same
-item as `dev-access-key`/`dev-secret-access-key` when next at a desk that has
-them.
 
 ## Convention
 

@@ -92,8 +92,8 @@ not yet read, how many lines wait for an answer, and every close so far.
 ### 2. Get the statements in
 
 If last month's statements are not in the Inbox, ask Alex McRitchie for them in one
-line: "Drop September's Huntington statements (money market ···9501 and checking
-···0881) into the Inbox: <link from setup>." He downloads them from Huntington
+line: "Drop September's Huntington statements (money market ···<last four> and checking
+···<last four>) into the Inbox: <link from setup>." He downloads them from Huntington
 Business Online. When he hands you files in the session instead, send them
 directly:
 
@@ -120,7 +120,7 @@ Then record each answer:
 
 ```bash
 bin/books classify studio 41 42 --category member_distribution --purpose "Acquisition costs" \
-  --note "Alex McRitchie 2026-10-21: $3,000 broker retainer, $4,000 lender deal costs" --by <you>
+  --note "Alex McRitchie <date>: <what each line paid for>" --by <you>
 ```
 
 The categories are the keys under `categories:` in `config/books.yml`. Use
@@ -236,10 +236,10 @@ not run through this.
   in transit between own accounts" until the account joins `config/books.yml`
   or the money comes back. Name the paying account from the statement, not from
   memory.
-- **A Huntington "Transfer Credit" names no sender.** Industries' rules hold every
-  one for an answer. Its first two (2026-09-02: $400,000 to the money market and
-  $30,000 to checking, both from Studio) are member contributions, per Alex
-  McRitchie on 2026-10-28; Studio books the same money as distributions.
+- **A bank "Transfer Credit" names no sender.** Industries' rules hold every
+  one for an answer. A transfer from Studio is a member contribution on the
+  Industries side and a distribution on the Studio side; the past answers live in
+  the private books records, not here.
 - **Never paste a statement's full account number** anywhere. The books carry
   only the last four digits.
 - **The PDF is what a lender reads.** Read the Notes tab before handing it over,

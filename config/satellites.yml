@@ -34,7 +34,7 @@
 #                      longer acts on it: since 2026-10-10 Phase 4 writes the same
 #                      local .env for every provider and reads no deployed app's
 #                      config (docs/agents/system/ecosystem-build.md, "What Phase 4
-#                      writes"). See ecosystem-audit-2026-05-17.md Tier 3 #25.
+#                      writes"). From the May 2026 ecosystem audit (kept privately).
 #   status           — active | planned | reserved
 #                      `active` means in the navbar and built by
 #                      bin/ecosystem-build; nothing else. It does not say whether

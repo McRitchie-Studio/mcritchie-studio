@@ -77,7 +77,6 @@ clear — but say which you chose.
 | `system/secrets-rotation.md` | 260 |
 | `system/squads-upgrade-authority-migration.md` | 196 |
 | `system/news-pipeline.md` | 180 |
-| `system/turf-vault-audit-rfp.md` | 154 |
 | `system/turf-vault-mainnet-rollout.md` | 154 |
 | `modules/codex-thread-title-request.md` | 135 |
 | `system/new-app-scaffolder-spec.md` | 132 |

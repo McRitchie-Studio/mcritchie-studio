@@ -26,7 +26,9 @@ For a broad audit:
 3. Identify contradictions, stale procedures, missing tests, unsafe defaults,
    and places future agents would read the wrong file first.
 4. Ask only materially shaping questions after enough context is gathered.
-5. Save durable audit output under `mcritchie-studio/docs/agents/audits/`.
+5. Save durable audit output under `/Users/alex/projects/.agents/epics/audits/<slug>/`.
+   Never in a repo: the hub and most apps are public, and audits name people,
+   money and weaknesses.
 
 For a focused app/security audit, keep findings grounded in `file:line`
 references, rank by severity, and separate:
@@ -62,8 +64,8 @@ Mode:
 ```
 
 If cleanup work is performed, update `docs/agents/maintenance/parking-lot.md`
-for superseded files and update `docs/agents/audits/final-closeout-*.md` when
-the closeout state changes.
+for superseded files and update the audit's own report in `.agents/epics/audits/`
+when the closeout state changes.
 
 ## Do Not
 

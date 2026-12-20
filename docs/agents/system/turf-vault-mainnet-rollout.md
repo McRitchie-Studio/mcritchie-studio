@@ -27,7 +27,7 @@
 
 ## Pre-flight (do all of these BEFORE Phase A)
 
-- [ ] External audit completed (see [`turf-vault-audit-rfp.md`](./turf-vault-audit-rfp.md)) — **UNSETTLED (2026-09-16).**
+- [ ] External audit completed — **UNSETTLED (2026-09-16).**
   No external audit is on file in either repo. The one audit artifact is an
   internal adversarial review, `turf-vault/docs/SECURITY_AUDIT_2026_05_31.md`, and
   the RFP linked here is scoped to v0.8.0 on devnet. An engagement recorded

@@ -4,7 +4,7 @@ class Release
   # The Deploy loop's post-ship "review & learn" step (`bin/release retro`). It is
   # deliberately NON-BLOCKING: nothing in the pipeline (archive included) depends
   # on a retro ever being run. The DURABLE output is a doc on disk
-  # (docs/agents/audits/retro-<slug>.md) plus any follow-up tasks the operator
+  # (.agents/epics/retros/retro-<slug>.md, private) plus any follow-up tasks the operator
   # chooses to file — this model never writes to an agent "memory" store.
   #
   # Split so the data-gathering + rendering live here (Rails, fully unit-tested)
@@ -12,8 +12,14 @@ class Release
   # same `conductor()` runner the rest of the Deploy CLI uses, then writes the
   # returned markdown to the local working tree.
   class Retro
-    # Where the durable retro doc lands, relative to the repo root.
-    AUDITS_DIR = "docs/agents/audits".freeze
+    # Where the durable retro doc lands: the PRIVATE agent tree beside the repos,
+    # never the public hub (cleanup audit 2026-11-28). CLAUDE_PROJECTS_DIR moves it.
+    PRIVATE_SUBDIR = ".agents/epics/retros".freeze
+
+    def self.private_dir
+      root = ENV["CLAUDE_PROJECTS_DIR"].to_s.empty? ? File.join(Dir.home, "projects") : ENV["CLAUDE_PROJECTS_DIR"]
+      File.join(File.expand_path(root), PRIVATE_SUBDIR)
+    end
 
     class << self
       # Resolve the release to retro. An explicit slug wins; otherwise default to
@@ -128,10 +134,9 @@ class Release
       # the model integration test (the full DB→render→file pipeline) and by any
       # in-process caller; bin/release renders via `conductor` then writes itself,
       # so the file lands in the local working tree rather than on the dyno.
-      def write_doc(release, answers: {}, root: nil, dir: AUDITS_DIR)
-        root ||= Rails.root
+      def write_doc(release, answers: {}, dir: private_dir)
         markdown = render(gather(release), answers: answers)
-        path = File.join(root.to_s, dir, "retro-#{release.slug}.md")
+        path = File.join(dir.to_s, "retro-#{release.slug}.md")
         FileUtils.mkdir_p(File.dirname(path))
         File.write(path, markdown)
         path

@@ -81,13 +81,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Memory maintenance | `mcritchie-studio/docs/agents/modules/memory-maintenance.md` |
 | Result distillation (findings not raw ops) | `mcritchie-studio/docs/agents/modules/result-distillation.md` |
 | Communication style (reporting to Alex McRitchie) | `mcritchie-studio/docs/agents/modules/communication-style.md` |
-| Audit playbook | `mcritchie-studio/docs/agents/modules/audit-playbook.md` |
-| Shared SES production proof | `mcritchie-studio/docs/agents/audits/ses-production-proof-2026-06-14.md` |
-| Current final closeout | `mcritchie-studio/docs/agents/audits/final-closeout-2026-06-17.md` |
-| Session retrospective | `mcritchie-studio/docs/agents/audits/session-retrospective-2026-06-17.md` |
-| Prior final audit | `mcritchie-studio/docs/agents/audits/fresh-final-audit-2026-06-15.md` |
-| Prior ecosystem closeout | `mcritchie-studio/docs/agents/audits/final-closeout-2026-06-14.md` |
-| Latest ecosystem audit | `mcritchie-studio/docs/agents/audits/broader-ecosystem-audit-2026-06-14.md` |
+| Audit playbook (audits and retros live in private `.agents/epics/`, never in this public repo) | `mcritchie-studio/docs/agents/modules/audit-playbook.md` |
 | Parking lot (kept, not on the board; holds the open removal items) | `mcritchie-studio/docs/agents/maintenance/parking-lot.md` |
 | Dependency decisions (Dependabot backlog verdicts) | `mcritchie-studio/docs/agents/maintenance/dependency-decisions.md` |
 

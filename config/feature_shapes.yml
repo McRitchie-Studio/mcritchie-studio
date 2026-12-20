@@ -40,7 +40,7 @@
 # `e2e_onchain` and NOTHING RAN EITHER — the tags were credited by bin/dor-check purely
 # because a builder typed them into checks_run, so the gate demanded evidence it never
 # collected and accepted a self-declaration in its place (the disease catalogued in
-# docs/agents/audits/release-gate-and-devops-process-review-2026-07-12.md).
+# the 2026-07-12 release-gate review, kept privately in .agents/epics/audits).
 #
 # ⚠️ READ THE BOLD PART: **IN THIS REPO**. That qualifier is not hedging — it is the exact
 # edge of what the guard proves, and outside that edge the disease is still alive.

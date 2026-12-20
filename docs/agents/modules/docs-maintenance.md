@@ -178,7 +178,7 @@ Use this before handing a feature back:
 ## Session Retrospectives
 
 After a long or high-leverage session, add a short retrospective under
-`docs/agents/audits/` when the conversation uncovered reusable operational
+`/Users/alex/projects/.agents/epics/audits/` (private; never a public repo) when the conversation uncovered reusable operational
 lessons. Retrospectives should capture:
 
 - What worked.
