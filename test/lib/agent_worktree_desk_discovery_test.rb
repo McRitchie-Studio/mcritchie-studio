@@ -214,6 +214,57 @@ class AgentWorktreeDeskDiscoveryTest < Minitest::Test
     assert_includes out, "FREE gem-lib/tmp-only", "regenerable ignored paths (tmp/) never hold a desk"
   end
 
+  # [unit] desk-branch-db-reclaim (cleanup audit 2026-11-28, A4; system audit 2026-11-02,
+  # finding 18). Generated residue held 93 desks the sweep could never reclaim: engine
+  # test/dummy/tmp/ (76), a hub playwright/ holding only .auth and .cache (11), and an empty
+  # nested .worktrees/ (6). All three are tool output; none is a builder's work. Each desk
+  # has no baseline (legacy mtime rule), so every planted path is "touched since the cut".
+  def test_generated_residue_never_holds_a_desk
+    gem = repo_with_origin("gem-lib",
+                           ignore: "test/dummy/tmp/\nplaywright/.auth/\nplaywright/.cache/\n.worktrees/\nnotes/\n")
+    plant = lambda do |dir, rel, body = "x"|
+      FileUtils.mkdir_p(File.dirname(File.join(dir, rel)))
+      File.write(File.join(dir, rel), body)
+    end
+    # The engine tracks its dummy app, so git lists test/dummy/tmp/ itself, as on a real desk.
+    plant.call(gem, "test/dummy/config.ru", "")
+    git!(gem, "add", "-A")
+    git!(gem, "commit", "-q", "-m", "dummy app")
+    git!(gem, "push", "-q", "origin", "main")
+    desk(gem, "dummy-tmp") { |dir| plant.call(dir, "test/dummy/tmp/storage/ab/blob") }
+    desk(gem, "pw-output") do |dir|
+      plant.call(dir, "playwright/.auth/state.json", "{}")
+      plant.call(dir, "playwright/.cache/x/y.bin")
+    end
+    desk(gem, "empty-nest") { |dir| FileUtils.mkdir_p(File.join(dir, ".worktrees")) }
+    # Controls: hand-written ignored work still holds, wherever it sits.
+    desk(gem, "full-nest") { |dir| plant.call(dir, ".worktrees/inner/plan.md", "mine") }
+    desk(gem, "notes") { |dir| plant.call(dir, "notes/plan.md", "mine") }
+
+    out = partition(idle: true, age: 2 * 3600)
+
+    assert_includes out, "FREE gem-lib/dummy-tmp", "an engine dummy app's tmp/ is test output"
+    assert_includes out, "FREE gem-lib/pw-output", "a playwright/ holding only .auth and .cache is test output"
+    assert_includes out, "FREE gem-lib/empty-nest", "an ignored directory with no files holds nothing"
+    assert_match %r{HELD gem-lib/full-nest: gitignored work changed}, out
+    assert_match %r{HELD gem-lib/notes: gitignored work changed since the desk was cut \(notes/\)}, out
+  end
+
+  # [unit] The playwright/ rule reads what is INSIDE the folder: a hand-written file there,
+  # outside the test-output subfolders, still holds the desk.
+  def test_a_hand_written_file_in_playwright_still_holds_the_desk
+    gem = repo_with_origin("gem-lib", ignore: "playwright/\n")
+    desk(gem, "pw-hand") do |dir|
+      FileUtils.mkdir_p(File.join(dir, "playwright", ".auth"))
+      File.write(File.join(dir, "playwright", ".auth", "state.json"), "{}")
+      File.write(File.join(dir, "playwright", "scratch.spec.js"), "test('mine')")
+    end
+
+    out = partition(idle: true, age: 2 * 3600)
+
+    assert_match %r{HELD gem-lib/pw-hand: gitignored work changed since the desk was cut \(playwright/\)}, out
+  end
+
   # Guard catalog row 5.4: a desk records its gitignored digests at the cut, and the hold
   # compares only hand-written paths. Every file below is written NOW, after a stubbed
   # 2h-old cut, so the old mtime rule would hold all four desks: that is the control.
