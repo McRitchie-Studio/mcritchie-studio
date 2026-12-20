@@ -187,6 +187,25 @@ class LogosControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Task brand-kit-alt-colors: the alt colours have their own card, copy like the palette, and reach no logo control.
+  test "a brand page shows alt colours in their own card only for a brand that has some" do
+    log_in_as(@admin)
+    get logo_brand_path("welding_v2")
+    assert_response :success
+    assert_select "section[data-test='brand-alt-colours'] h2", "Alt Colours"
+    assert_equal %w[Accents Status Neutral], css_select("[data-test='brand-alt-colours'] h3").map(&:text)
+    alt = Logos::BrandKit.new("welding_v2").alt_palette
+    assert_equal alt.map(&:hex), css_select("[data-test='brand-alt-colours'] button[data-copy-hex]").map { |button| button["data-copy-hex"] }
+    assert_equal Logos::BrandKit.new("welding_v2").palette.map(&:hex), palette_shown("[data-test='brand-colours']").map(&:last)
+    outside = css_select("main [data-copy-hex], main input").reject { |node| node.ancestors("[data-test='brand-alt-colours']").any? }
+    assert_operator outside.size, :>, 0
+    alt.each { |swatch| assert outside.none? { |node| [node["data-copy-hex"], node["value"]].compact.any? { |v| v.casecmp?(swatch.hex) || v.casecmp?(swatch.hex.delete("#")) } }, "#{swatch.name} is offered outside its card" }
+
+    get logo_brand_path("studio")
+    assert_response :success
+    assert_select "[data-test='brand-alt-colours']", 0
+  end
+
   # Task brand-colour-spectrum-ramps: every palette colour as an eleven-step ramp of copy buttons, the brand's hex on
   # one step, and the CSS tokens behind one more copy button.
   test "a brand page shows a copyable 50-950 spectrum for every palette colour and its CSS tokens" do

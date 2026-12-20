@@ -1,0 +1,13 @@
+<%# A BRAND'S ALT COLOURS (task brand-kit-alt-colors; Logos::BrandKit#alt_groups, config/logo_brands.yml
+    `alt_palette:`): colours for organizing things, grouped by use, each a copyable swatch like the palette's. Never in
+    the logo. The page renders it only for a brand that has some. Locals: kit. %>
+<div class="space-y-1">
+  <h2 id="brand-alt-colours-title" class="text-sm font-bold text-heading">Alt Colours</h2>
+  <p class="text-xs text-muted">For organizing: charts, calendars, folders and labels. Use them in this order, always with a label, and never in the logo.</p>
+</div>
+<% kit.alt_groups.each do |title, swatches| %>
+  <div class="space-y-2">
+    <h3 class="text-xs font-semibold text-muted"><%= title %></h3>
+    <%= render "logos/palette", kit: kit, swatches: swatches, label: "Alt colours: #{title}", test: "logo-alt-palette" %>
+  </div>
+<% end %>

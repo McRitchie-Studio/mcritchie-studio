@@ -743,6 +743,18 @@ and checked by `Logos::BrandKit` (`lib/logos/brand_kit.rb`):
   any number of colours keeps its row's height. Studio has five
   (Ink, Violet, Deep Violet, Violet Mist, White), Industries the marketing kit's
   eight, Turf Monster seven and Commercial Welding four.
+- **`alt_palette:`** is optional: the brand's alt colours, for organizing things
+  (charts, calendars, folders, labels), `{ name, hex, use }`, where `use` is
+  `accent`, `status` or `neutral`. They show on the brand page in their own
+  card, grouped by use (`logos/_alt_palette`), in the kit zip's README and in the
+  marketing kit's Brand Guide (`MarketingKit::Spec#alt_groups`). They
+  are never in the logo: the edit panel, the spectrum and the motion accent read
+  `palette:` only, and an alt colour that repeats a palette hex is refused.
+  Commercial Welding (v1 and v2) is the first brand with them. To give another
+  brand its own: start from its core colours, add hues the core lacks, put the
+  accents in an order where neighbours are easy to tell apart (check normal and
+  colour-blind vision), get Alex McRitchie's yes, then add the list to
+  `config/logo_brands.yml`.
 - **`typefaces:`** is the brand's typeface hierarchy, most prominent first, at
   most four levels of `{ role, family, weight }`. `family` must be a face the
   hub serves (Montserrat, which studio-engine vendors as a variable font), and
@@ -1297,7 +1309,7 @@ icon, or the brand's default for a type nothing is saved for.
 
 `light` is for a light background, `dark` for a dark one, `watermark` is one
 colour, slightly transparent. The README lists each file (saved or default,
-and its accessible name), the palette, the typefaces, who saved the kit and
+and its accessible name), the palette, any alt colours, the typefaces, who saved the kit and
 when (UTC), and the stable URLs at the host it was downloaded from. A logo the
 brand cannot draw is left out of the zip and named in the README as not
 drawn; a single file the brand cannot draw is a 422 with the reason.
@@ -1458,7 +1470,7 @@ yet.
 
 | File | Holds |
 |------|-------|
-| `config/logo_brands.yml` | Each brand's name, tagline, icon, highlight, weights or lettering, tracking, stacked form, note, fills, watermark, palette and typeface hierarchy. Add a brand here. |
+| `config/logo_brands.yml` | Each brand's name, tagline, icon, highlight, weights or lettering, tracking, stacked form, note, fills, watermark, palette, optional alt colours (`alt_palette`) and typeface hierarchy. Add a brand here. |
 | `lib/logos/data/brand_icons.json` | Studio's and Industries' icon layers: a path, a role (`primary`, `edge`) and a fill rule each. |
 | `lib/logos/data/brand_icons_turf_welding.json` | The same format for `turf` (roles `outline`, `body`, `light`), `welding` (`primary`, `accent`) and `welding_mono` (`primary`). |
 | `lib/logos/data/brand_icons_turf_mono.json` | `turf_mono` (`primary`, `evenodd`): the head's silhouette with the body cut out, which leaves the linework. |

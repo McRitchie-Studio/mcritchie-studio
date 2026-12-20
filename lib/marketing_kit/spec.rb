@@ -122,6 +122,10 @@ module MarketingKit
 
     def palette = data.fetch(:palette)
 
+    # The brand's alt colours by group, read from its /logos data, so the kit and the hub cannot disagree. Empty for a
+    # kit with no `brand:` or a brand with none (Logos::BrandKit#alt_groups, task brand-kit-alt-colors).
+    def alt_groups = logo_brand ? Logos::BrandKit.new(logo_brand).alt_groups : {}
+
     def colour(key)
       hit = palette.find { |c| swatch_keys(c).include?(key) }
       return hit[:hex].upcase if hit

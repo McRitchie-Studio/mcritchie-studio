@@ -64,6 +64,15 @@ module MarketingKit
       HTML
     end
 
+    # The alt colours (Spec#alt_groups); nothing for a brand without any.
+    def alt_colours
+      rows = @spec.alt_groups.flat_map { |title, swatches| swatches.map { |s| [h(s.name), s.hex.upcase, rgb(s.hex), h(title)] } }
+      return "" if rows.empty?
+
+      "<h3>Alt colours</h3><p>For organizing: charts, calendars, folders and labels. Use them in this order, always with a label, and never in the logo.</p>" +
+        table(%w[Name HEX RGB Group], rows)
+    end
+
     def brand_guide_body
       bg = @spec.brand_guide
       f = @spec.fonts
@@ -82,7 +91,7 @@ module MarketingKit
         <p><b>_light</b> files are drawn for light backgrounds; <b>_dark</b> files for dark backgrounds. Use SVG for print and the web; use PNG for Word, PowerPoint and social uploads.</p>
         #{bg[:logo_notes_html]}
         <h2>Colour</h2>
-        #{table(%w[Name HEX RGB Role], colour_rows)}
+        #{table(%w[Name HEX RGB Role], colour_rows)}#{alt_colours}
         <h2>Type</h2>
         <ul><li><b>Headings:</b> #{h(f[:family])} at weight #{f[:heading]}. <b>Subheads, accents and the tagline:</b> weight #{f[:subhead]}. <b>Body:</b> weight #{f[:body]}, or #{h(f[:fallback])} where #{h(f[:family])} is not available.</li>
         #{"<li>#{h(f[:note])}</li>" if f[:note]}</ul>

@@ -75,6 +75,14 @@ class BrandKitExportTest < ActiveSupport::TestCase
     assert_includes readme, "```ruby\nStudio.type_base = 16\nStudio.type_dense_base = 14\nStudio.type_display_weight = 800\nStudio.type_text_weight = 300\n```"
   end
 
+  test "the README lists alt colours by use, only for a brand that has some" do
+    readme = export("welding_v2").readme
+    assert_includes readme, "## Alt colours"
+    assert_includes readme, "- Argon Teal #018381 (accent)"
+    assert_includes readme, "- Stop Red #AE0122 (status)"
+    refute_includes export("studio").readme, "## Alt colours"
+  end
+
   test "the README names every file, saved or default, the palette, the typefaces, the saver and the stable URLs" do
     kit = BrandKit.for("welding_v2")
     kit.save_choice(:navbar, { rule: "4", text: "homogeneous", colouring: "original" }, by: "alex@test.com")

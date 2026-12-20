@@ -133,6 +133,9 @@ in `photos.items` with what it shows. Pick:
   unless a swatch carries the optional `title` key. A key may be a list, so a
   brand that wants accent-coloured titles and buttons over dark bars writes
   `key: [accent, title]` on its accent swatch, and that swatch shows once;
+- the `/logos` brand key (`brand:`), if it has one. The Brand Guide then lists
+  that brand's alt colours (`alt_palette` in `config/logo_brands.yml`) by itself;
+  do not copy them into the spec;
 - the words: tagline, lines, one sentence, pitch, voice and contact;
 - the ideas;
 - whatever the proposal and slides should say beyond the generic placeholders.
