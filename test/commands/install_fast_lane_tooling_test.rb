@@ -76,7 +76,7 @@ class InstallFastLaneToolingTest < Minitest::Test
 
     assert File.symlink?(link), ".agents/bin must be a symlink"
     assert_equal "tooling/#{@sha}/bin", File.readlink(link), "relative, so the projects root can move"
-    %w[submit submit-wait ship ship-wait task fast-check dor-check release agent-worktree agent-activity gh-auth-refresh].each do |script|
+    %w[submit submit-wait task fast-check dor-check release agent-worktree agent-activity gh-auth-refresh].each do |script|
       assert File.executable?(File.join(link, script)), "#{script} must be installed executable"
     end
     tree = File.join(tooling_root, @sha)

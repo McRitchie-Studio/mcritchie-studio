@@ -1,0 +1,85 @@
+# The hub's deprecation ledger: one row per shim that keeps an old way working
+# while callers move to the new one (refactor review H1, 2026-11-06).
+#
+# A row lives at least 14 days or 2 engine releases, whichever is longer (Alex
+# McRitchie's ruling, 2026-11-06). After expires_on, test/lib/deprecation_ledger_test.rb
+# fails while `callers` (a Ruby regular expression) still matches a tracked file.
+# Move the callers, delete the shim, and keep the row: its past date then guards
+# against the old way coming back. `paths` narrows the scan to path prefixes.
+# The scan skips db/migrate, CHANGELOG files, docs/agents/archive and this file.
+# Reader: lib/deprecation_ledger.rb.
+#
+# The engine's own shims (the `components/_badge` partial, `actions_html:`) belong
+# in studio-engine's ledger; a row here counts only the hub's own callers.
+
+deprecations:
+  # ── Retired: the shim is gone; the row keeps it gone ──────────────────────────
+  - name: bin/ship and bin/ship-wait
+    owner: steffon
+    replacement: bin/submit and bin/submit-wait
+    since: 2026-10-06
+    expires_on: 2026-10-20
+    callers: 'bin/ship(?:-wait)?(?![-\w.])'
+    note: Retired 2026-12-20 (task retire-expired-shims). The fixed-path tree drops them at the next production ship.
+
+  - name: MusicVideo and MusicVideos constant aliases
+    owner: carl
+    replacement: Video and Videos
+    since: 2026-10-12
+    expires_on: 2026-10-26
+    callers: '(?<![\x22\x27/])\bMusicVideos?\b(?![\x22\x27/])'
+    note: Retired 2026-12-20 (task retire-expired-shims). Polymorphic type strings were rewritten by the 2026-10-12 migration.
+
+  - name: Hub carousel capability shim (carousel_optional_locals, portfolio_carousel_style)
+    owner: shannon
+    replacement: "studio/_carousel with style: :cascade and loop: true (studio-engine 0.138.0 and later)"
+    since: 2026-11-08
+    expires_on: 2026-11-22
+    callers: '\b(?:carousel_optional_locals|portfolio_carousel_style|carousel_strict_locals)\b'
+    note: Retired 2026-12-20 (task retire-expired-shims). The Gemfile floor is studio-engine 0.141.
+
+  # ── Live: callers remain until expires_on ─────────────────────────────────────
+  - name: bin/pr-review
+    owner: carl
+    replacement: bin/dor-check --gate-role review
+    since: 2026-12-20
+    expires_on: 2027-01-03
+    callers: 'bin/pr-review\b'
+    note: >-
+      Superseded 2026-07-22 by its own header; no run in 30 days (cleanup audit 2026-11-28).
+      Before expiry, move its two live checks (the stacked-PR refusal and the gem `accepted`
+      audit) into bin/dor-check --gate-role review, fix the four SOP lines in
+      docs/agents/agents/carl/sops/, then delete the script, its exclusive libs and their tests.
+
+  - name: Shared-secret API token (POST /api/v1/auth)
+    owner: steffon
+    replacement: Agent session keys (Api::AgentSessionGate)
+    since: 2026-10-07
+    expires_on: 2027-01-03
+    callers: '\bauthenticate_legacy_token!'
+    note: >-
+      Auth path. Retire only after a production LegacyAuthUse read shows 0 uses in 14 days.
+      If uses remain, move the callers first, or set a later date with that read as the reason.
+
+  - name: teams:backfill_hashtags rake alias
+    owner: carl
+    replacement: teams:backfill_metadata
+    since: 2026-12-20
+    expires_on: 2027-01-03
+    callers: '\bbackfill_hashtags\b'
+
+  - name: Hub callers of the engine components/_badge partial
+    owner: shannon
+    replacement: Studio::BadgeComponent
+    since: 2026-11-06
+    expires_on: 2027-01-03
+    callers: '[\x22\x27]components/badge[\x22\x27]'
+    paths: [app/]
+
+  - name: Hub engine version guards (respond_to? on a Studio setting)
+    owner: carl
+    replacement: Set the setting directly; every app locks studio-engine 0.141 or later
+    since: 2026-12-20
+    expires_on: 2027-01-03
+    callers: '\b(?:Studio|config)\.respond_to\?\(:\w+=?\)'
+    paths: [config/initializers/, app/views/layouts/]

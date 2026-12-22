@@ -114,18 +114,18 @@ class RemedyHandoffTest < Minitest::Test
       sha_bin = File.join(state, "tooling", "abc123", "bin")
       FileUtils.mkdir_p(sha_bin)
       File.write(File.join(state, "tooling", "abc123", ".complete"), "abc123\n")
-      script = File.join(sha_bin, "ship")
+      script = File.join(sha_bin, "submit")
       File.write(script, "#!/bin/sh\n")
       File.chmod(0o755, script)
       File.symlink("tooling/abc123/bin", File.join(state, "bin"))
 
-      assert_equal File.join(state, "bin", "ship"), Remedy.resolve_bin("ship", sha_bin)
+      assert_equal File.join(state, "bin", "submit"), Remedy.resolve_bin("submit", sha_bin)
 
       File.unlink(File.join(state, "bin"))
       other = File.join(state, "tooling", "def456", "bin")
       FileUtils.mkdir_p(other)
       File.symlink("tooling/def456/bin", File.join(state, "bin"))
-      assert_equal script, Remedy.resolve_bin("ship", sha_bin), "a link that moved on is not this tree's name"
+      assert_equal script, Remedy.resolve_bin("submit", sha_bin), "a link that moved on is not this tree's name"
     end
   end
 end

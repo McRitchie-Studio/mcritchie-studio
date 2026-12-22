@@ -59,19 +59,15 @@ class VideoTest < ActiveSupport::TestCase
     assert_includes Video.connection.columns("video_chunk_takes").map(&:name), "video_slug", "the takes table has no model"
   end
 
-  test "[unit] the old names still resolve, for anything serialized before the rename" do
-    assert_same Video, MusicVideo
-    assert_same Videos, MusicVideos
-    assert_same Videos::RunStitch, MusicVideos::RunStitch
-    assert_same Videos::ObjectKeys, "MusicVideos::ObjectKeys".constantize
-    assert_equal "Video", MusicVideo.name, "a record built through the alias is written as Video"
-    assert_equal "Video", MusicVideo.polymorphic_name
+  # The 2026-10-12 aliases are retired (config/deprecations.yml); the migration rewrote
+  # every stored polymorphic type, so nothing serialized needs the old names.
+  test "[unit] the pre-rename constant names no longer resolve" do
+    ["MusicVideo", "MusicVideos"].each { |name| assert_nil name.safe_constantize, name }
   end
 
-  test "[integration] a record created under the old constant is a Video row, found by its GlobalID either way" do
+  test "[integration] a video's GlobalID names Video and finds the row" do
     v = video(slug: "test-artist-a-alias-demo", source_id: "alias")
     v.save!
-    assert_equal v, GlobalID::Locator.locate("gid://#{GlobalID.app}/MusicVideo/#{v.id}")
     assert_equal v, GlobalID::Locator.locate(v.to_global_id)
     assert_equal "gid://#{GlobalID.app}/Video/#{v.id}", v.to_global_id.to_s
   end
