@@ -23,8 +23,12 @@ class AgentProposalsOwnerActionsTest < ActiveSupport::TestCase
   def mint(p, params = {}) = AgentProposals::Operations.run("mint_magic_link", params, proposal: p, client: nil)
 
   test "the owner's mint emails his own address and neither the text nor the result carries the link" do
+    # Only the link THIS mint made: a magic_link row another test in the shard
+    # leaked would make a table-wide .sole raise (it did, studio-engine
+    # Consumer CI run 50982133358, shard 2/4).
+    before = Studio::Link.where(kind: "magic_link").ids
     text, result = perform_enqueued_jobs { mint(proposal) }
-    token = Studio::Link.where(kind: "magic_link").sole.token
+    token = Studio::Link.where(kind: "magic_link").where.not(id: before).sole.token
     assert_equal [ AgentPerson::OWNER[:email] ], ActionMailer::Base.deliveries.sole.to
     refute_includes text, token
     refute_includes result.to_json, token
@@ -33,13 +37,14 @@ class AgentProposalsOwnerActionsTest < ActiveSupport::TestCase
   end
 
   test "a non-owner confirmer, an address that is not the owner's, or a foreign host mints nothing" do
+    before = Studio::Link.where(kind: "magic_link").count
     [ [ proposal(role: "team", email: "amcritchie@gmail.com"), {}, /only the owner's go/ ],
       [ proposal(email: "someone@example.com"), {}, /no owner email address/ ],
       [ proposal(email: "alex@turfmonster.media"), { "app_host" => "turf.monster" }, /only mcritchie\.studio/ ] ].each do |p, params, reason|
       error = assert_raises(AgentProposals::Operations::Refused) { mint(p, params) }
       assert_match reason, error.message
     end
-    assert_equal 0, Studio::Link.where(kind: "magic_link").count
+    assert_equal before, Studio::Link.where(kind: "magic_link").count, "a refused mint made a link"
   end
 
   def delivery_text(email) = AgentProposals::Queries.run("magic_link_delivery", { "email" => email })
