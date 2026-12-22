@@ -233,6 +233,7 @@ require_relative "../app/models/release/preflight" # every read-only refusal, be
 # `release` back onto `accepted`, and which branch a consumer lock bump lands on.
 require_relative "../app/models/release/promote_plan"
 require_relative "../app/models/release/artifact_commit"
+require_relative "../app/models/release/retro" # retro_docs_dir: Release::Retro.private_dir
 require_relative "../app/models/release/cli"
 # Production authority (`ship --mode ask|timed|auto|cleared`) and the operator windows
 # it reads its default and its length from — both Rails-free, like Cli.
