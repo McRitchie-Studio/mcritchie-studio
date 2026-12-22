@@ -1,0 +1,61 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/magic-link <app-or-port> <path> [--email <addr>] — print the standard
+# Magic Link for a local page: http://localhost:<port>/l/<token>.
+#
+# Usage:
+#   bin/magic-link commercial-welding /admin/leads
+#   bin/magic-link 4501 /admin/leads
+#   bin/magic-link mcritchie-studio /devops/tasks/some-slug --email someone@example.com
+#
+# The destination is held in the Studio::Link record (its return_to), so the
+# link Alex McRitchie gets has the one standard shape (his ruling, 2026-12-21).
+# The running server mints the token in its own database through studio-engine's
+# loopback-only /_studio/local_review.json; never mint in a console, which binds
+# the shared development database and bounces him to /login.
+#
+# A GET of the link shows the "Signing you in" page and spends nothing; only the
+# POST from that page consumes it. So checking the link with curl is safe.
+#
+# <app-or-port>: an app slug from config/apps.yml (in a desk of that app, the
+# desk's own port), a port number, or a loopback URL such as localhost:4501.
+#
+# Exit 0 prints the link. A server that does not answer prints NO link: the
+# reason goes to stderr and the exit is 1. Usage errors exit 2.
+
+require_relative "lib/magic_link"
+
+USAGE = "usage: bin/magic-link <app-or-port> <path> [--email <addr>]"
+
+args = ARGV.dup
+if args.empty? || args.intersect?(%w[-h --help])
+  puts USAGE
+  exit(args.empty? ? 2 : 0)
+end
+
+email = nil
+if (i = args.index("--email"))
+  email = args[i + 1]
+  if email.nil? || email.start_with?("-")
+    warn "magic-link: --email needs an address"
+    exit 2
+  end
+  args.slice!(i, 2)
+end
+
+unless args.size.between?(1, 2)
+  warn USAGE
+  exit 2
+end
+
+target, path = args
+result = MagicLink.mint(target, path || "/", email: email)
+
+unless result.ok?
+  warn "magic-link: #{result.error}"
+  warn "magic-link: no link printed."
+  exit 1
+end
+
+puts MagicLink.lines(result)
