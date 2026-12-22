@@ -435,7 +435,7 @@ Kept as written; every row is now retired or in the kept list above.
 
 ### Measured from the account, 2026-09-29
 
-Read-only, account `534727954137`, with the admin key (`AWS` in
+Read-only, account `<account id, in 1Password>`, with the admin key (`AWS` in
 `studio-agents-admin`) and, for SES, `agent.aws.mcritchie-ses`. A snapshot of
 that day: the "mid-cutover" rows finished on 2026-10-03, and every bucket,
 user and SES identity below is deleted except what the kept list above names.

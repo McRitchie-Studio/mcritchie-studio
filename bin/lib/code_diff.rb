@@ -28,7 +28,7 @@
 # Where a file was FILED is a declaration; what it IS is evidence.
 # This is the audit's thesis applied one gate earlier: a check you satisfy by
 # DECLARING a `kind` rather than by EVIDENCE is not a check.
-# See docs/agents/audits/release-gate-and-devops-process-review-2026-07-12.md.
+# Source: the 2026-07-12 release-gate review (kept privately in .agents/epics/audits).
 #
 # Deliberately NOT special-cased:
 #   * test/**            — executable, and the tier line it earns is TRUE (the

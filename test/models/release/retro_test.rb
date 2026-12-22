@@ -152,7 +152,7 @@ class Release::RetroTest < ActiveSupport::TestCase
            reviewers: %w[avi carl], checks: ["[unit] gather", "[integration] write"])
 
     Dir.mktmpdir do |root|
-      path = Release::Retro.write_doc(rel, root: root, dir: "audits",
+      path = Release::Retro.write_doc(rel, dir: File.join(root, "audits"),
                                       answers: { "worked" => ["clean handoff"],
                                                  "followups" => ["backfill events"] })
 
@@ -168,6 +168,22 @@ class Release::RetroTest < ActiveSupport::TestCase
     end
   end
 
+  test "[unit] the default retro home is the private agent tree, never the public hub" do
+    with_projects_dir("/tmp/projects-root") do
+      assert_equal "/tmp/projects-root/.agents/epics/retros", Release::Retro.private_dir
+    end
+    refute_includes Release::Retro.private_dir, Rails.root.to_s,
+                    "a retro must never land inside the public hub checkout"
+  end
+
+  def with_projects_dir(value)
+    old = ENV["CLAUDE_PROJECTS_DIR"]
+    ENV["CLAUDE_PROJECTS_DIR"] = value
+    yield
+  ensure
+    ENV["CLAUDE_PROJECTS_DIR"] = old
+  end
+
   # --- non-blocking: archive is unaffected by retro ------------------------
 
   test "archive_completed! works the same whether or not a retro doc was written" do
@@ -180,7 +196,7 @@ class Release::RetroTest < ActiveSupport::TestCase
 
     # Writing a retro doc must not change archive behavior in any way.
     Dir.mktmpdir do |root|
-      Release::Retro.write_doc(last, root: root, dir: "audits", answers: {})
+      Release::Retro.write_doc(last, dir: File.join(root, "audits"), answers: {})
     end
 
     result = Release::Conductor.archive_completed!

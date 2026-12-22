@@ -113,10 +113,9 @@ entities:
       - name: own-account-transfer
         match: INTERNETTFR(TO|FRM)CHECKING.*X+(8773|8760)
         category: internal_transfer
-      # A Huntington "Transfer Credit" names no sender. Alex McRitchie 2026-10-28: the
-      # two on 2026-09-02 ($400,000 to the money market, $30,000 to checking) came from
-      # Studio's money market and are member contributions; Studio books them as
-      # distributions. They are one-offs, so they are classified at run time
+      # A Huntington "Transfer Credit" names no sender. A transfer from Studio is a
+      # member contribution here and a distribution on the Studio side; the past
+      # answers live in the private books records. They are one-offs, so they are classified at run time
       # (bin/books classify industries <ids> --category member_contribution), not by
       # rule: a later Transfer Credit could be a loan or an affiliate's payment.
       - name: transfer-credit-needs-answer

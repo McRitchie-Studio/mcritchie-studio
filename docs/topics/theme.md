@@ -35,7 +35,7 @@ The cog toggles the fixed link sidebar (`components/_link_sidebar.html.erb`, the
 
 ## Stage Badge Palette
 
-Both News and Content badges now resolve to the shared engine palette introduced 2026-05-17 (Tier 1 #2 of `ecosystem-audit-2026-05-17`). The badge component (`_badge.html.erb` in the engine) accepts these stage-* schemes:
+Both News and Content badges now resolve to the shared engine palette introduced 2026-05-17. The badge component (`_badge.html.erb` in the engine) accepts these stage-* schemes:
 
 | Scheme | Color | First seen on |
 |--------|-------|---------------|

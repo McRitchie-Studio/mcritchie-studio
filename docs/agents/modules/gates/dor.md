@@ -115,7 +115,7 @@ allowlist:
 
 Why: a check you satisfy by DECLARING a `kind` rather than by EVIDENCE is not a
 check — the same failure shape as the G4 registry-string inference (see
-[the 2026-07-12 gate review](../../audits/release-gate-and-devops-process-review-2026-07-12.md)).
+the 2026-07-12 gate review).
 `kind` is a forecast made at task-creation time, **before the diff exists**;
 nobody has to be malicious for it to be wrong. It was: PR #512 (`kind: chore`)
 shipped `.github/workflows/ci.yml` and DoR printed "n/a → ready to advance".

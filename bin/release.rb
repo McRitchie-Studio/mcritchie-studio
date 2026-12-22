@@ -165,7 +165,7 @@
 #     and PROMPTS a few judgment questions (what worked / what caused friction /
 #     follow-ups). --worked/--friction/--followup (repeatable) supply answers from
 #     args; --yes runs fully non-interactive (no TTY). WRITES a durable doc at
-#     docs/agents/audits/retro-<slug>.md. Follow-ups file into the TRIAGE INBOX
+#     .agents/epics/retros/retro-<slug>.md (private). Follow-ups file into the TRIAGE INBOX
 #     by default (`bin/triage file`, promoted to tasks only by the operator on
 #     /triage); --file-tasks opens board tasks directly instead (explicit opt-in).
 #     Writes NO agent-memory store — the doc (+ findings) is the record.
@@ -233,6 +233,7 @@ require_relative "../app/models/release/preflight" # every read-only refusal, be
 # `release` back onto `accepted`, and which branch a consumer lock bump lands on.
 require_relative "../app/models/release/promote_plan"
 require_relative "../app/models/release/artifact_commit"
+require_relative "../app/models/release/retro" # retro_docs_dir: Release::Retro.private_dir
 require_relative "../app/models/release/cli"
 # Production authority (`ship --mode ask|timed|auto|cleared`) and the operator windows
 # it reads its default and its length from — both Rails-free, like Cli.
@@ -13668,13 +13669,14 @@ def archive
 end
 
 # --- retro -----------------------------------------------------------------
-# Where the durable retro doc lands. Defaults next to the other agent audits in
-# THIS checkout (so a worktree run writes into the worktree); RETRO_DOCS_DIR
-# overrides it (the test points it at a tmpdir). Mirrors Release::Retro::AUDITS_DIR.
+# Where the durable retro doc lands: the PRIVATE agent tree, never this public repo
+# (cleanup audit 2026-11-28: retros and audits named people, money and incidents).
+# RETRO_DOCS_DIR overrides it (the test points it at a tmpdir). Mirrors
+# Release::Retro.private_dir.
 def retro_docs_dir
   return File.expand_path(ENV["RETRO_DOCS_DIR"]) if ENV["RETRO_DOCS_DIR"].to_s != ""
 
-  File.expand_path("../docs/agents/audits", __dir__)
+  Release::Retro.private_dir
 end
 
 # --- retro follow-up identity + idempotency ---------------------------------
@@ -13830,9 +13832,11 @@ def retro
   File.write(path, markdown)
   say("✓ wrote #{path}")
 
-  # Commit the retro doc to `accepted` so it ships next round instead of becoming
-  # ship-preflight dirt (best-effort, non-fatal; see commit_artifact_to_accepted).
-  commit_artifact_to_accepted("mcritchie-studio", path, "retro: #{resolved}")
+  # The retro lives in the private agent tree, so there is nothing to commit. A
+  # RETRO_DOCS_DIR inside the hub checkout still commits, as before.
+  if path.start_with?("#{repo_path('mcritchie-studio')}/")
+    commit_artifact_to_accepted("mcritchie-studio", path, "retro: #{resolved}")
+  end
 
   # 3. File the follow-ups. DEFAULT: the TRIAGE inbox (bin/triage) — a finding
   #    costs nothing sitting there, and only an operator promote mints a task
