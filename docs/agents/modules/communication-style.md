@@ -208,29 +208,41 @@ him with a login wall. He wants one click that **signs him in AND drops him on
 the exact page to evaluate — on the running local stack
 (`http://localhost:<port>/…`), never production.**
 
-**Hand him a MINT URL, not a minted token.** The stack mints in-request, when he
-clicks — so the token is born on the server that is about to serve it.
+**Hand him the standard Magic Link: `http://localhost:<port>/l/<token>`.** The
+destination is held in the `Studio::Link` record (its `return_to`), not in the
+URL, so every link has the same short shape. Alex McRitchie ruled this on
+2026-12-21. Do not hand him the `/_studio/local_review?return_to=…` mint URL.
 
-`bin/task begin` prints it as its `magic link:` line, built by
-`bin/lib/review_hop.rb#mint_url` against the desk's own port; set `return_to` to the
-page under review. The endpoint ships in studio-engine, is loopback-only, and 404s
-in production.
+Get it from `bin/magic-link`, run against the server that is up:
 
 ```bash
-# turf-monster wraps it — reads the port from .env.agent-stack, encodes the
-# path, proves the link answers, and only then prints it:
-bin/review-link /<path>
+bin/magic-link <app-or-port> /<path> [--email <addr>]
+# Magic Link: http://localhost:4501/l/HkJjqSJgPpKpTEKX
+# Expires: 2026-12-21 8:03 PM MST
 ```
+
+- `<app-or-port>` is an app slug from `config/apps.yml`, a port, or
+  `localhost:<port>`. In a desk of that app, the slug picks the desk's own port
+  from `.env.agent-stack`. Otherwise it picks the app's primary port, or the
+  first port in the app's block that listens.
+- It asks the running server to mint, through studio-engine's loopback-only
+  `GET /_studio/local_review.json?return_to=<path>`. The token is born in the
+  database that server serves. The script encodes the path for you.
+- If no server answers, it prints no link: it says why on stderr and exits 1.
+  Start the server, then run it again.
+- `bin/task begin` prints the same link as its `magic link:` line when the desk
+  server is up. When the server is not up yet, that line tells you to run
+  `bin/magic-link <app> <path>` once it runs.
 
 Labels in the handoff:
 
 ```text
 Task: https://mcritchie.studio/devops/tasks/<slug>
-Magic Link: <the magic link line bin/task begin printed, return_to=/<path>>
+Magic Link: http://localhost:<port>/l/<token>   (expires <Denver time>)
 Local Demo: http://localhost:<port>/<path>
 ```
 
-### Why in-request, and never a console mint
+### Why the server mints, and never a console
 
 **A console mint lands in the wrong database.** A desk stack owns its own
 database through `DATABASE_URL` in `.env.agent-stack`, and nothing in `config/`
@@ -245,7 +257,7 @@ Measured 2026-09-09 in a `mcritchie-studio` desk, both halves of the same page:
 | Mint | Row lands in | Desk server answers |
 |------|--------------|---------------------|
 | `bin/rails runner … create_magic_link` | shared `mcritchie_studio_development` | `302 → /login` |
-| `GET /_studio/local_review?return_to=` | the desk's own database | `200`, signed in |
+| `GET /_studio/local_review…` (what `bin/magic-link` calls) | the desk's own database | `200`, signed in |
 
 It fails quietly and it fails often. Measured across turf-monster the same day:
 **26 review links minted into the shared development database over three days,
@@ -254,43 +266,30 @@ apart are the signature of an agent re-minting after a bounce without seeing
 why. Essentially every review link handed over in that window was dead on
 arrival — including ones reported to Alex McRitchie as working.
 
-Two properties fall out of minting in-request, and together they are the whole
-reason to hand over the endpoint rather than a token:
+### A GET does not burn the link
 
-- **The right database, by construction** — not by remembering to source an env
-  file. There is no step to forget.
-- **The URL is REUSABLE.** Each click mints a fresh single-use token, so
-  checking the link does not spend it, and re-sending the same line after a
-  restart still works. A hand-minted `/l/<token>` is single-use, and "let me
-  just make sure it works" is exactly what burns it before he clicks.
+A GET of `/l/<token>` shows the "Signing you in" page and consumes nothing. Only
+the POST from that page spends the token. So you can check the link with `curl`
+(expect `200`) and still hand it over. Do not open it in a browser that runs the
+page's form. If a link is spent or expired, run `bin/magic-link` again for a
+fresh one.
 
-Reusability also retires the expiry problem: the token starts its life at his
-click, so a link cannot go stale sitting in a chat log.
-
-The mechanics that still matter (`studio-engine/app/models/studio/link.rb:37`):
+The mechanics that still matter (`studio-engine/app/models/studio/link.rb`):
 
 - **`return_to` is a PATH, not a host.** It must be a same-origin absolute path
-  (`/admin/theme`); the host is never stored, and the redirect inherits whatever
-  host served the click. So hand him the `http://localhost:<port>/…` URL built
-  against the stack that is running — that host is what lands him on the local
-  page. Percent-encode the path if it carries `#`, `&`, or `?`; `bin/review-link`
-  does this for you.
-- **The board's WAITING APPROVAL button uses this same endpoint** — that is why
-  it is the correct path and not a convenience. It no longer mints on the board
-  (which stranded him, signed in, on the PRODUCTION page — right path, wrong
-  server). It redirects to the local stack's own `/_studio/local_review`, so one
-  click signs him in THERE. The button is public and carries NO address: the
-  desk names its own reviewer (`Studio.local_review_email`, else its first
-  admin), which needs **studio-engine >= 0.36.0** — an older engine answers
-  "Add ?email=…" instead. Set `--local-url` accurately and the button and the
-  line you paste are the same mechanism.
+  (`/admin/theme`); the host is never stored. The link signs him in on the
+  server that minted it, so mint on the stack that is running.
+- **The board's WAITING APPROVAL button still redirects through the mint
+  endpoint** (`/_studio/local_review`, built by `LocalReviewLink`), so each click
+  mints a fresh token on the local stack. That is the button's mechanism, not the
+  chat handoff. The button is public and carries NO address: the desk names its
+  own reviewer (`Studio.local_review_email`, else its first admin), which needs
+  **studio-engine >= 0.36.0**. Set `--local-url` accurately, and prove the button
+  with `bin/verify-review-hop`.
 - **Always include the plain `Local Demo:` URL** as the durable fallback, and
   for email or auth flows `Local Inbox: http://localhost:<port>/_studio/local_emails`.
-- **Verify by `curl`, never by eye.** The consume is a POST, so a GET of
-  `/l/<token>` is inert and scanner-safe — read the redirect target and
-  `Set-Cookie` instead of opening a link in a browser. `bin/review-link` already
-  does this before it prints.
-- **turf-monster note:** its request-side controllers derive `return_to` from
+- **turf-monster note:** its mint answers `/magic_link/<token>`, the same token
+  on its gated route. Its request-side controllers derive `return_to` from
   contest params, so pass the path you actually want him on.
 
 ## House Writing Style — correct Alex McRitchie's copy
