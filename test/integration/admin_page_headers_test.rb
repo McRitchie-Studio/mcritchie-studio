@@ -2,6 +2,7 @@ require "test_helper"
 require "minitest/mock"
 require "support/email_image_fakes"
 require "support/tiktok_oauth_fakes"
+require_relative "../support/actions_html_hook"
 
 # [component] The admin pages on the engine page header (task admin-pages-standard-header;
 # Alex McRitchie 2026-11-07, "clean up the DOM and UI"). Each page had a hand-rolled title:
@@ -10,6 +11,8 @@ require "support/tiktok_oauth_fakes"
 # crumb trail from config/navigation.yml, its title as the page's one h1, and no free HTML
 # (actions_html). The table names every page, its title and its trail.
 class AdminPageHeadersTest < ActionDispatch::IntegrationTest
+  include ActionsHtmlHook
+
   include EmailImageFakes
   include TiktokOauthFakes
 
@@ -83,12 +86,7 @@ class AdminPageHeadersTest < ActionDispatch::IntegrationTest
 
   # Gets the page with the engine's actions_html deprecation hook armed.
   def get_header(path, expect: :success, **params)
-    sites = []
-    Studio::PageHeader.stub(:warning_enabled?, true) do
-      Studio::PageHeader.stub(:deprecate_actions_html, ->(site: nil, **) { sites << site }) do
-        get path, params: params
-      end
-    end
+    sites = capture_actions_html_sites { get path, params: params }
     assert_response expect, path
     assert_empty sites, "#{path} passes actions_html to studio/page_header"
   end

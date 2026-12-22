@@ -5,8 +5,8 @@
     anything paints. Every other page leaves the theme to the engine. %>
 <% page_theme = content_for(:html_theme).presence %>
 <%# lang="en" on every page: a screen reader picks its voice from it (axe html-has-lang). %>
-<%# The glass cards (engine.css, THE GLASS SURFACES). Guarded until the release relocks an engine with the setting. %>
-<% surface_style = (Studio.surface_style if Studio.respond_to?(:surface_style) && Studio.surface_style != :default) %>
+<%# The glass cards (engine.css, THE GLASS SURFACES). %>
+<% surface_style = (Studio.surface_style unless Studio.surface_style == :default) %>
 <html lang="en"<%= safe_join([" ", tag.attributes(class: ("dark" if page_theme == "dark"), data: { theme_context: page_theme, surface_style: surface_style })]) if page_theme || surface_style %>>
   <head>
     <title><%= content_for(:title) || "McRitchie Studio" %></title>
@@ -19,10 +19,6 @@
 
   <body x-data class="<%= class_names("bg-page text-body min-h-screen", "type-dense" => type_dense_page?) %>" :class="{ 'dev-mode': $store.devMode }">
     <%= render "layouts/studio/flash" %>
-    <%# The branded page-load overlay (studio-engine docs/LOADER.md): hidden until a
-        Turbo visit outlasts 350ms. The engine's head carries it for every app from the
-        version with Studio.loader_overlay, so this line ends with that relock. Delete it then. %>
-    <%= studio_loader_overlay unless Studio.respond_to?(:loader_overlay) %>
     <%# Link-sidebar store bridge: engine-owned since studio-engine 0.30 —
         components/_link_sidebar carries it. %>
     <%# The bar stack is the header's SIBLING, not its child (studio-engine 0.33):

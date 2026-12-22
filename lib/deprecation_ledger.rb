@@ -20,8 +20,12 @@ require "yaml"
 # A retired row stays with its past date, so its pattern guards against the old
 # way coming back. The scan skips history: db/migrate, CHANGELOG files,
 # docs/agents/archive and this ledger itself.
+#
+# "Today" is a Denver date, so a CI runner on UTC and a laptop in Denver agree on
+# the day a row expires. studio-engine keeps the same reader (test/support/).
 class DeprecationLedger
   PATH = "config/deprecations.yml"
+  ZONE = "America/Denver"
   MIN_LIFE_DAYS = 14
   REQUIRED = %w[name owner replacement since expires_on callers].freeze
   SKIP = [%r{\Adb/migrate/}, %r{(?:\A|/)CHANGELOG[^/]*\z}, %r{\Adocs/agents/archive/}, %r{\Aconfig/deprecations\.yml\z}].freeze
@@ -36,6 +40,9 @@ class DeprecationLedger
   end
 
   attr_reader :entries
+
+  # Today's date in Denver, whatever zone the machine runs in.
+  def self.today(now: Time.now) = now.in_time_zone(ZONE).to_date
 
   def self.load(root, path: PATH)
     rows = YAML.safe_load_file(File.join(root, path), permitted_classes: [Date]) || {}
@@ -54,7 +61,7 @@ class DeprecationLedger
   end
 
   # Expired rows with a caller still in the tree: { entry => ["path:line", ...] }.
-  def expired_with_callers(today: Date.today, files: tracked_files)
+  def expired_with_callers(today: self.class.today, files: tracked_files)
     expired = entries.select { |entry| entry.expired?(today) }
     return {} if expired.empty?
 
