@@ -1,4 +1,5 @@
 require "test_helper"
+require_relative "../support/actions_html_hook"
 
 # [component] The hub's NFL and people pages on the engine page header (task
 # hub-remaining-page-headers). Each hand-rolled header (back link plus hero, centred
@@ -6,6 +7,8 @@ require "test_helper"
 # trail, the title is the page's one h1, and no header passes actions_html. Pattern:
 # test/integration/task_pages_header_test.rb.
 class SportsPagesHeaderTest < ActionDispatch::IntegrationTest
+  include ActionsHtmlHook
+
   ROW = ".page-header".freeze
   KINDS = %w[page-header-menu page-header-action page-header-tools].freeze
 
@@ -18,12 +21,7 @@ class SportsPagesHeaderTest < ActionDispatch::IntegrationTest
   # Gets the page with the engine's deprecation hook armed: no header on it may pass
   # actions_html, and every control on the right must be one of the engine's kinds.
   def get_header(path)
-    sites = []
-    Studio::PageHeader.stub(:warning_enabled?, true) do
-      Studio::PageHeader.stub(:deprecate_actions_html, ->(site: nil, **) { sites << site }) do
-        get path
-      end
-    end
+    sites = capture_actions_html_sites { get path }
     assert_response :success
     assert_empty sites, "#{path} passes actions_html to studio/page_header"
     css_select("#{ROW} .page-header-actions > *").each do |el|

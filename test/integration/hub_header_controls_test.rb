@@ -1,5 +1,6 @@
 require "test_helper"
 require "minitest/mock"
+require_relative "../support/actions_html_hook"
 
 # [component] The hub's page headers on the engine's four kinds of control (Alex McRitchie
 # 2026-11-06, studio-engine docs/PAGE_HEADER.md "The four kinds of control"): tabs for
@@ -7,6 +8,8 @@ require "minitest/mock"
 # developer-only controls. Task hub-header-controls moved the eight pages that passed the
 # deprecated actions_html; these tests hold each page to its kinds and to no free HTML.
 class HubHeaderControlsTest < ActionDispatch::IntegrationTest
+  include ActionsHtmlHook
+
   ROW = ".page-header".freeze
   KINDS = %w[page-header-menu page-header-action page-header-tools].freeze
 
@@ -16,12 +19,7 @@ class HubHeaderControlsTest < ActionDispatch::IntegrationTest
   # it still passes actions_html. Every direct child of the control cluster must be one
   # of the engine's own kinds: free HTML would stand there as something else.
   def get_header(path)
-    sites = []
-    Studio::PageHeader.stub(:warning_enabled?, true) do
-      Studio::PageHeader.stub(:deprecate_actions_html, ->(site: nil, **) { sites << site }) do
-        get path
-      end
-    end
+    sites = capture_actions_html_sites { get path }
     assert_response :success
     assert_empty sites, "#{path} still passes actions_html to studio/page_header"
     css_select("#{ROW} .page-header-actions > *").each do |el|

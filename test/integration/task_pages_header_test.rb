@@ -1,6 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 require_relative "../support/agent_message_fixtures"
+require_relative "../support/actions_html_hook"
 
 # [component] The task, agent and content detail pages on the engine page header (task
 # task-pages-standard-header, Alex McRitchie 2026-11-07 "clean up the DOM and UI"). Each
@@ -10,6 +11,8 @@ require_relative "../support/agent_message_fixtures"
 # page's one h1, and its controls in the engine's four kinds (studio-engine
 # docs/PAGE_HEADER.md): never actions_html.
 class TaskPagesHeaderTest < ActionDispatch::IntegrationTest
+  include ActionsHtmlHook
+
   include AgentMessageFixtures
 
   ROW = ".page-header".freeze
@@ -33,12 +36,7 @@ class TaskPagesHeaderTest < ActionDispatch::IntegrationTest
   # Gets the page with the engine's deprecation hook armed: no header on it may pass
   # actions_html, and every control on the right must be one of the engine's kinds.
   def get_header(path)
-    sites = []
-    Studio::PageHeader.stub(:warning_enabled?, true) do
-      Studio::PageHeader.stub(:deprecate_actions_html, ->(site: nil, **) { sites << site }) do
-        get path
-      end
-    end
+    sites = capture_actions_html_sites { get path }
     assert_response :success
     assert_empty sites, "#{path} passes actions_html to studio/page_header"
     css_select("#{ROW} .page-header-actions > *").each do |el|

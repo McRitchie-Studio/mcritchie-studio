@@ -31,7 +31,4 @@ namespace :teams do
     puts "teams metadata — matched: #{matched}"
     puts "missing: #{missing.inspect}" if missing.any?
   end
-
-  # Back-compat alias — old name still works.
-  task backfill_hashtags: :backfill_metadata
 end

@@ -1,5 +1,6 @@
 require "test_helper"
 require Rails.root.join("db/seeds/data/lettered_video.rb").to_s
+require_relative "../support/actions_html_hook"
 
 # [component] The hub's ops pages on the engine page header (task hub-ops-page-headers,
 # split 2 of the hub's remaining hand-rolled h1 pages; split 1 is
@@ -8,6 +9,8 @@ require Rails.root.join("db/seeds/data/lettered_video.rb").to_s
 # is the page's one h1, the trail names the page's parent, and no header passes
 # actions_html.
 class OpsPagesHeaderTest < ActionDispatch::IntegrationTest
+  include ActionsHtmlHook
+
   ROW = ".page-header".freeze
   KINDS = %w[page-header-menu page-header-action page-header-tools].freeze
 
@@ -18,12 +21,7 @@ class OpsPagesHeaderTest < ActionDispatch::IntegrationTest
   # Gets the page with the engine's deprecation hook armed: no header on it may pass
   # actions_html, and every control on the right must be one of the engine's kinds.
   def get_header(path)
-    sites = []
-    Studio::PageHeader.stub(:warning_enabled?, true) do
-      Studio::PageHeader.stub(:deprecate_actions_html, ->(site: nil, **) { sites << site }) do
-        get path
-      end
-    end
+    sites = capture_actions_html_sites { get path }
     assert_response :success
     assert_empty sites, "#{path} passes actions_html to studio/page_header"
     css_select("#{ROW} .page-header-actions > *").each do |el|

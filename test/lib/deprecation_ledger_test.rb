@@ -47,6 +47,22 @@ class DeprecationLedgerTest < ActiveSupport::TestCase
     end
   end
 
+  # A CI runner keeps UTC and a laptop keeps Denver. Between 17:00 and midnight
+  # Denver time (winter) UTC is already tomorrow; the ledger reads Denver's day.
+  test "today is the Denver date whatever the machine zone" do
+    evening_in_denver = Time.utc(2027, 1, 4, 3, 0, 0) # 2027-01-03 20:00 MST
+    assert_equal Date.new(2027, 1, 3), DeprecationLedger.today(now: evening_in_denver)
+    assert_equal Date.new(2027, 1, 4), DeprecationLedger.today(now: Time.utc(2027, 1, 4, 7, 0, 0))
+    summer = Time.utc(2027, 7, 1, 5, 30, 0) # 2027-06-30 23:30 MDT
+    assert_equal Date.new(2027, 6, 30), DeprecationLedger.today(now: summer)
+  end
+
+  # The urgent date of task engine-deprecation-ledger: every row the hub carried
+  # expired on 2027-01-03. On that day and the next, no row may fail.
+  test "no hub row is past due with callers on 2027-01-04" do
+    assert_empty DeprecationLedger.load(Rails.root.to_s).expired_with_callers(today: Date.new(2027, 1, 4)).keys.map(&:name)
+  end
+
   test "paths narrows the scan to its prefixes" do
     with_tree("app/a.rb" => "old_helper\n", "test/a_test.rb" => "old_helper\n") do |root, files|
       ledger = DeprecationLedger.new([row(paths: ["test/"])], root: root)

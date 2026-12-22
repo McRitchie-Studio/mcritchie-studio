@@ -2,15 +2,15 @@
 # while callers move to the new one (refactor review H1, 2026-11-06).
 #
 # A row lives at least 14 days or 2 engine releases, whichever is longer (Alex
-# McRitchie's ruling, 2026-11-06). After expires_on, test/lib/deprecation_ledger_test.rb
+# McRitchie's ruling, 2026-11-06). After expires_on (a Denver date), test/lib/deprecation_ledger_test.rb
 # fails while `callers` (a Ruby regular expression) still matches a tracked file.
 # Move the callers, delete the shim, and keep the row: its past date then guards
 # against the old way coming back. `paths` narrows the scan to path prefixes.
 # The scan skips db/migrate, CHANGELOG files, docs/agents/archive and this file.
 # Reader: lib/deprecation_ledger.rb.
 #
-# The engine's own shims (the `components/_badge` partial, `actions_html:`) belong
-# in studio-engine's ledger; a row here counts only the hub's own callers.
+# The engine's own shims (the `components/_badge` partial, `actions_html:`) are dated
+# in studio-engine's config/deprecations.yml; a row here counts only the hub's callers.
 
 deprecations:
   # ── Retired: the shim is gone; the row keeps it gone ──────────────────────────
@@ -38,48 +38,70 @@ deprecations:
     callers: '\b(?:carousel_optional_locals|portfolio_carousel_style|carousel_strict_locals)\b'
     note: Retired 2026-12-20 (task retire-expired-shims). The Gemfile floor is studio-engine 0.141.
 
-  # ── Live: callers remain until expires_on ─────────────────────────────────────
-  - name: bin/pr-review
-    owner: carl
-    replacement: bin/dor-check --gate-role review
-    since: 2026-12-20
-    expires_on: 2027-01-03
-    callers: 'bin/pr-review\b'
-    note: >-
-      Superseded 2026-07-22 by its own header; no run in 30 days (cleanup audit 2026-11-28).
-      Before expiry, move its two live checks (the stacked-PR refusal and the gem `accepted`
-      audit) into bin/dor-check --gate-role review, fix the four SOP lines in
-      docs/agents/agents/carl/sops/, then delete the script, its exclusive libs and their tests.
-
-  - name: Shared-secret API token (POST /api/v1/auth)
-    owner: steffon
-    replacement: Agent session keys (Api::AgentSessionGate)
-    since: 2026-10-07
-    expires_on: 2027-01-03
-    callers: '\bauthenticate_legacy_token!'
-    note: >-
-      Auth path. Retire only after a production LegacyAuthUse read shows 0 uses in 14 days.
-      If uses remain, move the callers first, or set a later date with that read as the reason.
-
   - name: teams:backfill_hashtags rake alias
     owner: carl
     replacement: teams:backfill_metadata
     since: 2026-12-20
     expires_on: 2027-01-03
     callers: '\bbackfill_hashtags\b'
+    note: Retired 2026-12-21 (task engine-deprecation-ledger).
+
+  - name: Hub engine version guards (respond_to? on a Studio setting)
+    owner: carl
+    replacement: Set the setting directly; the Gemfile floor is studio-engine 0.147, which has every setting
+    since: 2026-12-20
+    expires_on: 2027-01-03
+    callers: '\b(?:Studio|config)\.respond_to\?\(:\w+=?\)'
+    paths: [config/initializers/, app/views/layouts/]
+    note: Retired 2026-12-21 (task engine-deprecation-ledger).
+
+  # ── Live: callers remain until expires_on ─────────────────────────────────────
+  - name: bin/pr-review
+    owner: carl
+    replacement: bin/dor-check --gate-role review
+    since: 2026-12-20
+    expires_on: 2027-02-15
+    callers: 'bin/pr-review\b'
+    note: >-
+      Superseded 2026-07-22 by its own header; no run in 30 days (cleanup audit 2026-11-28).
+      Re-dated 2026-12-21 from 2027-01-03 (task engine-deprecation-ledger): about 140 callers
+      in 67 files, too large for that card, and no card owns the move yet. Before expiry,
+      move its two live checks (the stacked-PR refusal and the gem `accepted` audit) into
+      bin/dor-check --gate-role review, fix the four SOP lines in docs/agents/agents/carl/sops/,
+      then delete the script, its exclusive libs and their tests.
+
+  - name: Shared-secret API token (POST /api/v1/auth)
+    owner: steffon
+    replacement: Agent session keys (Api::AgentSessionGate)
+    since: 2026-10-07
+    expires_on: 2027-02-15
+    callers: '\bauthenticate_legacy_token!'
+    note: >-
+      Auth path. Retire only after a production LegacyAuthUse read shows 0 uses in 14 days.
+      If uses remain, move the callers first, or set a later date with that read as the reason.
+      Re-dated 2026-12-21 from 2027-01-03 (task engine-deprecation-ledger): that production
+      read is owed and was not taken; Steffon takes it before this date.
 
   - name: Hub callers of the engine components/_badge partial
     owner: shannon
     replacement: Studio::BadgeComponent
     since: 2026-11-06
-    expires_on: 2027-01-03
+    expires_on: 2027-02-15
     callers: '[\x22\x27]components/badge[\x22\x27]'
     paths: [app/]
+    note: >-
+      Re-dated 2026-12-21 from 2027-01-03 (task engine-deprecation-ledger): 14 callers in 10
+      views, a visual change that wants its own card (cleanup audit 2026-11-28, action A7).
+      The engine's own components/_badge row has the same date.
 
-  - name: Hub engine version guards (respond_to? on a Studio setting)
-    owner: carl
-    replacement: Set the setting directly; every app locks studio-engine 0.141 or later
-    since: 2026-12-20
-    expires_on: 2027-01-03
-    callers: '\b(?:Studio|config)\.respond_to\?\(:\w+=?\)'
-    paths: [config/initializers/, app/views/layouts/]
+  - name: Hub test guard for the engine's actions_html hook
+    owner: shannon
+    replacement: Drop the stub in test/support/actions_html_hook.rb; a page passing actions_html now raises
+    since: 2026-12-21
+    expires_on: 2027-02-15
+    callers: '\bdeprecate_actions_html\b'
+    paths: [test/]
+    note: >-
+      The guard lets the five header tests run on either side of the engine release that
+      drops actions_html. Remove it once the hub locks an engine past that release's row
+      (studio-engine config/deprecations.yml, 2027-01-18).

@@ -50,21 +50,20 @@ Studio.configure do |config|
   # nav spinner floor from the engine's 2500ms default to a fast-load 300ms.
   config.smooth_load = true
   config.page_transition_direction = :left
-  # One style for the whole app (Alex McRitchie's ruling, 2026-11-04). Guarded until the
-  # release relocks an engine with the setter; the engine's default is this same slide.
-  config.page_transition_style = :slide if config.respond_to?(:page_transition_style=)
+  # One style for the whole app (Alex McRitchie's ruling, 2026-11-04); the engine's
+  # default is this same slide.
+  config.page_transition_style = :slide
   # Out-of-the-box navigation (engine 0.30): the sidebar data stays in the
   # hub's LinkTreeHelper; the engine renders it. The lambda hands the view
   # context over so the helper keeps its route helpers and admin? wall.
   config.sidebar_sections = ->(view) { view.sidebar_link_sections }
   # The floating glass panel (Alex McRitchie, 2026-11-04: "I think 3 is my favorite nav").
-  # Geo now lives on /admin/basement. Guarded until the release relocks an engine that has
-  # both settings.
-  config.sidebar_style = :glass if config.respond_to?(:sidebar_style=)
-  config.sidebar_geo_signpost = false if config.respond_to?(:sidebar_geo_signpost=)
+  # Geo now lives on /admin/basement.
+  config.sidebar_style = :glass
+  config.sidebar_geo_signpost = false
   # Liquid glass on the cards too (Alex McRitchie, 2026-11-04: "I would love to see all the
   # cards in that stlye"). A separate switch, so the sidebar can ship without it.
-  config.surface_style = :glass if config.respond_to?(:surface_style=)
+  config.surface_style = :glass
   config.nav_spinner_min_ms = 300
 
   # Passwordless: magic-link email + Google. No :password, and User has no
@@ -125,25 +124,15 @@ Studio.configure do |config|
   # five sparkles flare in turn over the violet icon, which reads on a light
   # page and a dark one. loader-sparkle.svg holds only those sparkles, cut from
   # icon-dark.svg in its own viewBox; reinstalling the kit does not touch it.
-  # Guarded the same way: inert until the release relocks an engine that has
-  # the setting.
-  if Studio.respond_to?(:loader=)
-    config.loader = { style: :sparkle, icon: "/brand/icon-dark.svg", art: "/brand/loader-sparkle.svg" }
-  end
+  config.loader = { style: :sparkle, icon: "/brand/icon-dark.svg", art: "/brand/loader-sparkle.svg" }
   # The navbar's lockup (studio-engine's navbar-kit-wordmark-option): with it the
   # navbar draws the kit's Navbar Logo in place of the icon and the app name.
-  # `light` is the artwork for a light page. Guarded so it switches on when the
-  # release relocks an engine that has the setting, and is inert before.
-  if Studio.respond_to?(:navbar_wordmark=)
-    config.navbar_wordmark = { light: "/brand/navbar-light.svg", dark: "/brand/navbar-dark.svg" }
-  end
+  # `light` is the artwork for a light page.
+  config.navbar_wordmark = { light: "/brand/navbar-light.svg", dark: "/brand/navbar-dark.svg" }
   # The navbar's scroll-driven collapse (studio-engine, THE SCROLL-DRIVEN
   # COLLAPSE): from 768px the shrink runs on the compositor with no script per
-  # frame. Guarded the same way: inert until the release relocks an engine
-  # that has the setting.
-  if Studio.respond_to?(:navbar_scroll_timeline=)
-    config.navbar_scroll_timeline = true
-  end
+  # frame.
+  config.navbar_scroll_timeline = true
   # A phone shows the signed-in name inside the account control, so hovering or
   # clicking it does what the avatar does (application.css caps its width).
   config.navbar_phone_name = true
@@ -151,24 +140,16 @@ Studio.configure do |config|
   # "Build App" to /build, with sign-in kept as a quiet link beside it and in
   # the phone row (studio-engine's Studio.navbar_signed_out_cta). Sign-in's own
   # words stay Studio.sign_in_label, which also words the engine's auth pages.
-  # Guarded the same way: inert until the release relocks an engine that has
-  # the setting.
-  if Studio.respond_to?(:navbar_signed_out_cta=)
-    config.navbar_signed_out_cta = { label: "Build App", path: "/build" }
-  end
+  config.navbar_signed_out_cta = { label: "Build App", path: "/build" }
   # The voice row on /profile (studio-engine docs/VOICE_PROFILE.md): "Set up
   # your voice", so anyone can validate their voice and their agent knows who
   # is talking (Alex McRitchie 2026-10-29). The device makes the voice pattern;
   # only the vectors reach us. The CSP names the model hosts
   # (config/initializers/content_security_policy.rb) and the privacy page names
   # them too. Tests run the "fake" embedder (window.studioFakeVoice) because a
-  # test browser's microphone cannot read phrases. Guarded the same way: inert
-  # until the release relocks an engine that has the setting, and the row also
-  # waits for the engine migration that adds the users.voice_* columns.
-  if Studio.respond_to?(:voice_profile=)
-    config.voice_profile = true
-    config.voice_embedder = "fake" if Rails.env.test?
-  end
+  # test browser's microphone cannot read phrases.
+  config.voice_profile = true
+  config.voice_embedder = "fake" if Rails.env.test?
   # ---- Talk to Alex by voice (epic .agents/epics/studio-voice.md, card 4) ----
   # /chat is the hub's own page on the engine's agent chat (studio-engine
   # docs/AGENT_CHAT.md), thread chat:alex:<user id>. The hub holds that thread,
@@ -186,21 +167,15 @@ Studio.configure do |config|
   # instead of spending the image key. QA (RAILS_ENV=production, QA_ENV=true)
   # runs the mock transcriber: no vendor call, a fixed transcript. Tests and
   # desks default to the mock already (Studio::VoiceTranscription.adapter_name).
-  if Studio.respond_to?(:voice_transcription=)
-    config.voice_transcription = true
-    config.voice_openai_api_key = HubVoiceConfig.api_key
-    config.voice_transcriber = HubVoiceConfig.transcriber
-  end
+  config.voice_transcription = true
+  config.voice_openai_api_key = HubVoiceConfig.api_key
+  config.voice_transcriber = HubVoiceConfig.transcriber
   # The engine's per-user take limit (studio-engine >= the release carrying
   # engine-voice-takes-hardened). Its counter must be SHARED: the hub's
   # Rails.cache is a per-dyno file store (config/environments/production.rb),
   # which would multiply the limit by the web dyno count. Rack::Attack's store
   # (config/initializers/rack_attack.rb, loaded first) is the shared one.
-  # Inert on 0.121.0, which has no setting; Rack::Attack's VOICE_* throttles
-  # bound takes until the relock.
-  if Studio.respond_to?(:voice_takes_rate_limit=)
-    config.voice_takes_rate_limit = { to: 20, within: 600, store: Rack::Attack.cache.store }
-  end
+  config.voice_takes_rate_limit = { to: 20, within: 600, store: Rack::Attack.cache.store }
   # ---- Site footer and booking (studio-engine docs/SITE_FOOTER.md) ----
   # The engine renders the footer, the map, the booking frame and the booking
   # popup, and serves Leaflet. This block is only the facts.
