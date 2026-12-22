@@ -124,4 +124,27 @@ class MagicLinkTest < Minitest::Test
     assert_equal "Magic Link: #{TOKEN_URL}", lines.first
     assert_equal "Expires: 2026-12-21 8:03 PM MST", lines.last
   end
+
+  # [unit] begin line: a desk server that answers gets the minted /l/<token> line
+  def test_begin_line_prints_the_minted_link_when_the_server_answers
+    seen = nil
+    line = MagicLink.begin_line("mcritchie-studio", "http://localhost:3007/admin/style", http: lambda { |url, _t|
+      seen = url
+      [200, BODY]
+    })
+
+    assert_equal "magic link: #{TOKEN_URL} (expires 2026-12-21 8:03 PM MST)", line
+    assert_equal MagicLink.endpoint(3007, "/admin/style"), seen
+  end
+
+  # [unit] begin line: no server yet means a hint, never a mint URL
+  def test_begin_line_hints_when_the_server_is_down
+    down = ->(*) { raise Errno::ECONNREFUSED }
+
+    assert_equal "magic link: none yet; once the server runs, run bin/magic-link mcritchie-studio /",
+                 MagicLink.begin_line("mcritchie-studio", "http://localhost:3007", http: down)
+    assert_equal "magic link: none yet; once the server runs, run bin/magic-link cw '/a?b=1'",
+                 MagicLink.begin_line("cw", "http://localhost:3007/a?b=1", http: down)
+    refute_match(/local_review/, MagicLink.begin_line("x", "https://qa.example.com/", http: down))
+  end
 end

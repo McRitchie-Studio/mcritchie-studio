@@ -147,6 +147,25 @@ module MagicLink
       expires_at.to_s
     end
 
+    # The `magic link:` line `bin/task begin` prints for a desk's local_url: the
+    # minted /l/<token> when the desk server answers, else a one-line hint to run
+    # bin/magic-link once it does. A short timeout keeps begin fast; a desk
+    # server is usually not up yet at begin.
+    def begin_line(app, local_url, timeout: 2, http: method(:http_get))
+      uri = URI.parse(local_url.to_s)
+      path = uri.path.to_s.empty? ? "/" : uri.path
+      path = "#{path}?#{uri.query}" if uri.query
+      if uri.is_a?(URI::HTTP) && ReviewHop.loopback?(uri.host)
+        result = mint(uri.port.to_s, path, timeout: timeout, http: http)
+        return "magic link: #{result.url} (expires #{denver(result.expires_at)})" if result.ok?
+      end
+
+      shown = path.match?(%r{\A[\w/.-]+\z}) ? path : "'#{path}'"
+      "magic link: none yet; once the server runs, run bin/magic-link #{app} #{shown}"
+    rescue URI::InvalidURIError
+      "magic link: none yet; once the server runs, run bin/magic-link #{app} /"
+    end
+
     def lines(result)
       out = ["Magic Link: #{result.url}"]
       out << "Expires: #{denver(result.expires_at)}" if result.expires_at

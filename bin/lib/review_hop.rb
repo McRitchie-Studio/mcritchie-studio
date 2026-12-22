@@ -73,10 +73,10 @@ module ReviewHop
       LOOPBACK_HOSTS.include?(host.to_s.downcase)
     end
 
-    # The Magic Link a builder hands Alex McRitchie: the stack's own in-request mint, which
-    # signs him in against the database the desk server serves. `bin/task begin`
-    # prints it, so no doc spells the URL and no agent mints a token in a console
-    # (a console binds the shared development database and the link 302s to /login).
+    # The stack's own in-request mint URL, the shape the board's WAITING APPROVAL
+    # CTA redirects to. It is NOT the Magic Link a builder hands Alex McRitchie:
+    # since 2026-12-21 that is the standard /l/<token> form from bin/magic-link
+    # (bin/lib/magic_link.rb), with the destination held in the record.
     def mint_url(local_url, return_to = "/")
       "#{local_url.to_s.chomp("/")}#{MINT_PATH}?return_to=#{return_to}"
     end
