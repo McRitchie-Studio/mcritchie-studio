@@ -93,6 +93,7 @@ class MagicLinkTest < Minitest::Test
     assert_match(/not JSON/, MagicLink.parse(status: 200, body: "<html>").error)
     assert_match(/404/, MagicLink.parse(status: 404, body: "").error)
     assert_match(/500/, MagicLink.parse(status: 500, body: "").error)
+    assert_match(/redirect with no JSON/, MagicLink.parse(status: 302, body: "").error)
   end
 
   # [unit] server-down refusal: a refused connection prints no link
