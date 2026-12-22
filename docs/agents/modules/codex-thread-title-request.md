@@ -13,7 +13,7 @@ hook output, for example:
 {
   "hookSpecificOutput": {
     "hookEventName": "SessionStart",
-    "threadName": "Haunter · rolio · rolio-demo-polish-rehearsal"
+    "threadName": "Haunter · turf-monster · turf-demo-polish-rehearsal"
   }
 }
 ```
@@ -42,14 +42,14 @@ Hi Codex team,
 
 I would like Codex hooks to support setting the current thread title from hook
 output. The use case is a portable session identity shown in the built-in
-`thread-title` status-line item, such as `Haunter · rolio ·
-rolio-demo-polish-rehearsal`.
+`thread-title` status-line item, such as `Haunter · turf-monster ·
+turf-demo-polish-rehearsal`.
 
 Ideally, `SessionStart` could set the initial title and `PostToolUse` could
 refresh it after task context changes:
 
 ```json
-{"hookSpecificOutput":{"hookEventName":"SessionStart","threadName":"Haunter · rolio · rolio-demo-polish-rehearsal"}}
+{"hookSpecificOutput":{"hookEventName":"SessionStart","threadName":"Haunter · turf-monster · turf-demo-polish-rehearsal"}}
 ```
 
 The important details are persistence plus live repaint: write the title to the
@@ -66,7 +66,7 @@ Thanks.
 Feature request for Codex: let hooks set the live `thread-title`.
 
 Use case: portable session identity in the footer, e.g.
-`Haunter · rolio · task-slug`.
+`Haunter · turf-monster · task-slug`.
 
 `SessionStart` sets it, `PostToolUse` refreshes it, Codex persists it and
 silently repaints the TUI. No local patched CLI.
@@ -106,7 +106,7 @@ Allow hooks to return:
 {
   "hookSpecificOutput": {
     "hookEventName": "SessionStart",
-    "threadName": "Haunter · rolio · rolio-demo-polish-rehearsal"
+    "threadName": "Haunter · turf-monster · turf-demo-polish-rehearsal"
   }
 }
 ```
@@ -129,7 +129,7 @@ fresh-machine runtime bootstrap.
 ## Slack Or Discord
 
 Small Codex feature request: hooks should be able to update the live
-`thread-title`. We want a portable footer identity like `Haunter · rolio ·
+`thread-title`. We want a portable footer identity like `Haunter · turf-monster ·
 task-slug` from `SessionStart`, then refresh it after task creation from
 `PostToolUse`. If Codex persists it and silently repaints the TUI, teams can ship
 this with plugins/managed hooks instead of patched local CLI builds.

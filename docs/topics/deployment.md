@@ -7,7 +7,6 @@
 - **Port 3000** — `bin/rails server` (default)
 - Turf Monster runs on port 3100
 - Tax Studio is planned on port 3200
-- Rolio is reserved on port 3300
 
 ## Deployment
 
@@ -80,8 +79,8 @@ site connection, primary-domain setting, disabled `www` prefix, and
 ## Asset pipeline (Propshaft)
 
 The hub serves its assets through **Propshaft** with **importmap-rails**; Sprockets
-was removed on 2026-10-25 (task `hub-moves-to-propshaft`, recipe in rolio's
-`docs/RUNBOOK.md`, "Asset pipeline (Propshaft)"). Every file under `app/assets/*`
+was removed on 2026-10-25 (task `hub-moves-to-propshaft`, recipe from the
+retired Rolio's `docs/RUNBOOK.md`). Every file under `app/assets/*`
 (except `app/assets/tailwind`, which tailwindcss-rails keeps off the load path),
 `app/javascript`, `vendor/javascript` and each engine's asset directories is
 served at `/assets/<name>-<8-hex digest>.<ext>`. There is no `manifest.js` and no

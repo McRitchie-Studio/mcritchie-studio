@@ -742,7 +742,7 @@ Add `-m "Commit message"` to override the default message, the task title.
 **Both halves of that line are load-bearing.**
 The PATH picks the script: every fast-lane script — `bin/task`, `bin/submit`,
 `bin/fast-check`, `bin/dor-check` — lives in
-mcritchie-studio/bin ALONE, so a bare `bin/submit` on a turf-monster or rolio desk
+mcritchie-studio/bin ALONE, so a bare `bin/submit` on a turf-monster desk
 dies as `nohup: bin/submit: No such file or directory`. The CWD picks the TREE the
 script acts on — and `bin/submit` does **not refuse** a foreign root. It roots at the
 cwd's git toplevel and then **re-roots at the task's desk, loudly** (`re-rooting at
@@ -1362,7 +1362,7 @@ standing — `/Users/…/mcritchie-studio/bin/submit <slug>`, never a bare
 `bin/submit <slug>`.
 
 **Why it has to be.** Every one of those scripts, plus `bin/task`, lives in
-`mcritchie-studio/bin` **alone**. No satellite (`turf-monster`, `rolio`) and no
+`mcritchie-studio/bin` **alone**. No satellite (`turf-monster`, `cyvasse`) and no
 gem (`studio-engine`, `solana-studio`, `turf-vault`) carries any of them, so a
 builder on one of those desks reached the script through its absolute path in the
 first place — that is the only way they could have. A bare re-run hint handed

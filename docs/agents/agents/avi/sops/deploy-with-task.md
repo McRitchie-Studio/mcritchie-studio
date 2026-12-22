@@ -96,7 +96,7 @@ Use the production board by default. Do not add `--local`.
    **The git read covers the repos you have cloned**, and it says which ones it
    did not. A three-rung repo with no local checkout is skipped — an uncloned
    sibling is not evidence of pending work, so it never refuses the lane — but the
-   guard will not speak for it either. It names the gap (`NOT verified: rolio`)
+   guard will not speak for it either. It names the gap (`NOT verified: <repo>`)
    and withholds every CONFLICT sentence that ranges over ALL repos, the
    interrupted-ship sentence above included. **So the absence of that sentence is
    not evidence the ship completed**; only a read that covered every repo can say

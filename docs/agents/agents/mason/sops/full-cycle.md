@@ -50,7 +50,7 @@ If the queue is empty and `release == main`, report "nothing to run" and stop.
 Refresh intake:
 
 ```bash
-bin/qa-intake --refresh --apps mcritchie-studio,turf-monster,rolio
+bin/qa-intake --refresh --apps mcritchie-studio,turf-monster
 ```
 
 Review first, then hand the rest of the release to ONE command:

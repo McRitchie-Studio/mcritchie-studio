@@ -232,7 +232,7 @@ The free plan requires **full nameserver delegation**; Cloudflare's CNAME-only s
 a Business-plan feature (~$200/mo per zone) and is not worth it here.
 
 **QA apps stay off the edge.** `mcritchie-studio-qa`, `turf-monster-qa`,
-`mcritchie-industries-qa`, and `rolio-qa` run on `herokuapp.com` hostnames we do not
+and `mcritchie-industries-qa` run on `herokuapp.com` hostnames we do not
 control, so they cannot be fronted. That is acceptable — and it is another reason the
 origin lockdown in step 5 matters, since a QA hostname is one more way to reach a dyno.
 

@@ -218,9 +218,6 @@ slack:
     "C0CDPENPJ7K":
       name: "weekly-lock"           # 🏈 in the topic
       souls: []                     # core souls only: no app soul
-    "C0CDFAXV9UK":
-      name: "rolio"                 # 📇 in the topic
-      souls: []                     # core souls only: no app soul
     "C0CD66KEPHD":
       name: "alex-build"            # 🧑🏻 in the topic
       souls: [alex]

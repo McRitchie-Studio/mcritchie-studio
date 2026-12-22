@@ -418,7 +418,7 @@ It **proves the frozen SHA is live first**, then records; it never deploys:
 | Strategy | Apps | What proves it |
 |---|---|---|
 | `github_actions` | mcritchie-studio | `origin/main` at the frozen SHA, prod `/up` 200, and a `prod-deploy.yml` run whose `headSha` is that SHA concluded success |
-| `git_push_heroku` | mcritchie-industries, rolio | prod `/up` 200, and the app's newest Heroku `Deploy` is a succeeded `Deploy <frozen sha>` with only config-only releases (a config var set, an add-on attach) after it (app from the adapter's `remote:`) |
+| `git_push_heroku` | mcritchie-industries | prod `/up` 200, and the app's newest Heroku `Deploy` is a succeeded `Deploy <frozen sha>` with only config-only releases (a config var set, an add-on attach) after it (app from the adapter's `remote:`) |
 | `repo_script` | turf-monster | the same Heroku proof, against `prod_deploy.heroku_app:`; it also needs `prod_deploy.smoke_url:` (a bare origin: the ship appends `/up`) or the repo can never be confirmed |
 | `static_cloudflare` | none yet (an app after its cutover) | prod `/up` 200, and `<smoke_url>/static-release.json` names the frozen SHA ([`static-cloudflare.md`](../../../modules/static-cloudflare.md)) |
 

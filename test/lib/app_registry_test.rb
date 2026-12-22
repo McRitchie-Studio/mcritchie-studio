@@ -203,8 +203,8 @@ class AppRegistryTest < Minitest::Test
   end
 
   def test_a_port_heroku_emoji_or_name_mismatch_is_named
-    assert_includes satellite_disagreements(CATALOG, with_satellite("rolio", heroku_app: "rolio")),
-                    "rolio: heroku_app \"rolio\" in satellites.yml, \"rolio-prod\" in apps.yml"
+    assert_includes satellite_disagreements(CATALOG, with_satellite("mcritchie-industries", heroku_app: "mci")),
+                    "mcritchie-industries: heroku_app \"mci\" in satellites.yml, \"mcritchie-industries\" in apps.yml"
     assert_includes satellite_disagreements(CATALOG, with_satellite("turf-monster", emoji: "🏈")),
                     "turf-monster: emoji 🏈 in satellites.yml, 🐊 in apps.yml"
     assert_includes satellite_disagreements(CATALOG, with_satellite("cyvasse", port: 3700)),
@@ -214,9 +214,9 @@ class AppRegistryTest < Minitest::Test
   end
 
   def test_a_production_url_mismatch_is_named
-    assert_includes satellite_disagreements(CATALOG, with_satellite("rolio", production_url: "https://rolio.mcritchie.studio")),
-                    "rolio: production_url \"https://rolio.mcritchie.studio\" in satellites.yml, " \
-                    "\"https://rolio-prod-82e96784b462.herokuapp.com\" in apps.yml"
+    assert_includes satellite_disagreements(CATALOG, with_satellite("mcritchie-industries", production_url: "https://mci.mcritchie.studio")),
+                    "mcritchie-industries: production_url \"https://mci.mcritchie.studio\" in satellites.yml, " \
+                    "\"https://east49th.com\" in apps.yml"
     assert_includes satellite_disagreements(CATALOG, with_satellite("tax-studio", production_url: "https://taxes.mcritchie.studio")),
                     "tax-studio: production_url \"https://taxes.mcritchie.studio\" in satellites.yml, " \
                     "\"https://tax.mcritchie.studio\" in apps.yml"
@@ -285,9 +285,9 @@ class AppRegistryTest < Minitest::Test
   end
 
   def test_qa_environment_mismatches_are_named
-    rolio = QA_ENVIRONMENTS.merge("rolio" => QA_ENVIRONMENTS.fetch("rolio").merge("production_app" => "rolio"))
-    assert_includes qa_environment_disagreements(CATALOG, rolio),
-                    "rolio: production_app rolio in qa_environments.yml, heroku_app \"rolio-prod\" in apps.yml"
+    mci = QA_ENVIRONMENTS.merge("mcritchie-industries" => QA_ENVIRONMENTS.fetch("mcritchie-industries").merge("production_app" => "mci"))
+    assert_includes qa_environment_disagreements(CATALOG, mci),
+                    "mcritchie-industries: production_app mci in qa_environments.yml, heroku_app \"mcritchie-industries\" in apps.yml"
     assert_includes qa_environment_disagreements(CATALOG, QA_ENVIRONMENTS.except("turf-monster")),
                     "turf-monster: apps.yml names qa_url https://qa.turfmonster.media but qa_environments.yml has no row"
   end

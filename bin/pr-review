@@ -100,7 +100,7 @@ ROOT = File.expand_path("..", __dir__)
 DOR_CHECK_CMD = Remedy.command("dor-check", __dir__).freeze
 TASK_CMD = Remedy.command("task", __dir__).freeze
 PROJECTS_ROOT = ProjectsRoot.default_projects_dir(ROOT)
-DEFAULT_APPS = %w[mcritchie-studio turf-monster rolio].freeze
+DEFAULT_APPS = %w[mcritchie-studio turf-monster].freeze
 SCOUT_OUTCOMES = %w[merge-ready wait-for-ci request-changes conductor-review].freeze
 
 DEVOPS_CYCLE_BIN = BinHelpers.bin_for("DEVOPS_CYCLE_BIN", "devops-cycle")

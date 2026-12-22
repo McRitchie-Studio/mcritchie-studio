@@ -37,8 +37,8 @@ module DevSecretKey
   # QA apps are listed too: a QA key is still not a development key.
   HEROKU_APPS = %w[
     mcritchie-studio turf-monster-mainnet mcritchie-industries
-    rolio-prod tax-studio moms-app
-    mcritchie-studio-qa turf-monster-qa mcritchie-industries-qa rolio-qa
+    tax-studio moms-app
+    mcritchie-studio-qa turf-monster-qa mcritchie-industries-qa
   ].freeze
 
   # Where local env files live: the shared projects-root .env, each primary, and each desk.
@@ -101,7 +101,7 @@ module DevSecretKey
 
   # The QA apps on HEROKU_APPS. Their SECRET_KEY_BASE is still flagged (a QA key
   # is not a development key), but their production-only values are not.
-  QA_HEROKU_APPS = %w[mcritchie-studio-qa turf-monster-qa mcritchie-industries-qa rolio-qa].freeze
+  QA_HEROKU_APPS = %w[mcritchie-studio-qa turf-monster-qa mcritchie-industries-qa].freeze
 
   # The key a dotenv/`heroku config --shell` line sets, or nil for a comment or blank.
   ANY_LINE = /\A\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)\z/m

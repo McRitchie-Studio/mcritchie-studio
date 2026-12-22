@@ -526,7 +526,7 @@ private playground with the agents, but is never listed in an app channel's
 | `#cyvasse` | core + `tywin` | `tywin` |
 | `#commercial-welding` | core + `hank` (recognized only: held, he has no role doc yet) | none |
 | `#alex-build` | core (`alex` is its builder) | none |
-| every other app channel (`#mcritchie-studio`, `#mcritchie-industries`, `#rolio`, …) | core only | none |
+| every other app channel (`#mcritchie-studio`, `#mcritchie-industries`, …) | core only | none |
 | `#ops`, `#releases` | no clearance config | none |
 
 **The #general rule.** Every soul with a role doc answers on Slack by name, and

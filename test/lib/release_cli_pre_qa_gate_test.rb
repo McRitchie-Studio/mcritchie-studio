@@ -744,20 +744,20 @@ class ReleaseCliPreQaGateTest < ReleaseCliHarness
 
   def test_qa_gate_cmd_reads_the_registered_g3_tier_from_the_real_registry
     # ONE subprocess reads every registered app through the REAL config/release_repos.yml,
-    # pre_qa_gate's seam. The tier turns on whether the DEPLOY runs the suite. HUB and ROLIO
-    # deploy via git_push_heroku (NO test step), so each registers CI's full suite VERBATIM
-    # (HUB_GATE_CMD); `bin/rails test` alone SKIPS rolio's test/system. turf-monster keeps the
+    # pre_qa_gate's seam. The tier turns on whether the DEPLOY runs the suite. HUB and INDUSTRIES
+    # deploy with NO test step (github_actions, git_push_heroku), so each registers CI's full
+    # suite VERBATIM (HUB_GATE_CMD); `bin/rails test` alone SKIPS test/system. turf-monster keeps the
     # integration subset: bin/deploy runs its full suite. turf-vault registers NOTHING:
     # `bin/release` reads the registry STANDALONE, apart from Release::Repos.qa_test_cmd, and a
     # non-empty answer arms a Rails gate against an Anchor repo, red at G3.
     # History: task close-rolio-system-test-gap.
-    out = eval_helper(%(%w[mcritchie-studio turf-monster turf-vault rolio tax-studio chain-ops].map { |r| qa_gate_cmd(r) }.inspect))
+    out = eval_helper(%(%w[mcritchie-studio turf-monster turf-vault mcritchie-industries tax-studio chain-ops].map { |r| qa_gate_cmd(r) }.inspect))
 
     expected = [HUB_GATE_CMD,
                 "bin/rails test test/integration", "", HUB_GATE_CMD,
                 "", ""]
     assert_equal expected.inspect, out,
-                 "hub + rolio certify CI's full suite at G3 (no test step in their deploy); turf-monster " \
+                 "hub + industries certify CI's full suite at G3 (no test step in their deploy); turf-monster " \
                  "gates on integration; planned apps self-gate"
   end
 

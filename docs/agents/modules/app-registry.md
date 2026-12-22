@@ -228,13 +228,11 @@ deployment shape.
 | ❄️ Colorado Commercial Cooling | Basic · Active | 4800-4899 | Colorado Commercial Cooling Systems' company site on studio-engine, moved off its static Netlify build by Alex McRitchie's decision of 2026-12-02; private repo, `active` in `config/satellites.yml`, three-rung in `config/release_repos.yml` since 2026-12-10, bespoke and shaped like commercial-welding (no profile): git push to Heroku `colorado-commercial-cooling`, live on `cocommercialcooling.com` since 2026-12-11 (DNS on Cloudflare, ACM certificate), with a QA copy `colorado-commercial-cooling-qa` in `config/qa_environments.yml`. The tier is provisional |
 | 📚 Moms App | Basic · Active | 4400-4499 | Release-managed standalone on studio-engine, profile `standalone-heroku` |
 | 🎞️ Dads App, 🎲 Prisoners Dilemma, 🏈 Weekly Lock, 📣 Rantly, 🗂️ Portfolio, 🍽️ 10&5 Hospitality, 🔎 Search Position | Basic · Showcase | 3700-4399, one block each | Release-managed standalones on profile `standalone-heroku`, Heroku `dads-app` or `mcr-<repo>`, no QA copies (`qa_evidence: exempt`). Rantly runs on studio-engine with the [token database](token-database.md); the others have no engine and no database |
-| 📇 Rolio | Product · Active | 3300-3399 | Release-managed standalone, ladder `three-rung`; git push to Heroku `rolio-prod`; QA on `rolio-qa` |
 | 📊 Tax Studio | Archived | 3200-3299 | Heroku app `tax-studio` with no repo; ladder `planned` |
 
-Do not reuse `3200-4899`. To wake Rolio: scale its web dynos back to 1 and set
-its catalog status. Do not restore `.github/dependabot.yml`: no repo schedules
-version updates now ([`dependency-update.md`](dependency-update.md)), so rolio's
-`test/dormancy_test.rb` stays.
+Do not reuse `3200-4899`. Rolio (3300-3399) and Chain Ops were retired on
+2026-12-20 and left every registry; their blocks stay unused so old links and
+logs stay unambiguous.
 
 ## Satellite status words
 
@@ -268,9 +266,9 @@ An app takes one of three **deployment shapes**, separate from its catalog tier 
   automation. It may have a `reserved` registry row to protect a future range,
   but it is not managed until deliberately promoted.
 - **Release-managed standalone** — same runtime independence as standalone, but
-  hosted QA/prod are operated by the release conductor. Rolio (📇) is the
-  reference case: PRs target the persistent `release` branch, QA deploys through
-  `bin/qa-server`, and production ship uses `bin/release ship`.
+  hosted QA/prod are operated by the release conductor: a QA copy deploys
+  through `bin/qa-server`, and production ship uses `bin/release ship`. Moms App
+  is a current case.
 - **Managed satellite** — registered in `config/satellites.yml`, persistent
   `release` branch, studio infra (`studio-engine` + SSO), Avi QA, full
   `bin/dor-check`, studio DevOps owns the deploy.

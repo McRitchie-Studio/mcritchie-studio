@@ -15,9 +15,9 @@ class Release::ReposTest < ActiveSupport::TestCase
   test "classifies registered apps as :app" do
     assert_equal :app, Release::Repos.kind("mcritchie-studio")
     assert_equal :app, Release::Repos.kind("turf-monster")
-    assert_equal :app, Release::Repos.kind("rolio")
+    assert_equal :app, Release::Repos.kind("mcritchie-industries")
     assert Release::Repos.app?("turf-monster")
-    assert Release::Repos.app?("rolio")
+    assert Release::Repos.app?("mcritchie-industries")
     assert_not Release::Repos.gem?("turf-monster")
   end
 
@@ -104,7 +104,7 @@ class Release::ReposTest < ActiveSupport::TestCase
   # and the profile guards below hold each one to its profile, so a registration
   # needs no edit to this file (app-deploy-standard).
   test "app_repos lists the registry's app hash keys" do
-    assert_equal (%w[mcritchie-studio turf-monster turf-vault mcritchie-industries rolio
+    assert_equal (%w[mcritchie-studio turf-monster turf-vault mcritchie-industries
                      tax-studio commercial-welding alex-build colorado-commercial-cooling] + profile_repos).sort,
                  Release::Repos.app_repos.sort
   end
@@ -118,9 +118,17 @@ class Release::ReposTest < ActiveSupport::TestCase
     assert_not_includes Release::Repos.config.fetch("apps").keys, "chain-ops"
   end
 
+  # rolio was retired on 2026-12-20 (task dead-repos-retired): its GitHub repo and
+  # Heroku apps are deleted, so a registry row would send the ladder at a dead remote.
+  test "the retired rolio repo has no registry row" do
+    assert_not Release::Repos.app?("rolio")
+    assert_not_includes Release::Repos.config.fetch("apps").keys, "rolio"
+    assert_nil Release::Repos.prod_deploy("rolio")
+  end
+
   test "app? matches the app hash keys" do
     assert Release::Repos.app?("mcritchie-studio")
-    assert Release::Repos.app?("rolio")
+    assert Release::Repos.app?("mcritchie-industries")
     assert Release::Repos.app?("tax-studio")
     assert_not Release::Repos.app?("studio-engine") # a gem
     assert_not Release::Repos.app?("not-a-real-repo")
@@ -303,14 +311,6 @@ class Release::ReposTest < ActiveSupport::TestCase
     assert_equal "repo_script", adapter["strategy"]
     assert_equal "bin/deploy", adapter["command"]
     assert_equal ["--yes"], adapter["args"]
-  end
-
-  test "prod_deploy returns the Heroku URL adapter for Rolio" do
-    adapter = Release::Repos.prod_deploy("rolio")
-    assert_equal "git_push_heroku", adapter["strategy"]
-    assert_equal "https://git.heroku.com/rolio-prod.git", adapter["remote"]
-    assert_equal "main", adapter["branch"]
-    assert_equal "https://rolio-prod-82e96784b462.herokuapp.com", adapter["smoke_url"]
   end
 
   # --- a declared deploy command must actually EXIST (the 2026-08-22 wedge) ----
@@ -624,7 +624,7 @@ class Release::ReposTest < ActiveSupport::TestCase
   end
 
   test "qa_app defaults to the repo slug when no qa_deploy override is set" do
-    assert_equal "rolio", Release::Repos.qa_app("rolio")
+    assert_equal "mcritchie-industries", Release::Repos.qa_app("mcritchie-industries")
     assert_equal "turf-monster", Release::Repos.qa_app("turf-monster")
     assert_equal "mcritchie-studio", Release::Repos.qa_app("mcritchie-studio")
   end
@@ -633,14 +633,6 @@ class Release::ReposTest < ActiveSupport::TestCase
 
   test "test_cmd returns the hub's pre-prod gate command" do
     assert_equal "bin/rails db:test:prepare test test:system", Release::Repos.test_cmd("mcritchie-studio")
-  end
-
-  test "test_cmd returns Rolio's pre-prod gate command" do
-    # CI's full suite, verbatim — base AND system tiers. Rolio deploys via
-    # git_push_heroku (no test step), so this command IS the last gate before
-    # rolio production; `bin/rails test` (what it used to be) SKIPS test/system,
-    # which left rolio's system tier able to regress straight into prod ungated.
-    assert_equal "bin/rails db:test:prepare test test:system", Release::Repos.test_cmd("rolio")
   end
 
   test "test_cmd is nil for a self-gating satellite" do
@@ -675,70 +667,35 @@ class Release::ReposTest < ActiveSupport::TestCase
     # this repo's DEPLOY run the suite?":
     #   * turf-monster's bin/deploy runs the full suite pre-prod, so G3 gates on
     #     the integration SUBSET (review owns base) and ship doesn't double-test.
-    #   * the HUB and ROLIO both deploy via git_push_heroku, which has NO test
-    #     step — so their registered command is the LAST gate before prod and must
+    #   * the HUB (github_actions) and INDUSTRIES (git_push_heroku) both deploy with
+    #     NO test step — so their registered command is the LAST gate before prod and must
     #     be CI's FULL suite (base AND system tiers). It is also the G3 batch
     #     certification (90/10): ship's test_gate self-gates when the frozen SHA
     #     matches this certified run, so the suite runs once per release batch.
     assert_equal "bin/rails db:test:prepare test test:system",
                  Release::Repos.qa_test_cmd("mcritchie-studio"),
                  "the hub certifies its full suite — base AND system tiers — at G3"
-    assert_equal "bin/rails db:test:prepare test test:system", Release::Repos.qa_test_cmd("rolio"),
-                 "rolio is git_push_heroku — its gate must certify CI's full suite, base AND system tiers"
+    assert_equal "bin/rails db:test:prepare test test:system", Release::Repos.qa_test_cmd("mcritchie-industries"),
+                 "mcritchie-industries is git_push_heroku — its gate must certify CI's full suite, base AND system tiers"
     assert_equal "bin/rails test test/integration", Release::Repos.qa_test_cmd("turf-monster"),
                  "turf-monster's G3 gates on its integration tier; G4 reads CI's full suite (test_cmd)"
   end
 
-  # --- rolio's gate must cover what rolio's CI covers (the system-test gap) ---
+  # --- the full-suite gate's shape (first pinned on the retired rolio) ---
 
-  test "rolio's gate carries the SYSTEM tier" do
-    # THE BUG THIS CLOSES. rolio HAS system tests (test/system/) and its ci.yml
-    # runs them, but both registered commands were `bin/rails test` (G4) and
-    # `bin/rails test test/integration` (G3) — BOTH of which SKIP test/system. With
-    # git_push_heroku carrying no test step, a system-test regression could reach
-    # rolio production completely ungated.
-    %w[qa_test_cmd test_cmd].each do |field|
-      cmd = Release::Repos.public_send(field, "rolio")
-      assert_includes cmd, "test:system",
-                      "rolio's #{field} must run the system tier — its deploy has no test step, so this " \
-                      "command is the last gate before prod"
-    end
-  end
-
-  test "rolio's ship gate names the same suite as its pre-QA gate" do
-    # Both gates READ CI's verdict for the one suite CI ran; the command is recorded
-    # on each gate's SOP. If test_cmd drifts from qa_test_cmd, one gate's SOP names
-    # a suite CI never ran for that tree. (No skip compares the two any more.)
-    assert_equal Release::Repos.qa_test_cmd("rolio"), Release::Repos.test_cmd("rolio"),
-                 "rolio's G4 test_cmd and G3 qa_test_cmd must be the same string"
-  end
-
-  test "rolio's gate keeps db:test:prepare FIRST so rake runs both tiers" do
+  test "a full-suite gate keeps db:test:prepare FIRST so rake runs both tiers" do
     # SHAPE TRAP — do not "simplify" this command. `test` is a real rails COMMAND,
     # so `bin/rails test test:system` parses `test:system` as a PATH and dies with
     # `LoadError: cannot load such file -- <root>/test:system`. Both tiers run only
     # because a leading NON-command (db:test:prepare) routes the line through RAKE,
     # where `test` and `test:system` are two separate tasks.
-    argv = Shellwords.split(Release::Repos.qa_test_cmd("rolio"))
+    argv = Shellwords.split(Release::Repos.qa_test_cmd("mcritchie-industries"))
     assert_equal %w[bin/rails db:test:prepare test test:system], argv
     assert_equal "db:test:prepare", argv[1],
                  "a rails-COMMAND first arg would parse the later tiers as file paths"
   end
 
-  test "rolio's gate runs rolio's CI test command verbatim" do
-    # THE DRIFT GUARD. Asserting against rolio's OWN ci.yml (not a literal) means
-    # changing either side alone fails HERE, at the seam. rolio's ci.yml lives in
-    # the SIBLING checkout, so this binds locally and in the gate workspace (where
-    # G3/G4 actually run) and skips on the hub's GitHub runner, which checks out
-    # only this repo. The shape assertions above bind everywhere.
-    ci = sibling_ci_test_command("rolio")
-    skip "rolio checkout not present (hub CI runner) — shape guards above still bind" if ci.nil?
-
-    assert_equal ci, Release::Repos.qa_test_cmd("rolio"),
-                 "rolio's G3 gate must run rolio CI's full suite (base + system tiers), verbatim"
-  end
-
-  # --- mcritchie-industries: git_push_heroku, so it gates like rolio ---
+  # --- mcritchie-industries: git_push_heroku, so its gate is CI's full suite ---
 
   test "mcritchie-industries' prod_deploy is git_push_heroku onto the canonical host" do
     adapter = Release::Repos.prod_deploy("mcritchie-industries")
@@ -760,7 +717,7 @@ class Release::ReposTest < ActiveSupport::TestCase
     end
   end
 
-  # THE DRIFT GUARD for the git_push_heroku satellites, rolio-style: each app's
+  # THE DRIFT GUARD for the git_push_heroku satellites: each app's
   # ship gate is asserted against the repo's OWN ci.yml, so when ci.yml grows a
   # tier (as mcritchie-industries' did with `test:system`) this fails at the seam
   # until the registry grows it too. Anchored on the suite step (db:test:prepare)
@@ -855,7 +812,6 @@ class Release::ReposTest < ActiveSupport::TestCase
     "mcritchie-studio" => "github_actions",
     "turf-monster" => "repo_script",
     "turf-vault" => nil,
-    "rolio" => "git_push_heroku",
     "mcritchie-industries" => "git_push_heroku",
     "cyvasse" => "git_push_heroku",
     "dads-app" => "git_push_heroku",
@@ -956,7 +912,7 @@ class Release::ReposTest < ActiveSupport::TestCase
     system_tests = Dir[root.join("turf-monster", "test", "system", "**", "*_test.rb")]
     assert_empty system_tests,
                  "turf-monster grew system tests — its gate (bin/deploy's suite) must now cover them, the " \
-                 "same gap this file closes for rolio"
+                 "same gap this file closes for mcritchie-industries"
   end
 
   # --- the branch ladder ------------------------------------------------------
@@ -1031,7 +987,7 @@ class Release::ReposTest < ActiveSupport::TestCase
     # from a primary checkout, an agent worktree, AND the gate workspace
     # (.worktrees/_gate), which sit at different depths. nil when absent (hub CI).
     def projects_root
-      Rails.root.ascend.find { |dir| dir.join("rolio", ".git").exist? }
+      Rails.root.ascend.find { |dir| dir.join("turf-monster", ".git").exist? }
     end
 
     # Does this checkout know a remote-tracking ref for `branch`? A LOCAL read
@@ -1065,7 +1021,7 @@ class Release::ReposTest < ActiveSupport::TestCase
     # cannot silently blind the drift guard. nil when the sibling isn't checked out.
     #
     # Read from `origin/release`, NOT the sibling's WORKING TREE. The working tree is
-    # whatever branch that checkout happens to sit on — so an agent editing rolio's
+    # whatever branch that checkout happens to sit on — so an agent editing a sibling's
     # ci.yml on a feature branch would turn THE HUB's gate red for a change that is
     # nowhere near the release. The registry gates the code that SHIPS, so it is held
     # against the branch that ships.
@@ -1105,7 +1061,7 @@ class Release::ReposTest < ActiveSupport::TestCase
   test "qa_test_cmd stays flag-style so the argv parse is unambiguous" do
     # Shellwords and String#split agree on these values (no quotes) — pins the
     # behavior-preserving half of the test_cmd_argv switch at the registry.
-    %w[mcritchie-studio turf-monster mcritchie-industries rolio].each do |repo|
+    %w[mcritchie-studio turf-monster mcritchie-industries].each do |repo|
       cmd = Release::Repos.qa_test_cmd(repo)
       assert_equal cmd.split, Shellwords.split(cmd), "#{repo} qa_test_cmd must parse identically both ways"
     end

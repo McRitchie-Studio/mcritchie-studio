@@ -156,7 +156,7 @@
 # refused at promote. The lint files:
 #   studio-engine              test/lib/ci_accepted_trigger_test.rb
 #   solana-studio              test/ci_accepted_trigger_test.rb
-#   mcritchie-studio, turf-monster, rolio   test/lib/ci_workflow_triggers_test.rb
+#   mcritchie-studio, turf-monster          test/lib/ci_workflow_triggers_test.rb
 #   mcritchie-industries       test/lib/ci_workflow_test.rb
 
 gems:
@@ -252,19 +252,6 @@ apps:
     #
     # No Ruby in the tree at all; JavaScript lints with prettier, which is not this lane.
     lint_lane: none
-  rolio:
-    ladder: three-rung
-    accepted_trigger_lint: true
-    # Rails/SQLite, no studio-engine. git_push_heroku runs no tests, so both gates
-    # name CI's full suite, verbatim (repos_test reads rolio's ci.yml at
-    # origin/release), and the two strings stay equal.
-    test_cmd: bin/rails db:test:prepare test test:system
-    qa_test_cmd: bin/rails db:test:prepare test test:system
-    prod_deploy:
-      strategy: git_push_heroku
-      remote: https://git.heroku.com/rolio-prod.git
-      branch: main
-      smoke_url: https://rolio-prod-82e96784b462.herokuapp.com
   mcritchie-industries:
     ladder: three-rung
     accepted_trigger_lint: true

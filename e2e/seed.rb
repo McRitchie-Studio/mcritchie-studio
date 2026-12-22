@@ -780,7 +780,7 @@ active_release.update!(metadata: { "devops" => { "mascot" => "snorlax", "mascot_
 [
   ["release-stack-current-a", "Current release readiness review", "mcritchie-studio"],
   ["release-stack-current-b", "Current release QA verification", "turf-monster"],
-  ["release-stack-current-c", "Current release deploy confirmation", "rolio"]
+  ["release-stack-current-c", "Current release deploy confirmation", "mcritchie-industries"]
 ].each { |slug, title, repo| release_member!(active_release, slug: slug, title: title, repo: repo) }
 # Mid-assembly stage stamps (the tracker's time-and-boolean inputs): Tested ✓,
 # Assembling live — so the deployments e2e sees an active node with its ticking
@@ -1150,14 +1150,14 @@ GithubWorkflowRun.create!(
 )
 
 # The other two release lanes' G3 CI, as LIVE CiCheckJob rows (no fixture entry needed):
-# turf-monster still RUNNING (amber) and rolio FAILED (red). Those two states colour the
+# turf-monster still RUNNING (amber) and mcritchie-industries FAILED (red). Those two states colour the
 # marks the Assembling meter draws, and e2e/release_meter_fit.spec.js measures the contrast
 # of whatever is on screen — so without these, two of the four tones ship unmeasured. That
 # is not hypothetical: the red pair was reverted to a failing shade during review and every
 # spec stayed green, because no red meter was ever rendered.
 [
   ["turf-monster", "e2e-rel-tm-sha", 5_000_104, 5, 3, nil],
-  ["rolio", "e2e-rel-rolio-sha", 5_000_105, 6, 0, "failure"]
+  ["mcritchie-industries", "e2e-rel-mci-sha", 5_000_105, 6, 0, "failure"]
 ].each do |repo, sha, run_id, passed, pending, failure|
   GithubWorkflowRun.create!(
     repo: "McRitchie-Studio/#{repo}", run_id: run_id, status: (pending.positive? ? "in_progress" : "completed"),

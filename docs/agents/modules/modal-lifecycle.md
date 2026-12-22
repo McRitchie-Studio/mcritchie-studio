@@ -29,8 +29,7 @@ solana-studio. So a primitive that needs the gem and lands in the engine is a
 missing-template 500 for three of the four engine-mounting apps — including the
 hub.
 
-**Scope both halves to that set**: neither is an ecosystem-wide fact, and rolio
-mounts neither gem.
+**Scope both halves to that set**: neither is an ecosystem-wide fact.
 
 The style guide already resolves this at RUNTIME rather than build time: it
 asks `lookup_context.exists?("wallet_connect", ["solana_studio/modals"], true)`

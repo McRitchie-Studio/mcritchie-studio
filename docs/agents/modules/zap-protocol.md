@@ -167,9 +167,7 @@ but `.keep`: `tailwindcss-rails` enhances `test:prepare` and never
 `test/lib/tasks/test_prepare_asset_hook_test.rb`. Copying the env file and
 preparing the DB gets you neither the stylesheet nor a warning about it.
 
-**The repos differ — run yours, do not copy this line.** `rolio` TRACKS the
-hand-authored styles and script under `public/assets/` and has no build step
-at all.
+**The repos differ — run yours, do not copy this line.**
 `turf-vault`'s two Node lanes — `npm run check:doc-op-refs` and `npm run
 test:scripts`, the ones its `bin/release-check` runs first — ran green with
 `node_modules` absent on a fresh detached worktree (measured 2026-09-22 against

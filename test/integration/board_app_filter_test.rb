@@ -9,10 +9,10 @@ class BoardAppFilterTest < ActionDispatch::IntegrationTest
   setup { log_in_as(users(:alex)) }
 
   test "deployments renders an app-filter chip per present app, wired to toggleApp" do
-    rolio = Task.create!(
-      title: "rolio filter chip task",
+    cyvasse = Task.create!(
+      title: "cyvasse filter chip task",
       stage: "designed",
-      metadata: { "devops" => { "repositories" => ["rolio"] } }
+      metadata: { "devops" => { "repositories" => ["cyvasse"] } }
     )
     Task.create!(
       title: "turf filter chip task",
@@ -25,9 +25,9 @@ class BoardAppFilterTest < ActionDispatch::IntegrationTest
 
     # Wiring: each present app gets a chip that toggles + greys via the Alpine
     # state. (Asserted on the raw body — libxml2 won't expose the `@click` name.)
-    assert_includes response.body, "toggleApp('rolio')"
+    assert_includes response.body, "toggleApp('cyvasse')"
     assert_includes response.body, "toggleApp('turf-monster')"
-    assert_includes response.body, "appHidden('rolio')"
+    assert_includes response.body, "appHidden('cyvasse')"
 
     # Chip content: select by the readable `:class` binding, then check label/emoji.
     doc   = Nokogiri::HTML(@response.body)
@@ -61,19 +61,19 @@ class BoardAppFilterTest < ActionDispatch::IntegrationTest
 
     chips = doc.css("button").select { |b| b[":class"].to_s.include?("appHidden(") }
     apps  = chips.map { |b| b[":class"][/appHidden\('([^']+)'\)/, 1] }
-    assert_includes apps, "rolio"
+    assert_includes apps, "cyvasse"
     assert_includes apps, "turf-monster"
 
-    rolio_chip = chips.find { |b| b[":class"].include?("appHidden('rolio')") }
-    assert_includes rolio_chip.text.strip, "rolio"
-    assert_includes rolio_chip.text, "📇"
+    cyvasse_chip = chips.find { |b| b[":class"].include?("appHidden('cyvasse')") }
+    assert_includes cyvasse_chip.text.strip, "cyvasse"
+    assert_includes cyvasse_chip.text, "🐉"
 
     # EVERY chip binds aria-pressed to the SAME predicate that greys it out.
     #
     # Two reasons, and the accessibility one is the reason it belongs in the markup
     # rather than in a test helper: this is a toggle button whose only other state
     # signal is a strikethrough class, so without this a screen reader announces
-    # "rolio, button" identically whether the app is showing or hidden.
+    # "cyvasse, button" identically whether the app is showing or hidden.
     #
     # The second is diagnostic. The filter SYSTEM tests click a chip and assert a
     # card disappeared; that assertion failed intermittently on three PRs across two
@@ -95,9 +95,9 @@ class BoardAppFilterTest < ActionDispatch::IntegrationTest
     assert_includes turf_chip.text, "🐊"
 
     # The card carries its repos + the combined agent/app x-show gate.
-    card = doc.at_css("#card-#{rolio.slug}")
-    assert_equal "rolio", card["data-apps"]
-    assert_includes card["x-show"].to_s, "appVisible('rolio')"
+    card = doc.at_css("#card-#{cyvasse.slug}")
+    assert_equal "cyvasse", card["data-apps"]
+    assert_includes card["x-show"].to_s, "appVisible('cyvasse')"
     assert_includes card["x-show"].to_s, "matchesFilter("
   end
 
@@ -108,8 +108,8 @@ class BoardAppFilterTest < ActionDispatch::IntegrationTest
   # whole change exists to remove.
   test "the tasks board chip binds aria-pressed to the same predicate" do
     Task.create!(
-      title: "rolio tasks chip task", stage: "building",
-      metadata: { "devops" => { "repositories" => ["rolio"] } }
+      title: "cyvasse tasks chip task", stage: "building",
+      metadata: { "devops" => { "repositories" => ["cyvasse"] } }
     )
 
     get tasks_path

@@ -55,11 +55,11 @@ class Release
         ProdSmoke.base_url_for("mcritchie-studio", release_repos: release_repos, qa_environments: qa)
     end
 
-    test "[unit] the shipped release_repos.yml resolves Rolio to the Heroku prod app" do
+    test "[unit] the shipped release_repos.yml resolves Industries to its production host" do
       release_repos = YAML.load_file(Rails.root.join("config/release_repos.yml"))
       qa = YAML.load_file(Rails.root.join("config/qa_environments.yml"))
-      assert_equal "https://rolio-prod-82e96784b462.herokuapp.com",
-        ProdSmoke.base_url_for("rolio", release_repos: release_repos, qa_environments: qa)
+      assert_equal "https://east49th.com",
+        ProdSmoke.base_url_for("mcritchie-industries", release_repos: release_repos, qa_environments: qa)
     end
   end
 end

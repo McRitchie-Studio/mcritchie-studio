@@ -295,25 +295,6 @@ apps:
     restore_drilled: null
     description: Showcase rebuild of the Weekly Lock, one confident NFL pick a week
 
-  - slug: rolio
-    name: Rolio
-    emoji: "📇"
-    color: "#A8A29E"
-    tier: product
-    status: active
-    port: 3300
-    repo: McRitchie-Studio/rolio
-    heroku_app: rolio-prod
-    production_url: https://rolio-prod-82e96784b462.herokuapp.com
-    qa_url: https://rolio-qa-58beede9dc0b.herokuapp.com
-    engine: false
-    hosted: true
-    workspace: null
-    database: false
-    backups: false
-    restore_drilled: null
-    description: Relationship operating workspace
-
   - slug: tax-studio
     name: Tax Studio
     emoji: "📊"

@@ -7,7 +7,7 @@ satellite** (turf-monster, the mcritchie-studio hub). A second tier exists: a
 worktrees, DoR, the multi-agent merge discipline — but owns its own runtime and
 eventual handoff to a client. A standalone app can later become
 **release-managed standalone** for hosted QA/prod without becoming a Studio
-Engine satellite; Rolio is the current reference case.
+Engine satellite. Rolio was the reference case until it was retired on 2026-12-20.
 
 **Decide the tier first.** Almost everything downstream forks on it.
 
@@ -15,7 +15,7 @@ Engine satellite; Rolio is the current reference case.
 
 | Dimension | Managed satellite | Standalone / client app |
 |---|---|---|
-| Examples | turf-monster, the mcritchie-studio hub | app-owned client demos; Rolio is release-managed standalone |
+| Examples | turf-monster, the mcritchie-studio hub | app-owned client demos |
 | Repo | own repo, inside the managed ecosystem | own repo, outside shared automation |
 | Registry | `config/satellites.yml` via `bin/register-satellite` | app-owned: unmanaged candidate; release-managed: `release_repos.yml` (+ `qa_environments.yml` only with a QA copy; the `standalone-heroku` profile has none); optional `status: reserved` row only |
 | Runtime | `studio-engine` (auth, theme, `ErrorLog`, SSO) | owns auth/UI/infra; a **new** app still adopts `studio-engine` for the site footer (§7) |
@@ -164,8 +164,8 @@ unrelated `bin/release status`.
   with plain `Rails.logger` and/or their own error tracker (e.g. Sentry).** They
   skip the *helper*, never the *logging* — every backend failure must leave a
   durable, attributable record.
-- **External integrations are mock-first behind a swappable adapter.** Rolio's
-  `Llm` adapter is the pattern: a mock implementation by default, the real
+- **External integrations are mock-first behind a swappable adapter.** The retired Rolio's
+  `Llm` adapter was the pattern: a mock implementation by default, the real
   provider behind an env key. The app boots, tests, and demos with zero external
   credentials; flipping one env var swaps in the real provider.
 
@@ -372,8 +372,8 @@ later cleanup task.
 
 **Standalone-specific:**
 - No hub SSO — the app owns its auth, UI, and infra. It still adopts
-  `studio-engine` for the site footer (above); apps that predate 2026-10-03,
-  such as Rolio, are not retrofitted by this rule.
+  `studio-engine` for the site footer (above); apps that predate 2026-10-03
+  are not retrofitted by this rule.
 - App-owned feature PRs target **`main`**; release-managed standalone PRs target
   **`accepted`** (the ladder's first rung).
 - Match the studio's Ruby/Rails versions. App-owned standalone apps own their
@@ -393,7 +393,7 @@ later cleanup task.
 
 ## Multi-agent build
 
-A new app is often scaffolded by **several agents in parallel** (Rolio's first cut
+A new app is often scaffolded by **several agents in parallel** (the retired Rolio's first cut
 was 4 gap features by 4 agents merged into one branch). The worktree-isolation and
 merge-safety patterns for that run — manual `git worktree add` per agent,
 new-files-first, additive shared-view/route edits, one migration owner, the CSS

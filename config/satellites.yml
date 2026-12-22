@@ -68,17 +68,6 @@ satellites:
     deploy_provider: heroku
     status: reserved
 
-  - slug: rolio
-    display_name: "Rolio"
-    emoji: "📇"
-    port: 3300
-    heroku_app: "rolio-prod"
-    production_url: "https://rolio-prod-82e96784b462.herokuapp.com"
-    role: "viewer"
-    description: "Relationship operating workspace"
-    deploy_provider: "other"
-    status: "reserved"
-
   - slug: mcritchie-industries
     display_name: "McRitchie Industries"
     emoji: "📐"

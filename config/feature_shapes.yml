@@ -67,7 +67,6 @@
 #     /tasks/recover-industries-engine-adoption, which was reclassified to `backend` rather
 #     than fabricate the tag — a correct call for that diff (no first-party UI code), and NOT
 #     a general escape: the next genuinely ui+db change here has no such out.
-#     Rolio below is in the same position.
 #   · commercial-welding — NO playwright lane. NO e2e/ directory.           e2e **NOT COLLECTED**.
 #     Added 2026-10-12 with its QA copy. Industries' shape exactly: its ci.yml calls the
 #     hub's reusable-ci.yml with `playwright: false`, and its system lane runs
@@ -77,12 +76,6 @@
 #     Added 2026-12-05 with its QA copy. Commercial Welding's shape exactly: its ci.yml calls
 #     the hub's reusable-ci.yml with `playwright: false`, and its system lane runs
 #     `bin/rails db:test:prepare test test:system` (Capybara, test/system/), the same fallback.
-#   · rolio           — NO playwright lane. NO e2e/ directory AT ALL.      e2e **NOT COLLECTED**.
-#     A `ui+db` task in rolio therefore demands the `e2e` tier that nothing in rolio runs;
-#     it may cite `test/system/`, the same fallback, and no bare `[e2e]` tag is credited.
-#     That gap is the remainder of /tasks/e2e-tiers-are-decorative (raised 2026-07-13).
-#     Rolio rides the release on the three-rung ladder, so it stays live until rolio
-#     grows a playwright lane.
 #   · studio-engine, solana-studio, turf-vault — libraries/programs; no shape here demands e2e
 #     of them (`library`/`onchain` are unit+integration). NB this row is about TIER DEMAND,
 #     not lane absence: studio-engine added a playwright lane on 2026-08-12 (e2e/ +
