@@ -8,6 +8,7 @@
 require "minitest/autorun"
 require "tmpdir"
 require "fileutils"
+require "json"
 require_relative "../../bin/lib/agents_backup"
 
 class AgentsBackupTest < Minitest::Test
@@ -74,10 +75,26 @@ class AgentsBackupTest < Minitest::Test
     assert_equal [], AgentsBackup.plan(File.join(@root, "absent"))
   end
 
+  def defaults_for_every_source
+    { "agents" => "/a", "memory" => "/m", "memory-archive" => "/ma", "commercial-welding-llc" => @root }
+  end
+
   def test_sources_take_the_defaults_and_an_env_override
-    defaults = { "agents" => "/a", "memory" => "/m" }
+    defaults = defaults_for_every_source
     assert_equal defaults, AgentsBackup.sources(defaults, {})
     assert_equal "/tmp/x", AgentsBackup.sources(defaults, "AGENTS_BACKUP_MEMORY_DIR" => "/tmp/x")["memory"]
+    assert_equal "/tmp/y", AgentsBackup.sources(defaults, "AGENTS_BACKUP_MEMORY_ARCHIVE_DIR" => "/tmp/y")["memory-archive"]
+  end
+
+  def test_sources_cover_the_memory_archive_and_commercial_welding
+    assert_equal %w[agents memory memory-archive commercial-welding-llc], AgentsBackup::SOURCE_NAMES
+  end
+
+  def test_an_optional_source_whose_folder_is_absent_is_dropped_not_failed
+    defaults = defaults_for_every_source.merge("commercial-welding-llc" => File.join(@root, "absent"))
+    picked = AgentsBackup.sources(defaults, {})
+    refute picked.key?("commercial-welding-llc"), "commercial-welding-llc is backed up only where its folder exists"
+    assert picked.key?("memory-archive"), "memory-archive is required: a missing folder must fail the run"
   end
 
   def test_expired_stamps_returns_only_old_stamp_shaped_names
@@ -163,5 +180,66 @@ class AgentsBackupTest < Minitest::Test
     assert_includes shell.calls, ["rclone", "copyto", "ab_crypt:current/agents/epics/plan.md", target]
     assert_raises(ArgumentError) { runner(shell).restore("agents", "../etc/passwd", @root) }
     assert_raises(ArgumentError) { runner(shell).restore("nope", "a", @root) }
+  end
+
+  def test_a_failed_copy_names_its_reason_in_the_receipt
+    receipt = runner(FakeShell.new(copy_rc: 7)).run(now: NOW)
+    refute receipt["ok"]
+    assert_equal "agents: rclone exit 7", receipt["reason"]
+  end
+
+  # --- receipts and status: a failure is never silent ------------------------------
+
+  def good(stamp) = { "stamp" => stamp, "ok" => true, "sources" => {}, "collected" => [] }
+
+  def test_a_failure_receipt_is_red_and_carries_the_reason
+    receipt = AgentsBackup.failure_receipt("could not read crypt-salt from r2.mcritchie-agents-backup", now: NOW)
+    refute receipt["ok"]
+    assert_equal "20261107T094100Z", receipt["stamp"]
+    assert_match(/crypt-salt/, receipt["reason"])
+  end
+
+  def test_record_writes_a_failed_receipt_and_keeps_the_last_good_stamp
+    AgentsBackup.record_receipt(@root, good("20261106T094100Z"))
+    written = AgentsBackup.record_receipt(@root, AgentsBackup.failure_receipt("op read failed", now: NOW))
+    on_disk = JSON.parse(File.read(File.join(@root, "last-run.json")))
+    assert_equal written, on_disk
+    refute on_disk["ok"]
+    assert_equal "op read failed", on_disk["reason"]
+    assert_equal "20261106T094100Z", on_disk["last_good"], "a red night keeps the last good stamp visible"
+
+    AgentsBackup.record_receipt(@root, AgentsBackup.failure_receipt("again", now: NOW + 86_400))
+    assert_equal "20261106T094100Z", JSON.parse(File.read(File.join(@root, "last-run.json")))["last_good"],
+                 "the last good stamp survives a run of red nights"
+    AgentsBackup.record_receipt(@root, good("20261109T094100Z"))
+    assert_equal "20261109T094100Z", JSON.parse(File.read(File.join(@root, "last-run.json")))["last_good"]
+  end
+
+  def test_status_reads_a_failed_receipt_as_red
+    receipt = AgentsBackup.failure_receipt("could not read endpoint", now: NOW).merge("last_good" => "20261106T094100Z")
+    ok, lines = AgentsBackup.verdict(receipt, now: NOW + 60)
+    refute ok
+    assert_match(/FAILED 20261107T094100Z: could not read endpoint/, lines.join("\n"))
+    assert_match(/last good run 20261106T094100Z/, lines.join("\n"))
+  end
+
+  def test_status_flags_a_last_good_run_older_than_36_hours
+    ok, = AgentsBackup.verdict(good("20261107T094100Z"), now: NOW + (35 * 3600))
+    assert ok, "a good run 35 hours old is green"
+    ok, lines = AgentsBackup.verdict(good("20261107T094100Z"), now: NOW + (37 * 3600))
+    refute ok
+    assert_match(/older than 36 hours/, lines.join("\n"))
+  end
+
+  def test_status_of_a_legacy_good_receipt_uses_its_own_stamp
+    ok, lines = AgentsBackup.verdict(good("20261107T094100Z"), now: NOW + 3600)
+    assert ok
+    assert_match(/ok 20261107T094100Z/, lines.join("\n"))
+  end
+
+  def test_status_with_no_good_run_on_record_is_red
+    ok, lines = AgentsBackup.verdict(AgentsBackup.failure_receipt("x", now: NOW), now: NOW)
+    refute ok
+    assert_match(/no good run on record/, lines.join("\n"))
   end
 end

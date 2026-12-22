@@ -381,6 +381,14 @@ Code's memory folder (`~/.claude/projects/-Users-alex/memory`) live in no git
 repository, so this Mac was their only copy until 2026-11-06 (task
 `safety-floor-settings`; 11-02 system audit, finding 8).
 
+- **Sources.** `agents` (`.agents`), `memory` (the memory folder),
+  `memory-archive` (`~/.claude/projects/-Users-alex/memory-archive`, the notes
+  moved out of memory on 2026-11-06), and `commercial-welding-llc`
+  (`/Users/alex/projects/commercial-welding-llc`, also in no git repository).
+  The last is optional: a Mac without that folder skips it. Every other source
+  must plan at least one file, or the run fails. The last two were added on
+  2026-12-20 (task `agent-backup-fails-loud`).
+
 - **Bucket** `mcritchie-agents-backup`, private, `enam`. **Token**
   `r2-mcritchie-agents-backup`: Bucket Item Write on that bucket alone; it is
   refused (403) on every other bucket. **Item** `r2.mcritchie-agents-backup` in
@@ -398,7 +406,7 @@ repository, so this Mac was their only copy until 2026-11-06 (task
   `*credentials*.json`, `*secret*.json`, `*.lock`, `op-reads.log`). The list is
   `AgentsBackup::EXCLUDE_*` in `bin/lib/agents_backup.rb`, held by
   `test/lib/agents_backup_test.rb`.
-- **Layout.** `current/<agents|memory>/…` holds the latest copy of every file
+- **Layout.** `current/<source>/…` holds the latest copy of every file
   ever backed up: a run uses `rclone copy`, never `sync`, so a file deleted on
   the Mac stays backed up. `archive/<stamp>/…` holds what a run overwrote, and a
   good run deletes stamps older than 30 days.
@@ -408,6 +416,20 @@ repository, so this Mac was their only copy until 2026-11-06 (task
   in a login shell. The plist header has the one install command. Read a
   night with `bin/agents-backup status` (the receipt in `~/.agent-state-backup/`)
   or `~/Library/Logs/agents-backup.log`.
+- **Fails loud.** Every real run writes `~/.agent-state-backup/last-run.json`,
+  a failed run too. A failed 1Password read, a failed `rclone obscure`, an
+  rclone that cannot start, or a source that fails to copy writes `"ok": false`
+  and a `"reason"` (it names the item and field, never a value), keeps the last
+  good stamp in `"last_good"`, and exits 1. A `--dry-run` writes no receipt.
+- **Status is a gate.** `bin/agents-backup status` prints the receipt and a
+  verdict. It exits 1, and says why on stderr, when the last run failed, when
+  no good run is on record, or when the last good run is older than 36 hours.
+  Before 2026-12-20 a failed credential read aborted before it wrote a
+  receipt, so `status` showed the last good night: the job failed unseen on
+  11-07..11-27 and 12-06..12-14. On a red, read the reason, fix it (usually
+  the `op` read: `bin/secret status`), then run
+  `/Users/alex/projects/.agents/bin/agents-backup run` once and confirm
+  `status` exits 0.
 - **Restore** one file into a folder, never in place:
   `bin/agents-backup restore memory MEMORY.md --to /tmp/restore`. Copy it back
   by hand after you read it.
