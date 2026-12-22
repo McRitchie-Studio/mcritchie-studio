@@ -191,11 +191,13 @@ class ReviewHopTest < Minitest::Test
                  ReviewHop.mint_url("http://localhost:3016")
   end
 
-  # [unit] `bin/task begin` prints the Magic Link from this helper, so no doc spells it
-  def test_task_begin_prints_the_magic_link_from_mint_url
+  # [unit] `bin/task begin` prints the standard /l/<token> Magic Link (bin/lib/magic_link.rb),
+  # not this mint URL: Alex McRitchie's ruling of 2026-12-21 (task magic-link-standard)
+  def test_task_begin_prints_the_standard_magic_link
     source = File.read(File.expand_path("../../bin/task", __dir__))
 
-    assert_includes source, %(require_relative "lib/review_hop")
-    assert_match(/puts "magic link: \#\{ReviewHop\.mint_url\(context\["local_url"\]\)\}"/, source)
+    assert_includes source, %(require_relative "lib/magic_link")
+    assert_includes source, %(puts MagicLink.begin_line(app, context["local_url"]))
+    refute_match(/ReviewHop\.mint_url/, source)
   end
 end

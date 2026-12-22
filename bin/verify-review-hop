@@ -34,8 +34,9 @@
 #
 # Running this does NOT burn Mr. McRitchie's link: the CTA mints a fresh
 # single-use token per click, so the token consumed here is the one this run
-# minted. A `Magic Link:` you minted BY HAND for chat is a different token and
-# IS single-use — never verify that one, hand it over unclicked.
+# minted. The `Magic Link:` you hand him in chat (bin/magic-link, a /l/<token>)
+# is a different token. A GET of it is safe, but never POST it: hand it over
+# unconsumed.
 
 require "json"
 require "net/http"

@@ -229,15 +229,16 @@ In chat, return the review handoff with exact top-level labels (recipe:
 
 ```text
 Task: https://mcritchie.studio/devops/tasks/<slug>
-Magic Link: <the magic link line bin/task begin printed, return_to=/<path>>
+Magic Link: http://localhost:<port>/l/<token>   (expires <Denver time>)
 Local Demo: http://localhost:<port>/<path>
 ```
 
-Hand over the stack's own MINT URL, never a token minted in a console: a console
-mint binds the SHARED development database, and the desk server bounces him to
-`/login`. `bin/task begin` prints the mint URL as its `magic link:` line
-(`bin/lib/review_hop.rb#mint_url`); set `return_to` to the page. The mint URL is
-REUSABLE, since each click mints a fresh token.
+Get the Magic Link from `bin/magic-link <app-or-port> /<path>`: the running
+server mints it in its own database, and the record holds the destination. Never
+mint a token in a console: a console mint binds the SHARED development database,
+and the desk server bounces him to `/login`. A GET of the link does not spend it,
+so a `curl` check is safe. `bin/task begin` prints the same link as its
+`magic link:` line when the desk server is up, else a hint to run `bin/magic-link`.
 
 For email or auth flows, also return `Local Inbox:
 http://localhost:<port>/_studio/local_emails` (desks default to

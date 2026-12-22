@@ -79,6 +79,7 @@ picks the SCRIPT, the cwd picks the TREE**: name the fixed-path script, stand in
 | `bin/task show <slug> -v` · `bin/task list --stage <stage>` | Read one task · read the board |
 | `bin/release status` | Where the current release stands |
 | `bin/agent-activity start\|next\|end` | Narrate your work (rule 1 below) |
+| `bin/magic-link <app-or-port> /<path>` | Prints the standard Magic Link for a local page (`http://localhost:<port>/l/<token>`, destination held in the record) and its expiry |
 
 Nobody hand-stamps `merged`, `pr_url` or the author set: the board derives all three
 from GitHub and keeps the columns as a cache.
@@ -110,7 +111,7 @@ Correct Alex McRitchie's spelling and grammar as you transcribe, by *The Element
 
 1. **Idea first:** lead with the outcome in plain words, three sentences at most.
 2. **Then specifics:** a table or list with every handle: task URL, slug, path, branch, PR URL, command.
-3. **Labels:** `Task:`, `Magic Link:` (the `magic link:` line `bin/task begin` prints, `return_to` set to the page), `Local Demo:`, `Local Inbox:`.
+3. **Labels:** `Task:`, `Magic Link:` (the `/l/<token>` line `bin/magic-link <app> <path>` prints), `Local Demo:`, `Local Inbox:`.
 4. **Name work by its task slug**; PR numbers and SHAs are plumbing.
 5. **End a chat hand-back with the in-flight roster**, stamped in Denver time, even when nothing runs.
 6. **Write in STE-80:** plain technical English, about 80% of ASD-STE100: one idea per sentence, short sentences, active voice, one name per thing; your voice stays. Detail: `docs/agents/modules/plain-technical-english.md`.
