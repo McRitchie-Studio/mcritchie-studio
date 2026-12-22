@@ -303,6 +303,7 @@ class BinHelpFlagClassTest < Minitest::Test
     "register-satellite"     => :optparse,
     "review-autopilot"       => :optparse,
     "verify-review-hop"      => :optparse,
+    "magic-link"             => :optparse,
     "measure-client-surface" => :optparse,
     # Exactly one URL; a second positional aborts before any download.
     "digest-video"           => :optparse,

@@ -101,6 +101,10 @@ module MagicLink
         return failure("the server answered 404: this app has no #{MINT_JSON_PATH} " \
                        "(no Studio.routes, or a studio-engine too old for the JSON mint)")
       end
+      if (300..399).cover?(code)
+        return failure("the mint answered #{code}, a redirect with no JSON: this server's studio-engine " \
+                       "has no JSON mint yet. Hand the plain Local Demo URL, or update the engine")
+      end
       return failure("the mint answered #{code}, expected 200") unless code == 200
 
       data = JSON.parse(body.to_s)

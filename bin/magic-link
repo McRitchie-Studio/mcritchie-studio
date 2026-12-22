@@ -24,28 +24,22 @@
 # Exit 0 prints the link. A server that does not answer prints NO link: the
 # reason goes to stderr and the exit is 1. Usage errors exit 2.
 
+require "optparse"
 require_relative "lib/magic_link"
 
-USAGE = "usage: bin/magic-link <app-or-port> <path> [--email <addr>]"
-
-args = ARGV.dup
-if args.empty? || args.intersect?(%w[-h --help])
-  puts USAGE
-  exit(args.empty? ? 2 : 0)
-end
-
 email = nil
-if (i = args.index("--email"))
-  email = args[i + 1]
-  if email.nil? || email.start_with?("-")
-    warn "magic-link: --email needs an address"
-    exit 2
+parser = OptionParser.new do |o|
+  o.banner = "usage: bin/magic-link <app-or-port> <path> [--email <addr>]"
+  o.on("--email ADDR", "sign in as this address (default: the server's own reviewer)") { |v| email = v }
+  o.on("-h", "--help", "show this help") do
+    puts o
+    exit 0
   end
-  args.slice!(i, 2)
 end
+args = parser.parse(ARGV) # an unknown flag raises OptionParser::InvalidOption
 
 unless args.size.between?(1, 2)
-  warn USAGE
+  warn parser.banner
   exit 2
 end
 
