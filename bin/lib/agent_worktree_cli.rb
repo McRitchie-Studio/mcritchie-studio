@@ -114,7 +114,7 @@ module AgentWorktreeCli
       snapshot [app] [--write]
       cleanup [app] [--write]
       cleanup [app] --reclaim [--yes]
-      sweep-orphan-dbs [--yes]
+      sweep-orphan-dbs [--apply|--yes]
       remove <app> <task-slug> [--force] [--yes]
       down <app> <task-slug>
 
@@ -125,7 +125,8 @@ module AgentWorktreeCli
         merge-verified branch (a merged PR on GitHub). Never overrides
         the dirty or not-git-registered guards.
       sweep-orphan-dbs: DRY RUN by default. Lists desk-shaped databases with
-        no live desk; --yes drops them, skipping any with open connections.
+        no live desk; --apply (or --yes) drops them, skipping any with open
+        connections.
       scale [status|out|in]
       scale --provision [--yes]
 
@@ -179,9 +180,9 @@ module AgentWorktreeCli
       bool: [], value: [], allow_positional: true
     },
     "sweep-orphan-dbs" => {
-      synopsis: "bin/agent-worktree sweep-orphan-dbs [--yes]",
+      synopsis: "bin/agent-worktree sweep-orphan-dbs [--apply|--yes]",
       consequence: "NO database was dropped",
-      bool: ["--yes"], value: [], allow_positional: false
+      bool: ["--yes", "--apply"], value: [], allow_positional: false
     },
     "new" => {
       synopsis: "bin/agent-worktree new <app> <task-slug> [type] [--start] [--soul <soul>]",

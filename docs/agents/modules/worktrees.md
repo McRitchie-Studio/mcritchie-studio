@@ -65,7 +65,7 @@ bin/agent-worktree bind-task <app> <task-slug> task-abc123def456
 bin/agent-worktree list | whereami | doctor | snapshot --write | scale status
 bin/agent-worktree cleanup [--write | --reclaim [--yes]]
 bin/agent-worktree remove <app> <task-slug> --yes
-bin/agent-worktree sweep-orphan-dbs          # dry run; --yes drops orphaned desk DBs
+bin/agent-worktree sweep-orphan-dbs          # dry run; --apply (or --yes) drops orphaned desk DBs
 ```
 
 ### A desk commits as its claiming soul
@@ -255,8 +255,11 @@ never nominated; remove it deliberately. And a desk every channel cleared is sti
 `git status` cannot see it. `new` records a digest of every hand-written ignored path when it
 cuts the desk, and the hold compares contents with that record, so a file copied in at the
 cut (`config/master.key`) never holds. Regenerable paths (`tmp/`, `log/`, `node_modules/`,
-builds, `test/dummy/public/`, `playwright/.auth/`, an ignored `Gemfile.lock`) and the env
-files this script writes are never compared. A desk cut before the record existed keeps the
+builds, `test/dummy/public/`, `test/dummy/tmp/`, `test/dummy/log/`, `playwright/.auth/`,
+`playwright/.cache/`, an ignored `Gemfile.lock`), a `playwright/` that holds only test output,
+an ignored folder with no files in it, and the env files this script writes are never
+compared. One carve-out: a `target/` that holds program keypairs (`target/deploy/*-keypair.json`,
+turf-vault) is never regenerable, because a teardown would delete the keys. A desk cut before the record existed keeps the
 older rule: any ignored path written after the cut holds it.
 
 So a desk is `reclaimable?` only when clean, merged, and cleared by every channel — its task

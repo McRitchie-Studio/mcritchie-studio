@@ -11,6 +11,11 @@ topic: [reclaim, redis, worktree]
 
 # Reclaim desks held only by test artifacts
 
+> **Closed by `desk-branch-db-reclaim` (2026-12).** The reclaim now treats engine
+> `test/dummy/tmp/`, a `playwright/` holding only test output, and an empty ignored folder
+> as generated residue, so these desks are nominated without a hand path. The answer
+> still holds for any other ignored file.
+
 ## Situation
 
 `bin/agent-worktree cleanup --reclaim` withheld 55 desks. Every one belonged to

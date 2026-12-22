@@ -19,7 +19,8 @@
 #
 # SAFE BY DESIGN. It touches only gitignored, regenerable paths: log/*.log
 # (truncated in place, so a running server keeps its handle), log/*.log.<n>,
-# tmp/cache, tmp/brakeman.json, coverage/. It never touches tmp/pids,
+# tmp/cache, tmp/brakeman.json, coverage/, and tmp/pr-review and tmp/avi-heartbeat
+# run folders older than 30 days. It never touches tmp/pids,
 # tmp/sockets, tmp/storage, db/, storage/, .env, or any tracked file. Scratch
 # validator ledgers and stray root files are REPORTED, never deleted — removing
 # a whole data directory is a different risk class from truncating a log.

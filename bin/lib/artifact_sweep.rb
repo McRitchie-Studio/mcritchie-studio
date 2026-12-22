@@ -59,7 +59,8 @@ module ArtifactSweep
   # ---- planning -----------------------------------------------------------
 
   # The regenerable artifacts in ONE checkout. Deliberately narrow: live logs
-  # are truncated in place, rotated logs / cache output / coverage are deleted.
+  # are truncated in place, rotated logs / cache output / coverage / review and
+  # heartbeat runs older than 30 days are deleted.
   # Never tmp/pids, tmp/sockets, tmp/storage, db/, storage/, .env, or anything
   # tracked by git.
   def targets_for(checkout)
@@ -84,7 +85,30 @@ module ArtifactSweep
     coverage = File.join(checkout, "coverage")
     targets << Target.new(path: coverage, kind: :delete, bytes: size_of(coverage)) if File.directory?(coverage)
 
+    stale_run_dirs(checkout).each do |path|
+      targets << Target.new(path: path, kind: :delete, bytes: size_of(path))
+    end
+
     targets
+  end
+
+  # Review and heartbeat run folders: scratch output, one folder per run (cleanup audit
+  # 2026-11-28, A10: 174 MB in the hub on 11-28).
+  RUN_DIRS = %w[tmp/pr-review tmp/avi-heartbeat].freeze
+  RUN_MAX_AGE = 30 * 86_400
+
+  # The run folders nothing has written to in RUN_MAX_AGE: the folder and every entry
+  # directly in it are older than the cut. A run with one fresh file stays.
+  def stale_run_dirs(checkout, now: Time.now)
+    cut = now - RUN_MAX_AGE
+    RUN_DIRS.flat_map do |rel|
+      Dir.glob(File.join(checkout, rel, "*")).select do |run|
+        File.directory?(run) && !File.symlink?(run) &&
+          ([run] + Dir.glob(File.join(run, "*"), File::FNM_DOTMATCH)).all? { |p| File.lstat(p).mtime < cut }
+      rescue SystemCallError
+        false
+      end.sort
+    end
   end
 
   # The whole plan: every managed repo, every checkout under it, every target.

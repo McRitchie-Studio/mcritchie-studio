@@ -134,6 +134,11 @@ bin/agent-worktree cleanup --reclaim --yes   # full teardown + Redis band shrink
   renders a rationale only when nothing holds). A cleared desk does carry its stage
   there (``board stage `shipped` (terminal — the pipeline is done with it)``), so
   the safe/unsafe split is readable rather than implicit.
+- **Hand-written ignored files hold a desk; generated residue does not.** A changed
+  `.env.local` or `config/master.key` holds it. An engine `test/dummy/tmp/` or
+  `test/dummy/log/`, a `playwright/` that holds only `.auth`, `.cache`, `test-results`
+  or `playwright-report`, and an ignored folder with no files in it (an empty nested
+  `.worktrees/`) do not. Until 2026-12 those three held 93 desks that no sweep could free.
 - **Trust the gate over the description.** If the count you were told and the
   count the dry run finds disagree, surface the discrepancy and believe the gate.
 - **Exit 3 is a finished sweep that left a process running, not a failure.** A
@@ -179,7 +184,8 @@ For each survivor, with `<wt>` = `/Users/alex/projects/<app>/.worktrees/<slug>`:
 git -C <wt> status --porcelain                       # MUST be empty; a dirty desk EXITS this
                                                       # protocol — it may hold unlanded work
 git -C <wt> branch --show-current                     # EMPTY = detached → the block above, not this
-git -C <wt> rev-list --count origin/<branch>..HEAD    # UNPUSHED, vs the desk's OWN remote branch
+git -C <wt> rev-list --count HEAD --not --remotes=origin   # UNPUSHED: on no origin ref. Still
+                                                      # right once the merged branch is deleted
 bin/task show <slug>                                  # board stage
 ```
 
@@ -235,7 +241,8 @@ bin/clean-artifacts --skip-audit  # sweep without booting any app (fast)
 > with `--dry-run`, never with a flag you are guessing at.**
 
 It reclaims live logs (truncated in place, so a running server keeps its handle),
-rotated logs, `tmp/cache`, `tmp/brakeman.json`, and `coverage/` across every
+rotated logs, `tmp/cache`, `tmp/brakeman.json`, `coverage/`, and the run folders in
+`tmp/pr-review` and `tmp/avi-heartbeat` that nothing has written to in 30 days, across every
 managed Rails repo and every worktree under them. It never touches `tmp/pids`,
 `tmp/sockets`, `tmp/storage`, `db/`, `storage/`, `.env`, or any tracked file.
 Repos are **discovered** (anything with `config/environments`), so a new
@@ -277,6 +284,25 @@ validator ledgers (`*/test-ledger`) and stray files at the projects root.
 Removing a whole data directory is a different risk class from truncating a log,
 so that call stays with Alex McRitchie.
 
+#### turf-vault build output: never `cargo clean`
+
+`turf-vault/target` is Cargo build output, and it grows to gigabytes. **But
+`target/deploy/` holds the program keypairs**: `turf_vault-keypair.json` (devnet),
+`turf_vault-mainnet-keypair.json` and `turf_vault-mainnet-v2-keypair.json`.
+`.gitignore` ignores them, so git cannot bring them back. Delete only the three
+build folders, and keep `target/deploy` and `target/idl`:
+
+```bash
+cd /Users/alex/projects/turf-vault
+ls target/deploy                       # before: the 3 keypairs
+rm -rf target/debug target/release target/sbpf-solana-solana
+ls target/deploy                       # after: the same 3 keypairs
+```
+
+Never run `cargo clean`, `anchor clean` or `rm -rf target`: each one deletes the
+keypairs. The same rule applies to the `target/` in a turf-vault desk; compare its
+`target/deploy` keypair hashes with the primary's before you remove the desk.
+
 ### Step 5 — Contract the band, then check the machine
 
 ```bash
@@ -291,6 +317,15 @@ so one live session near the top of the band blocks the entire contraction. Free
 the highest desks first, and expect the band to stay wide until they close. A
 full 55 → 20 contraction is four calls, not one.
 
+`doctor` names the databases of the desks it knows. The databases of desks removed
+before the teardown dropped them need the orphan sweep. It keeps every database a live
+desk owns, and it refuses the whole run when a repo or the cluster cannot be read:
+
+```bash
+bin/agent-worktree sweep-orphan-dbs           # dry run: the list, with open connections
+bin/agent-worktree sweep-orphan-dbs --apply   # drop them; a DB with a connection is skipped
+```
+
 Kill stale stack pids and drop orphaned per-desk databases that `doctor` names. File
 anything you are unsure about on the desk ledger (`bin/agent-worktree cleanup --write`)
 rather than deleting it.
@@ -304,6 +339,19 @@ rather than deleting it.
 > teardown now REFUSES when the board is unreachable**, and it refuses *before* anything
 > is destroyed, so a failed write costs a re-run and nothing else. If you see that
 > refusal, fix the board access and re-run the same command.
+
+### Step 6 — Merged remote branches
+
+```bash
+bin/prune-branches --repo /Users/alex/projects/<app>         # dry run
+bin/prune-branches --repo /Users/alex/projects/<app> --yes   # delete from origin
+```
+
+A `feat/*` branch goes only when it is merged and its task is shipped or archived,
+with no open PR and no desk on it. "Merged" is a tip in `origin/main`, or a merged PR
+whose head SHA is exactly the branch tip. The second rule reaches the hub branches
+that the 08-13 history cut left outside main's ancestry. Each delete is leased on
+the tip the plan saw.
 
 ## The "no space" fast path
 

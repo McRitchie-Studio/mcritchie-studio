@@ -18,9 +18,10 @@ require File.expand_path("../../bin/lib/branch_prune", __dir__)
 class BranchPruneTest < Minitest::Test
   BIN = File.expand_path("../../bin/prune-branches", __dir__)
 
-  def plan(remote, merged: remote.keys, prs: [], desks: [], slugs: [], branches: [])
+  def plan(remote, merged: remote.keys, prs: [], desks: [], slugs: [], branches: [], tips: {})
     BranchPrune.plan(remote: remote, merged: Set.new(merged), open_pr_heads: Set.new(prs),
-                     desk_branches: Set.new(desks), done_slugs: Set.new(slugs), done_branches: Set.new(branches))
+                     desk_branches: Set.new(desks), done_slugs: Set.new(slugs), done_branches: Set.new(branches),
+                     merged_pr_tips: tips.transform_values { |shas| Set.new(shas) })
   end
 
   # --- the plan ---------------------------------------------------------------
@@ -42,6 +43,28 @@ class BranchPruneTest < Minitest::Test
     p = plan({ "feat/a" => "1" }, merged: [], slugs: ["a"])
     assert_empty p.names
     assert_equal({ "not merged into main" => 1 }, p.skipped)
+  end
+
+  # [unit] desk-branch-db-reclaim (system audit 2026-11-02, finding 22). The 08-13 history
+  # cut left 740 hub heads whose tips are in no ancestry of origin/main, although their PRs
+  # merged. A merged PR whose head SHA is the branch's tip vouches for it.
+  def test_unit_a_merged_pr_at_the_tip_counts_as_merged
+    p = plan({ "feat/a" => "1" }, merged: [], slugs: ["a"], tips: { "feat/a" => %w[0 1] })
+    assert_equal ["feat/a"], p.names
+  end
+
+  # [unit] A PR merged at an OLDER commit says nothing about commits pushed after it.
+  def test_unit_a_merged_pr_at_an_older_commit_does_not_count
+    p = plan({ "feat/a" => "2" }, merged: [], slugs: ["a"], tips: { "feat/a" => ["1"] })
+    assert_empty p.names
+    assert_equal({ "not merged into main" => 1 }, p.skipped)
+  end
+
+  # [unit] The merged-PR rule widens only the merge test: the task gate still holds.
+  def test_unit_a_merged_pr_at_the_tip_still_needs_a_done_task
+    p = plan({ "feat/a" => "1" }, merged: [], tips: { "feat/a" => ["1"] })
+    assert_empty p.names
+    assert_equal({ "task not shipped or archived" => 1 }, p.skipped)
   end
 
   def test_unit_refuses_a_branch_with_an_open_pr
@@ -84,6 +107,26 @@ class BranchPruneTest < Minitest::Test
       refute status.success?
       assert_match(/refused: open PRs could not be read/, out)
       assert_equal 0, BranchPrune.parse_summary(out)[:count]
+    end
+  end
+
+  def test_integration_cli_refuses_when_merged_prs_cannot_be_read
+    with_remote do |work, _origin|
+      out, status = run_cli(work, gh_merged_exit: 1)
+      refute status.success?
+      assert_match(/refused: merged PRs could not be read/, out)
+      assert_equal 0, BranchPrune.parse_summary(out)[:count]
+    end
+  end
+
+  # [integration] feat/unmerged is outside main's ancestry (a history cut), but a PR merged
+  # at its exact tip: the pruner reaches it. Its task (slug "unmerged") is shipped.
+  def test_integration_cli_reaches_a_cut_off_branch_through_its_merged_pr
+    with_remote do |work, _origin|
+      tip = rev(work, "origin/feat/unmerged")
+      out, status = run_cli(work, merged_prs: [{ "headRefName" => "feat/unmerged", "headRefOid" => tip }])
+      assert status.success?, out
+      assert_equal %w[feat/archived feat/done feat/unmerged], BranchPrune.parse_summary(out)[:sample]
     end
   end
 
@@ -241,8 +284,9 @@ class BranchPruneTest < Minitest::Test
 
   # git_fail: a substring of the git arguments that makes the stub git fail; every
   # other call runs the real git.
-  def run_cli(work, *args, gh_exit: 0, token: "stub-token", git_fail: nil)
+  def run_cli(work, *args, gh_exit: 0, gh_merged_exit: 0, token: "stub-token", git_fail: nil, merged_prs: [])
     Dir.mktmpdir do |stubs|
+      File.write(File.join(stubs, "merged.json"), JSON.generate(merged_prs))
       if git_fail
         write_stub(stubs, "git", <<~SH)
           #!/bin/sh
@@ -254,6 +298,11 @@ class BranchPruneTest < Minitest::Test
       end
       write_stub(stubs, "gh", <<~SH)
         #!/bin/sh
+        case "$*" in
+          *"--state merged"*)
+            [ "#{gh_merged_exit}" = "0" ] || { echo "gh: HTTP 502" >&2; exit #{gh_merged_exit}; }
+            cat "#{stubs}/merged.json"; exit 0 ;;
+        esac
         [ "#{gh_exit}" = "0" ] || { echo "gh: HTTP 401" >&2; exit #{gh_exit}; }
         echo '[{"headRefName":"feat/open-pr"}]'
       SH

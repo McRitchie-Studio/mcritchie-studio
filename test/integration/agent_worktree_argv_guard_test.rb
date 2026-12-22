@@ -200,6 +200,7 @@ class AgentWorktreeArgvGuardTest < ActionDispatch::IntegrationTest
       %w[down mcritchie-studio button-color],
       %w[sweep-orphan-dbs],
       %w[sweep-orphan-dbs --yes],
+      %w[sweep-orphan-dbs --apply],
       %w[scale],
       %w[scale status],
       %w[scale out],

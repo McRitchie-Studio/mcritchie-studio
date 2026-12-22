@@ -121,6 +121,33 @@ class ArtifactSweepTest < Minitest::Test
     end
   end
 
+  # [unit] desk-branch-db-reclaim (cleanup audit 2026-11-28, A10): review and heartbeat run
+  # folders piled up in the hub's tmp (174 MB on 11-28). A run older than 30 days goes; a
+  # recent run stays, and so does an old folder with a fresh file in it.
+  def test_targets_review_and_heartbeat_runs_older_than_thirty_days
+    with_root do |root|
+      repo = make_repo(root, "app")
+      old = Time.now - (31 * 86_400)
+      stale = %w[pr-review avi-heartbeat].map do |kind|
+        dir = File.join(repo, "tmp", kind, "20260704T210752Z-1")
+        write(File.join(dir, "out.log"), 10)
+        File.utime(old, old, File.join(dir, "out.log"))
+        File.utime(old, old, dir)
+        dir
+      end
+      fresh = File.join(repo, "tmp", "pr-review", "20261219T000000Z-2")
+      write(File.join(fresh, "out.log"), 10)
+      touched = File.join(repo, "tmp", "pr-review", "20260705T000000Z-3")
+      write(File.join(touched, "out.log"), 10)
+      File.utime(old, old, touched)
+
+      targeted = ArtifactSweep.targets_for(repo).select { |t| t.path.include?("/tmp/") }
+
+      assert_equal stale.sort, targeted.map(&:path).sort
+      assert(targeted.all? { |t| t.kind == :delete })
+    end
+  end
+
   def test_never_targets_pids_sockets_storage_db_or_env
     with_root do |root|
       repo = make_repo(root, "app")
@@ -130,7 +157,9 @@ class ArtifactSweepTest < Minitest::Test
         write(File.join(repo, "tmp", "storage", "blob"), 10),
         write(File.join(repo, "db", "schema.rb"), 10),
         write(File.join(repo, "storage", "upload.png"), 10),
-        write(File.join(repo, ".env"), 10)
+        write(File.join(repo, ".env"), 10),
+        # turf-vault's program keypairs live in the gitignored build dir (never `cargo clean`)
+        write(File.join(repo, "target", "deploy", "turf_vault-keypair.json"), 10)
       ]
 
       targeted = ArtifactSweep.targets_for(repo).map(&:path)
