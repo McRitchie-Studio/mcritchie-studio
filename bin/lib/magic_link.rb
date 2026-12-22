@@ -74,7 +74,7 @@ module MagicLink
       found = app.port_range.find { |port| listening.call(port) }
       return Target.new(port: found, source: "#{value} block, first listening port") if found
 
-      raise Error, "no #{value} server is listening on ports #{app.port}-#{app.port_range.last}; " \
+      raise Error, "no #{value} server is listening on ports #{app.port}-#{app.port_range.max}; " \
                    "start it, then run this again"
     end
 
