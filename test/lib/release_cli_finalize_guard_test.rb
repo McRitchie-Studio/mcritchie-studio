@@ -70,7 +70,7 @@ class ReleaseCliFinalizeGuardTest < ReleaseCliHarness
   # and deploy_app's re-dispatch skip is the one caller left strict.
   def test_finalize_guard_is_the_post_ship_form_and_only_the_redispatch_skip_is_strict
     src = File.read(BIN)
-    assert_includes src, 'deploy_live_verdict(g, ship_sha[g["repo"]], post_ship: true)'
+    assert_includes src, 'deploy_live_verdict(g, ship_sha[g["repo"]], post_ship: true, allow_dark: true)'
     strict = src.scan(/^(?!def ).*deploy_live_verdict\((?:group|g), [^)]*\)/).reject { |c| c.include?("post_ship: true") }
     assert_equal ["  deploy_live_verdict(group, frozen, allow_dark: true)"], strict,
                  "only deploy_already_live? keeps the strict read"
