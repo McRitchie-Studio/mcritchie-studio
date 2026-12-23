@@ -57,4 +57,13 @@ class MagicLinkCliTest < Minitest::Test
     assert_empty out
     assert_match(/no server answers on localhost:#{port}/, err)
   end
+
+  # [unit] --task takes no positional arguments: a usage error, exit 2, nothing minted
+  def test_task_mode_refuses_positional_arguments
+    out, err, status = run_cli("--task", "some-task", "3000", "/")
+
+    assert_equal 2, status.exitstatus
+    assert_empty out
+    assert_match(/--task <slug>/, err)
+  end
 end

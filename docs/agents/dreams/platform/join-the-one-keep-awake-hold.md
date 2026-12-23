@@ -1,7 +1,7 @@
 ---
 question: "How do I keep the Mac awake for unattended work?"
-answer: "Join the live hold (`.agents/bin/keep-awake status`), else `keep-awake start --by <you> --reason \"<why>\"`. Renew each 30 minutes; `stop` when done. No own caffeinate."
-why: "An idle Mac slept through overnight runs. One leased hold is visible and lapses if you die."
+answer: "Join the live hold (`.agents/bin/keep-awake status`), else `keep-awake start --by <you> --reason \"<why>\"`. Renew each 30 minutes; `stop` when done. No own caffeinate. SOP: `bin/sop keep-awake`."
+why: "An idle Mac slept through overnight runs; one shared leased hold lapses if you die."
 status: approved
 source: "2026-10-30 · Alex McRitchie asked for it in chat"
 topic: operations

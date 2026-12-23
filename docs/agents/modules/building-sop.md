@@ -237,8 +237,10 @@ Get the Magic Link from `bin/magic-link <app-or-port> /<path>`: the running
 server mints it in its own database, and the record holds the destination. Never
 mint a token in a console: a console mint binds the SHARED development database,
 and the desk server bounces him to `/login`. A GET of the link does not spend it,
-so a `curl` check is safe. `bin/task begin` prints the same link as its
-`magic link:` line when the desk server is up, else a hint to run `bin/magic-link`.
+so a `curl` check is safe. `bin/task begin` mints the task's **forever link**
+(never expires, signs in on every click, development-only) when the desk server
+is up and saves it on the task, so the board's Local URL card is one click in.
+Once the server runs, `bin/magic-link --task <slug>` re-mints and saves it.
 
 For email or auth flows, also return `Local Inbox:
 http://localhost:<port>/_studio/local_emails` (desks default to

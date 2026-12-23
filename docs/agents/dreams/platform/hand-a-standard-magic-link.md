@@ -1,6 +1,6 @@
 ---
 question: "What link do I hand Alex McRitchie for a local page?"
-answer: "A task's Local URL is its forever link; `bin/magic-link --task <slug>` re-mints it. Else hand what `bin/magic-link <app> <path>` prints, never a `local_review?return_to=` URL or a console mint."
+answer: "A task's Local URL is its forever link; `bin/magic-link --task <slug>` re-mints it. Else hand what `bin/magic-link <app> <path>` prints, never a `local_review` URL or a console mint."
 why: "He asked for one shape, the destination in the record, and a forever link on the task."
 status: approved
 source: "2026-12-21 · magic-link-standard · approved by Alex McRitchie 2026-12-21: \"yes approve the dream\""
