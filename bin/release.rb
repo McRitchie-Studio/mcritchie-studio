@@ -11455,7 +11455,8 @@ end
 
 # The apps this run confirmed DEPLOYED-DARK, { repo => { "sha", "reason", "at" } }:
 # filled by deploy_live_verdict(allow_dark: true), written to the release as
-# metadata["dark_apps"] (Release::Conductor.record_dark_apps) and named on the seal.
+# metadata["dark_apps"] (through dark_apps_record_op, which guards
+# Release::Conductor.record_dark_apps for an older production hub) and named on the seal.
 def dark_apps = (@dark_apps ||= {})
 
 # " (2 serving; main-only: turf-vault; deployed dark: dads-app)", or "" when every
@@ -11469,6 +11470,20 @@ def confirmation_breakdown(app_groups)
   parts << "main-only: #{main_only.join(', ')}" if main_only.any?
   parts << "deployed dark: #{dark.join(', ')}" if dark.any?
   " (#{parts.join('; ')})"
+end
+
+# The record op's dark_apps step, guarded. Finalize and the ship's record run this
+# tooling's Ruby against PRODUCTION's hub, which may predate
+# Release::Conductor.record_dark_apps: on rel-20261222-4011e2 the tooling that added
+# it finalized the very release that ships it, and the record op aborted with
+# "undefined method `record_dark_apps'". Without the method the dark apps go
+# unrecorded in metadata, never the whole record; the ◐ line and the seal note still
+# name them. Empty when no app is dark. Task finalize-dark-apps-prod-guard.
+def dark_apps_record_op
+  return "" if dark_apps.empty?
+
+  "Release::Conductor.record_dark_apps(release: r, dark: #{dark_apps.inspect}) " \
+    "if Release::Conductor.respond_to?(:record_dark_apps); "
 end
 
 def say_dark_apps
@@ -12091,6 +12106,7 @@ def deploy_satellites_in_parallel(satellites, ship_sha, rel_slug)
   # to create one (a lost `||=` would drop a repo's evidence).
   ship_evidence
   ci_green_shas
+  dark_apps
   @ship_live ||= []
   @gate_env ||= {}
   @gate_database_url ||= {}
@@ -12867,8 +12883,8 @@ def ship
   # with no entry there (2026-08-13: turf's main never moved, the task said
   # otherwise).
   shipped = conductor(
-    "r = Release.find_by!(slug: #{rel_slug.inspect}); " \
-    "Release::Conductor.record_dark_apps(release: r, dark: #{dark_apps.inspect}); " \
+    "r = Release.find_by!(slug: #{rel_slug.inspect}); " +
+    dark_apps_record_op +
     "Release::Conductor.record_shipped_shas(release: r, shas: #{ship_evidence.inspect}); " \
     "Release::Conductor.record_ship_holds(release: r, holds: #{ship_holds.inspect}, checked: #{ship_checked.inspect}); " \
     "Release::Conductor.ship!(release: r, deployed_sha: #{deployed_sha.inspect}, by: #{by.inspect}, production_url: #{PROD_URL.inspect}, usage_by_slug: #{ship_usage.inspect}, member_pause: #{BOARD_FLIP_CADENCE}); " \
@@ -13168,8 +13184,8 @@ def finalize(slug = nil)
       # The live-on-prod verdict above IS this run's per-repo ship evidence — record
       # it before the member stamps read it (see the guard block).
       conductor(
-        "r = Release.find_by!(slug: #{rel_slug.inspect}); " \
-        "Release::Conductor.record_dark_apps(release: r, dark: #{dark_apps.inspect}); " \
+        "r = Release.find_by!(slug: #{rel_slug.inspect}); " +
+        dark_apps_record_op +
         "Release::Conductor.record_shipped_shas(release: r, shas: #{ship_evidence.inspect}); " \
         "Release::Conductor.record_ship_holds(release: r, holds: #{ship_holds.inspect}, checked: #{ship_checked.inspect}); " \
         "Release::Conductor.ship!(release: r, deployed_sha: #{deployed_sha.inspect}, by: #{by.inspect}, production_url: #{PROD_URL.inspect}, usage_by_slug: {}, member_pause: #{BOARD_FLIP_CADENCE}); " \
