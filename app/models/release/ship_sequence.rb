@@ -1015,7 +1015,7 @@ class Release
     # The ship's own proof for a repo with no prod_deploy: push_frozen_main moved
     # origin/main to the frozen SHA, and nothing else happens. So origin/main at the
     # SHA, or past it (a later release moved it on), is the whole proof.
-    # `main_carries` is that read (bin/release#main_carries?); anything but true is
+    # `main_carries` is that read (bin/release.rb#main_carries?); anything but true is
     # unproven. A repo WITH a strategy never takes this path.
     def no_deploy_target_confirmed?(strategy:, main_carries:)
       strategy.to_s.strip.empty? && main_carries == true
