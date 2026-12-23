@@ -12855,8 +12855,8 @@ def ship
   # otherwise).
   shipped = conductor(
     "r = Release.find_by!(slug: #{rel_slug.inspect}); " \
-    "Release::Conductor.record_shipped_shas(release: r, shas: #{ship_evidence.inspect}); " \
     "Release::Conductor.record_dark_apps(release: r, dark: #{dark_apps.inspect}); " \
+    "Release::Conductor.record_shipped_shas(release: r, shas: #{ship_evidence.inspect}); " \
     "Release::Conductor.record_ship_holds(release: r, holds: #{ship_holds.inspect}, checked: #{ship_checked.inspect}); " \
     "Release::Conductor.ship!(release: r, deployed_sha: #{deployed_sha.inspect}, by: #{by.inspect}, production_url: #{PROD_URL.inspect}, usage_by_slug: #{ship_usage.inspect}, member_pause: #{BOARD_FLIP_CADENCE}); " \
     "Release::DurationCache.refresh_recent!(limit: 3); " \
@@ -13156,8 +13156,8 @@ def finalize(slug = nil)
       # it before the member stamps read it (see the guard block).
       conductor(
         "r = Release.find_by!(slug: #{rel_slug.inspect}); " \
-        "Release::Conductor.record_shipped_shas(release: r, shas: #{ship_evidence.inspect}); " \
         "Release::Conductor.record_dark_apps(release: r, dark: #{dark_apps.inspect}); " \
+        "Release::Conductor.record_shipped_shas(release: r, shas: #{ship_evidence.inspect}); " \
         "Release::Conductor.record_ship_holds(release: r, holds: #{ship_holds.inspect}, checked: #{ship_checked.inspect}); " \
         "Release::Conductor.ship!(release: r, deployed_sha: #{deployed_sha.inspect}, by: #{by.inspect}, production_url: #{PROD_URL.inspect}, usage_by_slug: {}, member_pause: #{BOARD_FLIP_CADENCE}); " \
         "Release::DurationCache.refresh_recent!(limit: 3); " \
