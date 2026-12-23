@@ -999,6 +999,102 @@ class Release
       "no successful #{wf.empty? ? 'prod-deploy' : wf} run whose headSha is the frozen SHA"
     end
 
+    # --- finalize's two proofs beyond "live": main-only repos and dark apps ----
+    #
+    # THE STRAND (rel-20261222-4011e2). Every app deployed, and finalize still
+    # refused two of them for reasons that were not true failures:
+    #   * turf-vault has NO prod_deploy by design (config/release_repos.yml: the
+    #     safety boundary; the ship only moves its `main`). deploy_already_succeeded?
+    #     opens with `up_ok == true`, and a repo with no smoke_url never probes, so
+    #     it was fail-DEAD: no state of the world could confirm it.
+    #   * dads-app's newest Heroku release was `Deploy c2fc0285` (the frozen SHA),
+    #     but its one Eco dyno had used the month's dyno-hour pool, so the Heroku
+    #     router answered every request 503 with code=H82 until the pool reset.
+    #     The deploy landed; the app was dark for a reason no deploy can fix.
+
+    # The ship's own proof for a repo with no prod_deploy: push_frozen_main moved
+    # origin/main to the frozen SHA, and nothing else happens. So origin/main at the
+    # SHA, or past it (a later release moved it on), is the whole proof.
+    # `main_carries` is that read (bin/release#main_carries?); anything but true is
+    # unproven. A repo WITH a strategy never takes this path.
+    def no_deploy_target_confirmed?(strategy:, main_carries:)
+      strategy.to_s.strip.empty? && main_carries == true
+    end
+
+    # Heroku's own router page for code H82 ("You've used up your dyno hour pool"),
+    # as it answered GET https://greigmcritchie.com/up on 2026-12-22: status 503,
+    # `via: 2.0 heroku-router`, and a body whose <title> is "Application&#39;s dyno
+    # hours exhausted Error". The iframe it embeds is the GENERIC
+    # application-error.html, so the title is the one part that names H82.
+    #
+    # WHY THE /up BODY AND NOT `heroku logs`. The body is the router's answer to the
+    # very request the guard just made, read in the same moment. The router log
+    # does carry `code=H82` verbatim, but it is a separate authenticated CLI read of
+    # a ring buffer (1,500 lines, which a busy or a quiet app can rotate away or
+    # never fill), and a log line can be tied to our probe only by its timestamp.
+    # The app cannot serve this page itself: its dyno is not running.
+    H82_TITLE = %r{<title>[^<]*dyno hours exhausted[^<]*</title>}i
+    DARK_REASON_H82 = "eco_quota_h82".freeze
+
+    def heroku_h82_response?(code:, body:)
+      code.to_s.strip == "503" && H82_TITLE.match?(body.to_s)
+    end
+
+    # DEPLOYED-DARK: the frozen SHA IS the app's deploy (deployed_at_sha, the same
+    # Heroku marker the live proof reads) and the only thing between it and a 200
+    # is the router's H82. Every other non-200 (a 500, a 503 for H10 or H12, a
+    # timeout) is not dark: it may be our deploy failing, so it still refuses.
+    # Heroku strategies only: a static_cloudflare or github_actions app has no H82.
+    def deployed_dark?(strategy:, up_ok:, deployed_at_sha:, h82:)
+      %w[git_push_heroku repo_script].include?(strategy.to_s) &&
+        up_ok != true && deployed_at_sha == true && h82 == true
+    end
+
+    # How a repo's frozen SHA is confirmed, or nil when it is not:
+    #   :live      — deploy_already_succeeded? (the strict proof, /up 200 included)
+    #   :main_only — no prod_deploy, and origin/main carries the SHA
+    #   :dark      — deployed_dark?, ONLY when the caller allows it (finalize and the
+    #                ship's re-dispatch skip; never `bin/release cycle`'s prod verify,
+    #                which asks whether production SERVES the SHA)
+    def deploy_confirmation(strategy:, up_ok:, main_at_sha: false, main_carries: nil, run_success: nil,
+                            deployed_at_sha: nil, h82: false, allow_dark: false)
+      return :live if deploy_already_succeeded?(strategy: strategy, up_ok: up_ok, main_at_sha: main_at_sha,
+                                                run_success: run_success, deployed_at_sha: deployed_at_sha)
+      return :main_only if no_deploy_target_confirmed?(strategy: strategy, main_carries: main_carries)
+      return :dark if allow_dark && deployed_dark?(strategy: strategy, up_ok: up_ok,
+                                                   deployed_at_sha: deployed_at_sha, h82: h82)
+
+      nil
+    end
+
+    # The refusal phrase for a repo deploy_confirmation did not confirm, in the
+    # order a reader needs it: a main-only repo's one condition; a Heroku app whose
+    # deploy IS the SHA but whose /up is some other non-200 (named with its code, so
+    # nobody reads it as dark); then deploy_gap_reason's existing chain.
+    def confirmation_gap_reason(strategy:, up_ok:, main_carries: nil, deployed_at_sha: nil, up_code: nil, **rest)
+      if strategy.to_s.strip.empty?
+        return "no prod_deploy declared (the ship only moves its `main`), and origin/main does not carry " \
+               "the frozen SHA#{main_carries.nil? ? ' (origin/main could not be read)' : ''}"
+      end
+
+      if up_ok != true && deployed_at_sha == true && !rest[:smoke_url].to_s.strip.empty?
+        code = up_code.to_s.strip
+        return "prod /up answered #{code.empty? ? 'no response' : code} although the frozen SHA is the newest " \
+               "Heroku Deploy — not the router's H82 dyno-hours page, so it is not dark; it may be the deploy failing"
+      end
+
+      deploy_gap_reason(strategy: strategy, up_ok: up_ok, deployed_at_sha: deployed_at_sha, **rest)
+    end
+
+    # The seal's honest line for the dark apps: they deployed, and nothing smoked them.
+    def dark_apps_seal_note(dark)
+      entries = (dark || {}).to_h
+      return nil if entries.empty?
+
+      names = entries.map { |repo, info| "#{repo} @ #{(info || {})['sha'].to_s[0, 7]}" }.join(", ")
+      "deployed dark, not smoked: #{names} (Heroku H82, Eco dyno hours exhausted)"
+    end
+
     # --- the INLINE strategies' deployed-marker (deployed_at_sha) --------------
     #
     # THE STRAND THIS CLOSES. deploy_already_succeeded? above requires
