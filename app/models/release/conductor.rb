@@ -813,6 +813,30 @@ class Release
       release
     end
 
+    # Persist the apps this run confirmed DEPLOYED-DARK: their newest Heroku Deploy
+    # is the frozen SHA and the router answers H82 (Eco dyno hours exhausted), so
+    # they deployed and nothing smoked them (Release::ShipSequence.deployed_dark?).
+    #   metadata["dark_apps"][repo] = { "sha" =>, "reason" => "eco_quota_h82", "at" => }
+    # MERGED by repo, as shipped_shas is: a later finalize that finds nothing dark
+    # must not erase what an earlier read measured. An empty `dark` writes nothing.
+    def record_dark_apps(release:, dark:)
+      entries = dark.to_h.to_h { |repo, info| [ repo.to_s, info.to_h.transform_keys(&:to_s) ] }
+                    .reject { |repo, info| repo.empty? || info["sha"].to_s.empty? }
+      return release if entries.empty?
+
+      meta = release.metadata.deep_dup
+      existing = meta["dark_apps"].is_a?(Hash) ? meta["dark_apps"] : {}
+      meta["dark_apps"] = existing.merge(entries)
+      # deployed_apps says what production runs; a dark app's row there carries the
+      # reason too, so no reader of that key takes it for a serving app.
+      deployed = meta["deployed_apps"]
+      if deployed.is_a?(Hash)
+        entries.each { |repo, info| deployed[repo]["dark"] = info["reason"].to_s if deployed[repo].is_a?(Hash) }
+      end
+      release.update!(metadata: meta)
+      release
+    end
+
     # Persist the members whose own code is NOT in what this release pushed to
     # `main` (Release::MemberContainment): { slug => note }. Written by `bin/release
     # ship` and `finalize` in the same conductor call as record_shipped_shas, right

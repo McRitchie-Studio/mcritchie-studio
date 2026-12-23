@@ -421,12 +421,20 @@ It **proves the frozen SHA is live first**, then records; it never deploys:
 | `git_push_heroku` | mcritchie-industries | prod `/up` 200, and the app's newest Heroku `Deploy` is a succeeded `Deploy <frozen sha>` with only config-only releases (a config var set, an add-on attach) after it (app from the adapter's `remote:`) |
 | `repo_script` | turf-monster | the same Heroku proof, against `prod_deploy.heroku_app:`; it also needs `prod_deploy.smoke_url:` (a bare origin: the ship appends `/up`) or the repo can never be confirmed |
 | `static_cloudflare` | none yet (an app after its cutover) | prod `/up` 200, and `<smoke_url>/static-release.json` names the frozen SHA ([`static-cloudflare.md`](../../../modules/static-cloudflare.md)) |
+| no `prod_deploy` | turf-vault | `origin/main` at the frozen SHA, or past it. The ship only moves its `main`, so this is the ship's own proof; no `/up` probe is made |
+| deployed-dark (`git_push_heroku`, `repo_script`) | an Eco app out of dyno hours (dads-app, 2026-12-22) | the Heroku proof above, and `/up` answers the router's own 503 page titled "dyno hours exhausted" (code H82). Finalize records it as `metadata["dark_apps"][repo] = {sha, reason: "eco_quota_h82", at}` and the seal names it "deployed dark, not smoked". Any other non-200 (a 500, an H10 or H12 503) still refuses |
 
 Per-repo refusals: `prod /up did not answer 200` wants a deploy (`bin/release ship`);
 `<app>'s newest Heroku Deploy is not a succeeded Deploy <frozen sha> …` means another
 deploy or a rollback landed on top (a config-only release on top is tolerated);
 `names no Heroku app` / `declares no smoke_url …` are registry
-fixes. After a finalize-confirmed turf-monster IDL bump, check the tighten landed:
+fixes; `prod /up answered <code> although the frozen SHA is the newest Heroku Deploy`
+means the deploy landed and the app is down for some reason other than H82, so look
+at the app before you finalize; `no prod_deploy declared … does not carry the frozen
+SHA` means the ship did not move that repo's `main`. The H82 signal is the `/up` body,
+not `heroku logs`: it is the router's answer to the guard's own request, where the log
+is a ring buffer tied to the probe only by a timestamp. A `bin/release ship` re-run
+skips a deployed-dark app's re-dispatch on the same proof. After a finalize-confirmed turf-monster IDL bump, check the tighten landed:
 
 ```bash
 heroku config:get EXPECTED_IDL_HASH --app turf-monster-mainnet
