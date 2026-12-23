@@ -190,4 +190,30 @@ class ReleaseCliFinalizeGuardTest < ReleaseCliHarness
 
     assert_match(/VERDICT \[false, .*gh run list` read itself failed/, out)
   end
+
+  # --- finalize-dark-apps-prod-guard: production's hub may predate record_dark_apps ---
+  # rel-20261222-4011e2's finalize ran this tooling against a production hub without
+  # Release::Conductor.record_dark_apps, and the whole record op aborted. The op now
+  # guards that one step, and adds nothing when no app is dark.
+  def test_dark_apps_record_op_is_empty_without_dark_apps
+    assert_equal "", eval_helper("dark_apps_record_op")
+  end
+
+  def test_dark_apps_record_op_guards_the_call_with_respond_to
+    op = eval_helper(%((dark_apps["dads-app"] = { "sha" => "c2fc028", "reason" => "eco_quota_h82" }) && dark_apps_record_op))
+
+    assert_includes op, 'Release::Conductor.record_dark_apps(release: r, dark: {"dads-app"'
+    assert_includes op, "if Release::Conductor.respond_to?(:record_dark_apps); "
+  end
+
+  def test_both_record_ops_use_the_guarded_step_and_threads_get_the_memo_first
+    src = File.read(BIN)
+
+    assert_equal 2, src.scan("dark_apps_record_op +").size, "the ship record and the finalize record"
+    refute_match(/"Release::Conductor\.record_dark_apps\(release: r, dark: #\{dark_apps\.inspect\}\); "/, src,
+                 "no unguarded record_dark_apps call is left in a record op")
+    assert_match(/  ci_green_shas\n  dark_apps\n  @ship_live \|\|= \[\]/, src,
+                 "dark_apps is made before the satellite threads start, like ship_evidence")
+  end
+
 end
