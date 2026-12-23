@@ -11458,6 +11458,19 @@ end
 # metadata["dark_apps"] (Release::Conductor.record_dark_apps) and named on the seal.
 def dark_apps = (@dark_apps ||= {})
 
+# " (2 serving; main-only: turf-vault; deployed dark: dads-app)", or "" when every
+# app is plainly serving, so the confirmed line names which apps are not.
+def confirmation_breakdown(app_groups)
+  main_only = app_groups.reject { |g| Release::ShipSequence.deploy_target?(g["prod_deploy"]) }.map { |g| g["repo"] }
+  dark = app_groups.map { |g| g["repo"] }.select { |repo| dark_apps.key?(repo.to_s) }
+  return "" if main_only.empty? && dark.empty?
+
+  parts = ["#{app_groups.size - main_only.size - dark.size} serving"]
+  parts << "main-only: #{main_only.join(', ')}" if main_only.any?
+  parts << "deployed dark: #{dark.join(', ')}" if dark.any?
+  " (#{parts.join('; ')})"
+end
+
 def say_dark_apps
   dark_apps.each do |repo, info|
     say("  ◐ #{repo} DEPLOYED DARK at #{short(info['sha'])}: its newest Heroku Deploy is the frozen SHA, but the " \
@@ -13107,7 +13120,7 @@ def finalize(slug = nil)
              "If the deploy really did not land, run `bin/release ship` to deploy it.") unless DRY
       say("  ⚠ [dry-run] would REFUSE: NOT confirmed live on prod: #{names}")
     else
-      say("  ✓ #{app_groups.size} app(s) confirmed live on prod at the frozen SHA")
+      say("  ✓ #{app_groups.size} app(s) confirmed live on prod at the frozen SHA#{confirmation_breakdown(app_groups)}")
     end
     say_dark_apps
     # This guard is per-repo ship evidence, MEASURED against prod rather than

@@ -1270,6 +1270,7 @@ class Release::ConductorTest < ActiveSupport::TestCase
 
   test "[unit] record_dark_apps merges by repo and writes nothing for an empty set" do
     rel = shipped_release
+    rel.update!(metadata: rel.metadata.merge("deployed_apps" => { "dads-app" => { "sha" => "c2fc0285", "at" => "x" } }))
     Release::Conductor.record_dark_apps(release: rel, dark: {})
     assert_nil rel.reload.metadata["dark_apps"]
 
@@ -1279,6 +1280,7 @@ class Release::ConductorTest < ActiveSupport::TestCase
 
     assert_equal %w[dads-app rantly], rel.reload.metadata["dark_apps"].keys.sort
     assert_equal "eco_quota_h82", rel.metadata["dark_apps"]["dads-app"]["reason"]
+    assert_equal "eco_quota_h82", rel.metadata["deployed_apps"]["dads-app"]["dark"], "what production runs says it is dark"
   end
 
   test "post_release_notes is non-fatal when the webhook is missing" do

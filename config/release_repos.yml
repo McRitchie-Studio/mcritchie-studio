@@ -29,7 +29,8 @@
 #         adapter, and its branch merges onto the release branch.
 #
 # prod_deploy is OPTIONAL. With none, ship advances main and records `no
-# production deploy target — nothing dispatched`. Never stand in a no-op deploy
+# production deploy target — nothing dispatched`, and `bin/release finalize`
+# confirms the repo when origin/main carries the frozen SHA (no /up probe). Never stand in a no-op deploy
 # script: ship would report a deploy that did not happen. A declared adapter
 # promises its `command` exists on disk, and repos_test asserts it.
 #
