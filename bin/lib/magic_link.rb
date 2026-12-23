@@ -34,9 +34,14 @@ module MagicLink
   DEFAULT_TIMEOUT = 5
 
   Target = Struct.new(:port, :source, keyword_init: true)
-  Result = Struct.new(:ok, :url, :expires_at, :error, keyword_init: true) do
+  Result = Struct.new(:ok, :url, :expires_at, :error, :forever, keyword_init: true) do
     def ok? = ok
+    def forever? = !!forever
   end
+
+  # The devops keys a task keeps its saved link in (Task::DEVOPS_SCALAR_KEYS).
+  SAVED_URL_KEY = "local_magic_link"
+  SAVED_EXPIRY_KEY = "local_magic_link_expires_at"
 
   class Error < StandardError; end
 
@@ -87,9 +92,14 @@ module MagicLink
 
     # The JSON mint endpoint, with the path (and the optional reviewer address)
     # form-encoded, so `#`, `&` and `?` in the path survive.
-    def endpoint(port, path, email: nil)
+    #
+    # `forever: true` asks for the forever kind (studio-engine >= the release
+    # carrying task task-magic-link-forever): no expiry, signs in on every click.
+    # An older engine ignores the parameter and answers the 24-hour link.
+    def endpoint(port, path, email: nil, forever: false)
       query = { "return_to" => normalize_path(path) }
       query["email"] = email if email && !email.to_s.strip.empty?
+      query["forever"] = "1" if forever
       "http://localhost:#{port}#{MINT_JSON_PATH}?#{URI.encode_www_form(query)}"
     end
 
@@ -116,7 +126,10 @@ module MagicLink
         return failure("the mint answered no loopback /l/<token> URL: #{url.inspect}")
       end
 
-      Result.new(ok: true, url: url, expires_at: data["expires_at"])
+      # Forever only when the engine says so AND names no expiry. An engine that
+      # predates the kind answers neither field, so its link reads as 24-hour.
+      forever = data["forever"] == true && data["expires_at"].to_s.empty?
+      Result.new(ok: true, url: url, expires_at: data["expires_at"], forever: forever)
     rescue JSON::ParserError
       failure("the mint answered a body that is not JSON (is a sign-in wall in front of it?)")
     rescue URI::InvalidURIError
@@ -125,9 +138,10 @@ module MagicLink
 
     # Resolve, ask the server, judge. Never raises: a server that does not answer
     # is a failed Result, so callers print no link.
-    def mint(target, path, email: nil, timeout: DEFAULT_TIMEOUT, http: method(:http_get), **resolve_opts)
+    def mint(target, path, email: nil, forever: false, timeout: DEFAULT_TIMEOUT, http: method(:http_get),
+             **resolve_opts)
       port = resolve(target, **resolve_opts).port
-      status, body = http.call(endpoint(port, path, email: email), timeout)
+      status, body = http.call(endpoint(port, path, email: email, forever: forever), timeout)
       parse(status: status, body: body)
     rescue Error => e
       failure(e.message)
@@ -151,28 +165,101 @@ module MagicLink
       expires_at.to_s
     end
 
-    # The `magic link:` line `bin/task begin` prints for a desk's local_url: the
-    # minted /l/<token> when the desk server answers, else a one-line hint to run
-    # bin/magic-link once it does. A short timeout keeps begin fast; a desk
-    # server is usually not up yet at begin.
-    def begin_line(app, local_url, timeout: 2, http: method(:http_get))
-      uri = URI.parse(local_url.to_s)
-      path = uri.path.to_s.empty? ? "/" : uri.path
-      path = "#{path}?#{uri.query}" if uri.query
-      if uri.is_a?(URI::HTTP) && ReviewHop.loopback?(uri.host)
-        result = mint(uri.port.to_s, path, timeout: timeout, http: http)
-        return "magic link: #{result.url} (expires #{denver(result.expires_at)})" if result.ok?
+    # The `magic link:` line `bin/task begin` prints for a desk's local_url, and
+    # the SAVE behind it (task task-magic-link-forever): begin mints the FOREVER
+    # link on the desk server and saves it on the task, so the board's Local URL
+    # card signs in on one click, every time. `save` takes the devops hash to
+    # write (SAVED_URL_KEY, SAVED_EXPIRY_KEY) and raises on a failed write.
+    #
+    # Never fails begin. A desk server that is down saves nothing and says so; an
+    # engine that predates the forever kind saves the 24-hour link, labelled with
+    # its expiry. A short timeout keeps begin fast; a desk server is usually not
+    # up yet at begin, and `bin/magic-link --task <slug>` mints once it is.
+    def begin_line(app, local_url, slug: nil, save: nil, timeout: 2, http: method(:http_get))
+      path = local_path(local_url)
+      result = mint_for_local_url(local_url, timeout: timeout, http: http)
+      unless result.ok?
+        shown = path.match?(%r{\A[\w/.-]+\z}) ? path : "'#{path}'"
+        hint = slug ? "bin/magic-link --task #{slug}" : "bin/magic-link #{app} #{shown}"
+        return "magic link: none saved (#{result.error}); once the server runs, run #{hint}"
       end
 
-      shown = path.match?(%r{\A[\w/.-]+\z}) ? path : "'#{path}'"
-      "magic link: none yet; once the server runs, run bin/magic-link #{app} #{shown}"
+      "magic link: #{result.url} (#{label(result)}#{save_note(result, save)})"
     rescue URI::InvalidURIError
       "magic link: none yet; once the server runs, run bin/magic-link #{app} /"
     end
 
+    # Mint for a task's local_url (a loopback URL): the forever kind, from the
+    # server on the URL's port, landing on the URL's path. A failed Result for a
+    # local_url that is not a loopback server.
+    def mint_for_local_url(local_url, timeout: DEFAULT_TIMEOUT, http: method(:http_get))
+      uri = URI.parse(local_url.to_s)
+      unless uri.is_a?(URI::HTTP) && ReviewHop.loopback?(uri.host)
+        return failure("the task's local URL #{local_url.to_s.inspect} is not a local server")
+      end
+
+      mint(uri.port.to_s, local_path(local_url), forever: true, timeout: timeout, http: http)
+    rescue URI::InvalidURIError
+      failure("the task's local URL #{local_url.to_s.inspect} does not parse")
+    end
+
+    # `bin/magic-link --task <slug>`: re-mint the task's forever link from its
+    # desk server (the task's local_url) and save it on the task. `read` answers
+    # the task's devops hash (raising when the board cannot be read); `save`
+    # takes the devops write (raising on a failed write). Never raises: a failed
+    # Result names what went wrong, and nothing is saved.
+    def remint_for_task(slug, read:, save:, timeout: DEFAULT_TIMEOUT, http: method(:http_get))
+      local_url = read.call(slug).to_h["local_url"].to_s.strip
+      return failure("task #{slug} has no local URL; set it with bin/task update #{slug} --local-url <url>") if local_url.empty?
+
+      result = mint_for_local_url(local_url, timeout: timeout, http: http)
+      return result unless result.ok?
+
+      save.call(saved_devops(result))
+      result
+    rescue StandardError => e
+      failure("task #{slug}: #{e.message.to_s.lines.first.to_s.strip}")
+    end
+
+    # The devops write that saves a minted link on its task. A forever link
+    # clears any earlier expiry.
+    def saved_devops(result)
+      { SAVED_URL_KEY => result.url.to_s, SAVED_EXPIRY_KEY => result.forever? ? "" : result.expires_at.to_s }
+    end
+
+    # The devops write that forgets a task's saved link (its desk is gone).
+    def cleared_devops = { SAVED_URL_KEY => "", SAVED_EXPIRY_KEY => "" }
+
+    def label(result)
+      return "never expires, signs in on every click" if result.forever?
+
+      expiry = result.expires_at ? "expires #{denver(result.expires_at)}" : "no expiry given"
+      "#{expiry}; this server's studio-engine predates the forever link"
+    end
+
+    # The same-origin path (and query) of a local URL; "/" for none.
+    def local_path(local_url)
+      uri = URI.parse(local_url.to_s)
+      path = uri.path.to_s.empty? ? "/" : uri.path
+      uri.query ? "#{path}?#{uri.query}" : path
+    end
+
+    def save_note(result, save)
+      return "" unless save
+
+      save.call(saved_devops(result))
+      "; saved on the task"
+    rescue StandardError => e
+      "; NOT saved on the task: #{e.message.to_s.lines.first.to_s.strip}"
+    end
+
     def lines(result)
       out = ["Magic Link: #{result.url}"]
-      out << "Expires: #{denver(result.expires_at)}" if result.expires_at
+      if result.forever?
+        out << "Expires: never (signs in on every click; dies with its desk)"
+      elsif result.expires_at
+        out << "Expires: #{denver(result.expires_at)}"
+      end
       out
     end
 

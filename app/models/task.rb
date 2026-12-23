@@ -148,7 +148,7 @@ class Task < ApplicationRecord
   # means moving its name into DEVOPS_COLUMN_KEYS and dropping the fallback.
   DEVOPS_MIRRORED_KEYS = %w[pr_url branch approval_status session_id].freeze
   DEVOPS_SCALAR_KEYS = %w[
-    kind shape worktree_slug branch pr_url local_url qa_url production_url
+    kind shape worktree_slug branch pr_url local_url local_magic_link local_magic_link_expires_at qa_url production_url
     requires_release_conductor included_in_release agent_context session_id session_provider mascot
     mascot_session claimed_session claim_nonce claim_expires_at post_deploy_cmd built_by gem_bump
     persona approval_status approval_requested_at approval_requested_by approval_approved_at
