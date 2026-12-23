@@ -11434,6 +11434,37 @@ def prod_up_ok?(base_url)
   status.success? && out.strip == "200"
 end
 
+# The /up answer as [code, body], for the one case prod_up_ok? cannot settle: a
+# Heroku app whose newest Deploy IS the frozen SHA and whose /up is not 200. The
+# pure Release::ShipSequence.heroku_h82_response? reads the router's H82 page from
+# it (why the body, not `heroku logs`: see that method). A READ, like prod_up_ok?,
+# so it runs under --dry-run. ["", ""] when nothing answered.
+def prod_up_response(base_url)
+  url = base_url.to_s.strip
+  return ["", ""] if url.empty?
+
+  out, status = Open3.capture2e("/usr/bin/curl", "-s", "--max-time", GEM_CURL_MAX_TIME.to_s,
+                                "-w", "\n%{http_code}", "#{url}/up")
+  return ["", ""] unless status.success?
+
+  body, _sep, code = out.to_s.rpartition("\n")
+  [code.strip, body]
+rescue StandardError
+  ["", ""]
+end
+
+# The apps this run confirmed DEPLOYED-DARK, { repo => { "sha", "reason", "at" } }:
+# filled by deploy_live_verdict(allow_dark: true), written to the release as
+# metadata["dark_apps"] (Release::Conductor.record_dark_apps) and named on the seal.
+def dark_apps = (@dark_apps ||= {})
+
+def say_dark_apps
+  dark_apps.each do |repo, info|
+    say("  ◐ #{repo} DEPLOYED DARK at #{short(info['sha'])}: its newest Heroku Deploy is the frozen SHA, but the " \
+        "router answers H82 (Eco dyno hours exhausted). Recorded as dark (#{info['reason']}), not as smoke-passed.")
+  end
+end
+
 # The deploy workflow's recent runs, or nil when they could not be READ (as
 # opposed to [] — read, and none). A credential refusal is retried once with a
 # freshly minted lane token (GhAuthRetry), the same recovery member_code_shas
@@ -11472,7 +11503,7 @@ end
 # until 2026-09-22 — it described the strand the marker closed, sitting on top of
 # the function that closes it.
 def deploy_already_live?(group, frozen)
-  deploy_live_verdict(group, frozen).first
+  deploy_live_verdict(group, frozen, allow_dark: true).first
 end
 
 # [live?, gap] — the deploy-confirmation probes, run ONCE, plus the phrase the
@@ -11492,7 +11523,13 @@ end
 # our deploy" rule.
 POST_SHIP_HEROKU_RELEASES = 20
 
-def deploy_live_verdict(group, frozen, post_ship: false)
+# allow_dark: true (finalize, and the ship's re-dispatch skip) also confirms a
+# DEPLOYED-DARK Heroku app (Release::ShipSequence.deployed_dark?) and records it in
+# dark_apps. `bin/release cycle`'s prod verify leaves it off: it asks whether
+# production SERVES the SHA, and a dark app serves nothing.
+# A repo with NO prod_deploy (turf-vault) is confirmed when origin/main carries the
+# frozen SHA — the ship's own and only proof for it (no_deploy_target_confirmed?).
+def deploy_live_verdict(group, frozen, post_ship: false, allow_dark: false)
   frozen = frozen.to_s.strip
   return [false, "no frozen SHA recorded for this repo"] if frozen.empty?
 
@@ -11533,15 +11570,33 @@ def deploy_live_verdict(group, frozen, post_ship: false)
   # (prod_up_ok? returns false on a blank URL, and group_smoke_url is blank for any
   # non-hub app declaring no smoke_url). Passing the URL lets ShipSequence say which.
   smoke_url = group_smoke_url(group)
+  up_ok = Release::ShipSequence.deploy_target?(adapter) ? prod_up_ok?(smoke_url) : false
   signals = {
     strategy: strategy,
-    up_ok: prod_up_ok?(smoke_url),
+    up_ok: up_ok,
     main_at_sha: origin_main_sha(group["repo"]) == frozen,
     run_success: run_success,
     deployed_at_sha: deployed_at_sha
   }
-  gap = Release::ShipSequence.deploy_gap_reason(
-    **signals, heroku_app: heroku_app, workflow: adapter["workflow"].to_s, smoke_url: smoke_url
+  # Only a repo with no prod_deploy reads main's ancestry (a fetch at worst), and
+  # only a Heroku deploy at the SHA that did not answer 200 re-reads /up's body.
+  main_carries = (main_carries?(group["repo"], frozen) unless Release::ShipSequence.deploy_target?(adapter))
+  up_code = nil
+  h82 = false
+  if up_ok != true && deployed_at_sha == true && !smoke_url.empty? && %w[git_push_heroku repo_script].include?(strategy)
+    up_code, body = prod_up_response(smoke_url)
+    h82 = Release::ShipSequence.heroku_h82_response?(code: up_code, body: body)
+  end
+  kind = Release::ShipSequence.deploy_confirmation(**signals, main_carries: main_carries, h82: h82, allow_dark: allow_dark)
+  if kind == :dark
+    dark_apps[group["repo"].to_s] = { "sha" => frozen, "reason" => Release::ShipSequence::DARK_REASON_H82,
+                                      "at" => Time.now.utc.iso8601 }
+  end
+  return [true, ""] if kind
+
+  gap = Release::ShipSequence.confirmation_gap_reason(
+    **signals, main_carries: main_carries, up_code: up_code,
+    heroku_app: heroku_app, workflow: adapter["workflow"].to_s, smoke_url: smoke_url
   )
   gap = "#{gap} (the `gh run list` read itself failed, so this is unproven rather than disproven)" if runs.nil? && !gap.empty?
   [gap.empty?, gap]
@@ -11719,6 +11774,15 @@ def deploy_app_dispatch(group, frozen, adapter:, target:, handler:, static_targe
   # through to a normal deploy. Gated on !DRY so a dry-run preview always shows the
   # full dispatch plan.
   if !DRY && deploy_already_live?(group, frozen)
+    if dark_apps.key?(repo)
+      # DEPLOYED-DARK (Release::ShipSequence.deployed_dark?): the frozen SHA is the
+      # app's Deploy and the Heroku router answers H82. A re-push changes nothing
+      # and its /up smoke would abort the ship for a quota no deploy can fix.
+      step("deploy: #{repo} DEPLOYED DARK at frozen #{short(frozen)} (newest Heroku Deploy; router H82, Eco dyno hours exhausted) — skipping re-dispatch")
+      gate_sop("deploy:#{repo}", "skip re-dispatch (deployed dark @ #{short(frozen)}, H82)", true, 0)
+      @ship_live << "app #{repo} deployed to production DARK (Heroku H82: Eco dyno hours exhausted; not smoked)"
+      return
+    end
     step("deploy: #{repo} ALREADY live at frozen #{short(frozen)} (prod-deploy previously concluded success) — skipping re-dispatch")
     gate_sop("deploy:#{repo}", "skip re-dispatch (already deployed @ #{short(frozen)})", true, 0)
     @ship_live << "app #{repo} already deployed to production (resumed — re-dispatch skipped)"
@@ -12411,6 +12475,9 @@ def run_seal_smoke(root, ship_sha, rel_slug, reseal: false)
   # dropped (review F3): the seal names the drops.
   dropped_note = Release::LockOnlyConsumers.seal_note(lock_only_drops)
   summary = [summary, dropped_note].reject { |part| part.to_s.strip.empty? }.join(" · ") if dropped_note
+  # Nor when an app is DEPLOYED-DARK: it deployed, and nothing smoked it.
+  dark_note = Release::ShipSequence.dark_apps_seal_note(dark_apps)
+  summary = [summary, dark_note].reject { |part| part.to_s.strip.empty? }.join(" · ") if dark_note
   smoke_status = ok ? "completed" : "failed"
 
   # Record the seal on prod (best-effort). conductor() abort!s on a heroku-run
@@ -12789,6 +12856,7 @@ def ship
   shipped = conductor(
     "r = Release.find_by!(slug: #{rel_slug.inspect}); " \
     "Release::Conductor.record_shipped_shas(release: r, shas: #{ship_evidence.inspect}); " \
+    "Release::Conductor.record_dark_apps(release: r, dark: #{dark_apps.inspect}); " \
     "Release::Conductor.record_ship_holds(release: r, holds: #{ship_holds.inspect}, checked: #{ship_checked.inspect}); " \
     "Release::Conductor.ship!(release: r, deployed_sha: #{deployed_sha.inspect}, by: #{by.inspect}, production_url: #{PROD_URL.inspect}, usage_by_slug: #{ship_usage.inspect}, member_pause: #{BOARD_FLIP_CADENCE}); " \
     "Release::DurationCache.refresh_recent!(limit: 3); " \
@@ -13017,7 +13085,10 @@ def finalize(slug = nil)
     # strict "the CURRENT release is our Deploy" read refused a healthy ship
     # (rel-20261029-00560a). A rollback, another Deploy, or an unknown release on
     # top still refuses.
-    verdicts = app_groups.to_h { |g| [g["repo"], deploy_live_verdict(g, ship_sha[g["repo"]], post_ship: true)] }
+    # allow_dark: true — a Heroku app whose newest Deploy is the frozen SHA and whose
+    # router answers H82 (Eco dyno hours exhausted) is confirmed DEPLOYED-DARK and
+    # recorded as such (metadata["dark_apps"]), never as smoke-passed.
+    verdicts = app_groups.to_h { |g| [g["repo"], deploy_live_verdict(g, ship_sha[g["repo"]], post_ship: true, allow_dark: true)] }
     # Only while something is left to record: a re-run on a finalized release must
     # not write a drop onto it after its apps moved on.
     if Release::ShipSequence.finalize_pending?(state: state, sealed: sealed, notes_completed: notes_completed,
@@ -13038,6 +13109,7 @@ def finalize(slug = nil)
     else
       say("  ✓ #{app_groups.size} app(s) confirmed live on prod at the frozen SHA")
     end
+    say_dark_apps
     # This guard is per-repo ship evidence, MEASURED against prod rather than
     # remembered from a push — so record it, exactly as a live ship records what it
     # pushed. Without it a resumed ship (whose push_frozen_main already ran, in a
@@ -13085,6 +13157,7 @@ def finalize(slug = nil)
       conductor(
         "r = Release.find_by!(slug: #{rel_slug.inspect}); " \
         "Release::Conductor.record_shipped_shas(release: r, shas: #{ship_evidence.inspect}); " \
+        "Release::Conductor.record_dark_apps(release: r, dark: #{dark_apps.inspect}); " \
         "Release::Conductor.record_ship_holds(release: r, holds: #{ship_holds.inspect}, checked: #{ship_checked.inspect}); " \
         "Release::Conductor.ship!(release: r, deployed_sha: #{deployed_sha.inspect}, by: #{by.inspect}, production_url: #{PROD_URL.inspect}, usage_by_slug: {}, member_pause: #{BOARD_FLIP_CADENCE}); " \
         "Release::DurationCache.refresh_recent!(limit: 3); " \

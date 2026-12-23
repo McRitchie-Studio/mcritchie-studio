@@ -72,7 +72,76 @@ class ReleaseCliFinalizeGuardTest < ReleaseCliHarness
     src = File.read(BIN)
     assert_includes src, 'deploy_live_verdict(g, ship_sha[g["repo"]], post_ship: true)'
     strict = src.scan(/^(?!def ).*deploy_live_verdict\((?:group|g), [^)]*\)/).reject { |c| c.include?("post_ship: true") }
-    assert_equal ["  deploy_live_verdict(group, frozen)"], strict, "only deploy_already_live? keeps the strict read"
+    assert_equal ["  deploy_live_verdict(group, frozen, allow_dark: true)"], strict,
+                 "only deploy_already_live? keeps the strict read"
+  end
+
+  # --- rel-20261222-4011e2: a main-only repo and a deployed-dark app ------------
+
+  DADS = { "repo" => "dads-app", "kind" => "app", "members" => [],
+           "prod_deploy" => { "strategy" => "git_push_heroku", "remote" => "https://git.heroku.com/dads-app.git",
+                              "smoke_url" => "https://greigmcritchie.com" } }.freeze
+  VAULT = { "repo" => "turf-vault", "kind" => "app", "members" => [] }.freeze
+  DADS_RELEASES = [
+    { "version" => 8, "description" => "Deploy 0988886c", "status" => "succeeded", "current" => true },
+    { "version" => 7, "description" => "Deploy 6e825e0c", "status" => "succeeded", "current" => false }
+  ].freeze
+  H82_PAGE = "<html><head><title>Application&#39;s dyno hours exhausted Error</title></head></html>"
+
+  # A dry finalize of dads-app (Heroku at FROZEN, /up not 200, the router page
+  # `up_body` at `up_code`) and turf-vault (no prod_deploy, main carrying FROZEN or not).
+  def finalize_dark(up_code:, up_body:, vault_main_carries: true)
+    setup = <<~RUBY
+      def conductor(ruby, read_only: false)
+        return { "slug" => "rel-x" } if ruby.include?("puts({slug: r.slug}")
+        { "slug" => "rel-x", "state" => "assembled", "sealed" => true, "notes_completed" => true,
+          "members_all_shipped" => false, "repos" => [#{DADS.inspect}, #{VAULT.inspect}],
+          "qa_shas" => { "dads-app" => #{FROZEN.inspect}, "turf-vault" => #{FROZEN.inspect} } }
+      end
+      def conductor_claim(*a) = ReleaseClaimCli::OK
+      def bounded_capture3(*argv, **_opts)
+        [#{JSON.generate(DADS_RELEASES).inspect}, "", Struct.new(:ok) { def success? = ok }.new(true)]
+      end
+      def prod_up_ok?(_url) = false
+      def prod_up_response(_url) = [#{up_code.inspect}, #{up_body.inspect}]
+      def origin_main_sha(_repo) = #{FROZEN.inspect}
+      def main_carries?(repo, _sha) = #{vault_main_carries}
+    RUBY
+    run_cli(["--dry-run", "--yes"], setup: setup,
+                                    call: "begin; finalize('rel-x'); rescue SystemExit => e; puts('ABORTED: ' + e.message); end; " \
+                                          "puts('DARK ' + dark_apps.to_json)")
+  end
+
+  def test_finalize_confirms_a_dark_h82_app_and_a_main_only_repo
+    out = finalize_dark(up_code: "503", up_body: H82_PAGE)
+
+    assert_includes out, "2 app(s) confirmed live on prod at the frozen SHA"
+    assert_includes out, "dads-app DEPLOYED DARK at 0988886"
+    assert_includes out, "not as smoke-passed"
+    assert_match(/DARK \{"dads-app":\{"sha":"#{FROZEN}","reason":"eco_quota_h82"/, out)
+    refute_includes out, "would REFUSE"
+  end
+
+  def test_finalize_refuses_a_non_h82_503
+    out = finalize_dark(up_code: "503", up_body: "<html><head><title>Application Error</title></head></html>")
+
+    assert_includes out, "would REFUSE: NOT confirmed live on prod: dads-app @ 0988886"
+    assert_includes out, "answered 503"
+    assert_includes out, "DARK {}"
+  end
+
+  def test_finalize_refuses_a_500
+    out = finalize_dark(up_code: "500", up_body: "boom")
+
+    assert_includes out, "would REFUSE: NOT confirmed live on prod: dads-app @ 0988886"
+    assert_includes out, "answered 500"
+  end
+
+  def test_finalize_refuses_a_main_only_repo_whose_main_lacks_the_sha
+    out = finalize_dark(up_code: "503", up_body: H82_PAGE, vault_main_carries: false)
+
+    assert_includes out, "turf-vault @ 0988886 — no prod_deploy declared"
+    refute_includes out, "dads-app @ 0988886 —"
   end
 
   # --- the hub's run-list read ------------------------------------------------

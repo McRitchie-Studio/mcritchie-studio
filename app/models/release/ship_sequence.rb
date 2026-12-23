@@ -1077,7 +1077,8 @@ class Release
                "the frozen SHA#{main_carries.nil? ? ' (origin/main could not be read)' : ''}"
       end
 
-      if up_ok != true && deployed_at_sha == true && !rest[:smoke_url].to_s.strip.empty?
+      if %w[git_push_heroku repo_script].include?(strategy.to_s) && up_ok != true && deployed_at_sha == true &&
+         !rest[:smoke_url].to_s.strip.empty?
         code = up_code.to_s.strip
         return "prod /up answered #{code.empty? ? 'no response' : code} although the frozen SHA is the newest " \
                "Heroku Deploy — not the router's H82 dyno-hours page, so it is not dark; it may be the deploy failing"

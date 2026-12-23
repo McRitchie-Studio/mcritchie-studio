@@ -1268,6 +1268,19 @@ class Release::ConductorTest < ActiveSupport::TestCase
     assert_equal({ "mcritchie-studio" => "abc1234" }, rel.reload.metadata["shipped_shas"].slice("rantly", "mcritchie-studio"))
   end
 
+  test "[unit] record_dark_apps merges by repo and writes nothing for an empty set" do
+    rel = shipped_release
+    Release::Conductor.record_dark_apps(release: rel, dark: {})
+    assert_nil rel.reload.metadata["dark_apps"]
+
+    entry = { "sha" => "c2fc0285", "reason" => "eco_quota_h82", "at" => "2026-12-22T00:00:00Z" }
+    Release::Conductor.record_dark_apps(release: rel, dark: { "dads-app" => entry })
+    Release::Conductor.record_dark_apps(release: rel, dark: { "rantly" => entry.merge("sha" => "abc1234") })
+
+    assert_equal %w[dads-app rantly], rel.reload.metadata["dark_apps"].keys.sort
+    assert_equal "eco_quota_h82", rel.metadata["dark_apps"]["dads-app"]["reason"]
+  end
+
   test "post_release_notes is non-fatal when the webhook is missing" do
     rel = shipped_release
     raiser = ->(content: nil, embeds: nil) { raise ReleaseNotes::DiscordClient::MissingWebhook, "no webhook" }
