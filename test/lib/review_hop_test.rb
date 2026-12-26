@@ -197,7 +197,8 @@ class ReviewHopTest < Minitest::Test
     source = File.read(File.expand_path("../../bin/task", __dir__))
 
     assert_includes source, %(require_relative "lib/magic_link")
-    assert_includes source, %(puts MagicLink.begin_line(app, context["local_url"]))
+    # Since task task-magic-link-forever begin also SAVES the forever link on the task.
+    assert_includes source, %(puts MagicLink.begin_line(app, context["local_url"], slug: slug, save: save_link))
     refute_match(/ReviewHop\.mint_url/, source)
   end
 end
