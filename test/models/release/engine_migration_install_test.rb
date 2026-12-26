@@ -211,8 +211,19 @@ class Release::EngineMigrationInstallTest < ActiveSupport::TestCase
   end
 
   test "a changed constraint meaning is refused" do
-    refute safe_rewrite?(ROLE_TEXT_ARRAY, ROLE_WITH_OWNER)
+    refute safe_rewrite?(ROLE_WITH_OWNER, ROLE_PER_ELEMENT)
     refute safe_rewrite?(ROLE_PER_ELEMENT, "role::text = 'viewer'::text")
+  end
+
+  # The widening rule compares literals as dumped, so 'owner' added ACROSS the two
+  # spellings is not read as a superset, and Postgres says the meaning changed.
+  # Fail-closed today; a same-spelling widening is accepted (below).
+  test "a widening across the two re-printed spellings is still refused" do
+    refute safe_rewrite?(ROLE_TEXT_ARRAY, ROLE_WITH_OWNER)
+  end
+
+  test "a same-spelling widening of users_role_known is accepted" do
+    assert safe_rewrite?(ROLE_PER_ELEMENT, ROLE_WITH_OWNER)
   end
 
   test "a renamed constraint is refused even when the expression is identical" do
@@ -263,6 +274,99 @@ class Release::EngineMigrationInstallTest < ActiveSupport::TestCase
 
     refute Install.schema_dump_safe?(diff, old_schema: users_schema(ROLE_TEXT_ARRAY), new_schema: users_schema(ROLE_PER_ELEMENT),
                                            equivalent: ->(**) { true })
+  end
+
+  # --- a widened allow-list (rel-20261226-7785be, studio_links_kind_known) ---
+
+  KIND_OLD = "kind::text = ANY (ARRAY['magic_link'::character varying::text, 'referral'::character varying::text])"
+  KIND_NEW = "kind::text = ANY (ARRAY['magic_link'::character varying::text, 'referral'::character varying::text, " \
+             "'local_review'::character varying::text])"
+
+  def links_schema(expr, name = "studio_links_kind_known", table: "studio_links")
+    <<~RUBY
+      ActiveRecord::Schema[8.1].define(version: 2026_11_01_000000) do
+        create_table "#{table}", force: :cascade do |t|
+          t.string "kind", null: false
+      #{check_line(expr, name).chomp}
+        end
+      end
+    RUBY
+  end
+
+  def widening_safe?(old_expr, new_expr, new_name: "studio_links_kind_known", options: "", new_table: "studio_links",
+                     equivalent: nil)
+    Install.schema_dump_safe?(check_diff(check_line(old_expr, "studio_links_kind_known"),
+                                         check_line(new_expr, new_name, options: options)),
+                              old_schema: links_schema(old_expr),
+                              new_schema: links_schema(new_expr, new_name, table: new_table),
+                              equivalent: equivalent)
+  end
+
+  test "the exact studio_links_kind_known widening from rel-20261226-7785be is accepted" do
+    diff = <<~DIFF
+      --- a/db/schema.rb
+      +++ b/db/schema.rb
+      @@ -10,7 +10,7 @@
+      -    t.check_constraint "kind::text = ANY (ARRAY['magic_link'::character varying::text, 'referral'::character varying::text])", name: "studio_links_kind_known"
+      +    t.check_constraint "kind::text = ANY (ARRAY['magic_link'::character varying::text, 'referral'::character varying::text, 'local_review'::character varying::text])", name: "studio_links_kind_known"
+    DIFF
+
+    assert_empty Install.unsafe_change_lines(diff, old_schema: links_schema(KIND_OLD), new_schema: links_schema(KIND_NEW))
+  end
+
+  test "a widening is accepted with or without the equivalence callable, and never asks it" do
+    assert widening_safe?(KIND_OLD, KIND_NEW)
+    assert widening_safe?(KIND_OLD, KIND_NEW, equivalent: ->(**) { flunk "a widening needs no Postgres proof" })
+  end
+
+  test "a narrowing is refused" do
+    refute widening_safe?(KIND_NEW, KIND_OLD)
+    swapped = KIND_NEW.sub("'referral'", "'refer'")
+    refute widening_safe?(KIND_OLD, swapped)
+  end
+
+  test "an identical list or a re-cast element is not a widening" do
+    refute widening_safe?(KIND_OLD, KIND_OLD.sub("]", ", 'referral'::character varying::text]"))
+    recast = KIND_NEW.sub("'magic_link'::character varying::text", "'magic_link'::text")
+    refute widening_safe?(KIND_OLD, recast)
+  end
+
+  test "a widening under a renamed constraint is refused" do
+    refute widening_safe?(KIND_OLD, KIND_NEW, new_name: "studio_links_kind_allowed")
+  end
+
+  test "a widening with changed options is refused" do
+    refute widening_safe?(KIND_OLD, KIND_NEW, options: ", validate: false")
+  end
+
+  test "a widening that moved to another table is refused" do
+    refute widening_safe?(KIND_OLD, KIND_NEW, new_table: "studio_invites")
+  end
+
+  test "a widening on a different left-hand side is refused" do
+    refute widening_safe?(KIND_OLD, KIND_NEW.sub("kind::text", "category::text"))
+    refute widening_safe?(KIND_OLD, KIND_NEW.sub("kind::text", "(kind)::text"))
+  end
+
+  test "a left-hand side that is not a bare column is never read as a widening" do
+    negated_old = "NOT #{KIND_OLD}"
+    refute widening_safe?(negated_old, "NOT #{KIND_NEW}")
+    refute widening_safe?("a > 0 OR #{KIND_OLD}", "a > 0 OR #{KIND_NEW}")
+  end
+
+  test "a different shape is refused" do
+    refute widening_safe?(KIND_OLD, KIND_NEW.sub("= ANY", "<> ALL"))
+    refute widening_safe?(KIND_OLD.sub("= ANY", "<> ALL"), KIND_NEW.sub("= ANY", "<> ALL"))
+    refute widening_safe?("kind::text = 'magic_link'::text", KIND_NEW)
+    refute widening_safe?(ROLE_TEXT_ARRAY.sub("role", "kind"), KIND_NEW)
+  end
+
+  test "garbage is refused, not raised" do
+    refute widening_safe?(KIND_OLD, "kind::text = ANY (ARRAY[")
+    refute widening_safe?(KIND_OLD, KIND_NEW.sub("])", ", NULL])"))
+    refute widening_safe?(KIND_OLD, KIND_NEW.sub(", 'local_review'", ", 'local_review' OR true"))
+    refute widening_safe?("", "")
+    assert_not Install.widened_any_array?(nil, nil)
   end
 
   test "the callable is handed the table and both expressions exactly as dumped" do

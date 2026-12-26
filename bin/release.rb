@@ -9687,7 +9687,9 @@ def dump_consumer_schema!(workspace, repo, engine_files = [])
 
     # A check constraint Postgres re-printed after the load is tolerated only on
     # Postgres's own word, asked of this same throwaway database. SQLite (no URL)
-    # gets no callable, so any rewritten line there still refuses.
+    # gets no callable, so a re-printed line there still refuses. The one rewrite
+    # decided without Postgres is a pure widening of a `col = ANY (ARRAY[...])`
+    # allow-list (Release::EngineMigrationInstall.widened_any_array?), by parse.
     equivalent = url && ->(table:, old_expr:, new_expr:) { check_constraints_equivalent?(url, table, old_expr, new_expr) }
     refusal = Release::EngineMigrationInstall.schema_refusal(repo, stages, equivalent: equivalent)
     abort!(refusal) if refusal

@@ -102,7 +102,9 @@ class Release
     #   * that name is unique among the removed lines, the added lines, and each
     #     side's schema, and both sides put it on the SAME table;
     #   * the `equivalent:` callable says Postgres reads both expressions to the
-    #     same text (see check_equivalence_statements). No callable, no tolerance.
+    #     same text (see check_equivalence_statements). No callable, no tolerance;
+    #   * OR, in place of that proof, the rewrite only WIDENS a `col = ANY
+    #     (ARRAY[...])` allow-list (see widened_any_array?), decided by parse.
     #
     # `equivalent:` receives (table:, old_expr:, new_expr:) and returns true only on
     # proof; bin/release.rb hands it a psql run against the throwaway database the
@@ -245,8 +247,6 @@ class Release
     end
 
     def tolerated_check_rewrite?(line, removed_checks, added_checks, old_schema, new_schema, equivalent)
-      return false unless equivalent
-
       old = parse_check_constraint(line.delete_prefix("-"))
       return false unless old
 
@@ -260,9 +260,71 @@ class Release
       table = check_constraint_table(old_schema, old[:name])
       return false if table.nil? || table != check_constraint_table(new_schema, old[:name])
 
+      return true if widened_any_array?(old[:expr], new[:expr])
+      return false unless equivalent
+
       equivalent.call(table: table, old_expr: old[:expr], new_expr: new[:expr]) == true
     rescue StandardError
       false
+    end
+
+    # --- a widened allow-list ------------------------------------------------
+    #
+    # Measured 2026-12-26 on rel-20261226-7785be: studio-engine 0.149.0's
+    # AddLocalReviewToStudioLinksKindCheck added 'local_review' to
+    # studio_links_kind_known, and the sweep refused it. A pure widening is
+    # rollback-safe: the previous release's code writes only values the old list
+    # allowed, and the new list still allows every one of them.
+    #
+    # So a rewrite also passes (after the same name, options and table checks
+    # above) when BOTH expressions are exactly `<column>[::cast...] = ANY
+    # (ARRAY[<literal>, ...])` with the SAME left-hand side, and the new literals
+    # are a strict superset of the old, compared as dumped text, casts included.
+    # The left-hand side must be a bare column with casts (a `NOT`, `OR` or any
+    # other operator would turn a wider list into a different meaning), and every
+    # element must be one quoted literal with casts. Anything else returns false.
+    ANY_ARRAY_EXPR = /\A(?<lhs>.+?) = ANY \(ARRAY\[(?<elements>.*)\]\)\z/m
+    CAST_SUFFIX = /(?:::[a-z][a-z ]*[a-z](?:\[\])?)*/
+    BARE_COLUMN_LHS = /\A(?:[a-z_][a-z0-9_]*|"[a-z_][a-z0-9_]*"|\([a-z_][a-z0-9_]*\))#{CAST_SUFFIX.source}\z/
+    ARRAY_ELEMENT = /\A'(?:[^']|'')*'#{CAST_SUFFIX.source}/
+
+    def widened_any_array?(old_expr, new_expr)
+      old_parts = any_array_parts(old_expr)
+      new_parts = any_array_parts(new_expr)
+      return false unless old_parts && new_parts
+      return false unless old_parts[:lhs] == new_parts[:lhs]
+
+      old_set = old_parts[:elements].uniq
+      new_set = new_parts[:elements].uniq
+      (old_set - new_set).empty? && new_set.length > old_set.length
+    end
+
+    # `<lhs> = ANY (ARRAY[...])` -> { lhs:, elements: [literal text, ...] }, or nil
+    # for any other shape, a left-hand side that is not a bare column, or an
+    # element list it cannot split into quoted literals exactly.
+    def any_array_parts(expr)
+      match = ANY_ARRAY_EXPR.match(expr.to_s)
+      return nil unless match
+      return nil unless BARE_COLUMN_LHS.match?(match[:lhs])
+
+      elements = split_array_literals(match[:elements])
+      elements && !elements.empty? ? { lhs: match[:lhs], elements: elements } : nil
+    end
+
+    def split_array_literals(text)
+      rest = text
+      elements = []
+      loop do
+        element = ARRAY_ELEMENT.match(rest)
+        return nil unless element
+
+        elements << element[0]
+        rest = element.post_match
+        return elements if rest.empty?
+        return nil unless rest.start_with?(", ")
+
+        rest = rest.delete_prefix(", ")
+      end
     end
 
     CHECK_CONSTRAINT_LINE = /\A\s*t\.check_constraint\s+("(?:[^"\\]|\\.)*")(.*)\z/m
@@ -314,7 +376,9 @@ class Release
     # which reads back as the per-element `::text` form, which is stable.
     # Deparse-then-parse is the round trip pg_dump relies on to preserve meaning, so
     # two expressions that settle on the same text are the same expression; a
-    # changed meaning ('owner' added) settles on different text and is refused.
+    # narrowed or otherwise changed meaning settles on different text and is
+    # refused. (A same-spelling widening never gets here: widened_any_array?
+    # accepts it first, by parse.)
     #
     # The expressions are the consumer's own committed schema text, run on a
     # throwaway database the sweep created and drops; they are passed into the DO
