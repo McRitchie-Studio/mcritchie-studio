@@ -211,8 +211,19 @@ class Release::EngineMigrationInstallTest < ActiveSupport::TestCase
   end
 
   test "a changed constraint meaning is refused" do
-    refute safe_rewrite?(ROLE_TEXT_ARRAY, ROLE_WITH_OWNER)
+    refute safe_rewrite?(ROLE_WITH_OWNER, ROLE_PER_ELEMENT)
     refute safe_rewrite?(ROLE_PER_ELEMENT, "role::text = 'viewer'::text")
+  end
+
+  # The widening rule compares literals as dumped, so 'owner' added ACROSS the two
+  # spellings is not read as a superset, and Postgres says the meaning changed.
+  # Fail-closed today; a same-spelling widening is accepted (below).
+  test "a widening across the two re-printed spellings is still refused" do
+    refute safe_rewrite?(ROLE_TEXT_ARRAY, ROLE_WITH_OWNER)
+  end
+
+  test "a same-spelling widening of users_role_known is accepted" do
+    assert safe_rewrite?(ROLE_PER_ELEMENT, ROLE_WITH_OWNER)
   end
 
   test "a renamed constraint is refused even when the expression is identical" do

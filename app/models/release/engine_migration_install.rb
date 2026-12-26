@@ -376,7 +376,9 @@ class Release
     # which reads back as the per-element `::text` form, which is stable.
     # Deparse-then-parse is the round trip pg_dump relies on to preserve meaning, so
     # two expressions that settle on the same text are the same expression; a
-    # changed meaning ('owner' added) settles on different text and is refused.
+    # narrowed or otherwise changed meaning settles on different text and is
+    # refused. (A same-spelling widening never gets here: widened_any_array?
+    # accepts it first, by parse.)
     #
     # The expressions are the consumer's own committed schema text, run on a
     # throwaway database the sweep created and drops; they are passed into the DO
