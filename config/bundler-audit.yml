@@ -1,4 +1,10 @@
 # Settings for the gem advisory scan (bin/bundler-audit; CI's static lane runs it).
 # An ignored advisory needs a comment: why it does not apply, or that no fix exists.
 # Update the gem first; the list stays empty while every advisory has a fix.
-ignore: []
+ignore:
+  # pdf-reader 2.17.0, exponential CPU in text extraction via nested form XObjects
+  # (CVE-2026-159134). No fixed release exists yet (added 2026-12-26, task
+  # task-magic-link-forever, whose CI it reddened). The only reader is
+  # Books::PdfText, run on bank and card statements the operator uploads to the
+  # books, never on a stranger's file. Drop this line when a patched pdf-reader ships.
+  - GHSA-c435-jmvx-qpw9
