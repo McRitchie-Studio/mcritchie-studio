@@ -1,9 +1,9 @@
 ---
-question: "Alex McRitchie wants a link to a local page. What do I hand him?"
-answer: "Run `bin/magic-link <app> <path>` and hand him the `/l/<token>` line it prints, with its expiry. Never the `/_studio/local_review?return_to=` URL, and never a console mint."
-why: "On 2026-12-21 he asked for the standard structure, with the destination held in the record, not in the URL."
-status: proposed
-source: "2026-12-21 · magic-link-standard"
+question: "What link do I hand Alex McRitchie for a local page?"
+answer: "A task's Local URL is its forever link; `bin/magic-link --task <slug>` re-mints it. Else hand what `bin/magic-link <app> <path>` prints, never a `local_review` URL or a console mint."
+why: "He asked for one shape, the destination in the record, and a forever link on the task."
+status: approved
+source: "2026-12-21 · magic-link-standard · approved by Alex McRitchie 2026-12-21: \"yes approve the dream\""
 topic: [magic-link, review, handoff]
 ---
 
@@ -28,3 +28,9 @@ the standard structure. `bin/magic-link` asks the running server to mint, so the
 token lands in the database that server serves, and it prints
 `http://localhost:<port>/l/<token>` with its expiry in Denver time. A GET of the
 link does not spend it, so a `curl` check is safe.
+
+Later he asked for "a forever and multi click magic link pasted to the task"
+(task-magic-link-forever). `bin/task begin` now mints a development-only link
+that never expires and signs in on every click, and saves it on the task; the
+board's Local URL card opens it. `bin/magic-link --task <slug>` re-mints it once
+the desk server runs. It dies with its desk.

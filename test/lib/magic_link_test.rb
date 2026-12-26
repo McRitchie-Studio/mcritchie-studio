@@ -126,26 +126,120 @@ class MagicLinkTest < Minitest::Test
     assert_equal "Expires: 2026-12-21 8:03 PM MST", lines.last
   end
 
-  # [unit] begin line: a desk server that answers gets the minted /l/<token> line
-  def test_begin_line_prints_the_minted_link_when_the_server_answers
-    seen = nil
-    line = MagicLink.begin_line("mcritchie-studio", "http://localhost:3007/admin/style", http: lambda { |url, _t|
-      seen = url
-      [200, BODY]
-    })
+  FOREVER_BODY = %({"url":"#{TOKEN_URL}","expires_at":null,"kind":"local_review","forever":true}).freeze
 
-    assert_equal "magic link: #{TOKEN_URL} (expires 2026-12-21 8:03 PM MST)", line
-    assert_equal MagicLink.endpoint(3007, "/admin/style"), seen
+  # [unit] the forever ask rides the mint endpoint as forever=1
+  def test_endpoint_asks_for_the_forever_kind
+    assert_equal "http://localhost:3007/_studio/local_review.json?return_to=%2Fadmin&forever=1",
+                 MagicLink.endpoint(3007, "/admin", forever: true)
+    refute_match(/forever/, MagicLink.endpoint(3007, "/admin"))
   end
 
-  # [unit] begin line: no server yet means a hint, never a mint URL
-  def test_begin_line_hints_when_the_server_is_down
-    down = ->(*) { raise Errno::ECONNREFUSED }
+  # [unit] parse: forever only when the engine says so and names no expiry
+  def test_parse_reads_the_forever_kind
+    assert MagicLink.parse(status: 200, body: FOREVER_BODY).forever?
+    refute MagicLink.parse(status: 200, body: BODY).forever?, "an older engine's answer is the 24-hour link"
+    lying = %({"url":"#{TOKEN_URL}","expires_at":"2026-12-22T03:03:15Z","forever":true})
+    refute MagicLink.parse(status: 200, body: lying).forever?, "an expiry outranks the flag"
+  end
 
-    assert_equal "magic link: none yet; once the server runs, run bin/magic-link mcritchie-studio /",
-                 MagicLink.begin_line("mcritchie-studio", "http://localhost:3007", http: down)
-    assert_equal "magic link: none yet; once the server runs, run bin/magic-link cw '/a?b=1'",
-                 MagicLink.begin_line("cw", "http://localhost:3007/a?b=1", http: down)
-    refute_match(/local_review/, MagicLink.begin_line("x", "https://qa.example.com/", http: down))
+  # [unit] lines: a forever link says it never expires
+  def test_lines_name_a_forever_link
+    lines = MagicLink.lines(MagicLink.parse(status: 200, body: FOREVER_BODY))
+
+    assert_equal "Magic Link: #{TOKEN_URL}", lines.first
+    assert_match(/Expires: never/, lines.last)
+  end
+
+  # [unit] task begin saves the minted link: begin mints the forever link and saves it on the task
+  def test_begin_line_mints_the_forever_link_and_saves_it
+    seen = nil
+    saved = nil
+    line = MagicLink.begin_line("mcritchie-studio", "http://localhost:3007/admin/style",
+                                slug: "some-task", save: ->(devops) { saved = devops },
+                                http: lambda { |url, _t|
+                                  seen = url
+                                  [200, FOREVER_BODY]
+                                })
+
+    assert_equal "magic link: #{TOKEN_URL} (never expires, signs in on every click; saved on the task)", line
+    assert_equal MagicLink.endpoint(3007, "/admin/style", forever: true), seen
+    assert_equal({ "local_magic_link" => TOKEN_URL, "local_magic_link_expires_at" => "" }, saved)
+  end
+
+  # [unit] an engine that predates the forever kind: the 24-hour link is saved, labelled with its expiry
+  def test_begin_line_saves_the_24_hour_link_from_an_older_engine
+    saved = nil
+    line = MagicLink.begin_line("mcritchie-studio", "http://localhost:3007/admin/style",
+                                save: ->(devops) { saved = devops }, http: ->(*) { [200, BODY] })
+
+    assert_equal "magic link: #{TOKEN_URL} (expires 2026-12-21 8:03 PM MST; this server's studio-engine " \
+                 "predates the forever link; saved on the task)", line
+    assert_equal({ "local_magic_link" => TOKEN_URL, "local_magic_link_expires_at" => "2026-12-22T03:03:15Z" }, saved)
+  end
+
+  # [unit] a failed save never fails begin; it says so
+  def test_begin_line_reports_a_failed_save
+    line = MagicLink.begin_line("x", "http://localhost:3007/", save: ->(_) { raise "board said 422" },
+                                http: ->(*) { [200, FOREVER_BODY] })
+
+    assert_match(/NOT saved on the task: board said 422\)\z/, line)
+  end
+
+  # [unit] begin line: no server yet saves nothing and names the re-mint command
+  def test_begin_line_saves_nothing_when_the_server_is_down
+    down = ->(*) { raise Errno::ECONNREFUSED }
+    saved = :untouched
+
+    line = MagicLink.begin_line("mcritchie-studio", "http://localhost:3007", slug: "some-task",
+                                save: ->(d) { saved = d }, http: down)
+    assert_equal "magic link: none saved (no server answers on localhost:3007; start it, then run this again); " \
+                 "once the server runs, run bin/magic-link --task some-task", line
+    assert_equal :untouched, saved
+    assert_match(/run bin\/magic-link cw '\/a\?b=1'\z/, MagicLink.begin_line("cw", "http://localhost:3007/a?b=1", http: down))
+    assert_match(/not a local server/, MagicLink.begin_line("x", "https://qa.example.com/", http: down))
+  end
+
+  # [unit] desk removal forgets the saved link
+  def test_cleared_devops_blanks_both_keys
+    assert_equal({ "local_magic_link" => "", "local_magic_link_expires_at" => "" }, MagicLink.cleared_devops)
+  end
+
+  # [unit] magic-link --task re-mints from the task's local_url and saves the new link
+  def test_remint_for_task_mints_from_local_url_and_saves
+    saved = nil
+    seen = nil
+    result = MagicLink.remint_for_task("some-task",
+                                       read: ->(_) { { "local_url" => "http://localhost:3012/devops/tasks/x" } },
+                                       save: ->(devops) { saved = devops },
+                                       http: lambda { |url, _t|
+                                         seen = url
+                                         [200, FOREVER_BODY]
+                                       })
+
+    assert result.ok?
+    assert result.forever?
+    assert_equal MagicLink.endpoint(3012, "/devops/tasks/x", forever: true), seen
+    assert_equal TOKEN_URL, saved["local_magic_link"]
+  end
+
+  # [unit] magic-link --task saves nothing for a task with no local URL, a dead server, or a failed write
+  def test_remint_for_task_fails_plainly
+    saved = :untouched
+    save = ->(d) { saved = d }
+
+    none = MagicLink.remint_for_task("t", read: ->(_) { {} }, save: save, http: ->(*) { [200, FOREVER_BODY] })
+    refute none.ok?
+    assert_match(/has no local URL/, none.error)
+
+    down = MagicLink.remint_for_task("t", read: ->(_) { { "local_url" => "http://localhost:3012/" } }, save: save,
+                                          http: ->(*) { raise Errno::ECONNREFUSED })
+    refute down.ok?
+    assert_equal :untouched, saved
+
+    refused = MagicLink.remint_for_task("t", read: ->(_) { { "local_url" => "http://localhost:3012/" } },
+                                             save: ->(_) { raise "board said 500" }, http: ->(*) { [200, FOREVER_BODY] })
+    refute refused.ok?
+    assert_match(/board said 500/, refused.error)
   end
 end

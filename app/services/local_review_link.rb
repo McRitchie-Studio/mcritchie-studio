@@ -54,6 +54,18 @@ class LocalReviewLink
     # nil exactly when #for is nil (blank, unparseable or not loopback).
     def json_for(local_url:) = self.for(local_url: local_url, json: true)
 
+    # The note under the Local URL card when the task holds a saved sign-in link
+    # (task task-magic-link-forever). No expiry is the forever link; an expiry is
+    # the 24-hour link an older engine answered, shown in Denver time.
+    def saved_link_note(expires_at)
+      return "Signs you in on every click · never expires" if expires_at.blank?
+
+      at = Time.iso8601(expires_at.to_s).in_time_zone("America/Denver")
+      "Signs you in · expires #{at.strftime("%b %-d, %-l:%M %p %Z")}"
+    rescue ArgumentError
+      "Signs you in · expires #{expires_at}"
+    end
+
     # The page under review, as the same-origin path the mint endpoint will hand
     # back to the sign-in link. Query survives (a demo URL may be filtered);
     # the host does not — it is the local server's own origin by then.

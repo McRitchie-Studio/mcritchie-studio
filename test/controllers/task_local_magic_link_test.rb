@@ -33,4 +33,43 @@ class TaskLocalMagicLinkTest < ActionDispatch::IntegrationTest
     assert_select "[data-test='task-magic-link-card']", count: 0
     assert_select "[data-test='task-local-magic-link']", count: 0
   end
+
+  # [component] task-magic-link-forever: the Local URL card uses the saved forever link,
+  # labelled with the plain localhost path, so one click signs in, every time.
+  test "[component] the Local URL card links the saved sign-in link under the plain local path" do
+    saved = "http://localhost:4504/l/HkJjqSJgPpKpTEKX"
+    task = Task.create!(title: "saved magic link task", stage: "building",
+                        metadata: { "devops" => { "local_url" => "http://localhost:4504/admin/leads",
+                                                  "local_magic_link" => saved } })
+
+    get task_path(task.slug)
+
+    assert_response :success
+    assert_select "a[data-test='task-local-url-signed-in'][href='#{saved}']", text: "http://localhost:4504/admin/leads"
+    assert_select "[data-test='task-local-url-sign-in-note']", text: /never expires/
+    assert_select "a[href='http://localhost:4504/admin/leads']", count: 0
+  end
+
+  test "[component] a saved 24-hour link is labelled with its expiry" do
+    task = Task.create!(title: "saved day link task", stage: "building",
+                        metadata: { "devops" => { "local_url" => "http://localhost:4504/admin/leads",
+                                                  "local_magic_link" => "http://localhost:4504/l/HkJjqSJgPpKpTEKX",
+                                                  "local_magic_link_expires_at" => "2026-12-22T03:03:15Z" } })
+
+    get task_path(task.slug)
+
+    assert_select "[data-test='task-local-url-sign-in-note']", text: /expires Dec 21, 8:03 PM MST/
+  end
+
+  test "[component] the saved link keys are storable devops metadata, and blank clears them" do
+    task = Task.create!(title: "saved link keys task", stage: "building",
+                        metadata: { "devops" => { "local_url" => "http://localhost:4504/",
+                                                  "local_magic_link" => "http://localhost:4504/l/HkJjqSJgPpKpTEKX" } })
+    assert_equal "http://localhost:4504/l/HkJjqSJgPpKpTEKX", task.reload.devops_field("local_magic_link")
+
+    task.update!(metadata: Task.merge_devops_into_metadata(task.metadata, { "local_magic_link" => "",
+                                                                            "local_magic_link_expires_at" => "" }))
+    assert_nil task.reload.devops_field("local_magic_link")
+    assert_equal "http://localhost:4504/", task.devops_url("local")
+  end
 end

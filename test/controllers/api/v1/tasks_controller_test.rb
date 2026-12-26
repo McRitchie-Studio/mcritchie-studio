@@ -40,6 +40,20 @@ module Api
                      data["durations_by_stage"])
       end
 
+      # [unit] task-magic-link-forever: begin and bin/magic-link --task save the desk's
+      # sign-in link through this PATCH, and desk removal blanks it the same way.
+      test "the saved local magic link is storable devops metadata, and a blank clears it" do
+        link = "http://localhost:3021/l/HkJjqSJgPpKpTEKX"
+        patch api_v1_task_path(@task.slug), headers: @headers, as: :json,
+                                            params: { devops: { local_magic_link: link, local_magic_link_expires_at: "" } }
+        assert_response :success
+        assert_equal link, JSON.parse(response.body).dig("data", "metadata", "devops", "local_magic_link")
+
+        patch api_v1_task_path(@task.slug), headers: @headers, as: :json,
+                                            params: { devops: { local_magic_link: "", local_magic_link_expires_at: "" } }
+        assert_nil @task.reload.devops_field("local_magic_link")
+      end
+
       test "the cost fields are read-only: an update cannot write them" do
         patch api_v1_task_path(@task.slug), headers: @headers,
                                             params: { task: { total_cost: 99, cost_by_stage: { build: 99 } } }, as: :json

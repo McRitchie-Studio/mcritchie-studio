@@ -749,6 +749,9 @@ SCALAR_FLAGS = {
   "--kind" => "kind", "--shape" => "shape", "--worktree-slug" => "worktree_slug",
   "--branch" => "branch", "--pr-url" => "pr_url",
   "--local-url" => "local_url", "--qa-url" => "qa_url", "--prod-url" => "production_url",
+  # The desk's saved sign-in link for local_url (task task-magic-link-forever):
+  # begin and `bin/magic-link --task` write it, desk removal blanks it ("" clears).
+  "--local-magic-link" => "local_magic_link", "--local-magic-link-expires-at" => "local_magic_link_expires_at",
   # NO --release-slug / --release-train, deliberately. `release_slug` was the
   # ecosystem's one name that existed in BOTH stores at once: a top-level Task
   # column AND a devops key, disjoint. These flags wrote the devops key, which no
@@ -1698,6 +1701,22 @@ def merge_devops_map(prior, incoming)
   merged
 end
 
+# Save a desk's minted sign-in link on its task (task task-magic-link-forever),
+# for MagicLink.begin_line. Raises (a line in begin, never an exit) when the board
+# refuses the write, or when it answers 200 but DROPPED the key: a board that
+# predates local_magic_link strips names outside Task::DEVOPS_KEYS silently.
+def save_task_magic_link(slug, devops)
+  data = begin
+    api(:patch, "/api/v1/tasks/#{slug}", { "devops" => devops }, timeout: 10)["data"] || {}
+  rescue SystemExit
+    raise "the board refused the write"
+  end
+  stored = data.dig("metadata", "devops", MagicLink::SAVED_URL_KEY).to_s
+  return if stored == devops[MagicLink::SAVED_URL_KEY].to_s
+
+  raise "the board dropped it (its hub predates the saved-link key)"
+end
+
 def build_devops(base, scalars, lists)
   base = (base || {})
   lists = lists.dup
@@ -1935,6 +1954,10 @@ puts "  claim: desk #{desk_claim_summary(task["slug"] || dv["worktree_slug"])}"
   puts "  approval_status: #{dv["approval_status"] || "-"}   requested_by: #{dv["approval_requested_by"] || "-"}   " \
        "requested_at: #{dv["approval_requested_at"] || "-"}   dropped_at: #{dv["approval_request_dropped_at"] || "-"}"
   puts "  pr_url: #{dv["pr_url"] || "-"}   local_url: #{dv["local_url"] || "-"}"
+  if dv["local_magic_link"]
+    expiry = dv["local_magic_link_expires_at"].to_s.empty? ? "never expires" : "expires #{dv["local_magic_link_expires_at"]}"
+    puts "  local_magic_link: #{dv["local_magic_link"]} (#{expiry})"
+  end
   # THE OPERATOR WINDOWS (devops-v3-design.md section 6), derived server-side and
   # carried on the payload as `windows` — the same list `wait-window` polls. "-"
   # when nothing waits on the operator; else each open window's kind, its mm:ss
@@ -3152,8 +3175,14 @@ when "begin"
   puts "url: #{context["local_url"]}" if context["local_url"]
   # The standard Magic Link (http://localhost:<port>/l/<token>, destination in the
   # record): minted by the desk server when it answers, else a hint to run
-  # bin/magic-link once it does. Alex McRitchie's ruling, 2026-12-21.
-  puts MagicLink.begin_line(app, context["local_url"]) if context["local_url"]
+  # bin/magic-link once it does. Alex McRitchie's ruling, 2026-12-21. Since task
+  # task-magic-link-forever it is the FOREVER link, saved on the task so the
+  # board's Local URL card signs in on one click, every time. A failed mint or
+  # save is a line, never a failed begin.
+  if context["local_url"]
+    save_link = ->(devops) { save_task_magic_link(slug, devops) }
+    puts MagicLink.begin_line(app, context["local_url"], slug: slug, save: save_link)
+  end
   puts "task: #{BASE_URL}/devops/tasks/#{slug}"
   # THE INTENT SCOUT (docs/agents/agents/avi/sops/intent-scout.md). begin LAUNCHES
   # it itself, detached, once (IntentScout.auto_launch): a must-do is mechanical.

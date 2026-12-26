@@ -29,6 +29,7 @@ require "rbconfig" # RbConfig.ruby — invokes the release-claim CLI for the shi
 require "shellwords"
 require "socket"
 require "time"
+require "uri"
 require "yaml"
 
 # The fail-closed guard on the operator's real <projects>/.agents state — this
@@ -4049,6 +4050,7 @@ def teardown_worktree(app, dir, record)
   stop_stack_for_removal(app, dir, record, spared: spared)
   flush_redis_db(record)
   drop_desk_databases(record)
+  forget_task_magic_link(record)
   # The reclaim guard: unlink the desk's links into the primary's node_modules before
   # git deletes anything (bin/lib/desk_node_modules.rb). When git then refuses (a dirty
   # desk), the desk keeps a husk of empty @scope/.bin dirs, and the next `new` on it
@@ -4062,6 +4064,37 @@ def teardown_worktree(app, dir, record)
          "never signalled, because nothing proves it is this desk's"
   end
   spared
+end
+
+# THE SAVED SIGN-IN LINK DIES WITH ITS DESK (task task-magic-link-forever). The
+# link's row lived in the desk's database, which drop_desk_databases just dropped,
+# so the token is already dead; this blanks the task's saved copy so the board's
+# Local URL card stops pointing at it. Only a link on THIS desk's port is blanked:
+# a task re-cut onto a newer desk keeps that desk's link. Best-effort and quiet on
+# a board it cannot read or write: a teardown never fails over a card.
+def forget_task_magic_link(record)
+  slug = task_record_slug(record[:env] || {})
+  port = (record[:env] || {})["APP_PORT"].to_s
+  return if slug.nil? || port.empty?
+
+  saved = task_devops_for_pr(task_record_for_pr(record)).to_h["local_magic_link"].to_s
+  return if saved.empty? || saved_link_port(saved) != port
+
+  # This script's own bin/task, which knows the flags this script does.
+  task_bin = File.join(__dir__, "task")
+  return unless File.exist?(task_bin)
+
+  ok, = capture_status(task_bin, "update", slug, "--local-magic-link", "", "--local-magic-link-expires-at", "",
+                       chdir: HUB_DIR, env: command_env(record[:app], record[:env]), timeout: TASK_READ_TIMEOUT)
+  log_fail("could not blank #{slug}'s saved magic link; its token died with the desk database") unless ok
+rescue StandardError => e
+  log_fail("could not blank the saved magic link (#{e.class}); its token died with the desk database")
+end
+
+def saved_link_port(url)
+  URI.parse(url).port.to_s
+rescue URI::InvalidURIError
+  ""
 end
 
 # The first write. True when the board took `removing` or it is queued, so the teardown

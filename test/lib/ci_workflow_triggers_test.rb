@@ -1737,11 +1737,16 @@ class CiWorkflowTriggersTest < Minitest::Test
     end
   end
 
-  # An ignored advisory needs a written reason in config/bundler-audit.yml. While every
-  # advisory has a fix the list is empty, and this pins that.
-  def test_integration_the_gem_scan_ignores_no_advisory
+  # An ignored advisory needs a written reason in config/bundler-audit.yml, and its id
+  # named here with the reason no fix exists. Every other advisory has a fix, so the
+  # list holds only these.
+  #   GHSA-c435-jmvx-qpw9  pdf-reader 2.17.0: no patched release (2026-12-26). Its one
+  #                        reader, Books::PdfText, reads statements the operator uploads.
+  NO_FIX_ADVISORIES = %w[GHSA-c435-jmvx-qpw9].freeze
+
+  def test_integration_the_gem_scan_ignores_only_advisories_with_no_fix
     config = YAML.safe_load_file(File.expand_path("../../config/bundler-audit.yml", __dir__))
-    assert_equal({ "ignore" => [] }, config,
+    assert_equal({ "ignore" => NO_FIX_ADVISORIES }, config,
                  "an ignored advisory hides a known hole: update the gem, or name the id here with the reason no fix exists")
   end
 

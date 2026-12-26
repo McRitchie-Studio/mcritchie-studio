@@ -222,7 +222,18 @@
           <% [["Local", "local"], ["QA", "qa"], ["Production", "production"]].each do |label, key| %>
             <div class="bg-surface rounded p-2">
               <p class="text-3xs text-muted uppercase tracking-wide"><%= label %> URL</p>
-              <% if (url = @task.devops_url(key)) %>
+              <%# THE LOCAL URL CARD signs in on one click (task task-magic-link-forever):
+                  bin/task begin, or bin/magic-link --task, saves the desk's sign-in link
+                  (a development-only /l/<token> that never expires) on the task. The
+                  card's href is that link; its label stays the plain localhost path. %>
+              <% saved_link = key == "local" ? @task.devops_field("local_magic_link") : nil %>
+              <% if (url = @task.devops_url(key)) && saved_link %>
+                <%= safe_link_to url, saved_link, class: "text-primary text-sm break-all hover:underline",
+                                 target: "_blank", rel: "noopener", data: { test: "task-local-url-signed-in", turbo: false } %>
+                <p class="text-2xs text-muted mt-0.5" data-test="task-local-url-sign-in-note">
+                  <%= LocalReviewLink.saved_link_note(@task.devops_field("local_magic_link_expires_at")) %>
+                </p>
+              <% elsif url %>
                 <%= safe_link_to url, url, class: "text-primary text-sm break-all hover:underline", target: "_blank", rel: "noopener" %>
               <% else %>
                 <p class="text-heading text-sm mt-0.5">—</p>

@@ -230,9 +230,13 @@ bin/magic-link <app-or-port> /<path> [--email <addr>]
   database that server serves. The script encodes the path for you.
 - If no server answers, it prints no link: it says why on stderr and exits 1.
   Start the server, then run it again.
-- `bin/task begin` prints the same link as its `magic link:` line when the desk
-  server is up. When the server is not up yet, that line tells you to run
-  `bin/magic-link <app> <path>` once it runs.
+- A task's Local URL holds its **forever link**: a development-only
+  `/l/<token>` that never expires and signs in on every click. `bin/task begin`
+  mints it on the desk server and saves it on the task, and the board's Local
+  URL card opens it. When the server is not up yet, begin saves nothing and
+  says to run `bin/magic-link --task <slug>` once it runs. A server whose
+  studio-engine predates the forever link answers its 24-hour link, saved with
+  its expiry. The link dies with its desk.
 
 Labels in the handoff:
 
