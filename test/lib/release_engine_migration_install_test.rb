@@ -204,4 +204,58 @@ class ReleaseEngineMigrationInstallTest < Minitest::Test
       refute_includes out, "behind its own migrations", out
     end
   end
+
+  # THE 2026-12-26 REFUSAL (rel-20261226-7785be), staged through the REAL dump and
+  # the REAL git diff. studio-engine 0.149.0's engine migration widened
+  # studio_links_kind_known by one literal. On a Postgres app psql answers "f" here
+  # (as it did live: the meaning did change), so only the widening rule can pass it,
+  # and it must do so without asking psql. A narrowing in the same seat still aborts.
+  KIND_OLD = %(    t.check_constraint "kind::text = ANY (ARRAY['magic_link'::character varying::text, 'referral'::character varying::text])", name: "studio_links_kind_known"\n)
+  KIND_NEW = %(    t.check_constraint "kind::text = ANY (ARRAY['magic_link'::character varying::text, 'referral'::character varying::text, 'local_review'::character varying::text])", name: "studio_links_kind_known"\n)
+  LINKS = ->(check) { %(  create_table "studio_links", force: :cascade do |t|\n    t.string "kind", null: false\n#{check}  end\n) }
+  WIDEN = "20261226160229_add_local_review_to_studio_links_kind_check.studio_engine.rb"
+
+  def widening_stub(schema_path, before, after)
+    <<~RUBY
+      def gate_env(_repo, role: "gate") = {}
+      def gate_database_url(_repo, role: "gate") = "postgres://localhost/mcritchie_studio_test"
+      def sh(*a, **k)
+        cmd = a.reject { |x| x.is_a?(Hash) }.join(" ")
+        version = (k[:env] || {})["VERSION"]
+        $stdout.puts("RAN: \#{cmd} VERSION=\#{version}")
+        return ["f\n", true] if cmd.start_with?("psql")
+        File.write(#{schema_path.inspect}, #{LINKS.call(after).inspect}) if version == "20261226160229"
+        ["", true]
+      end
+      def git_capture(*a) = a.join(" ").include?(" show ") ? [#{LINKS.call(before).inspect}, true] : ["", true]
+    RUBY
+  end
+
+  def run_widening(before, after)
+    Dir.mktmpdir do |ws|
+      FileUtils.mkdir_p(File.join(ws, "db/migrate"))
+      File.write(File.join(ws, "db/schema.rb"), LINKS.call(before))
+      %W[20261001000000_own.rb #{WIDEN}].each { |name| File.write(File.join(ws, "db/migrate", name), "") }
+
+      run_release(widening_stub(File.join(ws, "db/schema.rb"), before, after),
+                  %{dump_consumer_schema!(#{ws.inspect}, "mcritchie-studio", ["?? db/migrate/#{WIDEN}"]); puts("RETURNED")})
+    end
+  end
+
+  def test_the_studio_links_kind_widening_passes_the_real_dump_without_psql
+    out = run_widening(KIND_OLD, KIND_NEW)
+
+    assert_includes out, "RAN: bin/rails db:migrate VERSION=20261226160229", out
+    assert_includes out, "RETURNED", "a pure widening rides the sweep: #{out}"
+    refute_includes out, "ABORTED", out
+    refute_includes out, "RAN: psql", "a widening is decided by parse, never by asking Postgres: #{out}"
+  end
+
+  def test_a_narrowing_in_the_same_seat_still_aborts
+    out = run_widening(KIND_NEW, KIND_OLD)
+
+    assert_includes out, "ABORTED: ✗ mcritchie-studio: refreshing db/schema.rb", out
+    assert_includes out, "Engine migration #{WIDEN} changed existing db/schema.rb lines", out
+    refute_includes out, "RETURNED", out
+  end
 end
