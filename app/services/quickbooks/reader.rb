@@ -80,6 +80,27 @@ module Quickbooks
                         currency: header["Currency"].presence, basis: header["ReportBasis"].presence, sections:)
     end
 
+    # SELECT_ONLY: the Accounting API's query language reads only, but the Reader
+    # still refuses anything that is not one plain SELECT, so no caller can pass
+    # a statement through it. Pages by STARTPOSITION/MAXRESULTS and returns every
+    # row of `entity` (Bill, Purchase, Vendor, ...) as Intuit sent it.
+    SELECT_ONLY = /\Aselect \* from (?<entity>[A-Z][A-Za-z]{1,40})(?: where [^;]{1,500}?)?\z/
+    QUERY_PAGE = 1000
+    QUERY_PAGES = 20
+
+    def query(statement)
+      statement = statement.to_s.strip.squeeze(" ")
+      match = SELECT_ONLY.match(statement) or raise ArgumentError, "the Reader runs one plain SELECT, nothing else"
+
+      entity = match[:entity]
+      (0...QUERY_PAGES).each_with_object([]) do |page, rows|
+        batch = Array(get_json("/query", query: "#{statement} startposition #{(page * QUERY_PAGE) + 1} maxresults #{QUERY_PAGE}")
+                        .dig("QueryResponse", entity))
+        rows.concat(batch)
+        break rows if batch.size < QUERY_PAGE
+      end
+    end
+
     private
 
     def section(row)

@@ -1,0 +1,9 @@
+# The satellite apps that may read a hub QuickBooks company through
+# Api::V1::QuickbooksReadsController, under their own AppCredential (purpose
+# qbo-read, 1Password `qbo-read.<slug>.applications`, the app's HUB_QBO_TOKEN).
+# Read only: the endpoints are GETs over Quickbooks::Reader, which holds no
+# write path. `company` is the QuickbooksConnection's company_name the app
+# reads (Alex McRitchie, 2026-12-27: CW reads its own books; it never holds
+# Intuit keys).
+commercial-welding:
+  company: Commercial Welding LLC

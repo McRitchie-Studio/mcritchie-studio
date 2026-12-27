@@ -865,6 +865,10 @@ Rails.application.routes.draw do
       # bearer credential (Api::V1::AgentChatsController).
       post "agent_chat/messages", to: "agent_chats#create", as: :agent_chat_messages
       get  "agent_chat/turns", to: "agent_chats#turns", as: :agent_chat_turns
+      # A satellite's read-only QuickBooks window, under the app's own qbo-read
+      # credential (Api::V1::QuickbooksReadsController). GET only, by design.
+      get "quickbooks/project_actuals", to: "quickbooks_reads#project_actuals", as: :quickbooks_project_actuals
+      get "quickbooks/vendors", to: "quickbooks_reads#vendors", as: :quickbooks_vendors
       # Facts about a person, a company or an app (agent sessions only).
       resources :facts, only: [:index, :create], param: :slug do
         member do

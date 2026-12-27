@@ -49,7 +49,7 @@ class Quickbooks::ReaderTest < ActiveSupport::TestCase
   end
 
   test "[unit] the Reader has no write path: every request is a GET through the read seam" do
-    assert_empty Quickbooks::Reader.public_instance_methods(false) - %i[company_info profit_and_loss base_url realm_id environment last_intuit_tid]
+    assert_empty Quickbooks::Reader.public_instance_methods(false) - %i[company_info profit_and_loss query base_url realm_id environment last_intuit_tid]
     source = File.read(Rails.root.join("app/services/quickbooks/reader.rb"))
     assert_no_match(/Net::HTTP::(Post|Put|Patch|Delete)/, source)
   end
@@ -103,5 +103,27 @@ class Quickbooks::ReaderTest < ActiveSupport::TestCase
     error = assert_raises(Quickbooks::OAuthClient::Error) { r.company_info }
     assert_equal "Intuit answered 403: Forbidden (intuit_tid 1-tid-403)", error.message
     assert_equal "1-tid-403", r.last_intuit_tid
+  end
+
+  test "[unit] query runs one plain SELECT as GETs, paging until a short page" do
+    pages = [ Array.new(1000) { { Id: _1.to_s } }, [ { Id: "x" } ] ]
+    calls = []
+    Quickbooks::Reader.http = lambda do |url, _token|
+      calls << url
+      [ 200, JSON.generate(QueryResponse: { Bill: pages.shift }) ]
+    end
+    rows = Quickbooks::Reader.new(token: "t", realm_id: REALM, environment: "sandbox").query("select * from Bill where TxnDate >= '2026-11-01'")
+
+    assert_equal 1001, rows.size
+    assert_equal 2, calls.size
+    assert_includes URI.decode_www_form_component(calls.last), "startposition 1001 maxresults 1000"
+  end
+
+  test "[unit] query refuses anything but one plain SELECT before Intuit is asked" do
+    Quickbooks::Reader.http = ->(*) { flunk "Intuit must not be asked" }
+    r = Quickbooks::Reader.new(token: "t", realm_id: REALM, environment: "sandbox")
+    [ "delete from Bill", "select Id from Bill", "select * from Bill; select * from Vendor", "update Bill set x = 1", "" ].each do |bad|
+      assert_raises(ArgumentError, bad) { r.query(bad) }
+    end
   end
 end
