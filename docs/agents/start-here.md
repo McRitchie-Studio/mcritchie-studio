@@ -134,7 +134,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Steffon `agent-onboarding` SOP (open a pending agent's card, verify and install what Alex McRitchie made) | `mcritchie-studio/docs/agents/agents/steffon/sops/agent-onboarding.md` |
 | Steffon `app-deploy-standard` SOP (single-use apps: profile, contract, `bin/register-app`) | `mcritchie-studio/docs/agents/agents/steffon/sops/app-deploy-standard.md` |
 | Steffon `archive-shipped` SOP | `mcritchie-studio/docs/agents/agents/steffon/sops/archive-shipped.md` |
-| Steffon `bucket-provision` SOP (per-app R2 pair + tokens) | `mcritchie-studio/docs/agents/agents/steffon/sops/bucket-provision.md` |
+| Steffon `bucket-provision` SOP (per-app R2 set (production, dev, backup) + tokens) | `mcritchie-studio/docs/agents/agents/steffon/sops/bucket-provision.md` |
 | Steffon `chrome-profiles` SOP (avatar-menu roster, fresh Mac) | `mcritchie-studio/docs/agents/agents/steffon/sops/chrome-profiles.md` |
 | Steffon `clean-infra` SOP (worktrees, disk, "no space") | `mcritchie-studio/docs/agents/agents/steffon/sops/clean-infra.md` |
 | Steffon `conductor-host` SOP (turn a new Mac mini into the always-on conductor: dispatcher, build launcher, harness key, power) | `mcritchie-studio/docs/agents/agents/steffon/sops/conductor-host.md` |
