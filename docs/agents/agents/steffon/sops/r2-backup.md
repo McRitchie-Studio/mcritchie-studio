@@ -33,8 +33,8 @@ fresh receipt means the undo is current. Run by hand (§3) only before a bulk
 operation or to recover from a failure. The automation landed in task
 `automate-nightly-r2-backup`.
 
-**What the nightly matrix covers.** Four app pairs (`moms-app`,
-`mcritchie-industries`, `mcritchie-studio`, `turf-monster`), each mirroring
+**What the nightly matrix covers.** Five app pairs (`commercial-welding`,
+`moms-app`, `mcritchie-industries`, `mcritchie-studio`, `turf-monster`), each mirroring
 `<app>-production`, and one **single-bucket store**: `mcritchie-studio-desk`,
 `DeskCapture`'s captured inbound mail, which has no dev/production pair. A
 single-bucket store is enabled by §2a instead of §2; every other act is the

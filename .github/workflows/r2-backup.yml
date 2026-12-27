@@ -39,6 +39,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - app: commercial-welding
+            secret: COMMERCIAL_WELDING
           - app: moms-app
             secret: MOMS_APP
           - app: mcritchie-industries

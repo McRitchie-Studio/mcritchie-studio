@@ -5,7 +5,7 @@
 
 This is Steffon's `bucket-provision` SOP. It stands up **object storage for one
 app** on **Cloudflare R2**: the dev/production bucket pair and the two
-bucket-scoped tokens, in one sitting. Every app's storage lives in McRitchie
+bucket-scoped tokens, in one sitting. Its backup bucket follows in §5. Every app's storage lives in McRitchie
 Studio's Cloudflare account; apps inherit it rather than holding an account
 of their own (Alex McRitchie, 2026-09-26). The conventions themselves live in
 [`../../../modules/object-storage.md`](../../../modules/object-storage.md);
@@ -20,6 +20,21 @@ The AWS S3 procedure this replaced is in git history:
 `git show 64d6f3a8:docs/agents/agents/steffon/sops/bucket-provision.md`.
 The legacy S3 buckets were retired on 2026-10-10, except two kept for sent
 emails' images ([`../../../modules/object-storage.md`](../../../modules/object-storage.md), **What remains of AWS**).
+
+## The standard set: production, dev, backup
+
+Every app gets three buckets, never fewer (Alex McRitchie, 2026-12-27: backup
+"should be a part of all apps being created. Upon creating of a production
+bucket we also need a qa bucket that we can use for non-production uses"):
+
+| Bucket | Use |
+|---|---|
+| `<app>-production` | The live app only. |
+| `<app>-dev` | Every non-production use: QA, local dev and CI. The fleet keeps the `-dev` name; it is the QA bucket. |
+| `<app>-backup` | The mirror and archive of production, made by [`r2-backup`](r2-backup.md). |
+
+An app does not serve production from R2 until its dev and backup buckets
+exist. Do not create a production bucket alone.
 
 ## What this act is NOT
 
@@ -205,10 +220,23 @@ very first positive probe is worth a single re-run before it is a finding.
   [`../../../modules/credential-inventory.md`](../../../modules/credential-inventory.md).
 - Remove the helper scripts: `rm -rf "$HOME/.mcr-r2"`. They hold no secret,
   but a stale copy drifts from this page.
-- Close the activity:
-  `bin/agent-activity end --outcome "provisioned <app> R2 pair + tokens"`.
-- Once the app stores real objects, enable its backup with
-  [`r2-backup`](r2-backup.md). R2 has no versioning; that SOP is the undo.
+- Close the activity only after §5:
+  `bin/agent-activity end --outcome "provisioned <app> R2 set + tokens"`.
+
+## 5. Enable the backup — before the first production upload
+
+R2 has no versioning; the backup is the undo. In the same sitting, or at the
+latest before the app's first production upload:
+
+1. Run [`r2-backup`](r2-backup.md) §2 (Enable): the `<app>-backup` bucket,
+   its token and its lifecycle rules.
+2. Run its §3 to §5: a first run, a collect and the restore drill. The drill
+   must pass.
+3. Run its §6: the repo secrets, the matrix row in
+   `.github/workflows/r2-backup.yml` and the census row.
+
+An app's cutover task does not point production at R2 while this section is
+open.
 
 ## Decline path
 
