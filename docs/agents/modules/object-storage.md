@@ -31,7 +31,7 @@ rewrite. The whole plan (tiers, cutover recipe, asset catalog, AWS exit) is
 | Rule | Standard |
 |---|---|
 | Account | McRitchie Studio's Cloudflare account, for every app. The provisioning credential is `cloudflare.studio.provision` |
-| Buckets per app | `<app>-production`, `<app>-dev` (QA, local dev and CI) and `<app>-backup`, always as a set (Alex McRitchie, 2026-12-27); provisioning is opt-in at app creation, and an app serves production from R2 only after its backup is enabled and drilled ([`bucket-provision`](../agents/steffon/sops/bucket-provision.md)) |
+| Buckets per app | `<app>-dev` + `<app>-production`, the same names the S3 pairs used; provisioning is opt-in at app creation. Every app gets both, and `<app>-dev` is the non-production bucket for QA, local dev and CI (Alex McRitchie, 2026-12-27). A backup bucket is per app, not a standard |
 | Location | location hint `enam` (eastern North America, nearest Heroku's US region). R2's region string is `auto` |
 | Endpoint | `https://<account-id>.r2.cloudflarestorage.com`, stored as the `endpoint` field of each `r2.<app>` item |
 | Write routing | prod app → production bucket; **QA and local → dev bucket** |

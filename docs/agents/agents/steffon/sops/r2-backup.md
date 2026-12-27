@@ -15,7 +15,7 @@ It has four acts, each runnable on its own:
 
 | Act | When | Section |
 |---|---|---|
-| **Enable** | once per app, before its first production upload ([`bucket-provision`](bucket-provision.md) §5) | §2 |
+| **Enable** | once per app, when its R2 pair starts holding real objects | §2 |
 | **Run** | every night (and before any bulk operation on production) | §3 |
 | **Collect** | automatic (R2 lifecycle); the manual fallback on demand | §4 |
 | **Restore** | when an object must come back, and as a drill after Enable | §5 |
@@ -364,8 +364,6 @@ held few other objects; if the next run refuses, confirm and use
   matrix and that map together. Pipe each value through `printf %s
   "$(op read …)"`: `op read` ends in a newline, and a newline in a key breaks
   it. `R2_ENDPOINT` is one secret for the whole account.
-- This closes [`bucket-provision`](bucket-provision.md) §5: the app may now
-  serve production from R2.
 - Mark the app's backup as enabled in the R2 census in
   [`../../../modules/object-storage.md`](../../../modules/object-storage.md),
   with the date of the drill.
