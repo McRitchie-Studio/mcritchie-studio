@@ -3,7 +3,9 @@
 class AllowQboReadAppCredentials < ActiveRecord::Migration[8.1]
   def up
     remove_check_constraint :app_credentials, name: "app_credentials_purpose_known"
-    add_check_constraint :app_credentials, "purpose IN ('agent-chat', 'qbo-read')", name: "app_credentials_purpose_known"
+    # Written as Postgres prints it back, so db/schema.rb is load-stable
+    # (test/integration/db_baseline_mark_test.rb).
+    add_check_constraint :app_credentials, "purpose::text = ANY (ARRAY['agent-chat'::character varying::text, 'qbo-read'::character varying::text])", name: "app_credentials_purpose_known"
   end
 
   def down
