@@ -56,4 +56,11 @@ class AppCredentialTest < ActiveSupport::TestCase
       AppCredential.insert_all!([ { app_slug: "x", purpose: "other", token_digest: "d", created_at: Time.current, updated_at: Time.current } ])
     end
   end
+
+  test "a qbo-read credential carries its own prefix and authenticates only for qbo-read" do
+    row, secret = AppCredential.issue!(app_slug: "commercial-welding", purpose: "qbo-read")
+    assert secret.start_with?("hubqbo_")
+    assert_equal row, AppCredential.authenticate(secret, purpose: "qbo-read")
+    assert_nil AppCredential.authenticate(secret, purpose: "agent-chat")
+  end
 end

@@ -237,7 +237,31 @@ industries) under Settings; the questionnaire under Compliance. QuickBooks
 pages: projects https://qbo.intuit.com/app/projects, a customer or project
 https://qbo.intuit.com/app/customerdetail?nameId=<id>.
 
+## The satellite read window (task expected-vs-actual, 2026-12-27)
+
+A satellite app reads its company's QuickBooks through the hub; it never holds
+an Intuit key. Commercial Welding's Time and Materials card is the first.
+
+| Piece | What |
+|-------|------|
+| Credential | An `AppCredential` with purpose `qbo-read` (prefix `hubqbo_`), one live per app, minted with `bin/rails app_credentials:mint APP=<app> PURPOSE=qbo-read`; the satellite sends it as a bearer (`HUB_QBO_TOKEN`). |
+| Which company | `config/quickbooks_reads.yml`: app slug → the connection's company name (`commercial-welding` → Commercial Welding LLC). An app not listed is refused (403). |
+| `GET /api/v1/quickbooks/project_actuals?customer_id=&since=` | `Quickbooks::ProjectActuals`: Bill, Purchase and VendorCredit lines whose line `CustomerRef` is the project (credits and card refunds negative), since the date (default 400 days back), and the project's Invoices. |
+| `GET /api/v1/quickbooks/vendors` | `Quickbooks::VendorList`: id, name, company, website, active. |
+| Code | `Api::V1::QuickbooksReadsController`; `Quickbooks::Reader#query` runs one plain `select * from X [where ...]` and refuses anything else before Intuit is asked. |
+
+Read only, end to end: the routes are GET only, the reader holds GETs only, and
+tests pin both. A refusal is 401 (no `qbo-read` credential, or an `agent-chat`
+one), 403 (an app not listed), 422 (a bad customer id or date), 503
+`NOT_CONNECTED` or `QUICKBOOKS_UNAVAILABLE`. The calls stay on-demand (a person's
+click), as the questionnaire says; the satellite's nightly sync is built and
+off, and turning it on needs that answer changed first.
+
 ## Open items
+
+- **Satellite credential:** minting CW's `qbo-read` credential and setting
+  `HUB_QBO_TOKEN` on the commercial-welding apps needs Alex McRitchie's yes,
+  after the release that ships the endpoint.
 
 - **Approval.** The questionnaire was resubmitted 2026-12-11; production keys were
   already issued. Watch the Intuit Developer email and the Intuit support ticket.

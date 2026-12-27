@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_26_200824) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_060000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -513,7 +513,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_200824) do
     t.datetime "updated_at", null: false
     t.index ["app_slug", "purpose"], name: "index_app_credentials_one_live_per_app_purpose", unique: true, where: "(revoked_at IS NULL)"
     t.index ["token_digest"], name: "index_app_credentials_on_token_digest", unique: true
-    t.check_constraint "purpose::text = 'agent-chat'::text", name: "app_credentials_purpose_known"
+    t.check_constraint "purpose::text = ANY (ARRAY['agent-chat'::character varying::text, 'qbo-read'::character varying::text])", name: "app_credentials_purpose_known"
   end
 
   create_table "app_ctos", force: :cascade do |t|

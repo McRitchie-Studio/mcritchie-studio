@@ -1,7 +1,9 @@
 # A satellite app's own bearer credential to a hub API: today the agent chat
 # (Api::V1::AgentChatsController; docs/agents/system/agent-message-loop.md,
-# "Satellite chat"). It names an APP, never a user or a soul: what the app may
-# reach is config/agent_routes.yml's `web: apps:` allow-list.
+# "Satellite chat") and the read-only QuickBooks window
+# (Api::V1::QuickbooksReadsController). It names an APP, never a user or a soul:
+# what the app may reach is config/agent_routes.yml's `web: apps:` allow-list for
+# agent-chat, config/quickbooks_reads.yml for qbo-read.
 #
 # THE SECRET IS NEVER STORED. issue! returns it once, with the row; the row keeps
 # its SHA-256 digest. A secret is 256 random bits, so the digest is looked up by
@@ -9,9 +11,11 @@
 # revokes the live one (one credential per app per purpose), so a rotation is
 # mint, file, set the app's config, done.
 class AppCredential < ApplicationRecord
-  PURPOSES = %w[agent-chat].freeze
+  # agent-chat: Api::V1::AgentChatsController. qbo-read: Api::V1::QuickbooksReadsController,
+  # a satellite's read-only window on the hub's QuickBooks companies (config/quickbooks_reads.yml).
+  PURPOSES = %w[agent-chat qbo-read].freeze
   # The prefix every secret carries, so a leaked one is recognisable in a scan.
-  PREFIX = { "agent-chat" => "hubchat_" }.freeze
+  PREFIX = { "agent-chat" => "hubchat_", "qbo-read" => "hubqbo_" }.freeze
   SLUG = /\A[a-z0-9][a-z0-9-]{0,62}\z/
   # last_used_at is written at most this often, so a polling app is not a write
   # per poll.
