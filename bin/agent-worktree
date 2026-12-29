@@ -5015,7 +5015,7 @@ end
 #
 #   1. a `_ship`/`_gate` workspace          — release infrastructure, never swept here
 #   2. the tree is clean                    — uncommitted work exists nowhere else
-#   3. no commit unreachable from a remote  — `git rev-list --count HEAD --not --remotes`
+#   3. no commit unreachable from origin    — `git rev-list --count HEAD --not --remotes=origin`
 #   4. HEAD merged into origin's default    — or GitHub reports the branch's PR merged
 #   5. no OPEN PR for the branch            — and GitHub must answer: there is no board
 #                                             record to fall back on, unlike a bound desk
@@ -5063,9 +5063,10 @@ def discovered_git_hold(record)
   nil
 end
 
-# Commits on HEAD that no remote-tracking ref reaches, or nil when git could not say.
+# Commits on HEAD that no origin ref reaches, or nil when git could not say. Origin only:
+# a second remote is not where a reviewer or a fresh clone looks.
 def git_unpushed_count(dir)
-  value = git_value(dir, "rev-list", "--count", "HEAD", "--not", "--remotes")
+  value = git_value(dir, "rev-list", "--count", "HEAD", "--not", "--remotes=origin")
   value.match?(/\A\d+\z/) ? value.to_i : nil
 end
 
