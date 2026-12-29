@@ -74,16 +74,16 @@ only for an on-chain app. The decision and its reasoning:
 | Working on Solana | `turf-monster/docs/SOLANA.md` and `turf-vault/docs/CURRENT_DEPLOYMENT.md` |
 | Working on auth | `studio-engine/docs/USER_CONTRACT.md`, [`docs/topics/auth-and-sso.md`](topics/auth-and-sso.md), `turf-monster/docs/AUTH.md` |
 
-## Recovery in four commands
+## Recovery
 
-On a fresh Mac with Homebrew installed:
+On a fresh Mac with Homebrew installed, or say "go" to an agent in the fresh clone:
 
 ```bash
 git clone https://github.com/McRitchie-Studio/mcritchie-studio.git ~/projects/mcritchie-studio
 cd ~/projects/mcritchie-studio
-bin/ecosystem-build       # phases 1-3: installs the toolchain, stops at phase 4 for the 1Password token
-bin/setup-1pass-token     # paste the token to the clipboard first
-bin/ecosystem-build       # phase 4 on: writes local env files (R2 dev pair from 1Password), clones siblings, boots servers
+bin/ecosystem-build --preflight   # installs nothing; lists what only the owner can do
+brew install --cask 1password-cli && bin/setup-1pass-token && source ~/.zprofile   # the token, from the clipboard
+bin/ecosystem-build               # one pass; exits 1 on any red line
 ```
 
 Full protocol: [`docs/agents/agents/steffon/sops/burn-down.md`](agents/agents/steffon/sops/burn-down.md).
