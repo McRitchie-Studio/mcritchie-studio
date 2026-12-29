@@ -30,12 +30,25 @@
 # (bin/lib/secret_cache.rb, docs/agents/modules/secret-cache.md), ahead of both. A
 # few stats and file reads, no process and no network, and silent when nothing is
 # due; the require is optional so a tree without the lib still starts sessions.
+#
+# And, first of all, ONE RED LINE when the nightly agent-state backup failed or
+# missed a night (bin/lib/agents_backup.rb#session_line; task
+# backup-restores-whole-state): the receipt was written for weeks and nobody
+# read it. One small file read, silent when the night was good; a Mac with no
+# receipt at all is red too (the job was never installed). The same read decides whether to start
+# `bin/agents-backup warm`, DETACHED, so the backup's keys are renewed by day
+# while 1Password can answer; the hook does not wait for it.
 
 require "json"
 require_relative "lib/agent_api"
 require_relative "lib/dream_bank"
 begin
   require_relative "lib/secret_cache"
+rescue LoadError
+  nil
+end
+begin
+  require_relative "lib/agents_backup"
 rescue LoadError
   nil
 end
@@ -65,9 +78,12 @@ class SessionInsights
   TASK_SLUG_LIMIT = 100
   UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/
 
-  def initialize(env: ENV, out: $stdout, dreams_dir: nil)
+  # +spawn+ starts the detached key warm: (argv, log path) -> anything. nil (the
+  # default, and every test) starts nothing.
+  def initialize(env: ENV, out: $stdout, dreams_dir: nil, spawn: nil)
     @env = env
     @out = out
+    @spawn = spawn
     @dreams_dir = dreams_dir || env["DREAM_BANK_DIR"] || DreamBank::DEFAULT_DIR
     @api = AgentApi.new(env: env, open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT)
   end
@@ -78,8 +94,13 @@ class SessionInsights
     @state_brief = read_state_brief
     insights = additional_context(fetch_insights).to_s.strip
     secrets = secret_cache_context
+    backup = agents_backup_context
     insights = [ secrets, insights ].reject(&:empty?).join(SEPARATOR)
-    context = session_context(dreams: dream_context(budget: dream_budget(insights)), insights: insights)
+    warm_backup_keys
+    # The red line leads the WHOLE context, ahead of the dreams, and takes its
+    # room out of their budget: after 7,000 characters of dreams nobody read it.
+    budget = dream_budget([ backup, insights ].reject(&:empty?).join(SEPARATOR))
+    context = session_context(dreams: dream_context(budget: budget), insights: insights, alarm: backup)
     return if context.empty?
 
     @out.puts(JSON.generate(
@@ -90,6 +111,41 @@ class SessionInsights
               ))
   rescue StandardError
     # swallow — a feed-forward hook must never break or delay a session start
+  end
+
+  # Where the nightly backup keeps its receipt, or nil when this process may not
+  # look: a sandboxed (test) run that pinned no folder never reads the
+  # operator's real receipt, and an env with no HOME has none.
+  def agents_backup_dir
+    pinned = @env["AGENTS_BACKUP_RECEIPT_DIR"].to_s.strip
+    return pinned unless pinned.empty?
+    return nil if @env["TASK_USAGE_SANDBOX"].to_s == "1"
+
+    home = @env["HOME"].to_s.strip
+    home.empty? ? nil : File.join(home, ".agent-state-backup")
+  end
+
+  # The one red line for a failed, missed or never-run backup night; "" when
+  # green, when this process may not look, or when the lib is absent.
+  def agents_backup_context
+    return "" unless defined?(AgentsBackup) && (dir = agents_backup_dir)
+
+    AgentsBackup.session_line(dir).to_s.strip
+  rescue StandardError
+    ""
+  end
+
+  # Start `bin/agents-backup warm` detached when the keys are due (by day, under
+  # 72 hours left, not tried in the last 4). Never in a sandboxed run, never
+  # twice at once (the command holds a lock), never waited for.
+  def warm_backup_keys(now: Time.now)
+    return unless @spawn && defined?(AgentsBackup) && (dir = agents_backup_dir)
+    return if @env["TASK_USAGE_SANDBOX"].to_s == "1" || @env["AGENTS_BACKUP_WARM_SPAWN"].to_s == "0"
+    return unless AgentsBackup.warm_due?(dir, now: now)
+
+    @spawn.call([ File.join(__dir__, "agents-backup"), "warm" ], File.join(dir, "warm.log"))
+  rescue StandardError
+    nil
   end
 
   # Expired or soon-expiring secret-cache entries; "" when none or no lib.
@@ -115,10 +171,10 @@ class SessionInsights
     CONTEXT_BUDGET - used
   end
 
-  # Join the blocks that have content: the state brief, the dreams, the insights.
-  # Any one alone is a full context.
-  def session_context(dreams:, insights:)
-    [ state_brief_context, dreams, insights ].map { |block| block.to_s.strip }.reject(&:empty?).join(SEPARATOR)
+  # Join the blocks that have content: the backup's red line, the state brief,
+  # the dreams, the insights. Any one alone is a full context.
+  def session_context(dreams:, insights:, alarm: "")
+    [ alarm, state_brief_context, dreams, insights ].map { |block| block.to_s.strip }.reject(&:empty?).join(SEPARATOR)
   end
 
   # THE STATE BRIEF (bin/lib/state_brief.rb): what is in flight right now, read
@@ -235,6 +291,14 @@ end
 
 # Only run when invoked directly (not when `load`ed by the unit test).
 if $PROGRAM_NAME == __FILE__
-  SessionInsights.new.run
+  # A login shell, as the nightly launchd job uses, so ~/.zprofile supplies the
+  # agent vault's token and Homebrew's PATH whatever started this session. Own
+  # process group, no stdin, output to the warm log: the hook returns at once.
+  detached = lambda do |argv, log|
+    pid = Process.spawn("/bin/zsh", "-lc", "exec \"$0\" \"$@\"", *argv, pgroup: true, in: File::NULL,
+                        out: [ log, "a", 0o600 ], err: [ :child, :out ])
+    Process.detach(pid)
+  end
+  SessionInsights.new(spawn: detached).run
   exit 0 # ALWAYS succeed — the hook must never block a session start
 end

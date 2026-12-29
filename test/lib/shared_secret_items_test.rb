@@ -117,6 +117,54 @@ class SharedSecretItemsTest < Minitest::Test
     refute File.exist?(File.join(@root, ".secret-cache")), "the operator's folder is never reached from a test"
   end
 
+  # ── stale_ok and warm_item (task backup-restores-whole-state) ──────────────
+
+  def fail_op! = File.write(@op, "#!/bin/sh\necho \"$1 $2\" >> #{@op_log}\nexit 1\n")
+
+  NAME = "discord.webhooks.release-notes-webhook"
+
+  # The night run: 1Password does not answer and the copy is past its date.
+  def test_unit_stale_ok_serves_the_expired_copy_only_when_1password_fails
+    e = env
+    SecretCache.read_ref(WEBHOOK, via: "test", env: e, now: Time.now - (8 * 86_400))
+    fail_op!
+    assert_nil SecretCache.read_ref(WEBHOOK, via: "test", env: e), "the default read never serves an expired copy"
+    assert_equal FAKE, SecretCache.read_ref(WEBHOOK, via: "test", env: e, stale_ok: true)
+    assert_equal 1, OpMeter.records(env: e).count { |r| r["action"] == "cache-stale" }
+    refute_leaks(OpMeter.records(env: e).to_s)
+
+    SecretCache.delete(SecretCache.value_file(NAME), env: e) # a rotation's `forget`
+    assert_nil SecretCache.read_ref(WEBHOOK, via: "test", env: e, stale_ok: true), "a forgotten copy is gone"
+  end
+
+  def test_unit_warm_item_reads_only_when_the_copy_is_short_of_life
+    e = env
+    now = Time.now
+    SecretCache.read_ref(WEBHOOK, via: "test", env: e, now: now) # 7 days of life
+    state, expires = SecretCache.warm_item(NAME, under: 72 * 3600, via: "test", env: e, now: now + 86_400)
+    assert_equal :fresh, state
+    assert_in_delta (now + (7 * 86_400)).to_f, expires.to_f, 2
+    assert_equal 1, op_calls.size, "a copy with life left costs no read"
+
+    state, expires = SecretCache.warm_item(NAME, under: 72 * 3600, via: "test", env: e, now: now + (5 * 86_400))
+    assert_equal :refreshed, state
+    assert_in_delta (now + (12 * 86_400)).to_f, expires.to_f, 2
+    assert_equal 2, op_calls.size
+    assert_equal [:unknown, nil], SecretCache.warm_item("no.such.entry", under: 1, via: "test", env: e)
+  end
+
+  def test_unit_a_failed_warm_keeps_the_old_copy_and_records_the_failure
+    e = env
+    now = Time.now
+    SecretCache.read_ref(WEBHOOK, via: "test", env: e, now: now)
+    fail_op!
+    state, expires = SecretCache.warm_item(NAME, under: 72 * 3600, via: "test", env: e, now: now + (5 * 86_400))
+    assert_equal :failed, state
+    assert_in_delta (now + (7 * 86_400)).to_f, expires.to_f, 2, "the old expiry is reported"
+    assert_equal FAKE, SecretCache.cached_item(NAME, env: e, now: now + (5 * 86_400)), "the copy that still works stays"
+    assert SecretCache.entry(NAME, e)["last_refresh_failed_at"]
+  end
+
   def test_unit_a_failed_read_is_nil_and_stores_nothing
     File.write(@op, "#!/bin/sh\necho \"$1 $2\" >> #{@op_log}\nexit 1\n")
     assert_nil SecretCache.read_ref(WEBHOOK, via: "test", env: env)
