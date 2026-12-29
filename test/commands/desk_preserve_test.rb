@@ -7,15 +7,12 @@ require "tmpdir"
 require_relative "../support/agent_worktree_fixture"
 require_relative "../../bin/lib/desk_preserve"
 
-# Preserve, then reclaim (task preserve-then-reclaim-desks).
+# Preserve, then reclaim (task preserve-then-reclaim-desks). A teardown deletes the
+# worktree and its local branch, so it first puts HEAD on origin, and `remove` takes a
+# finished task's desk whose branch never merged.
 #
-# A teardown deletes the worktree and its local branch. On 2026-12-28 ten finished desks
-# held 46 commits that were on no origin ref. `remove` now takes a finished task's desk
-# whose branch never merged, and the teardown first puts HEAD on origin.
-#
-# The fixture desk carries one commit that is not on origin/main. Its origin is an ssh
-# URL that can never answer, so these tests give it a PUSH url: a bare repository on
-# disk. The fetch url stays the GitHub one, so the script still resolves the repo slug.
+# The fixture origin is an ssh URL that never answers, so these tests add a PUSH url: a
+# bare repository on disk. The fetch url stays GitHub's, so the repo slug still resolves.
 class DeskPreserveTest < ActiveSupport::TestCase
   include AgentWorktreeFixture
 
