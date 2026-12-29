@@ -690,7 +690,13 @@ module SecretCache
   #
   #   deadline  seconds one attempt may take (OpMeter's default when nil)
   #   op_bin    the `op` to run (SECRET_OP_BIN, else /opt/homebrew/bin/op)
-  def read_ref(ref, via:, env: ENV, op_bin: nil, deadline: nil, now: Time.now)
+  #   stale_ok  when 1Password does not answer, serve the copy on disk although
+  #             it is past its refresh date (logged `cache-stale`). For a run
+  #             nobody is awake to retry (bin/agents-backup at night): the
+  #             lifetime bounds how long a ROTATED value can linger, and a
+  #             rotation drops the copy (`bin/secret forget --source`), so a
+  #             copy still on disk is the value 1Password last gave.
+  def read_ref(ref, via:, env: ENV, op_bin: nil, deadline: nil, now: Time.now, stale_ok: false)
     vault, item, field = parse_ref(ref)
     raise ArgumentError, "secret cache: #{via}: not an op:// reference" unless vault
 
@@ -705,10 +711,49 @@ module SecretCache
     end
 
     value = op_read(ref, via: via, env: env, op_bin: op_bin, deadline: deadline)
-    return nil if value.empty?
+    if value.empty?
+      stale = stale_ok && found ? stale_item(found.first, env: env) : nil
+      OpMeter.record(action: "cache-stale", outcome: "ok", via: "#{via}:#{vault}/#{item}", env: env) if stale
+      return stale
+    end
 
     store_item(found.first, value, env: env, now: now) if found
     value
+  end
+
+  # The copy on disk whatever its age, or nil. Only read_ref(stale_ok: true)
+  # serves it, and only after 1Password failed to answer.
+  def stale_item(name, env: ENV)
+    refuse_admin!(name, entry(name, env) || {}, env)
+    value = (read_json(value_file(name), env: env) || {})["value"].to_s
+    value.empty? ? nil : value
+  end
+
+  # WARM one op-item entry ahead of its expiry (bin/agents-backup warm, by day,
+  # so the night run never needs 1Password). Returns [state, expires_at]:
+  #   :fresh      the copy has at least +under+ seconds left; no read
+  #   :refreshed  read from 1Password and stored
+  #   :failed     1Password did not answer; THE OLD COPY STAYS (bin/secret
+  #               refresh drops it first, which is wrong for a copy that still works)
+  #   :unknown    no manifest entry of that name
+  # Never returns or prints the value.
+  def warm_item(name, under:, via:, env: ENV, op_bin: nil, deadline: nil, now: Time.now)
+    meta = entry(name, env)
+    return [:unknown, nil] unless meta && meta["kind"] == "op-item"
+
+    refuse_admin!(name, meta, env)
+    data = read_json(value_file(name), env: env) || {}
+    expires = data["value"].to_s.empty? ? nil : time_or_nil(data["expires_at"])
+    return [:fresh, expires] if expires && expires - now >= under
+
+    ref = "op://#{meta['vault']}/#{meta['item']}/#{meta['field'] || 'password'}"
+    value = op_read(ref, via: via, env: env, op_bin: op_bin, deadline: deadline)
+    if value.empty?
+      record_failure!(name, env: env, now: now)
+      return [:failed, expires]
+    end
+    store_item(name, value, env: env, now: now)
+    [:refreshed, time_or_nil((read_json(value_file(name), env: env) || {})["expires_at"])]
   end
 
   def op_read(ref, via:, env:, op_bin:, deadline:)
