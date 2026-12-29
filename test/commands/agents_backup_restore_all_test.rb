@@ -69,7 +69,7 @@ class AgentsBackupRestoreAllTest < Minitest::Test
 
   def env
     absent = File.join(@tmp, "absent")
-    optional = %w[COMMERCIAL_WELDING_LLC MEMORY_PROJECTS CLAUDE_CONFIG CODEX_CONFIG MSAA_NOTES DOTFILES]
+    optional = %w[COMMERCIAL_WELDING_LLC MEMORY_PROJECTS CLAUDE_CONFIG CODEX_CONFIG DOTFILES]
     SessionEnv.neutralized(
       optional.to_h { |n| ["AGENTS_BACKUP_#{n}_DIR", absent] }.merge(
         "AGENTS_BACKUP_AGENTS_DIR" => @live["agents"], "AGENTS_BACKUP_MEMORY_DIR" => @live["memory"],

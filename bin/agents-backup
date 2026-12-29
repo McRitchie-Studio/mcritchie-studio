@@ -46,8 +46,8 @@ USAGE = <<~TXT
   status   the last run's receipt. Exits 1 when that run failed or the last
            good run is older than #{AgentsBackup::STALE_HOURS} hours, and says why.
 
-  Sources: #{AgentsBackup::SOURCE_NAMES.first(5).join(', ')},
-  #{AgentsBackup::SOURCE_NAMES.drop(5).join(', ')} (all but the first three only
+  Sources: #{AgentsBackup::SOURCE_NAMES.first(4).join(', ')},
+  #{AgentsBackup::SOURCE_NAMES.drop(4).join(', ')} (all but the first three only
   where they exist). Credentials: 1Password item
   #{AgentsBackup::ITEM} in the agent vault (op on PATH, OP_SERVICE_ACCOUNT_TOKEN set).
 TXT
@@ -71,9 +71,9 @@ end
 RECEIPT_DIR = ENV.fetch("AGENTS_BACKUP_RECEIPT_DIR", File.join(Dir.home, ".agent-state-backup"))
 
 # The default roots. READ-ONLY: a run copies from them and never writes them.
-# The last four are wide folders of which only AgentsBackup::ONLY's entries are
-# read: Claude Code's settings and disciplines, the Codex config, the two loose
-# msaa notes, and three dotfiles.
+# The last three are wide folders of which only AgentsBackup::ONLY's entries
+# are read: Claude Code's settings and disciplines, the Codex config, and three
+# dotfiles.
 def default_sources
   projects = ENV.fetch("CLAUDE_PROJECTS_DIR", File.join(Dir.home, "projects"))
   { "agents" => File.join(projects, ".agents"),
@@ -83,7 +83,6 @@ def default_sources
     "memory-projects" => File.join(Dir.home, ".claude/projects/-Users-alex-projects/memory"),
     "claude-config" => File.join(Dir.home, ".claude"),
     "codex-config" => File.join(Dir.home, ".codex"),
-    "msaa-notes" => File.join(projects, "msaa"),
     "dotfiles" => Dir.home }
 end
 
@@ -96,8 +95,8 @@ def creds!
     # A shared item (config/shared_secret_items.yml): served from the secret cache
     # for 7 days, and `warm` renews it by day, so a nightly run costs 1Password
     # nothing. stale_ok: should a copy lapse anyway and 1Password not answer (the
-    # Mac just woke), the copy on disk is used. 29 of the 33 failed nights to
-    # 2026-12-28 were this read.
+    # Mac just woke), the copy on disk is used. Most failed nights to 2026-12-28
+    # were this read.
     value = begin
       SecretCache.read_ref(OpVaults.ref(AgentsBackup::ITEM, field), via: "agents-backup", op_bin: "op", stale_ok: true).to_s
     rescue StandardError => e

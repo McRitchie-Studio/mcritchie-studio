@@ -40,8 +40,8 @@ require "time"
 # older than STALE_HOURS. It once reported a stale green for weeks because a
 # failed 1Password read aborted before any receipt was written.
 #
-# Whole state (task backup-restores-whole-state, 2026-12-28; full audit finding
-# 7: 33 of 50 logged nights failed and nothing read the receipt).
+# Whole state (task backup-restores-whole-state, 2026-12-28: nights failed and
+# nothing read the receipt).
 #   - session_line: the same verdict as ONE red line for the SessionStart hook
 #     (bin/session-insights), so a failed or missed night is seen the next time
 #     anybody starts a session. Silent when green.
@@ -50,7 +50,7 @@ require "time"
 #     night run then reads the secret cache only. The hook starts it detached.
 #   - Runner#restore_all: every source the bucket holds, into one empty folder.
 #   - compare: a restored folder against the live source, by SHA-256.
-#   - Five more sources (SOURCE_NAMES), four of them a short list of named
+#   - Four more sources (SOURCE_NAMES), three of them a short list of named
 #     files under a wider folder (ONLY).
 module AgentsBackup
   BUCKET = "mcritchie-agents-backup"
@@ -63,10 +63,10 @@ module AgentsBackup
   # (default_sources), not here: a shared lib may export no path into the
   # agent store (test/lib/state_store_containment_test.rb, LAYER 2a).
   SOURCE_NAMES = %w[agents memory memory-archive commercial-welding-llc
-                    memory-projects claude-config codex-config msaa-notes dotfiles].freeze
+                    memory-projects claude-config codex-config dotfiles].freeze
   # Backed up only where the folder exists; a required source with no files
   # fails the run, an absent optional one is simply not a source on this Mac.
-  OPTIONAL_SOURCES = %w[commercial-welding-llc memory-projects claude-config codex-config msaa-notes dotfiles].freeze
+  OPTIONAL_SOURCES = %w[commercial-welding-llc memory-projects claude-config codex-config dotfiles].freeze
   # A source that is a SHORT LIST of entries under a wider folder: only these
   # (a file, or a folder walked whole) are planned, never their siblings.
   # ~/.claude holds 1.7 GB of transcripts, ~/.codex a login file and its
@@ -74,7 +74,6 @@ module AgentsBackup
   ONLY = {
     "claude-config" => %w[settings.json disciplines],
     "codex-config" => %w[config.toml],
-    "msaa-notes" => %w[AGENTS.md CLAUDE.md],
     "dotfiles" => %w[.gitconfig .zshrc .config/mcritchie/app-ids.json]
   }.freeze
   SOURCE_NAME_RE = /\A[a-z0-9][a-z0-9-]*\z/

@@ -78,7 +78,7 @@ class AgentsBackupTest < Minitest::Test
   def defaults_for_every_source
     { "agents" => "/a", "memory" => "/m", "memory-archive" => "/ma", "commercial-welding-llc" => @root,
       "memory-projects" => "/absent/mp", "claude-config" => "/absent/cc", "codex-config" => "/absent/cx",
-      "msaa-notes" => "/absent/ms", "dotfiles" => "/absent/home" }
+      "dotfiles" => "/absent/home" }
   end
 
   def test_sources_take_the_defaults_and_an_env_override
@@ -95,10 +95,10 @@ class AgentsBackupTest < Minitest::Test
   # --- the sources that lived only on this Mac (task backup-restores-whole-state) ---
 
   def test_the_mac_only_sources_are_named_and_optional
-    added = %w[memory-projects claude-config codex-config msaa-notes dotfiles]
-    assert_equal added, AgentsBackup::SOURCE_NAMES.last(5)
+    added = %w[memory-projects claude-config codex-config dotfiles]
+    assert_equal added, AgentsBackup::SOURCE_NAMES.last(4)
     assert_empty added - AgentsBackup::OPTIONAL_SOURCES, "each is backed up only where it exists"
-    assert_equal %w[claude-config codex-config dotfiles msaa-notes], AgentsBackup::ONLY.keys.sort
+    assert_equal %w[claude-config codex-config dotfiles], AgentsBackup::ONLY.keys.sort
   end
 
   # ~/.claude and ~/.codex hold transcripts and a login file beside the config.
