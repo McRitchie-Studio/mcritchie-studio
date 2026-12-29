@@ -1,6 +1,6 @@
 ---
 name: wrap
-description: Shared session-close ceremony for Claude and Codex. Invoke when a session is wrapping up — the user signals they're done or asks what's left ("anything else?", "we're good", "call it here", "wrap up", "/wrap"), or you're handing off. First offers the highest-leverage work the session's warm context unlocks, then walks memory hygiene, a documentation sweep, task-board reconciliation, and worktree/stack status, and ends by handing the operator permission to close at a clean seam — so the warm context is spent well and end-of-session cleanup happens by ritual, not by luck.
+description: Shared session-close ceremony for Claude and Codex. Invoke when a session is wrapping up — the user signals they're done or asks what's left ("anything else?", "we're good", "call it here", "wrap up", "/wrap"), or you're handing off. First offers the highest-leverage work the session's warm context unlocks, then walks memory hygiene (rules and rulings leave memory for the repo page that owns them), a documentation sweep, task-board reconciliation, and worktree/stack status, and ends by handing the operator permission to close at a clean seam — so the warm context is spent well and end-of-session cleanup happens by ritual, not by luck.
 ---
 
 # Shared /wrap — session-close ceremony
@@ -29,8 +29,10 @@ instead: it hands the work to a fresh session.
 
 Absolute paths used below:
 - McRitchie studio: `/Users/alex/projects/mcritchie-studio`
-- Claude memory dir, when running under Claude:
-  `/Users/alex/.claude/projects/-Users-alex-projects/memory`
+- Claude memory dir, when running under Claude: the one this session loaded. Its
+  `MEMORY.md` path is in the session's auto-memory block; on this Mac it is
+  `/Users/alex/.claude/projects/-Users-alex/memory` or
+  `/Users/alex/.claude/projects/-Users-alex-projects/memory`, by start folder.
 - Codex memory dir: none is platform-owned yet. Use only an explicitly provided
   writable memory directory; otherwise capture durable facts in the task record,
   active docs, or the final handoff.
@@ -59,6 +61,8 @@ decision, a project-state change, a stated preference?
 - **Consolidate** into an existing file rather than spawning a near-duplicate;
   **delete** memories that turned out wrong or superseded.
 - Don't save what the repo / git history / agent entry docs already record.
+- **A rule or a ruling is not a memory.** Memory may hold it for this session
+  only: Step 3 moves it to the repo page that owns its subject before the close.
 - Every new or updated memory gets exactly ONE terse index line in `MEMORY.md`:
   `- [Title](file.md) — <≤130-char hook>`. Detail lives in the topic file, never
   in the index. (See `feedback_memory_index_hygiene.md`.)
@@ -74,8 +78,46 @@ Record Alex McRitchie's answer with his words (`bin/dream approve|drop|retire <s
 --clearance "..."`); silence records nothing. Detail:
 `docs/agents/modules/dream.md`, "The card standard" and Acts 3-4.
 
-## 3. Memory index hygiene
-Run this only when a memory dir exists. Keep `MEMORY.md` under its size limit
+## 3. Memory hygiene: rules leave memory for the repo
+Run this only when a memory dir exists. Two jobs, in this order.
+
+### 3a. Promote every rule and ruling (Alex McRitchie's ruling, 2026-12-28)
+Claude's memory folder loads for Claude on this Mac and for nothing else. A rule
+that lives only there does not exist for Codex, for the dispatcher, or for a
+session on another machine. So at every wrap, rules leave memory:
+
+1. **Find them.** Read the notes this session wrote or changed, and any older
+   note the session leaned on. A note is a RULE when it tells a future session
+   what to do or not do: a standing instruction, a ruling of Alex McRitchie's, a
+   recipe, a preference that binds later work. Work in flight (where an
+   initiative stands, what is owed) is not a rule and stays.
+2. **Find the page that owns the subject.** `bin/sop --list` and
+   `docs/agents/start-here.md` name it. A rule about a mechanism goes in that
+   mechanism's module or SOP. A decision worth repeating goes in as a dream
+   proposal (`docs/agents/modules/dream.md`). A business fact goes in
+   `business-data/FACTS.md`. **The hub is a public repo:** a rule that carries a
+   private fact (a person, an account, money, a counterparty) goes to the private
+   `mcritchie-industries` repo or stays out of every repo, never into the hub.
+3. **Promote it through the DevOps cycle.** A repo edit is a diff: one task, one
+   desk, one PR (`bin/task begin`). One wrap task may carry every promotion of
+   the session. Write the rule on the owning page in that page's own words; do
+   not paste the memory note.
+4. **Leave a pointer.** Once the PR is open, cut the memory file's body to one
+   line: the repo path that now owns the rule, and the task slug until it ships.
+   The index line keeps its title and ends `→ <repo path>`. Delete the note
+   outright when the owning page already said it.
+5. **Check Codex can reach it.** The owning page must be reachable from
+   `AGENTS.md`: linked from its tables, from `start-here.md`, or registered as an
+   SOP (`bin/sop <name>`). A page nothing links to is as invisible as the memory
+   note was.
+
+After this step the folder holds only pointers, work in flight, and private
+facts that may enter no repo. Say what you promoted and where, or say "no rule in
+memory this session". Detail: `docs/agents/modules/memory-maintenance.md`,
+"Rules leave memory at wrap".
+
+### 3b. Keep the index under its cap
+Keep `MEMORY.md` under its size limit
 (~24KB) so the harness loads the whole index. The job: shorten the one-line
 hooks — never the links or the topic files — so every entry stays terse and the
 file stays under the cap.

@@ -9,7 +9,7 @@ Docs are part of the product surface for agents. When code changes behavior, upd
 - Shared email operations: `mcritchie-studio/docs/agents/modules/email-operations.md`
 - App-specific behavior: the owning repo's README, runbook, and topic docs
 - Audit process, and the rules for correcting a claim in prose: `mcritchie-studio/docs/agents/modules/audit-playbook.md`
-- Historical audits and prompts: archive or ledger once their live facts are promoted
+- Historical audits and prompts: git history once their live facts are promoted
 
 ## Editing The Entry Docs (`AGENTS.md` / `CLAUDE.md`)
 
@@ -202,7 +202,7 @@ Do this weekly, or after several agent sessions:
 5. Promote durable lessons from local memory or chat into McRitchie Studio docs.
 
 Keep historical audits available when they still explain why a decision was
-made, but add an archive banner or ledger row when they could be mistaken for
+made, but add an archive banner when they could be mistaken for
 current procedure.
 
 ## Machine-Local Claude Context

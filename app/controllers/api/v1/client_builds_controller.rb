@@ -14,7 +14,7 @@ module Api
     # build. A refusal answers 409 (404 for an unknown task, 400 for a bad call)
     # with error_code naming it, and changes nothing.
     class ClientBuildsController < BaseController
-      require_admin_session
+      require_admin_session shared_token: true
 
       REFUSAL_STATUS = { not_found: :not_found, bad_request: :bad_request }.freeze
 

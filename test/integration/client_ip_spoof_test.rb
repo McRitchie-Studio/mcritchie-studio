@@ -34,7 +34,9 @@ class ClientIpSpoofTest < ActionDispatch::IntegrationTest
     "sso_continue/ip" => ["/sso_continue", "POST"],
     "oauth_callback/ip" => ["/auth/google_oauth2/callback", "GET"],
     "chat/ip" => ["/chat", "POST"],
-    "voice_takes/ip" => ["/voice/takes", "POST"]
+    "voice_takes/ip" => ["/voice/takes", "POST"],
+    "api/anonymous/ip" => ["/api/v1/tasks", "GET"],
+    "api/ip" => ["/api/v1/tasks", "GET"]
   }.freeze
 
   def heroku_env(path, method: "POST", **headers)

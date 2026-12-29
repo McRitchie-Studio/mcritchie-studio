@@ -5,9 +5,9 @@ module Api
   module V1
     class ReleaseNotesControllerTest < ActionDispatch::IntegrationTest
       setup do
-        @headers = {
-          "Authorization" => "Bearer #{Rails.application.message_verifier("api_auth").generate("test", purpose: :api_auth, expires_in: 1.hour)}"
-        }
+        # An admin-tier write takes an admin session; the shared token answers 403.
+        admin = AgentSession.create!(soul: "steffon", tier: "admin", issued_by: "operator_grant")
+        @headers = { "Authorization" => "Bearer #{admin.token}" }
       end
 
       test "dry run renders canonical release notes without sending to Discord" do

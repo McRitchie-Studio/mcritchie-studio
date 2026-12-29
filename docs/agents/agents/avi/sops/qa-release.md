@@ -85,7 +85,7 @@ retirements. If it lists any, a session batches
 them into one task: `bin/task begin` a hub `docs` task, run
 `bin/dream apply-approvals` in its desk, and submit it. It rides this release if
 it reaches `reviewed` in time, else the next. Never one task per dream
-([`dream.md`](../../../modules/dream.md#act-3--sign-off-alex)).
+([`dream.md`](../../../modules/dream.md#act-3--sign-off-alex-mcritchie)).
 
 ## Disposition — which applications ride this candidate (Avi curates)
 
@@ -467,7 +467,8 @@ curl -fsS https://qa.mcritchie.studio/up
 
 Backfill a stage boundary an interruption left unrecorded with `POST
 /api/v1/releases/current/events/qa_deploying/complete` (first-write-wins;
-`docs/agents/modules/task-board-api.md`). Eject a pre-QA gate offender:
+`docs/agents/modules/task-board-api.md`). That post takes an admin session, which
+Avi does not hold: Steffon or Mason posts it under the admin login. Eject a pre-QA gate offender:
 
 ```bash
 bin/release eject <task> --feedback "<specific failing evidence>"
@@ -622,11 +623,12 @@ ship` reads the NEWEST gauntlet event and refuses unless it is green and tested 
 the Turf SHAs being shipped. `--skip-gauntlet` runs none and records nothing, so `bin/release ship` still
 refuses (`Release::DevnetGauntlet`); only Alex McRitchie's words waive it there, with
 `--skip-devnet-gauntlet "<his words>"`. Run the rehearsal by hand, watched (`--cosign link`,
-his Phantom co-sign at step 4), only when Alex McRitchie asks to watch, and record it
-yourself:
+his Phantom co-sign at step 4), only when Alex McRitchie asks to watch, and have it
+recorded. The post takes an admin session, which Avi does not hold, so Steffon or
+Mason posts it under the admin login:
 
 ```bash
-# api() helper + TOKEN per task-board-api.md "Worked example"
+# api() helper per task-board-api.md "Worked example"; TOKEN is the admin login's
 api POST /api/v1/releases/current/events/devnet_gauntlet/complete \
   '{"event": {"actor": "turf_monster", "source": "agent", "model": "<model>", "tokens_in": <n>,
     "tokens_out": <n>, "cost": <usd>, "metadata": {"contest": "<rehearsal contest slug>",

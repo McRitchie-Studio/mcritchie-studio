@@ -6,7 +6,9 @@ module Api
     # API as a named refusal (MEDIA_CONFIG_INVALID) logged to ErrorLog, not a 500.
     class ReleaseNotesMediaConfigTest < ActionDispatch::IntegrationTest
       setup do
-        @headers = { "Authorization" => "Bearer #{Rails.application.message_verifier('api_auth').generate('test', purpose: :api_auth, expires_in: 1.hour)}" }
+        # An admin-tier write takes an admin session; the shared token answers 403.
+        admin = AgentSession.create!(soul: "steffon", tier: "admin", issued_by: "operator_grant")
+        @headers = { "Authorization" => "Bearer #{admin.token}" }
         Media::Config.reset!
       end
 
