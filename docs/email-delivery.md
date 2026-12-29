@@ -56,6 +56,10 @@ The shared table is `studio_email_deliveries`.
 
 - `sent=false` means the intent was recorded but the mail has not succeeded yet.
 - `error` stores the last delivery failure message.
+- `provider_message_id` stores Resend's id for a sent row (studio-engine
+  0.150.0 and later; NULL under SMTP, `:test` and capture mode).
+- `bounced_at` (hub only) is stamped when Resend's `email.bounced` webhook
+  names that id (`Webhooks::ResendEventsController`).
 - `Studio::EmailDelivery.resend_unsent!` re-enqueues unsent rows after a
   provider or worker outage.
 

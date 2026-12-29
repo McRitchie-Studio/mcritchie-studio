@@ -186,7 +186,7 @@ domains:
           query: board_status
           params: {}
         magic_link_delivery:
-          description: The last sign-in email the hub sent to one address, and its state (queued, sent or failed). Bounces are not tracked yet.
+          description: The last sign-in email the hub sent to one address, and its state (queued, sent, failed or bounced). A send before 2026-12-28 has no provider id and never shows bounced.
           min_audience: owner
           query: magic_link_delivery
           params:

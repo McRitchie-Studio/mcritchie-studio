@@ -2,8 +2,9 @@ require "test_helper"
 
 # [integration] Resend's delivery and engagement webhooks: a signed event for
 # a broadcast email lands in the event log once; a permanent bounce or a
-# complaint takes the contact off the list; an unsigned request, or an event
-# for an email that is not a broadcast, records nothing.
+# complaint takes the contact off the list; a bounce for a sign-in email stamps
+# its send record's bounced_at; an unsigned request, or any other event for an
+# email that is not a broadcast, records nothing.
 class Webhooks::ResendEventsControllerTest < ActionDispatch::IntegrationTest
   SECRET_KEY = "test-events-signing-key"
 
@@ -70,6 +71,31 @@ class Webhooks::ResendEventsControllerTest < ActionDispatch::IntegrationTest
     body_for_other = { email_id: "re_signin_email" }
     deliver("email.delivered", body_for_other)
     assert_response :ok
+    assert_equal 0, EmailEvent.count
+  end
+
+  test "a bounce for a sign-in email stamps its send record and logs no broadcast event" do
+    row = Studio::EmailDelivery.create!(mailer: "UserMailer", action: "magic_link", email_key: "UserMailer#magic_link",
+                                        to: "x@example.com", sent: true, sent_at: 10.minutes.ago, provider_message_id: "re_signin_email")
+    deliver("email.bounced", { email_id: "re_signin_email", bounce: { type: "Permanent" } })
+    assert_response :ok
+    first = row.reload.bounced_at
+    assert_not_nil first
+    assert_equal 0, EmailEvent.count
+    assert_nil @delivery.reload.bounce_kind, "the broadcast row is untouched"
+
+    travel 1.hour do
+      deliver("email.bounced", { email_id: "re_signin_email" })
+    end
+    assert_equal first, row.reload.bounced_at, "a redelivered bounce keeps the first stamp"
+  end
+
+  test "a non-bounce event for a sign-in email is dropped" do
+    row = Studio::EmailDelivery.create!(mailer: "UserMailer", action: "magic_link", email_key: "UserMailer#magic_link",
+                                        to: "y@example.com", sent: true, sent_at: 10.minutes.ago, provider_message_id: "re_signin_2")
+    deliver("email.delivered", { email_id: "re_signin_2" })
+    assert_response :ok
+    assert_nil row.reload.bounced_at
     assert_equal 0, EmailEvent.count
   end
 
