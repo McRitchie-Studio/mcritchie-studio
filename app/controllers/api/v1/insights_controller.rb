@@ -18,9 +18,27 @@ module Api
       # Returns { data: [ {slug, disposition, long_form?, grader, task_slug?}, … ] },
       # newest curation first, capped (ActionGrade clamps limit to 1..MAX_FEED_LIMIT).
       # `limit` is optional; omitted → ActionGrade::DEFAULT_FEED_LIMIT.
+      #
+      # `actionable=1` leaves out the grader's measurement-only learnings (slow,
+      # costly, a gate that failed N times): ActionGrade.insight_feed.
       def index
-        feed = ActionGrade.insight_feed(limit: feed_limit).map(&:to_insight)
+        actionable = ActiveModel::Type::Boolean.new.cast(params[:actionable])
+        feed = ActionGrade.insight_feed(limit: feed_limit, actionable: actionable).map(&:to_insight)
         render_data(feed, meta: { count: feed.size })
+      end
+
+      # GET /api/v1/insights/clusters?days=N | ?all=1
+      #
+      # The measurement-only learnings of one window, rolled up by cause
+      # (Insights::CauseClusters). `days` defaults to 7 and is clamped to 1..366;
+      # `all=1` reads every graded task. Read-only.
+      def clusters
+        report = if ActiveModel::Type::Boolean.new.cast(params[:all])
+                   Insights::CauseClusters.new
+                 else
+                   Insights::CauseClusters.last_days(params[:days].presence || Insights::CauseClusters::DEFAULT_DAYS)
+                 end
+        render_data(report.to_h, meta: { count: report.clusters.size })
       end
 
       private

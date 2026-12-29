@@ -15,6 +15,9 @@ reports:
   books_reminder:
     label: Books month-close reminder
     description: On the 5th, which bank statements are in and which are missing for last month's close (Books::Reminder)
+  weekly_cause_clusters:
+    label: Weekly cause clusters
+    description: Mondays, the grader's slow, cost and gate learnings of the week rolled up by cause (Insights::CauseClusters)
   # The per-app CTO morning reports (CtoReport, config/cto_reports.yml): one
   # key per app, so each can post to its own channel.
   cto_report:mcritchie_studio:

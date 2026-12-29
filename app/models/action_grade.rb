@@ -113,6 +113,8 @@ class ActionGrade < ApplicationRecord
   scope :by_grader,  ->(grader) { where(grader: canonical_grader(grader)) }
   scope :banked,     -> { where(banked: true) }            # the Insight Bank
   scope :discarded,  -> { where(discarded: true) }
+  # Not the banked half of a metric-claimed task grade (see .insight_feed).
+  scope :actionable, -> { where.not(id: TaskGrade.metric_claimed.where.not(action_grade_id: nil).select(:action_grade_id)) }
   scope :for_action, ->(action) { where(agent_action_id: action) }
   scope :for_activity, ->(activity) { where(agent_activity_id: activity) }
   scope :for_event, ->(event) { for_activity(event) }
@@ -130,9 +132,16 @@ class ActionGrade < ApplicationRecord
   # capped (clamped 1..MAX_FEED_LIMIT). Eager-loads both possible sources so
   # #to_insight reads provenance with no N+1. (Relevance-by-app/shape ranking is a
   # documented follow-up; v1 is the most recently curated set.)
-  def self.insight_feed(limit: DEFAULT_FEED_LIMIT)
+  #
+  # `actionable: true` (the SessionStart hook's read, `?actionable=1`) leaves out
+  # the grader's measurement-only learnings: a banked row whose task grade was
+  # claimed by a metric threshold (LearningSignal::METRIC_KEYS: slow, costly, a
+  # gate that failed N times). They name no cause and no action; the weekly
+  # cluster report (Insights::CauseClusters) is where they are read.
+  def self.insight_feed(limit: DEFAULT_FEED_LIMIT, actionable: false)
     capped = limit.to_i.clamp(1, MAX_FEED_LIMIT)
-    banked.includes(:agent_action, :agent_activity).order(updated_at: :desc).limit(capped)
+    scope = actionable ? banked.actionable : banked
+    scope.includes(:agent_action, :agent_activity).order(updated_at: :desc).limit(capped)
   end
 
   # One printable line of at most `limit` characters, or nil when nothing printable

@@ -8,12 +8,18 @@ require_relative "agent_audience"
 require_relative "agent_alex_persona"
 require_relative "agent_warm_session"
 require_relative "agent_scope"
+require_relative "dream_bank"
 
 module AgentMailbox
   # The prompt one mailbox answer is given, built deterministically from five
   # labeled layers (docs/agents/system/agent-message-loop.md, "Memory"):
   #
   #   GENERAL  the soul's role doc: who it is
+  #   DREAMS   part of GENERAL, for an owner or the team only: the platform dream
+  #            sequence, question and answer lines, from the SAME source the
+  #            terminal's SessionStart hook loads (DreamBank.platform_context over
+  #            docs/agents/dreams), so an answer on Slack carries the decisions a
+  #            terminal session starts with
   #   DOMAIN   the business it answers for (config/agent_domains.yml → a doc)
   #   USER     the notes the board holds about the sender, from every channel (untrusted)
   #   PERSON   the sender's earlier exchanges with this soul on EVERY channel, each
@@ -66,8 +72,13 @@ module AgentMailbox
       summary: 3000,
       thread: 6000,
       message: 4000,
-      google: 4000
+      google: 4000,
+      # The platform dream sequence. The terminal's hook gives it what is left of
+      # 9,800 characters; an answer has no such cap, so the whole sequence fits
+      # with every Why. DreamBank degrades it on purpose when it does not.
+      dreams: 12_000
     }.freeze
+    DREAMS_DIR = "docs/agents/dreams"
     CUT = " …[cut to budget]"
     DOMAINS_PATH = "config/agent_domains.yml"
     SOULS_PATH = "config/souls.yml"
@@ -113,7 +124,7 @@ module AgentMailbox
 
         == GENERAL: who you are (#{@audience.internal? ? 'your role doc' : 'your public profile'}) ==
         #{general_layer}
-
+        #{dreams_block}
         #{audience_layer}
 
         == DOMAIN: #{domain_label} ==
@@ -586,6 +597,38 @@ module AgentMailbox
              end
       cap(text, BUDGETS[:general])
     end
+
+    # THE DREAM LAYER: the platform dream sequence (docs/agents/dreams, approved,
+    # no soul tag), read through DreamBank.platform_context, the one source the
+    # terminal's SessionStart hook reads too (bin/session-insights#dream_context).
+    # So a change to what a session preloads changes what an answer carries. The
+    # helper roster is left out: an answer briefs no subagent.
+    #
+    # Internal audiences only (owner and team, like the role doc): a dream is an
+    # operating decision. Never for the client CTO. Approved repo text, so it sits
+    # outside the fence. "" when the bank is empty or unreadable: a missing dream
+    # never costs an answer.
+    def dreams_layer
+      return "" if client_cto? || !@audience.internal?
+
+      dreams = DreamBank.platform(dir: File.join(@repo_root, DREAMS_DIR))
+      DreamBank.platform_context(dreams, budget: BUDGETS[:dreams], souls: {}).to_s.strip
+    rescue StandardError
+      ""
+    end
+
+    # The layer with its label and the one line that fits it to a chat answer, or
+    # "" (the prompt then reads exactly as it did before dreams).
+    def dreams_block
+      text = dreams_layer
+      return "" if text.empty?
+
+      "\n== DREAMS: decisions worth repeating (the platform sequence a terminal session starts with) ==\n" \
+        "#{DREAMS_NOTE}\n#{text}\n"
+    end
+
+    DREAMS_NOTE = "Apply a dream when its situation matches this message. A command it names is for a " \
+                  "terminal session; in this answer follow the decision, and run nothing you were not given."
 
     # Who the sender is, and ONLY their audience's rules (the SOP's front matter).
     # Code-written and approved text, so it sits outside the fence.

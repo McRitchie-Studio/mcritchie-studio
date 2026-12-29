@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require Rails.root.join("bin/lib/learning_signal").to_s
+
 # Mason's ONE grade of a shipped task — the learning loop baked into the devops flow
 # (devops-v3 piece 6; docs/agents/system/devops-v3-design.md §9).
 #
@@ -31,6 +33,9 @@ class TaskGrade < ApplicationRecord
   validates :learning, absence: true, unless: :learning?
 
   scope :learnings, -> { where(verdict: LEARNING) }
+  # A learning claimed by a measurement-only threshold: `tripped` is in priority
+  # order, so its first key is the one that wrote the line (LearningSignal).
+  scope :metric_claimed, -> { learnings.where("tripped ->> 0 IN (?)", LearningSignal::METRIC_KEYS) }
 
   def learning?
     verdict == LEARNING

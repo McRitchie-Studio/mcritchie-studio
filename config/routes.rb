@@ -1147,6 +1147,11 @@ Rails.application.routes.draw do
       # (ActionGrade.banked) as a capped, newest-first list, so a SessionStart hook
       # can inject past sessions' lessons into a fresh agent's context.
       get "insights", to: "insights#index"
+      # The grader's slow, cost and gate learnings rolled up by cause for one
+      # window (Insights::CauseClusters; Mason's weekly read, bin/insight-clusters).
+      get "insights/clusters", to: "insights#clusters", as: :insight_clusters
+      # What is in flight right now, for the SessionStart state brief (Devops::StateBrief).
+      get "state_brief", to: "state_briefs#show"
       # Pending dream approvals (read-only; an approval is Alex McRitchie's click on /dreams, or
       # his quoted word in chat through dream_rulings below).
       get "dream_approvals", to: "dream_approvals#index"
