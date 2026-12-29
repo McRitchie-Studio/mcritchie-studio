@@ -126,12 +126,15 @@ It ends with the check. Misses at this point are expected; each prints its fix.
 ## 4. `bin/ecosystem-build`, first pass (Operator)
 
 ```bash
-bin/ecosystem-build
+bin/ecosystem-build --skip-preflight
 ```
 
-Phases 1-3 install the Homebrew packages, Chrome, Postgres, Redis, Node, Rust,
-Solana and Anchor, and the shell lines. It stops at Phase 4 because the
-1Password token is not set yet. That stop is by design.
+Phases 1-3 install the Homebrew packages (the hub's `Brewfile`), Chrome, Postgres,
+Redis, Node, Rust, Solana and Anchor, and the shell lines. It stops at Phase 4
+because the 1Password token is not set yet. That stop is by design.
+`--skip-preflight` is what lets the operator install the toolchain before Alex
+McRitchie brings the token: a plain `bin/ecosystem-build` checks for the token
+first and stops before it installs anything.
 
 ## 5. The 1Password token (Alex McRitchie)
 
