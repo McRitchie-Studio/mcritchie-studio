@@ -123,10 +123,12 @@ module Api
 
       test "[integration] a session under a retired slug reads its successor's messages" do
         retired, current = Task::SOUL_ALIASES.first
-        skip "no soul alias is configured" unless retired
+        assert retired, "Task::SOUL_ALIASES names at least one retired slug"
         message = agent_message!(soul: current)
 
-        get api_v1_agent_message_url(message), headers: bearer(studio_session(retired))
+        session = studio_session(retired)
+
+        get api_v1_agent_message_url(message), headers: bearer(session)
 
         assert_response :success
       end
