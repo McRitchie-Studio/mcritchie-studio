@@ -220,6 +220,17 @@ class EcosystemBuildVerdictTest < Minitest::Test
     refute_match(/HOMEBREW_PKGS/, File.read(SCRIPT), "the Brewfile is the one list")
   end
 
+  # /Users/alex/projects/.agents/bin holds a copy of the script and no Brewfile.
+  def test_the_fixed_path_copy_reads_the_hub_checkouts_brewfile
+    FileUtils.mkdir_p([ File.join(@tmp, "tooling/bin"), File.join(@projects, "mcritchie-studio") ])
+    FileUtils.cp(SCRIPT, File.join(@tmp, "tooling/bin/ecosystem-build"))
+    FileUtils.cp(File.join(ROOT, "Brewfile"), File.join(@projects, "mcritchie-studio"))
+    out, = Open3.capture2e({ "HOME" => @home, "PROJECTS_DIR" => @projects }, "bash", "-c",
+                           %(source "#{@tmp}/tooling/bin/ecosystem-build"; brewfile_path))
+
+    assert_equal File.join(@projects, "mcritchie-studio/Brewfile"), out.strip
+  end
+
   def test_phase_one_installs_from_the_brewfile_and_never_upgrades
     out, = bash(<<~SH)
       xcode-select() { return 0; }

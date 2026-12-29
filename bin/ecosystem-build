@@ -517,7 +517,14 @@ if [ -f "$HOME/.zprofile" ]; then
 fi
 
 # ─── The Brewfile ───────────────────────────────────────────────────────────
-brewfile_path() { echo "$(cd "$BIN_DIR/.." && pwd)/Brewfile"; }
+# The script's own tree first. The fixed-path copy (.agents/bin) has no Brewfile
+# beside it, so that copy reads the hub checkout's.
+brewfile_path() {
+  local own hub="$PROJECTS_DIR/mcritchie-studio/Brewfile"
+  own="$(cd "$BIN_DIR/.." && pwd)/Brewfile"
+  if [ ! -f "$own" ] && [ -f "$hub" ]; then own="$hub"; fi
+  echo "$own"
+}
 
 # The package names a Brewfile installs, one per line, without the tap prefix
 # (`brew "heroku/brew/heroku"` is the package `heroku`). `tap` lines name no package.
