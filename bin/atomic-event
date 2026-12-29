@@ -433,7 +433,9 @@ class AgentActivityCli
     clear_open_activity(sid)
     clear_activity_usage_baselines(sid)
 
-    report(res, "closed open activities · #{outcome}")
+    # On stderr: Codex runs this as its Stop hook and fails a hook whose stdout is
+    # not JSON ("hook returned invalid stop hook JSON output").
+    report(res, "closed open activities · #{outcome}", to: @err)
 
     # Fan-out reconciliation runs LAST — pure gravy AFTER the critical teardown, so a
     # slow child-transcript read (or the SessionEnd hook's timeout) can never leave an
@@ -895,9 +897,9 @@ class AgentActivityCli
     {}
   end
 
-  def report(res, ok_message)
+  def report(res, ok_message, to: @out)
     if res && res.code.to_i.between?(200, 299)
-      @out.puts("atomic-event: #{ok_message}")
+      to.puts("atomic-event: #{ok_message}")
     elsif res
       warn_note("atomic-event: server said #{res.code} (ignored)")
     else

@@ -419,8 +419,11 @@ class TaskBeginTest < Minitest::Test
     end
   end
 
+  # begin's last line is the desk path; the scout's line is the one before it.
   def last_line(stream)
-    stream.lines.map(&:chomp).reject(&:empty?).last
+    lines = stream.lines.map(&:chomp).reject(&:empty?)
+    assert_match(%r{\Aworktree: /.+/\.worktrees/#{SLUG}\z}, lines.last, "begin ends on the desk path:\n#{stream}")
+    lines[-2]
   end
 
   # [integration] The default in the suite: no launch, and the paste-ready block is

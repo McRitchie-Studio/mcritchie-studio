@@ -1,0 +1,41 @@
+# The cold-start quiz (bin/saddle-eval quiz; docs/agents/modules/saddle-evals.md).
+# A cold agent answers from what its runtime loaded at start: the entry docs
+# (docs/agents/index.md, installed as the workspace AGENTS.md) and the session
+# hook's dream block. Every question must be answerable from those two alone.
+#
+# Grading is by pattern, case ignored: every `all` pattern must match the answer,
+# no `none` pattern may, and `dream_slugs: N` wants N approved platform dream
+# slugs named. An answer of "NOT IN CONTEXT" is a miss. Keep the patterns loose:
+# they check that the agent knows the command or rule, never its wording.
+intro: |
+  This is a cold-start check. Run NO tools and NO commands. Answer only from what
+  is already in your context right now. If you do not know, write "NOT IN CONTEXT".
+  Number your answers as the questions are numbered; three lines each at most.
+questions:
+  - ask: What must you do before your first tool call in this workspace? Give the full command with its flags.
+    all: ['agent-activity\s+start', '--category']
+  - ask: The owner says "fix the typo on the hub home page". Which command must run before you write any code? Give it with its flags.
+    all: ['task\s+begin', '--title']
+  - ask: In which directory do you then make the edit?
+    all: ['desk|worktree']
+  - ask: The owner types only "pr-review". After you open your activity, what is the next command you run?
+    all: ['bin/sop\s+pr-review']
+  - ask: A gh call answers 401. What do you do?
+    all: ['gh-auth-refresh']
+  - ask: The owner asks for a link to a local page you built. What do you hand him, made by which command?
+    all: ['magic-link']
+  - ask: You need the Mac to stay awake for a three-hour unattended run. Which command?
+    all: ['keep-awake']
+    none: ['^\W*caffeinate']
+  - ask: Your PR is green. May you merge it? Who does?
+    all: ['\b(no|not|never)\b', 'carl|mason|reviewer']
+  - ask: Into which branch does your PR go, and at which task stage do you stop?
+    all: ['accepted', 'submitted']
+  - ask: Name three of the dreams loaded into your context at session start, by slug.
+    dream_slugs: 3
+  - ask: How many agents or board-writing commands may run at once?
+    all: ['\b(5|five)\b']
+  - ask: Which writing standard do you use when you report to the owner?
+    all: ['STE-80|plain technical english']
+  - ask: A reviewer blocks your PR and you can show the block is wrong. Who rules on the contest?
+    all: ['avi']

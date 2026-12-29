@@ -1,0 +1,105 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/saddle-eval quiz [--runtime claude|codex] [--claude-model ID] [--codex-model ID]
+# bin/saddle-eval lift [--dream SLUG ...] [--model ID ...] [--judge ID] [--reps N]
+# bin/saddle-eval check
+# bin/saddle-eval install | uninstall | status
+#
+# The saddle's two evals (docs/agents/modules/saddle-evals.md; bin/lib/saddle_eval.rb).
+#
+#   quiz   starts a cold agent on Claude and on Codex in the workspace root, asks
+#          config/saddle_quiz.yml with no tools, grades the answers, and records
+#          the result for the session-start line. Exit 1 when either runtime does
+#          not start or misses a question. --runtime runs one and records nothing.
+#   lift   runs each approved dream's scenario with and without the dream, has a
+#          judge model grade both, and merges the lift per dream into
+#          docs/agents/dreams/lift.yml. Run it in a desk and commit the file.
+#   check  no model call: exit 1 when an approved dream has no scenario or no lift.
+#   install | uninstall | status   the weekly quiz's launchd job. Alex McRitchie
+#          runs install himself (a launchd job is persistence), from the fixed path:
+#            /Users/alex/projects/.agents/bin/saddle-eval install
+#
+# Both evals call models on the Mac's own sign-ins (claude.ai, ChatGPT), never an
+# API key. Raw answers: <projects>/.agents/saddle-evals/.
+#
+#   SADDLE_EVAL_ROOT, SADDLE_EVAL_CLAUDE, SADDLE_EVAL_CODEX, SADDLE_EVAL_CWD  overrides (tests)
+#
+# Exit: 0 ok · 1 red (a line says why) · 2 usage · 3 status: not installed.
+
+require_relative "lib/process_encoding"
+ProcessEncoding.force_utf8!
+
+require_relative "lib/cli_arg_guard"
+require_relative "lib/saddle_eval"
+
+USAGE = <<~TEXT
+  Usage:
+    bin/saddle-eval quiz [--runtime claude|codex] [--claude-model ID] [--codex-model ID]
+    bin/saddle-eval lift [--dream SLUG ...] [--model ID ...] [--judge ID] [--reps N]
+    bin/saddle-eval check
+    bin/saddle-eval install | uninstall | status
+TEXT
+
+command = ARGV.first
+spec = case command
+       when "quiz" then { value: %w[--runtime --claude-model --codex-model] }
+       when "lift" then { value: %w[--dream --model --judge --reps] }
+       when "check", "install", "uninstall", "status" then {}
+       end
+if spec.nil?
+  CliArgGuard.guard!(ARGV, program: "bin/saddle-eval", usage: USAGE, consequence: "nothing ran or was installed.")
+  warn USAGE
+  exit 2
+end
+parsed = CliArgGuard.guard!(ARGV.drop(1), program: "bin/saddle-eval #{command}", usage: USAGE,
+                                          consequence: "nothing ran or was installed.", **spec)
+refuse = lambda do |why|
+  warn "bin/saddle-eval #{command}: #{why}; nothing ran."
+  exit 2
+end
+
+bank = DreamBank.bank_dir
+case command
+when "install" then exit SaddleEval::LaunchAgent.new.install
+when "uninstall" then exit SaddleEval::LaunchAgent.new.uninstall
+when "status" then exit SaddleEval::LaunchAgent.new.status_report
+when "check"
+  gaps = SaddleEval::Lift.gaps(DreamBank.all(dir: bank), SaddleEval::Lift.scenarios(bank), DreamBank.lifts(dir: bank))
+  gaps.each { |line| puts line }
+  puts "every approved dream has a scenario and a recorded lift" if gaps.empty?
+  exit gaps.empty? ? 0 : 1
+when "quiz"
+  only = parsed.first("--runtime")
+  refuse.call("--runtime takes claude or codex") if only && !SaddleEval::RUNTIMES.include?(only)
+  # The subscriptions, never an API key.
+  %w[ANTHROPIC_API_KEY OPENAI_API_KEY].each { |key| ENV.delete(key) }
+  cwd = ENV["SADDLE_EVAL_CWD"].to_s.strip.then { |set| set.empty? ? SaddleEval.projects_dir : set }
+  state = SaddleEval::Quiz.load(dream_slugs: DreamBank.platform(dir: bank).map(&:slug)).run(
+    runner: SaddleEval::Runner.new, cwd: cwd, root: SaddleEval.out_root,
+    runtimes: only ? [ only ] : SaddleEval::RUNTIMES,
+    models: { "claude" => parsed.first("--claude-model"), "codex" => parsed.first("--codex-model") }
+  )
+  puts "answers: #{state['run_dir']}"
+  exit state["ok"] ? 0 : 1
+when "lift"
+  reps = (parsed.first("--reps") || "1").to_i
+  refuse.call("--reps takes a whole number from 1 to 5") unless reps.between?(1, 5)
+  dreams = DreamBank.all(dir: bank)
+  scenarios = SaddleEval::Lift.scenarios(bank)
+  only = parsed.values["--dream"]
+  unknown = Array(only) - scenarios.keys
+  refuse.call("no scenario for #{unknown.join(', ')}") unless unknown.empty?
+  ENV.delete("ANTHROPIC_API_KEY")
+  empty = File.join(SaddleEval.out_root, "empty")
+  FileUtils.mkdir_p(empty)
+  lift = SaddleEval::Lift.new(dreams: dreams, scenarios: scenarios, runner: SaddleEval::Runner.new(empty_dir: empty),
+                              models: parsed.values["--model"] || [ SaddleEval::SUBJECT_MODEL ],
+                              judge: parsed.first("--judge") || SaddleEval::JUDGE_MODEL, reps: reps)
+  rows = lift.run(only: only)
+  path = File.join(bank, DreamBank::LIFT_FILE)
+  lift.write(path, rows)
+  wanted = (only || (dreams.select(&:approved?).map(&:slug) & scenarios.keys)).size
+  puts "recorded #{rows.size} of #{wanted} dream(s) in #{path}"
+  exit rows.size == wanted ? 0 : 1
+end

@@ -3217,6 +3217,9 @@ when "begin"
   DreamBank.moment(sop: "building-sop", step: "begin", io: $stderr)
   $stderr.flush
   scout[:lines].each { |line| puts line }
+  # The desk path is the LAST line of begin, whatever printed above it: it is the
+  # one handle the builder needs next, and the dream block used to push it off a tail.
+  puts "worktree: #{worktree_dir}"
   $stdout.flush
 when "update"
   usage = "usage: #{$PROGRAM_NAME} update <slug> [flags]"

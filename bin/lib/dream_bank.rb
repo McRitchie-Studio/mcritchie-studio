@@ -40,7 +40,14 @@ module DreamBank
   STEP_HOME = "sops"
   # The most APPROVED dreams one layer holds (docs/agents/modules/dream.md, "Budgets").
   # A full layer means a swap, not an add. Proposed dreams do not count.
-  BUDGETS = { "platform" => 15, "soul" => 20, "step" => 5 }.freeze
+  BUDGETS = { "platform" => 25, "soul" => 20, "step" => 5 }.freeze
+  # The most platform dreams one session start preloads, by session model: 25 where
+  # the dream-lift test measured no loss (Fable, Opus), 15 on any other model.
+  # Alex McRitchie's ruling of 2026-12-28 (docs/agents/modules/dream.md, "The ceiling").
+  PRELOAD = { large: 25, default: 15 }.freeze
+  LARGE_MODEL = /fable|opus/i
+  # The measured lift per dream and model, written by `bin/saddle-eval lift`.
+  LIFT_FILE = "lift.yml"
   # The SOP steps a command prints a moment card at: [sop, step] => the command.
   MOMENTS = {
     %w[building-sop begin] => "bin/task begin",
@@ -283,7 +290,7 @@ module DreamBank
            "Each dream is a decision worth repeating, signed off by Alex McRitchie. Some record what a session got " \
            "right; some record the answer a wrong call taught. Read them all before your first decision; " \
            "when a situation here matches yours, answer it the same way. A dream never overrides a First " \
-           "Rule or an SOP. Full story: `docs/agents/dreams/platform/<slug>.md`. When a dream changes what " \
+           "Rule or an SOP. Why and full story: `docs/agents/dreams/platform/<slug>.md`. When a dream changes what " \
            "you do, run `bin/dream fired <slug> --decision \"...\"`.\n\n"
 
   # The value matches in any case, as `parse` reads it: a file that /dreams shows as
@@ -300,15 +307,44 @@ module DreamBank
     front + text.to_s[match.end(0)..].to_s
   end
 
-  # The platform sequence for a session start: the dreams, then the helper roster
-  # when both fit the budget. The roster never costs a dream or a Why line.
-  def platform_context(dreams, budget: nil, souls: roster)
-    body = context(dreams, budget: budget)
+  # The platform sequence for a session start: question and answer only, the
+  # highest measured lift first, at most the session model's preload, then the helper
+  # roster when both fit the budget. The roster never costs a dream.
+  def platform_context(dreams, budget: nil, souls: roster, model: nil, lifts: {})
+    ranked = by_lift(Array(dreams).select(&:approved?), lifts, model)
+    body = context(ranked.first(preload_limit(model)), budget: budget, total: ranked.size)
     helpers = helpers_block(souls)
     return body if body.empty? || helpers.empty?
 
     with_helpers = "#{body}\n\n#{helpers}"
     fits?(with_helpers, budget) ? with_helpers : body
+  end
+
+  def preload_limit(model)
+    PRELOAD.fetch(model.to_s.match?(LARGE_MODEL) ? :large : :default)
+  end
+
+  # { slug => { model => lift } } from the bank's lift file; {} when it cannot be read.
+  def lifts(dir: DEFAULT_DIR)
+    data = YAML.safe_load_file(File.join(dir, LIFT_FILE))
+    data.fetch("dreams").to_h { |slug, models| [ slug, models.transform_values { |row| row["lift"].to_f } ] }
+  rescue StandardError, SystemStackError
+    {}
+  end
+
+  # One dream's lift on the session model, else the best lift any model recorded,
+  # else nil (never measured).
+  def lift_for(lifts, slug, model)
+    mine = lifts[slug]
+    return nil if mine.nil? || mine.empty?
+
+    mine.find { |name, _| !model.to_s.empty? && (name == model.to_s || model.to_s.start_with?(name)) }&.last || mine.values.max
+  end
+
+  # Highest lift first; bank order within a tie. A dream never measured sorts with
+  # the highest, so a new one loads until the test has judged it.
+  def by_lift(dreams, lifts, model)
+    dreams.each_with_index.sort_by { |dream, at| [ -(lift_for(lifts, dream.slug, model) || 1.0), at ] }.map(&:first)
   end
 
   # Which soul does which work, and how to hand one a task.
@@ -407,28 +443,23 @@ module DreamBank
     nil
   end
 
-  # The SessionStart block for a list of dreams, or "" when none are approved.
+  # The SessionStart block for a list of dreams, or "" when none are approved:
+  # question and answer only (the Why is in each dream's file).
   #
   # `budget` is the most characters the block may take. Claude Code caps a hook's
   # additionalContext at 10,000 characters and, over that, hands the model a file
   # path and a 2,000-character preview instead: nearly every dream would be lost,
-  # silently. So the block degrades on purpose, in three steps, and says so:
-  #
-  #   1. every dream with its Why
-  #   2. every dream, question and answer only
-  #   3. as many question-and-answer dreams as fit, then one line naming how many
-  #      were left out and where to read them
-  def context(dreams, budget: nil)
+  # silently. So the block keeps as many whole dreams as fit, in the order given,
+  # and one closing line names how many of `total` were left out.
+  def context(dreams, budget: nil, total: nil)
     approved = Array(dreams).select(&:approved?)
     return "" if approved.empty?
 
-    full = render(approved, why: true)
-    return full if fits?(full, budget)
-
+    total ||= approved.size
     brief = render(approved, why: false)
-    return brief if fits?(brief, budget)
+    return brief if total == approved.size && fits?(brief, budget)
 
-    truncated(approved, budget)
+    truncated(approved, budget, total)
   end
 
   def render(dreams, why:)
@@ -445,19 +476,19 @@ module DreamBank
     budget.nil? || text.size <= budget
   end
 
-  # Step 3. Keeps whole dreams only, in bank order, and always leaves room for the
+  # Keeps whole dreams only, in the order given, and always leaves room for the
   # line that says the block is incomplete. "" when not even the header fits.
-  def truncated(dreams, budget)
+  def truncated(dreams, budget, total = dreams.size)
     kept = []
     dreams.each do |dream|
       candidate = kept + [ dream ]
-      break unless fits?(render(candidate, why: false) + "\n\n" + overflow_line(dreams.size - candidate.size), budget)
+      break unless fits?(render(candidate, why: false) + "\n\n" + overflow_line(total - candidate.size), budget)
 
       kept = candidate
     end
     return "" if kept.empty?
 
-    render(kept, why: false) + "\n\n" + overflow_line(dreams.size - kept.size)
+    render(kept, why: false) + "\n\n" + overflow_line(total - kept.size)
   end
 
   def overflow_line(left_out)
