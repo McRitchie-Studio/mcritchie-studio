@@ -1530,7 +1530,8 @@ phase_doctor() {
 
 # ─── Preflight: what the build needs, checked before anything is installed ──
 #
-# INSTALLS NOTHING, WRITES NOTHING. It reads the machine and prints two things:
+# INSTALLS NOTHING. Its one write is the 1Password read meter's line for the
+# vault check. It reads the machine and prints two things:
 # what BLOCKS the build (a red line; the build would stop on it anyway, twenty
 # minutes in) and what only the operator can do that blocks nothing (the
 # checklist). Before this existed the operator learned about the 1Password
