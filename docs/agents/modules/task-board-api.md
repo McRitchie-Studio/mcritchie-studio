@@ -161,8 +161,8 @@ Base path `/api/v1`. From `config/routes.rb`:
 | `POST` | `/gates/:subject_type/:subject_slug/:key/sops` | Append one executed-SOP entry to the in-flight attempt |
 | `POST` | `/gates/:subject_type/:subject_slug/:key/close` | Close the in-flight attempt with its verdict |
 
-`GET /tasks` accepts `?stage=<stage>` and `?agent_slug=<slug>` filters (plus
-`?page` / `?per_page`) and returns `{ "data": [...], "meta": { page, per_page,
+`GET /tasks` accepts `?stage=<stage>`, `?agent_slug=<slug>`, `?epic=<slug>`,
+`?reviewable` and `?full` (plus `?page` / `?per_page`) and returns `{ "data": [...], "meta": { page, per_page,
 total, total_pages } }`. Each list item includes its `stage`, so callers can
 filter/triage without a per-task `show`. **The filter param is `stage`, not
 `status`** — an unsupported query param is rejected with `400
@@ -173,7 +173,8 @@ rather than silently ignored (which used to return every task). **The default is
 returns only the 20 most recent tasks. `meta.total` is the real count; a client
 that ignores `meta` sees no truncation signal. To enumerate a stage in full,
 filter with `?stage=` (an actionable stage holds far fewer than 20 rows). A `GET
-/tasks/:slug` for an unknown slug returns `404 { "error": "task not found" }`.
+/tasks/:slug` for an unknown slug returns
+`404 { "error": "task not found", "error_code": "NOT_FOUND" }`.
 
 Task JSON (show and index) carries a cached `gates` projection — the LATEST
 attempt per task-grain gate, keyed under `gates.gates`:
@@ -956,7 +957,7 @@ api PATCH /api/v1/tasks/task-XXXX '{
 }'
 
 # Preferred CLI path for the pre-PR operator validation gate:
-bin/task update task-XXXX --local-url http://localhost:3001/admin/users --approval waiting
+bin/task update task-XXXX --local-url http://localhost:<port>/admin/users --approval waiting
 # `waiting` is legal for as long as the local demo it points at can be served —
 # `designed`, `building` and `submitted` — so it SURVIVES `bin/submit`. Any save at
 # `reviewed` or later settles an open request to `none` (settled — never a

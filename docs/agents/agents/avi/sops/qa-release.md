@@ -85,7 +85,7 @@ retirements. If it lists any, a session batches
 them into one task: `bin/task begin` a hub `docs` task, run
 `bin/dream apply-approvals` in its desk, and submit it. It rides this release if
 it reaches `reviewed` in time, else the next. Never one task per dream
-([`dream.md`](../../../modules/dream.md#act-3--sign-off-alex)).
+([`dream.md`](../../../modules/dream.md#act-3--sign-off-alex-mcritchie)).
 
 ## Disposition — which applications ride this candidate (Avi curates)
 
