@@ -1950,6 +1950,7 @@ class AgentWorktreeTest < Minitest::Test
     def flush_redis_db(*); STEPS << :redis; end
     def drop_desk_databases(*); STEPS << :databases; end
     def delete_local_branch_if_safe(*); STEPS << :branch; end
+    def preserve_desk_commits!(*); STEPS << :preserve if defined?(RECORD_PRESERVE); end
     def sh(*args); STEPS << :"git-\#{args.last(2).first}"; end
     APP = { "slug" => "mcritchie-studio", "repo" => "/repo" }.freeze
     RECORD = { app: APP, task: "_ship", dir: "/repo/.worktrees/_ship", branch: "release" }.freeze
