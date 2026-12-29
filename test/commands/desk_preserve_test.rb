@@ -105,6 +105,19 @@ class DeskPreserveTest < ActiveSupport::TestCase
     assert_not Dir.exist?(@worktree_dir)
   end
 
+  # A tracking ref outlives a branch deleted on origin: the count is zero, origin has nothing.
+  test "[integration] a stale tracking ref for a branch origin no longer holds still pushes HEAD" do
+    stage_bare_origin!
+    head = rev(@worktree_dir, "HEAD")
+    git!(@hub_dir, "update-ref", "refs/remotes/origin/feat/terminal-context", head)
+
+    combined, status = remove_desk(finished_env)
+
+    assert status.success?, combined
+    assert_equal head, bare_sha("refs/heads/feat/terminal-context"), "origin must hold HEAD before the desk goes"
+    assert_not Dir.exist?(@worktree_dir)
+  end
+
   # No push url: the push meets the fixture's ssh stub and fails.
   test "[integration] a desk whose commits cannot reach origin is left in place" do
     combined, status = remove_desk(finished_env)

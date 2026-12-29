@@ -51,6 +51,16 @@ module DeskPreserve
     ok && out.match?(/\A\d+\z/) ? out.to_i : nil
   end
 
+  # A remote-tracking ref outlives a branch deleted on origin until a prune. A zero count
+  # is believed only when origin, asked now, still holds a branch that reaches HEAD.
+  def origin_holds_head?(dir)
+    tracked, ok = git(dir, "for-each-ref", "--contains", "HEAD",
+                      "--format=%(objectname)\trefs/heads/%(refname:lstrip=3)", "refs/remotes/origin")
+    url, found = git(dir, "remote", "get-url", "--push", "origin")
+    live, answered = git(dir, "ls-remote", "--heads", found && !url.empty? ? url : "origin")
+    ok && answered && !(tracked.lines.map(&:strip) & live.lines.map(&:strip)).empty?
+  end
+
   # The sha origin holds for a ref, "" when it has none, nil when origin did not answer.
   def remote_sha(dir, ref)
     # The PUSH url: the answer must come from the place the push went to.
@@ -65,7 +75,7 @@ module DeskPreserve
   def preserve!(dir, slug:)
     count = unpreserved_count(dir)
     return failure("could not count the commits on HEAD that are on no origin ref") if count.nil?
-    return Result.new(ok: true, count: 0, ref: nil) if count.zero?
+    return Result.new(ok: true, count: 0, ref: nil) if count.zero? && origin_holds_head?(dir)
 
     head, ok = git(dir, "rev-parse", "HEAD")
     return failure("could not read HEAD", count) unless ok && head.match?(/\A\h{40}\z/)
