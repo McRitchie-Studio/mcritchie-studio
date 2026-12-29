@@ -1,7 +1,6 @@
 # Database Restore Drill
 <!-- registry: nightly Postgres backups, the backup sweep, monthly restore drill -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `db-restore-drill` SOP. Nightly database backups and a monthly
 restore drill are a **paid-plan benefit**: every live Studio or Product app with a

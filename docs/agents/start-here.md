@@ -1,4 +1,5 @@
 # Start Here — the full index
+<!-- kind: map -->
 
 Every agent doc, by the need it answers. The entry map
 ([`index.md`](index.md), installed as `AGENTS.md`) links here instead of carrying

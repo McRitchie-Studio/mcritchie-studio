@@ -1,4 +1,5 @@
 # Atomic-capture hooks (PreToolUse + PostToolUse)
+<!-- kind: reference -->
 
 `bin/atomic-capture-hook` is the **Phase B live-capture** producer: a Claude Code
 or Codex `PostToolUse` hook that streams every tool call into the

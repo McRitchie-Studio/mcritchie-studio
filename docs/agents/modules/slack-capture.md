@@ -1,7 +1,6 @@
 # Slack Capture — connecting, reading, and categorizing a channel
 <!-- registry: connect, read, categorize a channel -->
-
-## Status: Active
+<!-- kind: sop -->
 
 The standing procedure for turning a Slack channel into filed knowledge. It is
 the fifth mouth of the funnel in

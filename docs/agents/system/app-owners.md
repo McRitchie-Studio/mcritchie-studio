@@ -1,4 +1,5 @@
 # App owners and CTO settings
+<!-- kind: reference -->
 
 A person can own an app. An owner signs in to the hub, sees their app in the
 sidebar, opens it, and sets its CTO's settings. The CTO is downstream of the

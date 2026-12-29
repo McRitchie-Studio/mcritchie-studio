@@ -1,7 +1,6 @@
 # Dream
 <!-- registry: the bank of good answers, in a platform sequence, one per soul and step moment cards; capture and sign-off -->
-
-## Status: Active
+<!-- kind: sop -->
 
 The shared `dream` SOP. A **dream** is one worked decision from a past session:
 the question the session faced, the good answer, and why that answer was right.

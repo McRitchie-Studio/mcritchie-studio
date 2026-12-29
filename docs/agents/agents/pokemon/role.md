@@ -1,4 +1,5 @@
 # Pokémon — General Builder
+<!-- kind: soul -->
 
 Dream sequence: `bin/dream pokemon` prints this seat's worked decisions ([index](../../dreams/INDEX.md)); with this page, they are its skills.
 

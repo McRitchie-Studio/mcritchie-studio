@@ -1,5 +1,6 @@
 # Process Backlog — groom the designed column, then build it four wide
 <!-- registry: groom designed, build four wide -->
+<!-- kind: sop -->
 
 The `designed` column is where sessions put work they will not do right now. It
 grows faster than it drains, and it grows **crooked**: sessions do not hear each
@@ -15,8 +16,6 @@ filing, and there is rarely a shortage. Reaching into another session's tasks is
 what you do when you run out — not what you open with.
 
 > **Stale GitHub credential?** Run `eval "$(/Users/alex/projects/mcritchie-studio/bin/gh-auth-refresh --export)"` in the same shell command as the retry, read its stderr (eval hides the exit code), and never ask for `gh auth login` ([`token-session.md`](token-session.md)).
-
-## Status: Active
 
 ## Scope
 

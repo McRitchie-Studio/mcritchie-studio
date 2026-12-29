@@ -1,7 +1,6 @@
 # Credential Rotation SOP (Steffon)
 <!-- registry: rotate one secret everywhere -->
-
-## Status: Active
+<!-- kind: sop -->
 
 Every read during a rotation follows [`credential-access`](../../../modules/credential-access.md):
 the 1Password item is the one place a key flips, and its derived copies (the secret cache,

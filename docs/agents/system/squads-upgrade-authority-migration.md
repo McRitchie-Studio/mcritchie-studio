@@ -1,4 +1,5 @@
 # Squads Upgrade-Authority Migration — 2026-05-23 Record (archive)
+<!-- kind: record -->
 
 > **ARCHIVE-ONLY MIGRATION RECORD — NO STEP IN THIS FILE IS LIVE PROCEDURE.**
 > This captured the 2026-05-23 Squads migration work before the current mainnet

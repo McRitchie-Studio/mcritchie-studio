@@ -1,4 +1,5 @@
 # Volume and repetition — why reps beat ideas
+<!-- kind: reference -->
 
 **Kind:** belief · **Sources:** 15 videos (`reisEL_D7xc`, `JOfsujnXxCg`,
 `dMZ-n2KSlxE`, `KhFlD54nQrY`, `j2TZMFkj71Q`, `Jmkq5RLjm0U`, `HVOubeXUcx0`,

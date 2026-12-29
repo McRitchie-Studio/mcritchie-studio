@@ -1,9 +1,8 @@
 # Ship Clock
 <!-- registry: benchmark one easy task, prompt to production, from records -->
+<!-- kind: sop -->
 
 > **Stale GitHub credential?** Run `eval "$(/Users/alex/projects/mcritchie-studio/bin/gh-auth-refresh --export)"` in the same shell command as the retry, read its stderr (eval hides the exit code), and never ask for `gh auth login` ([`token-session.md`](../../../modules/token-session.md)).
-
-## Status: Active
 
 This is Mason's `ship-clock` SOP: the COO measures how fast Operations ships (it moved from Alex on 2026-10-28, with DevOps, by the accountability chart). Alex McRitchie hands an agent one easy task. The agent takes
 it from his prompt to production and measures the speed with real numbers. The

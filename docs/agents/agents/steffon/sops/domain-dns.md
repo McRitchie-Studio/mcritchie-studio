@@ -1,7 +1,6 @@
 # Domain DNS
 <!-- registry: verify, MX, SPF, DKIM, DMARC -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `domain-dns` SOP: publish the records that let a new
 domain receive mail through Google Workspace and send it without landing in

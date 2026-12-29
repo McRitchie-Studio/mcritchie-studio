@@ -1,4 +1,5 @@
 # Unit economics — LTGP to CAC, and the arithmetic under every decision
+<!-- kind: reference -->
 
 **Kind:** framework · **Sources:** 18 videos (`i7bLRKwKSms`, `reisEL_D7xc`,
 `OQf2Ba-Lp_4`, `KhFlD54nQrY`, `Wr6n_zNKvMk`, `MH-IMJxbUY4`, `HGZOxBfnF-E`,

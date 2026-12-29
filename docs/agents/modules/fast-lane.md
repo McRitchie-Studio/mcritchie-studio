@@ -1,4 +1,5 @@
 # Fast lane — the builder's entry rules in full
+<!-- kind: reference -->
 
 The entry map ([`../index.md`](../index.md), installed as `AGENTS.md`) carries the
 fast lane in one table. This page is the long form: where each command runs, how

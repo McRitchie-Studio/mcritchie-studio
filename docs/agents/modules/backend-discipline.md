@@ -1,4 +1,5 @@
 # Backend Discipline
+<!-- kind: reference -->
 
 This module captures cross-repo backend rules that showed up repeatedly in prior agent memory. Keep app-specific implementation details in the owning repo.
 

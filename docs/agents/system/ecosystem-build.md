@@ -1,4 +1,5 @@
 # bin/ecosystem-build
+<!-- kind: reference -->
 
 `mcritchie-studio/bin/ecosystem-build` is the one command that stands up — or
 re-verifies — the entire McRitchie dev environment. The whole fresh-Mac

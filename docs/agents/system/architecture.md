@@ -1,4 +1,5 @@
 # Architecture
+<!-- kind: reference -->
 
 The hub's stack, data and API surface. Who does what: [`mission.md`](mission.md).
 The pages: [`user.md`](user.md). The ecosystem: `docs/ECOSYSTEM.md`.

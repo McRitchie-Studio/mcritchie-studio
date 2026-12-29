@@ -1,7 +1,6 @@
 # Entry Forfeit
 <!-- registry: withdraw one entrant, forfeit fee -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Turf Monster's `entry-forfeit` SOP. It withdraws **one entrant from one
 contest at that entrant's own request**, forfeiting their entry fee. It is the

@@ -1,4 +1,5 @@
 # Result Distillation
+<!-- kind: reference -->
 
 The trajectory should record **findings, not raw operations**. A raw tool result
 is **DATA** — the bytes a Read, a Grep, a `bin/dor-check`, or a test run returned.

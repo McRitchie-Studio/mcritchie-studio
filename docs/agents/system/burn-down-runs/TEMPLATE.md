@@ -1,4 +1,5 @@
 # Burn-down run <YYYY-MM-DD>, <machine label>, macOS <version>, model <name>
+<!-- kind: record -->
 
 The run log of one [`burn-down`](../../agents/steffon/sops/burn-down.md) run. Copy this file at Step 0, fill each
 row when its step ends, and ship it with the fixes at Step 6. Write no secret, no token and no serial number here:

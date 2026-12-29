@@ -1,7 +1,6 @@
 # Website Launch
 <!-- registry: hosted site: Squarespace or our app -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `website-launch` SOP: put a hosted website on a new domain.
 It delivers the **Hosting mode** row on `/packages/stack`, and it is a step of

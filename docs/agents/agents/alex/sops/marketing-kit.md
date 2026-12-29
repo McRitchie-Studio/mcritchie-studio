@@ -1,7 +1,6 @@
 # Marketing Kit SOP
 <!-- registry: build a brand's marketing kit (guidelines PDF, doc and slide templates, tracker) in Drive from one spec -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Alex's `marketing-kit` SOP. It gives any brand the kit Commercial Welding
 got in October 2026: one Drive folder with the logos and photos at hand, a

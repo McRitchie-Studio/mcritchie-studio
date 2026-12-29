@@ -1,5 +1,6 @@
 # Work Backlog — chew through your own designed tasks, two or three at a time
 <!-- registry: your own tasks, two-three wide -->
+<!-- kind: sop -->
 
 You filed a handful of tasks while doing something else. This module is the
 casual cadence for working them off: **take your own `designed` tasks, run two or
@@ -21,8 +22,6 @@ duplicates, work that already shipped — or when you have run out of your own
 tasks and want the whole board ranked.
 
 > **Stale GitHub credential?** Run `eval "$(/Users/alex/projects/mcritchie-studio/bin/gh-auth-refresh --export)"` in the same shell command as the retry, read its stderr (eval hides the exit code), and never ask for `gh auth login` ([`token-session.md`](token-session.md)).
-
-## Status: Active
 
 ## Scope
 

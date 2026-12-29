@@ -1,5 +1,6 @@
 # Roster Sync
 <!-- registry: refresh players/teams before a season -->
+<!-- kind: sop -->
 
 ## Status: PENDING — do not run steps 2 and 3 yet
 

@@ -1,5 +1,6 @@
 # Collect Vault Revenue
 <!-- registry: sweep entry fees out, then Squads to a wallet -->
+<!-- kind: sop -->
 
 ## Status: Active — mainnet runs turf-vault v0.26, so hop 1 needs three signatures
 

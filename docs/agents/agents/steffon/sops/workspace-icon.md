@@ -1,7 +1,6 @@
 # Workspace Icon SOP (Steffon)
 <!-- registry: badged software icons per client, /credentials matrix, 1Password vault icons -->
-
-## Status: Active
+<!-- kind: sop -->
 
 Every client workspace wears its own icon on every piece of software we hold a
 credential for: that software's logo with the workspace's badge in the

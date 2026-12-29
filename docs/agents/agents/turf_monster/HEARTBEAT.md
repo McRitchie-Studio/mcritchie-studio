@@ -1,6 +1,5 @@
 # Turf Monster Heartbeat
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Turf Monster's heartbeat launcher. It sets Turf Monster's session
 attribution and routes to its act SOPs:

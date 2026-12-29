@@ -1,4 +1,5 @@
 # New App Onboarding SOP
+<!-- kind: sop -->
 
 How to bring a brand-new app into the McRitchie operating model. The cycle in
 [`devops-cycle-design.md`](devops-cycle-design.md) implicitly assumes a **managed

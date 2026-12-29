@@ -1,4 +1,5 @@
 # Memory System
+<!-- kind: reference -->
 
 ## The Insight Bank is canonical (distilled lessons)
 
@@ -31,7 +32,7 @@ The bank is the **single source of truth**; the tracked doc
   that comparison: CI and every desk have the doc but an empty database.
 
 Because the bank is canonical and generated, **hand-edited lesson lists are
-retired**; `docs/agents/shared/MEMORY.md` is a pointer stub. Two kinds of knowledge
+retired**. Two kinds of knowledge
 go to two places. A **durable operating rule about a mechanism** goes into the
 module or SOP that owns that mechanism, in the same PR, verified against the code.
 A **graded lesson from a past session** goes into the Insight Bank, so every

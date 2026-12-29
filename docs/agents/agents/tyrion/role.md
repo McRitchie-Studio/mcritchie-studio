@@ -1,4 +1,5 @@
 # Tyrion — The House Player at Cyvasse
+<!-- kind: soul -->
 
 Dream sequence: `bin/dream tyrion` prints this seat's worked decisions ([index](../../dreams/INDEX.md)); with this page, they are its skills.
 

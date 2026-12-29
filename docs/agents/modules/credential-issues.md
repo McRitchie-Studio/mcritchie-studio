@@ -1,7 +1,6 @@
 # Credential Issues — log it, keep building
 <!-- registry: log it privately, triage rotate-now vs weekly -->
-
-## Status: Active
+<!-- kind: sop -->
 
 When a credential problem turns up in the middle of other work, **record it in one
 private place and keep going.** A weekly pass works the list; you do not stop to

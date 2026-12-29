@@ -1,5 +1,6 @@
 # QuickBooks Online — the hub's Intuit app, its companies, and what the API can do
 <!-- registry: connect another QuickBooks company, the Intuit app and its questionnaire answers, the keys, the disclosure switch, and tested read and write recipes -->
+<!-- kind: sop -->
 
 ## Status: Active (2026-12-11)
 

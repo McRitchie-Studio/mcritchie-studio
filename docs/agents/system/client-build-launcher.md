@@ -1,4 +1,5 @@
 # Client Build Launcher
+<!-- kind: reference -->
 
 **Status: active (2026-10-19).** Design: `.agents/epics/client-app-zero-to-one.md`.
 Every app made through `/build` gets an automatic first version: a static bundle,

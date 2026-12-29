@@ -1,4 +1,5 @@
 # Git Protocol for Parallel Agent Work
+<!-- kind: reference -->
 
 The binding code of version-control ethics for every agent operating in any McRitchie repo. Every `soul.md` references this doc. These rules supersede individual preference.
 

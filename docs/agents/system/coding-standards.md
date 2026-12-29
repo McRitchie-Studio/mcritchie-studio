@@ -1,4 +1,5 @@
 # Coding Standards
+<!-- kind: reference -->
 
 ## General
 - Keep code barebones and hackable
@@ -150,9 +151,14 @@
 - Inherit from `Api::V1::BaseController` (ActionController::API)
 - Return JSON, no session overhead
 - Rescue `RecordNotFound` → 404, `RecordInvalid` → 422
+- The API standard lives in `studio-engine`, built from Turf Monster's agent-API shape, with cursor pages for public grids (Alex McRitchie's ruling, 2026-12-28). Until it ships, the lines above hold.
+
+## Jobs
+- Solid Queue is the platform queue for new apps and for Commercial Welding (Alex McRitchie's ruling, 2026-12-28).
 
 ## Views
-- Tailwind CSS via CDN, Alpine.js for interactivity
+- Tailwind CSS via CDN
+- Stimulus is the one behaviour layer for new UI code (Alex McRitchie's ruling, 2026-12-28). Alpine.js that already runs is not new code.
 - Dark theme: navy background, mint accents, violet highlights
 - Stage badges follow `Task::STAGE_LABELS` and the two-workflow stage model
   (`designed`, `building`, `submitted`, `reviewed`, `assembled`, `shipped`,

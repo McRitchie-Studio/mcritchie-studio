@@ -1,7 +1,6 @@
 # Card Hub Refresh: keep the credit card hub and its sources right
 <!-- registry: check or change McRitchie Studio Cards, the live total-credit hub over the MS, MI and personal card rosters -->
-
-## Status: Active
+<!-- kind: sop -->
 
 Alex McRitchie asked for it on 2026-11-10: one credit card hub that totals the
 credit across McRitchie Studio, McRitchie Industries and his personal roster. The

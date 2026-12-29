@@ -1,7 +1,6 @@
 # Bucket Provision
 <!-- registry: per-app R2 pair + tokens -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `bucket-provision` SOP. It stands up **object storage for one
 app** on **Cloudflare R2**: the dev/production bucket pair and the two

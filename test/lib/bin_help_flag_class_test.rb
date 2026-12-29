@@ -89,6 +89,9 @@ class BinHelpFlagClassTest < Minitest::Test
     "sop"                    => :optparse,
     # Generates the SOP registry block; --write is the only mutation and --help exits first.
     "sop-registry"           => :optparse,
+    # Checks the doc budget; `record` lowers one number in config/doc_budgets.yml, and
+    # --help exits first wherever it sits.
+    "doc-budget"             => :optparse,
     # Stamps a T0 board note (start) and writes the ledger (record); OptionParser
     # parses every flag, so --help exits and an unknown flag refuses before any read.
     "ship-clock"             => :optparse,

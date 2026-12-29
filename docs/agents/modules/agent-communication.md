@@ -41,6 +41,7 @@ audiences:
     never:
       - Anything internal, such as people, clients, tasks, plans, or numbers.
 ---
+<!-- kind: reference -->
 
 # `agent-communication` — what an agent may say, and to whom
 <!-- registry: what an agent may discuss with owner, team, client and public -->

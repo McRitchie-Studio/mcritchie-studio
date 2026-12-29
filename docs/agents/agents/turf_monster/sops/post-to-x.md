@@ -1,7 +1,6 @@
 # Post To X
 <!-- registry: winning team + video in, drafted and approved post on @turfmonstershow out -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Turf Monster's `post-to-x` SOP. It is an input-output machine. The
 input is **the team that won and a video**. The output is a post on
