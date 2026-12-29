@@ -1148,7 +1148,7 @@ Rails.application.routes.draw do
       # can inject past sessions' lessons into a fresh agent's context.
       get "insights", to: "insights#index"
       # The grader's slow, cost and gate learnings rolled up by cause for one
-      # window (Insights::CauseClusters; Mason's weekly read, bin/insight-clusters).
+      # window (Insights::LearningClusters; Mason's weekly read, bin/insight-clusters).
       get "insights/clusters", to: "insights#clusters", as: :insight_clusters
       # What is in flight right now, for the SessionStart state brief (Devops::StateBrief).
       get "state_brief", to: "state_briefs#show"

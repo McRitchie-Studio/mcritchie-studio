@@ -78,9 +78,8 @@ class AgentContextBuilderDreamsTest < ActiveSupport::TestCase
     refute_includes fenced, "report-what-you-verified"
   end
 
-  test "[unit] the team gets it too; a client and the public never do" do
-    assert_includes builder(role: "team").prompt, "== DREAMS:"
-    %w[client public].each do |role|
+  test "[unit] the owner only: the team, a client and the public never get it" do
+    %w[team client public].each do |role|
       prompt = builder(role: role).prompt
       refute_includes prompt, "== DREAMS:", role
       refute_includes prompt, "report-what-you-verified", role

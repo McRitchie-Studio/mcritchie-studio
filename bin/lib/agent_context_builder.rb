@@ -15,7 +15,7 @@ module AgentMailbox
   # labeled layers (docs/agents/system/agent-message-loop.md, "Memory"):
   #
   #   GENERAL  the soul's role doc: who it is
-  #   DREAMS   part of GENERAL, for an owner or the team only: the platform dream
+  #   DREAMS   part of GENERAL, for the owner only: the platform dream
   #            sequence, question and answer lines, from the SAME source the
   #            terminal's SessionStart hook loads (DreamBank.platform_context over
   #            docs/agents/dreams), so an answer on Slack carries the decisions a
@@ -604,12 +604,13 @@ module AgentMailbox
     # So a change to what a session preloads changes what an answer carries. The
     # helper roster is left out: an answer briefs no subagent.
     #
-    # Internal audiences only (owner and team, like the role doc): a dream is an
-    # operating decision. Never for the client CTO. Approved repo text, so it sits
-    # outside the fence. "" when the bank is empty or unreadable: a missing dream
-    # never costs an answer.
+    # The owner only: a dream is a decision Alex McRitchie signed off for his own
+    # sessions, and most are phrased as an answer to him. Never for the team, a
+    # client, the public or the client CTO. Approved repo text, so it sits outside
+    # the fence. "" when the bank is empty or unreadable: a missing dream never
+    # costs an answer.
     def dreams_layer
-      return "" if client_cto? || !@audience.internal?
+      return "" if client_cto? || @audience.role != "owner"
 
       dreams = DreamBank.platform(dir: File.join(@repo_root, DREAMS_DIR))
       DreamBank.platform_context(dreams, budget: BUDGETS[:dreams], souls: {}).to_s.strip

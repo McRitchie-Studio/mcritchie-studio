@@ -3,7 +3,7 @@
 
 # bin/insight-clusters — the grader's slow, cost and gate learnings rolled up BY
 # CAUSE, read from the board (GET /api/v1/insights/clusters,
-# Insights::CauseClusters). Mason's weekly read
+# Insights::LearningClusters). Mason's weekly read
 # (docs/agents/agents/mason/sops/grade-events.md, "Weekly cause clusters"): a
 # cluster of three or more is one finding, so a lesson comes from the cluster and
 # not from hundreds of single "slow build" rows.

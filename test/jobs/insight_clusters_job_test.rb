@@ -19,8 +19,8 @@ class InsightClustersJobTest < ActiveSupport::TestCase
     InsightClustersJob.new.perform(now: NOW, deliver: ->(key, **opts) { calls << [ key, opts ] })
 
     key, opts = calls.sole
-    assert_equal "weekly_cause_clusters", key
-    assert_equal "weekly_cause_clusters:2026-W53", opts[:idempotency_key]
+    assert_equal "weekly_learning_clusters", key
+    assert_equal "weekly_learning_clusters:2026-W53", opts[:idempotency_key]
     assert_includes opts[:content], "- 3 x gate dor failed 3 times or more"
     assert_operator opts[:content].length, :<=, ReportDestinations::CONTENT_LIMIT
   end

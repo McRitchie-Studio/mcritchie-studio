@@ -4,8 +4,8 @@
 # number. One list, read by both halves of the learning loop:
 #
 #   the board   ActionGrade.insight_feed(actionable: true) leaves out a banked
-#               learning whose claiming threshold is in METRIC_KEYS, and
-#               Insights::CauseClusters rolls those same rows up by cause.
+#               learning whose every tripped threshold is in METRIC_KEYS, and
+#               Insights::LearningClusters rolls those same rows up by cause.
 #   the hook    bin/session-insights drops a feed line whose headline is one of
 #               the grader's metric templates (metric_only?), so a board that
 #               predates the filter still prints no timing line.

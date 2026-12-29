@@ -867,7 +867,7 @@ of its answer. Two pieces build the memory:
 | Layer | What | Source | Budget |
 |-------|------|--------|--------|
 | GENERAL | Who the soul is, who it is speaking with, and that audience's rules | `docs/agents/agents/<soul>/role.md` for owner and team (`public.md`, else one line, for anyone else); the rules from the `agent-communication` SOP | 6,000 (rules 3,000) |
-| DREAMS | Part of GENERAL, for an owner or the team only: the platform dream sequence, question and answer lines ("The dream layer", below) | `docs/agents/dreams/`, through `DreamBank.platform_context`, the source the terminal's SessionStart hook reads | 12,000 |
+| DREAMS | Part of GENERAL, for the owner only: the platform dream sequence, question and answer lines ("The dream layer", below) | `docs/agents/dreams/`, through `DreamBank.platform_context`, the source the terminal's SessionStart hook reads | 12,000 |
 | DOMAIN | The business it answers for | `config/agent_domains.yml` maps soul → domain → doc (`docs/agents/domains/`); no mapping, a missing doc, or an `internal: true` domain for a client or the public is an empty layer | 4,000 |
 | USER | The notes about the sender, from every channel, each with its date and source: every soul's for an owner or team sender, the answering soul's domain's only for a client or the public ("Whose memory") | `agent_person_notes` for the message's person (`AgentPersonNote.visible_for`) | 2,000 |
 | PERSON | The sender's earlier exchanges with this soul on every channel, each labeled with its place | `agent_messages` by `(soul_slug, person_id)`: the summary, then the recent turns | 9,000 (summary 3,000) |
@@ -886,7 +886,7 @@ now reads the same source as the SessionStart hook (`bin/session-insights`):
 `docs/agents/dreams/`. A change to what a session preloads therefore changes what
 an answer carries. The layer prints inside GENERAL, after the role doc and before
 the audience rules, with one line that says a command a dream names is for a
-terminal session. It prints for an owner and the team only, never for a client,
+terminal session. It prints for the owner only, never for the team, a client,
 the public or the client CTO, and it leaves out the helper roster. It is approved
 repo text, so it sits outside the fence. An empty or unreadable bank prints
 nothing. A resumed warm turn does not repeat it. The terminal has one more block

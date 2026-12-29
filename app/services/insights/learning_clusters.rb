@@ -9,8 +9,9 @@ module Insights
   # tells an agent nothing to do, so the session-start feed leaves them out
   # (LearningSignal). Many of them together do say something: 74 tasks that failed
   # the same gate three times are one finding with one fix. This class is that
-  # read: every metric-claimed TaskGrade in the window, grouped by the cause the
-  # grade's own facts name.
+  # read: every metric-only TaskGrade in the window, grouped by the cause the
+  # grade's own facts name. (Named apart from the CI cause cards, Ci::CauseCard:
+  # those are red-CI causes; these are learnings.)
   #
   # THE CAUSE of a row, from facts already on the grade (no LLM, no new query):
   #
@@ -24,13 +25,13 @@ module Insights
   # A cluster of CLUSTER_MIN rows or more is one finding: a card, or a dream
   # proposal. A smaller one is an outlier and is listed under one line.
   #
-  #   Insights::CauseClusters.last_days(7).report   # the weekly text
-  #   Insights::CauseClusters.new.to_h              # every graded task, as data
+  #   Insights::LearningClusters.last_days(7).report   # the weekly text
+  #   Insights::LearningClusters.new.to_h              # every graded task, as data
   #
   # Mason reads it weekly (docs/agents/agents/mason/sops/grade-events.md);
-  # InsightClustersJob posts the same text to the `weekly_cause_clusters` report
+  # InsightClustersJob posts the same text to the `weekly_learning_clusters` report
   # destination; GET /api/v1/insights/clusters and bin/insight-clusters serve it.
-  class CauseClusters
+  class LearningClusters
     DEFAULT_DAYS = 7
     MAX_DAYS = 366
     CLUSTER_MIN = 3
@@ -104,7 +105,7 @@ module Insights
 
     def grades
       @grades ||= begin
-        scope = TaskGrade.metric_claimed.where(graded_at: ..to)
+        scope = TaskGrade.metric_only.where(graded_at: ..to)
         scope = scope.where(graded_at: from..) if from
         scope.order(graded_at: :desc, id: :desc).pluck(:task_slug, :tripped, :facts)
       end

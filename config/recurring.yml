@@ -24,7 +24,7 @@ production:
     schedule: "0 4 * * 1 America/Los_Angeles"
     args: []
   # The grader's slow, cost and gate learnings of the last seven days, rolled up
-  # by cause (Insights::CauseClusters), posted to the weekly_cause_clusters report
+  # by cause (Insights::LearningClusters), posted to the weekly_learning_clusters report
   # destination. Mason's weekly read: grade-events.md. See InsightClustersJob.
   insight_clusters:
     class: InsightClustersJob

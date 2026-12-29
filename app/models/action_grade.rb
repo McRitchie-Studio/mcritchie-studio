@@ -114,7 +114,7 @@ class ActionGrade < ApplicationRecord
   scope :banked,     -> { where(banked: true) }            # the Insight Bank
   scope :discarded,  -> { where(discarded: true) }
   # Not the banked half of a metric-claimed task grade (see .insight_feed).
-  scope :actionable, -> { where.not(id: TaskGrade.metric_claimed.where.not(action_grade_id: nil).select(:action_grade_id)) }
+  scope :actionable, -> { where.not(id: TaskGrade.metric_only.where.not(action_grade_id: nil).select(:action_grade_id)) }
   scope :for_action, ->(action) { where(agent_action_id: action) }
   scope :for_activity, ->(activity) { where(agent_activity_id: activity) }
   scope :for_event, ->(event) { for_activity(event) }
@@ -134,10 +134,11 @@ class ActionGrade < ApplicationRecord
   # documented follow-up; v1 is the most recently curated set.)
   #
   # `actionable: true` (the SessionStart hook's read, `?actionable=1`) leaves out
-  # the grader's measurement-only learnings: a banked row whose task grade was
-  # claimed by a metric threshold (LearningSignal::METRIC_KEYS: slow, costly, a
-  # gate that failed N times). They name no cause and no action; the weekly
-  # cluster report (Insights::CauseClusters) is where they are read.
+  # the grader's measurement-only learnings: a banked row whose task grade
+  # tripped metric thresholds only (LearningSignal::METRIC_KEYS: slow, costly, a
+  # gate that failed N times). The filter runs before the limit, so the feed is
+  # still `limit` lessons. They name no cause and no action; the weekly
+  # cluster report (Insights::LearningClusters) is where they are read.
   def self.insight_feed(limit: DEFAULT_FEED_LIMIT, actionable: false)
     capped = limit.to_i.clamp(1, MAX_FEED_LIMIT)
     scope = actionable ? banked.actionable : banked

@@ -33,9 +33,12 @@ class TaskGrade < ApplicationRecord
   validates :learning, absence: true, unless: :learning?
 
   scope :learnings, -> { where(verdict: LEARNING) }
-  # A learning claimed by a measurement-only threshold: `tripped` is in priority
-  # order, so its first key is the one that wrote the line (LearningSignal).
-  scope :metric_claimed, -> { learnings.where("tripped ->> 0 IN (?)", LearningSignal::METRIC_KEYS) }
+  # A learning that is a measurement and nothing more: EVERY threshold it tripped
+  # is a metric key (LearningSignal). A task that also bounced or was escalated
+  # carries a cause, so it is not one of these, whatever the priority order says.
+  scope :metric_only, lambda {
+    learnings.where("jsonb_array_length(tripped) > 0 AND tripped <@ ?::jsonb", LearningSignal::METRIC_KEYS.to_json)
+  }
 
   def learning?
     verdict == LEARNING

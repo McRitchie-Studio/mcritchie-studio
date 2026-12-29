@@ -30,13 +30,13 @@ module Api
       # GET /api/v1/insights/clusters?days=N | ?all=1
       #
       # The measurement-only learnings of one window, rolled up by cause
-      # (Insights::CauseClusters). `days` defaults to 7 and is clamped to 1..366;
+      # (Insights::LearningClusters). `days` defaults to 7 and is clamped to 1..366;
       # `all=1` reads every graded task. Read-only.
       def clusters
         report = if ActiveModel::Type::Boolean.new.cast(params[:all])
-                   Insights::CauseClusters.new
+                   Insights::LearningClusters.new
                  else
-                   Insights::CauseClusters.last_days(params[:days].presence || Insights::CauseClusters::DEFAULT_DAYS)
+                   Insights::LearningClusters.last_days(params[:days].presence || Insights::LearningClusters::DEFAULT_DAYS)
                  end
         render_data(report.to_h, meta: { count: report.clusters.size })
       end

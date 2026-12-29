@@ -36,7 +36,7 @@ read them by cause:
 bin/insight-clusters            # the last 7 days; --days 30, --all, --json
 ```
 
-`Insights::CauseClusters` groups every measurement-only learning in the window.
+`Insights::LearningClusters` groups every measurement-only learning in the window.
 A gate row joins the cluster of its gate. A slow or costly row joins the cluster
 of the first cause its own facts show: it bounced, a gate failed on the way, it
 shipped larger than its forecast, or no recorded cause.
@@ -48,7 +48,7 @@ shipped larger than its forecast, or no recorded cause.
 - **Nothing to cluster** is a full answer. Report it and stop.
 
 `InsightClustersJob` posts the same report on Mondays to the
-`weekly_cause_clusters` report destination, once Alex McRitchie picks its channel
+`weekly_learning_clusters` report destination, once Alex McRitchie picks its channel
 at `/admin/report_destinations`.
 
 This is Mason's `grade-events` SOP. It grades recent resolved trajectory activities so

@@ -1275,7 +1275,7 @@ finding and prints the plan; `APPLY=1` writes it in one transaction
 always kept. `resolved` is a judgment, so it is one finding at a time:
 `bin/rails "triage:close[<slug>,resolved,<reason>]"`. A closed finding keeps its
 row and body, so `bin/dream import` still reads an expired dream proposal by
-slug. Before 2026-12-28 the inbox had no such path: 136 findings were open and
+slug; the grader never proposes that task's dream again. Before 2026-12-28 the inbox had no such path: 136 findings were open and
 none had ever closed.
 
 **Where follow-ups land, and how they stay de-duplicated.** By default each

@@ -1,8 +1,8 @@
 require "test_helper"
 
-# [unit] Insights::CauseClusters: the grader's measurement-only learnings rolled
+# [unit] Insights::LearningClusters: the grader's measurement-only learnings rolled
 # up by cause for one window (task one-context-builder).
-class Insights::CauseClustersTest < ActiveSupport::TestCase
+class Insights::LearningClustersTest < ActiveSupport::TestCase
   NOW = Time.utc(2026, 12, 28, 12)
 
   def grade(slug, tripped:, facts: {}, at: NOW - 1.day, verdict: TaskGrade::LEARNING)
@@ -12,7 +12,7 @@ class Insights::CauseClustersTest < ActiveSupport::TestCase
                       learning: learning, graded_at: at)
   end
 
-  def week = Insights::CauseClusters.last_days(7, now: NOW)
+  def week = Insights::LearningClusters.last_days(7, now: NOW)
 
   test "[unit] many rows about one gate are one cluster, counted, with example tasks" do
     5.times { |i| grade("dor-#{i}", tripped: %w[gate_failures], facts: { "gate_failures" => { "dor" => 3 + i } }) }
@@ -23,7 +23,7 @@ class Insights::CauseClustersTest < ActiveSupport::TestCase
     dor = clusters.find { |c| c.key == "gate:dor" }
     assert_equal 5, dor.count
     assert_equal "gate dor failed 3 times or more", dor.label
-    assert_equal Insights::CauseClusters::EXAMPLES, dor.tasks.size
+    assert_equal Insights::LearningClusters::EXAMPLES, dor.tasks.size
     assert_equal 1, clusters.find { |c| c.key == "gate:g2_ci" }.count, "a gate under the threshold names no cluster"
     assert_equal "gate:dor", clusters.first.key, "largest first"
   end
@@ -58,7 +58,7 @@ class Insights::CauseClustersTest < ActiveSupport::TestCase
     grade("after-the-window", tripped: %w[cost], at: NOW + 1.day)
 
     assert_equal [ "this-week" ], week.clusters.flat_map(&:tasks)
-    assert_equal 2, Insights::CauseClusters.new(to: NOW).rows
+    assert_equal 2, Insights::LearningClusters.new(to: NOW).rows
   end
 
   test "[unit] the report names each finding once and folds the outliers into one line" do
@@ -76,7 +76,7 @@ class Insights::CauseClustersTest < ActiveSupport::TestCase
   end
 
   test "[unit] the days are clamped to a year" do
-    assert_equal NOW - 366.days, Insights::CauseClusters.last_days(100_000, now: NOW).from
-    assert_equal NOW - 1.day, Insights::CauseClusters.last_days("junk", now: NOW).from
+    assert_equal NOW - 366.days, Insights::LearningClusters.last_days(100_000, now: NOW).from
+    assert_equal NOW - 1.day, Insights::LearningClusters.last_days("junk", now: NOW).from
   end
 end
