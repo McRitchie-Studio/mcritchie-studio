@@ -9,6 +9,9 @@
 # Pattern mirrors turf-monster's rack_attack.rb (OPSEC-019). Throttles are
 # intentionally generous for legit usage. Test env disabled so suites don't
 # accidentally hit limits.
+#
+# The JSON API (/api/) is counted too: by bearer token, by address when a call
+# carries none, and the secret exchange bars an address after repeated refusals.
 
 Rails.application.config.middleware.use Rack::Attack
 

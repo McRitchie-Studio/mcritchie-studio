@@ -62,6 +62,12 @@ token, an agent session's token, or a machine's harness key (step 4).
    in the legacy-use census, and it stops writing once that reads zero
    ([`credentials.md`](credentials.md#how-a-soul-logs-in-to-the-board)). Send
    `X-Agent-Caller: <script>` so the census can name the caller.
+
+   The API is rate-limited: 600 calls a minute for one token, 120 for an address
+   that sends none. Ten refused exchanges from one address inside a minute bar
+   that address from `POST /api/v1/auth` for a minute. A limited call answers
+   `429` with `Retry-After`
+   ([`agent-sessions-design.md`](../system/agent-sessions-design.md), section 5).
 4. **The harness key.** A machine the operator has granted one
    (`bin/harness-key request`) presents its key as the bearer on these
    endpoints, and the board counts no legacy use for it:
@@ -292,9 +298,9 @@ POST /api/v1/releases/:slug/events/:step/complete
 POST /api/v1/releases/:slug/events/:step/fail
 ```
 
-The `ship_authorized` step is production authority, so it takes an admin session
-and nothing else: the shared token and a studio session answer 403 with the
-reason. An admin soul asks for the session with `bin/agent-activity heartbeat
+Every release event takes an admin session and nothing else: the shared token
+and a studio session answer 403 with the reason. The `ship_authorized` step is
+production authority, and its refusal names the way in. An admin soul asks for the session with `bin/agent-activity heartbeat
 steffon`, and the operator grants it on the tasks page. The Approve button on
 /deployments is the other door.
 
