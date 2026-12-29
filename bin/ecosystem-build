@@ -13,23 +13,29 @@
 #   - 1Password service account token (set up via bin/setup-1pass-token first)
 #
 # Usage:
-#   bin/ecosystem-build
+#   bin/ecosystem-build --preflight   # what the build needs, checked; installs nothing
+#   bin/ecosystem-build               # the build; it runs the preflight first
 #
 # Run from any directory; the script locates itself.
 #
-# Cold-boot invocation count:
-#   On a truly fresh machine you'll run this 2 times in total:
-#     1st invocation — installs toolchain, bails at Phase 4 (no OP token).
-#     [run bin/setup-1pass-token to install the OP service token]
-#     2nd invocation — writes local .env files, clones siblings, re-runs the
-#                      env write for newly-cloned siblings, then seeds and boots.
-#   On every subsequent run, one invocation suffices.
+# One pass on a fresh machine. The preflight runs first and names everything
+# only the operator can supply (the 1Password token above all) BEFORE anything
+# is installed, so the build is started once and runs unattended. It used to
+# install the toolchain for twenty minutes and then stop at Phase 4 for the
+# token. `--skip-preflight` keeps that older shape for a machine that wants the
+# toolchain without the token.
+#
+# The verdict is honest. Every red line (log_fail) is written to a ledger, the
+# closing banner reads "Ecosystem build FAILED (n)" when the ledger is not
+# empty, and the script exits 1. Each phase's start, end and result go to
+# ~/Library/Logs/ecosystem-build-<stamp>.log, which is what a burn-down run log
+# copies its times from (docs/agents/agents/steffon/sops/burn-down.md).
 
 set -uo pipefail   # no -e: phases report their own failures and we keep going where safe
 
 # ─── Constants ──────────────────────────────────────────────────────────────
-HOMEBREW_PKGS=(ruby@3.3 mise postgresql@14 redis 1password-cli gh ffmpeg imagemagick libpq jq)
-HOMEBREW_CASK_PKGS=(heroku/brew/heroku)
+# The Homebrew toolchain is the Brewfile at the hub root, and nowhere else.
+# Phase 1 runs `brew bundle` on it and then checks each package it names.
 RUBY_PREFIX=/opt/homebrew/opt/ruby@3.3
 SOLANA_PREFIX=$HOME/.local/share/solana/install/active_release
 CARGO_PREFIX=$HOME/.cargo
@@ -40,11 +46,18 @@ GH_OWNER=McRitchie-Studio
 # Hub + non-Rails sibling repos are hardcoded. Rails satellite apps come from
 # config/satellites.yml via load_satellites (populated below). Adding a new
 # satellite = add an entry to satellites.yml; no edits needed here.
-SIBLING_REPOS=(studio-engine solana-studio turf-vault)
-RAILS_APPS=(mcritchie-studio)
-HEROKU_APPS=(mcritchie-studio)
-RAILS_PORTS=(3000)
-DEPLOY_PROVIDERS=(heroku)  # index-aligned with RAILS_APPS
+#
+# reset_repo_lists puts the lists back to that hardcoded start, so the two
+# loaders below can run again once Phase 1 has installed Ruby.
+reset_repo_lists() {
+  SIBLING_REPOS=(studio-engine solana-studio turf-vault)
+  RAILS_APPS=(mcritchie-studio)
+  HEROKU_APPS=(mcritchie-studio)
+  RAILS_PORTS=(3000)
+  DEPLOY_PROVIDERS=(heroku)  # index-aligned with RAILS_APPS
+  CLONE_ONLY_REPOS=()        # "slug<TAB>owner/repo": cloned in Phase 5, nothing more
+}
+reset_repo_lists
 
 # ─── Local env files: written here, never restored from a deployed app ──────
 #
@@ -216,6 +229,35 @@ load_satellites() {
 }
 load_satellites
 
+# Every other repo config/apps.yml names: CLONED ONLY. A burned-down Mac held
+# every app's checkout, and the build used to bring back six. These get no
+# bundle, no database and no server: an app earns those by being an active
+# satellite. One line per repo, "slug<TAB>owner/repo"; the checkout directory is
+# the slug. Skips the hub and anything SIBLING_REPOS already clones. Like
+# load_satellites it is a silent no-op without Ruby.
+load_app_repos() {
+  local yaml="$PROJECTS_DIR/mcritchie-studio/config/apps.yml"
+  [ -f "$yaml" ] || yaml="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/config/apps.yml"
+  [ -f "$yaml" ] || return 0
+  command -v ruby >/dev/null 2>&1 || return 0
+
+  local slug repo known
+  while IFS=$'\t' read -r slug repo; do
+    [ -z "$slug" ] && continue
+    [ "$slug" = "mcritchie-studio" ] && continue
+    for known in "${SIBLING_REPOS[@]}"; do
+      [ "$known" = "$slug" ] && continue 2
+    done
+    CLONE_ONLY_REPOS+=("$slug"$'\t'"$repo")
+  done < <(ruby -r yaml -e '
+    data = YAML.load_file(ARGV[0])
+    (data.fetch("apps", []) + data.fetch("libraries", [])).each do |row|
+      puts "#{row["slug"]}\t#{row["repo"]}" if row["slug"] && row["repo"]
+    end
+  ' "$yaml" 2>/dev/null)
+}
+load_app_repos
+
 # ─── Logging ────────────────────────────────────────────────────────────────
 if [ -t 1 ]; then
   GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RED=$'\033[31m'; DIM=$'\033[2m'; BOLD=$'\033[1m'; RESET=$'\033[0m'
@@ -226,11 +268,99 @@ fi
 log_phase() { echo; echo "${BOLD}${YELLOW}═══ $1 ═══${RESET}"; }
 log_ok()    { local detail="${2:-}"; echo "  ${GREEN}✓${RESET} $1${detail:+  ${DIM}$detail${RESET}}"; }
 log_act()   { echo "  ${YELLOW}→${RESET} $1"; }
-log_fail()  { local detail="${2:-}"; echo "  ${RED}✗${RESET} $1${detail:+  ${DIM}$detail${RESET}}"; }
+log_fail()  { local detail="${2:-}"; echo "  ${RED}✗${RESET} $1${detail:+  ${DIM}$detail${RESET}}"; record_failure "$1"; }
 log_warn()  { local detail="${2:-}"; echo "  ${YELLOW}!${RESET} $1${detail:+  ${DIM}$detail${RESET}}"; }
 
 # ─── Helpers ────────────────────────────────────────────────────────────────
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# ─── The failure ledger: what makes the verdict honest ──────────────────────
+#
+# Until 2026-12-28 a red line changed nothing: render_build_verdict read only
+# BUILD_DEGRADED, main ended on the checklist, and a build with red lines after
+# Phase 5 printed "Ecosystem at steady state" and exited 0. Now every log_fail
+# appends one line here, the verdict counts the lines, and main returns 1 when
+# there is one.
+#
+# A FILE, NOT A COUNTER. Half the phases log from inside a subshell (the per-app
+# loops), and a variable set there dies with it. The file is named once, in the
+# parent, by ensure_failures_file; a subshell inherits the name and appends.
+# Unnamed (a test that sources this file and calls one function), log_fail
+# records nothing and leaves no temp file behind.
+BUILD_FAILURES_FILE="${BUILD_FAILURES_FILE:-}"
+CURRENT_PHASE=""
+
+ensure_failures_file() {
+  [ -n "$BUILD_FAILURES_FILE" ] || BUILD_FAILURES_FILE="$(mktemp "${TMPDIR:-/tmp}/ecosystem-build-failures.XXXXXX")"
+}
+
+record_failure() {
+  [ -n "$BUILD_FAILURES_FILE" ] || return 0
+  local line="${1//[$'\t\n']/ }"
+  printf '%s\n' "${CURRENT_PHASE:+Phase $CURRENT_PHASE: }$line" >> "$BUILD_FAILURES_FILE"
+}
+
+build_failure_count() {
+  if [ -n "$BUILD_FAILURES_FILE" ] && [ -s "$BUILD_FAILURES_FILE" ]; then
+    wc -l < "$BUILD_FAILURES_FILE" | tr -d ' '
+  else
+    echo 0
+  fi
+}
+
+# log_tool NAME HINT COMMAND...: green with the tool's own first line of output,
+# red when the tool is absent or does not answer. Phase 2 used to print
+# `log_ok "Anchor" "$(anchor --version)"` whatever happened, so a failed
+# `cargo install` read as a check mark with an empty version.
+log_tool() {
+  local name="$1" hint="$2" version
+  shift 2
+  if have "$1" && version="$("$@" 2>/dev/null | head -1)" && [ -n "$version" ]; then
+    log_ok "$name" "$version"
+  else
+    log_fail "$name is not installed" "$hint"
+    return 1
+  fi
+}
+
+# ─── The phase log ──────────────────────────────────────────────────────────
+#
+# One tab-separated line per phase: label, start, end, seconds, result. A
+# burn-down run log copies its times from this file instead of from memory.
+# Named by main for a full build; unnamed, run_phase writes nothing.
+BUILD_RUN_LOG="${BUILD_RUN_LOG:-}"
+
+open_run_log() {
+  [ -n "$BUILD_RUN_LOG" ] || BUILD_RUN_LOG="$HOME/Library/Logs/ecosystem-build-$(date +%Y%m%d-%H%M%S).log"
+  mkdir -p "$(dirname "$BUILD_RUN_LOG")" 2>/dev/null \
+    && printf 'phase\tstart\tend\tseconds\tresult\n' >> "$BUILD_RUN_LOG" 2>/dev/null \
+    || BUILD_RUN_LOG=""
+}
+
+# run_phase LABEL FUNCTION: runs the phase, returns its status, and writes its
+# line. A phase that returns non-zero without a red line still counts as failed.
+run_phase() {
+  local label="$1" fn="$2" before after status start_s start_at
+  before=$(build_failure_count)
+  start_s=$(date +%s)
+  start_at=$(date +%Y-%m-%dT%H:%M:%S%z)
+  CURRENT_PHASE="$label"
+  "$fn"
+  status=$?
+  after=$(build_failure_count)
+  if [ "$status" -ne 0 ] && [ "$after" -eq "$before" ]; then
+    record_failure "returned $status"
+    after=$(build_failure_count)
+  fi
+  CURRENT_PHASE=""
+  if [ -n "$BUILD_RUN_LOG" ]; then
+    local result="ok"
+    [ "$after" -gt "$before" ] && result="failed ($((after - before)))"
+    printf '%s\t%s\t%s\t%s\t%s\n' "$label" "$start_at" "$(date +%Y-%m-%dT%H:%M:%S%z)" \
+      "$(($(date +%s) - start_s))" "$result" >> "$BUILD_RUN_LOG" 2>/dev/null || true
+  fi
+  return "$status"
+}
 
 BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -240,7 +370,7 @@ BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # claude.ai sign-in, his Google accounts in Chrome) is appended here as it is
 # found, and render_checklist prints the lot as the build's LAST output, in the
 # order he should do them, so after a fresh-Mac rebuild he remembers nothing
-# (docs/agents/system/house-burn-down.md, "First-run audit"). bin/local-services
+# (docs/agents/agents/steffon/sops/burn-down.md, "Owner touches"). bin/local-services
 # appends its own items to the same file.
 #
 # The ranks are LocalServices::Checklist::RANKS (bin/lib/local_services.rb);
@@ -249,6 +379,9 @@ RANK_XCODE=5
 RANK_HOMEBREW=10
 RANK_OP_AGENT=20
 RANK_GITHUB=25
+RANK_CLAUDE_INSTALL=30
+RANK_CLAUDE_LOGIN=40
+RANK_SERVICE=50
 RANK_CHROME=70
 RANK_OP_ADMIN=80
 CHECKLIST_FILE="${CHECKLIST_FILE:-}"
@@ -284,11 +417,18 @@ render_checklist() {
   CHECKLIST_FILE=""
 }
 
-# Stop the build at a phase that cannot go on, still ending on the checklist.
+# Stop the build at a phase that cannot go on, still ending on the verdict's red
+# lines and the checklist.
 stop_at() {
   echo
-  echo "${RED}Stopped at Phase $1.${RESET}"
+  case "$1" in
+    preflight) echo "${RED}Stopped at the preflight. Nothing was installed.${RESET}" ;;
+    *) echo "${RED}Stopped at Phase $1.${RESET}" ;;
+  esac
+  [ -z "$BUILD_RUN_LOG" ] || printf 'stopped at %s\t\t%s\t\tfailed\n' "$1" "$(date +%Y-%m-%dT%H:%M:%S%z)" >> "$BUILD_RUN_LOG" 2>/dev/null
+  list_build_failures
   render_checklist
+  close_failures_file
   exit 1
 }
 
@@ -376,6 +516,15 @@ if [ -f "$HOME/.zprofile" ]; then
   set +u; source "$HOME/.zprofile" 2>/dev/null || true; set -u
 fi
 
+# ─── The Brewfile ───────────────────────────────────────────────────────────
+brewfile_path() { echo "$(cd "$BIN_DIR/.." && pwd)/Brewfile"; }
+
+# The package names a Brewfile installs, one per line, without the tap prefix
+# (`brew "heroku/brew/heroku"` is the package `heroku`). `tap` lines name no package.
+brewfile_packages() {
+  awk -F '"' '/^(brew|cask) "/ { n = split($2, parts, "/"); print parts[n] }' "$1"
+}
+
 # ─── Phase 1: System tools ──────────────────────────────────────────────────
 phase_system_tools() {
   log_phase "Phase 1: System tools"
@@ -401,23 +550,28 @@ phase_system_tools() {
   fi
   log_ok "Homebrew" "$(brew --version | head -1)"
 
-  local missing=()
-  for pkg in "${HOMEBREW_PKGS[@]}" "${HOMEBREW_CASK_PKGS[@]}"; do
-    if ! brew list "${pkg##*/}" >/dev/null 2>&1; then
-      missing+=("$pkg")
-    fi
-  done
-
-  if [ ${#missing[@]} -gt 0 ]; then
-    log_act "installing ${#missing[@]} brew package(s): ${missing[*]}"
-    brew install "${missing[@]}" >/dev/null
+  # The toolchain is the Brewfile. `--no-upgrade` on both calls: this build
+  # installs what is missing and never moves a version the operator already has.
+  local brewfile pkg
+  brewfile="$(brewfile_path)"
+  if [ ! -f "$brewfile" ]; then
+    log_fail "Brewfile missing" "expected $brewfile"
+    return 1
+  fi
+  if brew bundle check --no-upgrade --file="$brewfile" >/dev/null 2>&1; then
+    log_ok "Brewfile" "nothing to install"
+  else
+    log_act "brew bundle: installing what the Brewfile names and this Mac lacks"
+    brew bundle install --no-upgrade --file="$brewfile" >/dev/null \
+      || log_fail "brew bundle did not finish" "try: brew bundle install --no-upgrade --file=$brewfile"
   fi
 
-  for pkg in ruby@3.3 mise postgresql@14 redis 1password-cli gh ffmpeg imagemagick jq heroku; do
+  # Each package by name, so a red line says which one is missing.
+  for pkg in $(brewfile_packages "$brewfile"); do
     if brew list "$pkg" >/dev/null 2>&1; then
       log_ok "$pkg"
     else
-      log_fail "$pkg install verification failed"
+      log_fail "$pkg install verification failed" "try: brew install $pkg"
     fi
   done
 
@@ -448,8 +602,11 @@ phase_system_tools() {
       log_ok "$svc service" "running"
     else
       log_act "starting $svc"
-      brew services start "$svc" >/dev/null
-      log_ok "$svc service" "started"
+      if brew services start "$svc" >/dev/null; then
+        log_ok "$svc service" "started"
+      else
+        log_fail "$svc service did not start" "try: brew services start $svc"
+      fi
     fi
   done
 }
@@ -458,51 +615,64 @@ phase_system_tools() {
 phase_languages() {
   log_phase "Phase 2: Languages"
 
+  # EVERY LINE BELOW ASKS THE TOOL, THEN LOGS. This phase used to print a check
+  # mark with whatever `<tool> --version` returned, so a failed install read green
+  # with an empty version and surfaced phases later as something else. A missing
+  # tool is a red line and the build goes on: no Rails app needs Anchor.
+
   # Node 22 via mise (>=20.18 required for turf-vault yarn deps; Heroku/CI use 22)
   if ! mise list 2>/dev/null | grep -qE "^node\s+22"; then
     log_act "installing node@22 via mise"
     mise use --global node@22 >/dev/null
   fi
-  log_ok "Node" "$(node --version 2>/dev/null)"
+  log_tool "Node" "try: mise use --global node@22" node --version
 
   if ! have yarn; then
     log_act "installing yarn (required by anchor test)"
     npm install -g yarn >/dev/null 2>&1
   fi
-  log_ok "yarn" "$(yarn --version 2>/dev/null)"
+  log_tool "yarn" "try: npm install -g yarn" yarn --version
 
   # Rust 1.89.0 (pinned for Anchor 0.32.1 compatibility)
   if ! have rustc; then
     log_act "installing Rust via rustup (non-interactive)"
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.89.0 >/dev/null
     # shellcheck disable=SC1091
-    set +u; source "$CARGO_PREFIX/env"; set -u
+    if [ -f "$CARGO_PREFIX/env" ]; then set +u; source "$CARGO_PREFIX/env"; set -u; fi
   fi
-  log_ok "Rust" "$(rustc --version)"
+  log_tool "Rust" "try: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.89.0" rustc --version
 
-  # Solana CLI via Anza (release.solana.com is deprecated — gotcha)
+  # Solana CLI via Anza. release.solana.com is deprecated and answers with SSL
+  # errors. The installer writes its PATH line to ~/.profile, which zsh does not
+  # read: Phase 3's ~/.zshrc block is what puts `solana` on PATH.
   if ! have solana; then
     log_act "installing Solana CLI from release.anza.xyz"
     sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)" >/dev/null
     export PATH="$SOLANA_PREFIX/bin:$PATH"
   fi
-  log_ok "Solana CLI" "$(solana --version 2>&1 | head -1)"
+  log_tool "Solana CLI" "try: sh -c \"\$(curl -sSfL https://release.anza.xyz/stable/install)\"" solana --version
 
   # Anchor 0.32.1
   if ! have anchor; then
     log_act "installing Anchor 0.32.1 via cargo (~5 min — large compile)"
     cargo install anchor-cli --version 0.32.1 --locked >/dev/null 2>&1
   fi
-  log_ok "Anchor" "$(anchor --version)"
+  log_tool "Anchor" "try: cargo install anchor-cli --version 0.32.1 --locked" anchor --version
 
-  # Local Solana dev keypair (NOT one of the agent vault wallets)
+  # Local Solana dev keypair (NOT one of the agent vault wallets). A burned-down
+  # Mac gets a NEW address: nothing files this key, on purpose.
   if [ ! -f "$HOME/.config/solana/id.json" ]; then
     log_act "generating local Solana dev keypair"
     mkdir -p "$HOME/.config/solana"
     solana-keygen new --no-bip39-passphrase --silent --outfile "$HOME/.config/solana/id.json"
     solana config set --url devnet >/dev/null
   fi
-  log_ok "Solana keypair" "$(solana address 2>/dev/null) (devnet)"
+  if [ -f "$HOME/.config/solana/id.json" ]; then
+    log_ok "Solana keypair" "$(solana address 2>/dev/null) (devnet)"
+  else
+    log_fail "Solana keypair not created" "try: solana-keygen new --no-bip39-passphrase --outfile ~/.config/solana/id.json"
+  fi
+  return 0
 }
 
 # ─── Phase 3: Shell config ──────────────────────────────────────────────────
@@ -708,6 +878,12 @@ phase_repos() {
   for repo in "${SIBLING_REPOS[@]}"; do
     [ -d "$PROJECTS_DIR/$repo/.git" ] || need_clone=1
   done
+  local row
+  if [ "${#CLONE_ONLY_REPOS[@]}" -gt 0 ]; then
+    for row in "${CLONE_ONLY_REPOS[@]}"; do
+      [ -d "$PROJECTS_DIR/${row%%$'\t'*}/.git" ] || need_clone=1
+    done
+  fi
   if [ "$need_clone" = 1 ] && ! gh auth status >/dev/null 2>&1 && [ -x "$BIN_DIR/gh-auth-refresh" ]; then
     local gh_export
     if gh_export="$(ruby "$BIN_DIR/gh-auth-refresh" --export 2>/dev/null)" && [ -n "$gh_export" ]; then
@@ -740,6 +916,24 @@ phase_repos() {
       log_ok "$repo" "cloned"
     fi
   done
+
+  # Every other repo config/apps.yml names: cloned, and nothing more. A failed
+  # clone here is a red line and the build goes on, because no phase below
+  # needs one of these checkouts.
+  [ "${#CLONE_ONLY_REPOS[@]}" -gt 0 ] || return 0
+  local slug full
+  for row in "${CLONE_ONLY_REPOS[@]}"; do
+    slug="${row%%$'\t'*}"
+    full="${row#*$'\t'}"
+    if [ -d "$PROJECTS_DIR/$slug/.git" ]; then
+      log_ok "$slug" "present (clone only)"
+    elif gh repo clone "$full" "$PROJECTS_DIR/$slug" >/dev/null 2>&1; then
+      log_ok "$slug" "cloned (clone only: no bundle, database or server)"
+    else
+      log_fail "$slug not cloned" "try: gh repo clone $full $PROJECTS_DIR/$slug"
+    fi
+  done
+  return 0
 }
 
 # ─── Phase 5b: Agent runtime ────────────────────────────────────────────────
@@ -752,11 +946,18 @@ phase_agent_docs() {
     return 1
   fi
 
-  # Installs the root AGENTS.md/CLAUDE.md, user-global skills, and Codex hooks in one pass.
-  "$runtime" install >/dev/null
-  log_ok "projects/AGENTS.md" "installed from mcritchie-studio/docs/agents/index.md"
-  log_ok "agent skills" "installed to ~/.claude/skills and ~/.codex/skills"
-  log_ok "Codex runtime" "marker hooks configured"
+  # Installs the root AGENTS.md/CLAUDE.md, user-global skills, and Codex hooks in
+  # one pass. Its exit code is the verdict: this phase used to discard it and
+  # print three check marks whatever it was. A red here does not stop the build
+  # (the apps do not need the agent runtime to boot); it counts in the verdict.
+  if "$runtime" install >/dev/null; then
+    log_ok "projects/AGENTS.md" "installed from mcritchie-studio/docs/agents/index.md"
+    log_ok "agent skills" "installed to ~/.claude/skills and ~/.codex/skills"
+    log_ok "Codex runtime" "marker hooks configured"
+  else
+    log_fail "bin/agent-runtime install failed" "its own lines above say why; then: $runtime install && $runtime doctor"
+  fi
+  return 0
 }
 
 # THE HUB'S SPOTRAC SEED SKIPS WITHOUT R2, AND A SKIP EXITS 0. db:seed runs with
@@ -954,10 +1155,30 @@ report_pff_grades() {
   return 0
 }
 
-# The build's closing line. Green only when nothing above degraded it.
+# The red lines the ledger holds, one per line. Prints nothing when it is empty.
+list_build_failures() {
+  [ "$(build_failure_count)" -gt 0 ] || return 0
+  local line
+  while IFS= read -r line; do
+    echo "  ${RED}✗${RESET} $line"
+  done < "$BUILD_FAILURES_FILE"
+}
+
+close_failures_file() {
+  [ -n "$BUILD_FAILURES_FILE" ] && rm -f "$BUILD_FAILURES_FILE"
+  BUILD_FAILURES_FILE=""
+}
+
+# The build's closing line, and its exit code: 0 only when no red line was
+# logged. Red beats yellow: a failed build that is also degraded reads FAILED and
+# lists both.
 render_build_verdict() {
-  local color="$GREEN" verdict="Ecosystem at steady state" item
-  if [ "${#BUILD_DEGRADED[@]}" -gt 0 ]; then
+  local color="$GREEN" verdict="Ecosystem at steady state" item failures
+  failures=$(build_failure_count)
+  if [ "$failures" -gt 0 ]; then
+    color="$RED"
+    verdict="Ecosystem build FAILED ($failures)"
+  elif [ "${#BUILD_DEGRADED[@]}" -gt 0 ]; then
     color="$YELLOW"
     verdict="Ecosystem up, DEGRADED"
   fi
@@ -965,12 +1186,15 @@ render_build_verdict() {
   echo "${color}${BOLD}═══════════════════════════════════════════════${RESET}"
   echo "${color}${BOLD}  ${verdict}${RESET}"
   echo "${color}${BOLD}═══════════════════════════════════════════════${RESET}"
+  list_build_failures
   if [ "${#BUILD_DEGRADED[@]}" -gt 0 ]; then
     for item in "${BUILD_DEGRADED[@]}"; do
       echo "  ${YELLOW}!${RESET} $item"
     done
   fi
+  [ -z "$BUILD_RUN_LOG" ] || echo "  ${DIM}Phase times: $BUILD_RUN_LOG${RESET}"
   echo
+  [ "$failures" -eq 0 ]
 }
 
 # ─── Phase 6c: NFL headshots (opt-in: WITH_NFL_HEADSHOTS=1) ─────────────────
@@ -1080,7 +1304,11 @@ phase_anchor() {
         log_act "turf-vault: yarn install (test deps for anchor test)"
         yarn install --silent 2>/dev/null
       fi
-      log_ok "turf-vault yarn deps"
+      if [ -d node_modules ]; then
+        log_ok "turf-vault yarn deps"
+      else
+        log_fail "turf-vault yarn install left no node_modules" "try: cd $vault_path && yarn install"
+      fi
 
       if [ ! -f target/deploy/turf_vault.so ]; then
         log_act "turf-vault: anchor build (~3-5 min first time)"
@@ -1108,7 +1336,11 @@ phase_anchor() {
         log_act "$app: npm install"
         npm install --silent --no-fund --no-audit >/dev/null 2>&1
       fi
-      log_ok "$app npm deps"
+      if [ -d node_modules ]; then
+        log_ok "$app npm deps"
+      else
+        log_fail "$app npm install left no node_modules" "try: cd $app_path && npm install"
+      fi
     )
   done
 
@@ -1246,19 +1478,28 @@ phase_services() {
       || log_fail "services restore" "bin/local-services restore failed; the build goes on"
   fi
 
-  # The ADMIN token is the ship lane's, read only before a production deploy,
-  # so its absence blocks nothing here; it is owed all the same.
+  check_admin_token
+  check_chrome_profiles
+  return 0
+}
+
+# The ADMIN token is the ship lane's, read only before a production deploy, so
+# its absence blocks nothing; it is owed all the same. Shared by Phase 10 and
+# the preflight, so the checklist words it once.
+check_admin_token() {
   if grep -qs '^export OP_ADMIN_SERVICE_ACCOUNT_TOKEN=' "$HOME/.zprofile.admin"; then
     log_ok "1Password admin token" "in ~/.zprofile.admin (opt-in, not auto-loaded)"
   else
     log_act "1Password admin token not installed (needed before any production deploy)"
-    checklist_add "$RANK_OP_ADMIN" "Before any production deploy: create the SECOND 1Password service account token (read on studio-agents-admin only), copy it, install it (house-burn-down.md 5a-ii)" \
+    checklist_add "$RANK_OP_ADMIN" "Before any production deploy: create the SECOND 1Password service account token (read on studio-agents-admin only), copy it, install it (docs/agents/modules/credentials.md, 1Password Service Account)" \
       "bin/setup-1pass-token --admin"
   fi
+}
 
-  # Chrome's profiles are signed in by hand (Google asks the person); the
-  # avatar-menu order is then restored from 1Password. The launcher app that
-  # `bin/chrome-profiles apply` generates is the sign it has been done.
+# Chrome's profiles are signed in by hand (Google asks the person); the
+# avatar-menu order is then restored from 1Password. The launcher app that
+# `bin/chrome-profiles apply` generates is the sign it has been done.
+check_chrome_profiles() {
   if [ -d "$HOME/Applications/Chrome (Ordered Profiles).app" ]; then
     log_ok "Chrome profiles" "ordered launcher present"
   else
@@ -1266,20 +1507,170 @@ phase_services() {
     checklist_add "$RANK_CHROME" "Sign each Google account into Chrome, then restore the avatar-menu order from 1Password (SOP chrome-profiles)" \
       "bin/chrome-profiles status && bin/chrome-profiles apply && bin/chrome-profiles pin-dock"
   fi
+}
+
+# ─── Phase 11: Doctor ───────────────────────────────────────────────────────
+# The build's last check: bin/agent-runtime doctor, which is read-only. The
+# build used to end without asking it, so no single command said whether the
+# agent runtime it had just installed was whole.
+phase_doctor() {
+  log_phase "Phase 11: Doctor (bin/agent-runtime doctor)"
+  local runtime="$PROJECTS_DIR/mcritchie-studio/bin/agent-runtime"
+  if [ ! -x "$runtime" ]; then
+    log_fail "bin/agent-runtime missing or not executable" "no doctor ran"
+    return 0
+  fi
+  if "$runtime" doctor; then
+    log_ok "agent runtime doctor" "green"
+  else
+    log_fail "agent runtime doctor is red" "its own lines above say what; then: $runtime install && $runtime doctor"
+  fi
   return 0
+}
+
+# ─── Preflight: what the build needs, checked before anything is installed ──
+#
+# INSTALLS NOTHING, WRITES NOTHING. It reads the machine and prints two things:
+# what BLOCKS the build (a red line; the build would stop on it anyway, twenty
+# minutes in) and what only the operator can do that blocks nothing (the
+# checklist). Before this existed the operator learned about the 1Password
+# token after the toolchain had installed, and about the admin token and Chrome
+# only when the second pass ended.
+#
+# Returns 0 when the build can run in one pass, 1 when something blocks it.
+# What blocks: no Xcode Command Line Tools, no Homebrew, no Brewfile, no network, no 1Password agent token, or a token
+# that cannot see the agent vault. Everything else is owed, not blocking.
+#
+# In a full build the checklist lines this adds are dropped again when nothing
+# blocks (main does it): the phases that follow add the same items in their own
+# words, and the list must name each once.
+PREFLIGHT_BLOCKED=0
+preflight_block() { log_fail "$@"; PREFLIGHT_BLOCKED=$((PREFLIGHT_BLOCKED + 1)); }
+
+phase_preflight() {
+  log_phase "Preflight: what the build needs (installs nothing)"
+  PREFLIGHT_BLOCKED=0
+  local hub="$PROJECTS_DIR/mcritchie-studio"
+
+  # The launchd jobs, the hooks in ~/.claude/settings.json, the git credential
+  # helper and the installed AGENTS.md all name /Users/alex/projects. PROJECTS_DIR
+  # moves the clones and none of those.
+  if [ "$PROJECTS_DIR" = "/Users/alex/projects" ]; then
+    log_ok "projects root" "$PROJECTS_DIR"
+  else
+    log_warn "projects root is $PROJECTS_DIR" "the always-on services, hooks and AGENTS.md name /Users/alex/projects: the macOS user must be 'alex' for them to work"
+  fi
+  if [ "$BIN_DIR" = "$hub/bin" ]; then
+    log_ok "hub checkout" "$hub"
+  else
+    log_warn "this script is not the hub checkout's" "running $BIN_DIR; the build works on $hub"
+  fi
+
+  if xcode-select -p >/dev/null 2>&1; then
+    log_ok "Xcode Command Line Tools"
+  else
+    preflight_block "Xcode Command Line Tools not installed" "git, Homebrew and every compiler need them"
+    checklist_add "$RANK_XCODE" "Install the Xcode Command Line Tools (a macOS dialog), then re-run the build" \
+      "xcode-select --install   # then: bin/ecosystem-build"
+  fi
+
+  if have brew; then
+    log_ok "Homebrew"
+  else
+    preflight_block "Homebrew not installed"
+    checklist_add "$RANK_HOMEBREW" "Install Homebrew (it asks for your Mac password), then re-run the build" \
+      '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"   # then: bin/ecosystem-build'
+  fi
+
+  if [ -f "$(brewfile_path)" ]; then
+    log_ok "Brewfile" "$(brewfile_packages "$(brewfile_path)" | wc -l | tr -d ' ') packages named"
+  else
+    preflight_block "Brewfile missing" "expected $(brewfile_path)"
+  fi
+
+  if curl -sSI --max-time 10 -o /dev/null https://github.com 2>/dev/null; then
+    log_ok "network" "github.com answers"
+  else
+    preflight_block "no network" "github.com did not answer in 10 seconds; every phase downloads"
+  fi
+
+  # The token. `bin/setup-1pass-token` needs `op`, which Phase 1 installs, so on
+  # a blank Mac the one command installs the CLI first.
+  if [ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]; then
+    preflight_block "1Password agent token not set" "OP_SERVICE_ACCOUNT_TOKEN: nothing past the toolchain works without it"
+    local token_cmd="bin/setup-1pass-token && source ~/.zprofile && bin/ecosystem-build"
+    have op || token_cmd="brew install --cask 1password-cli && $token_cmd"
+    checklist_add "$RANK_OP_AGENT" "Create the 1Password AGENT service account token (read on studio-agents) at https://start.1password.com (Developer Tools > Service Accounts), copy it, install it, then re-run the build" \
+      "$token_cmd"
+  else
+    local agent_vault="${MCR_OP_VAULT_AGENT:-studio-agents}"
+    agent_vault_visible "$agent_vault"
+    case $? in
+      0) log_ok "1Password agent token" "set, agent vault '$agent_vault' visible" ;;
+      2) log_ok "1Password agent token" "set; the vault is checked in Phase 4, once Phase 1 has installed op and jq" ;;
+      *) preflight_block "1Password agent token cannot see the '$agent_vault' vault" \
+                         "check the token's vault grants, or set MCR_OP_VAULT_AGENT" ;;
+    esac
+  fi
+
+  # Owed, not blocking. Phase 10 words the Claude and service items itself
+  # (bin/local-services); these lines are for a preflight run on its own.
+  if ! have claude; then
+    log_act "Claude Code not installed (the always-on services need it)"
+    checklist_add "$RANK_CLAUDE_INSTALL" "Install Claude Code (the CLI the agents and the dispatcher run)" \
+      "curl -fsSL https://claude.ai/install.sh | bash"
+    checklist_add "$RANK_CLAUDE_LOGIN" "Sign Claude Code in with your claude.ai account, not an API key" \
+      "claude auth login   # then: bin/ecosystem-build --phase services"
+  elif claude auth status 2>/dev/null | grep -q '"authMethod": *"claude.ai"'; then
+    log_ok "Claude Code" "signed in with claude.ai"
+  else
+    log_act "Claude Code is not signed in with claude.ai"
+    checklist_add "$RANK_CLAUDE_LOGIN" "Sign Claude Code in with your claude.ai account, not an API key" \
+      "claude auth login   # then: bin/ecosystem-build --phase services"
+  fi
+
+  if grep -qs '^AGENT_API_SECRET=.' "$hub/.env"; then
+    log_ok "AGENT_API_SECRET" "in the hub's .env (the launchd services read it there)"
+  else
+    log_act "AGENT_API_SECRET is not in the hub's .env yet (the launchd services cannot reach 1Password)"
+    checklist_add "$RANK_SERVICE" "After the build: put AGENT_API_SECRET in the hub's .env for the always-on services; the services phase prints the exact line" \
+      "bin/ecosystem-build --phase services"
+  fi
+
+  check_admin_token
+  check_chrome_profiles
+
+  echo
+  if [ "$PREFLIGHT_BLOCKED" -eq 0 ]; then
+    echo "  ${GREEN}${BOLD}Preflight: ready.${RESET} Nothing blocks the build; it runs in one pass."
+    return 0
+  fi
+  echo "  ${RED}${BOLD}Preflight: BLOCKED ($PREFLIGHT_BLOCKED).${RESET} Nothing was installed. Do the red lines first; the list below has each command."
+  return 1
 }
 
 # ─── Main ───────────────────────────────────────────────────────────────────
 usage() {
   cat <<'TXT'
-usage: bin/ecosystem-build [--phase services]
+usage: bin/ecosystem-build [--preflight | --skip-preflight | --phase services]
 
-  Idempotent McRitchie ecosystem setup + verification. Installs missing system
-  tools and bundles, prepares databases, BOUNCES EVERY RAILS SERVER, writes an
-  env snapshot, restores the always-on local services (config/local_services.yml)
-  and the Claude Code allow-rules, and ends with a numbered checklist of what
-  only you can do.
+  Idempotent McRitchie ecosystem setup + verification. Checks what it needs
+  first (the preflight), then installs missing system tools (the Brewfile) and
+  bundles, clones every repo config/apps.yml names, prepares databases, BOUNCES
+  EVERY RAILS SERVER, writes an env snapshot, restores the always-on local
+  services (config/local_services.yml) and the Claude Code allow-rules, and ends
+  with a verdict and a numbered checklist of what only you can do.
 
+  Exit code: 0 only when no phase logged a red line. Any red line makes the
+  verdict "Ecosystem build FAILED (n)" and the exit code 1. Each phase's start,
+  end and result go to ~/Library/Logs/ecosystem-build-<stamp>.log.
+
+    --preflight        only the preflight and the checklist: INSTALLS NOTHING.
+                       Exit 0 when the build can run in one pass, 1 when
+                       something blocks it
+    --skip-preflight   the build without the preflight stop: installs the
+                       toolchain even with no 1Password token, then stops at
+                       Phase 4
     --phase services   only the services phase and the checklist: no install,
                        no database, no server bounce
     --help, -h         this text — BUILDS NOTHING, bounces no server, installs
@@ -1293,7 +1684,7 @@ main() {
   # main() took no parameters and read no arguments, while the call site below
   # passes "$@" — so every argument was silently discarded and `bin/ecosystem-build
   # --help` ran the FULL build: brew/gem installs, `git clone`, `bundle install`,
-  # `db:prepare` with seeds, a restart of every Rails server, and a chmod-600 env
+  # `db:create db:migrate db:seed`, a restart of every Rails server, and a chmod-600 env
   # snapshot. The largest blast radius of any script in this bin/, reachable from
   # the one probe an operator is most likely to try on an unfamiliar command.
   #
@@ -1307,9 +1698,29 @@ main() {
   done
   if [ "$#" -eq 2 ] && [ "$1" = "--phase" ] && [ "$2" = "services" ]; then
     echo "${BOLD}${YELLOW}McRitchie ecosystem build — services phase only${RESET}"
+    ensure_failures_file
+    local services_failures
+    CURRENT_PHASE="10"
     phase_services
+    CURRENT_PHASE=""
+    services_failures=$(build_failure_count)
     render_checklist
-    return 0
+    close_failures_file
+    [ "$services_failures" -eq 0 ]
+    return
+  fi
+  if [ "$#" -eq 1 ] && [ "$1" = "--preflight" ]; then
+    echo "${BOLD}${YELLOW}McRitchie ecosystem build — preflight only${RESET}"
+    local preflight_status
+    phase_preflight
+    preflight_status=$?
+    render_checklist
+    return "$preflight_status"
+  fi
+  local run_preflight=1
+  if [ "$#" -eq 1 ] && [ "$1" = "--skip-preflight" ]; then
+    run_preflight=0
+    shift
   fi
   if [ "$#" -gt 0 ]; then
     echo "ecosystem-build: unrecognized argument(s): $* — NOTHING was built, installed, or restarted." >&2
@@ -1319,30 +1730,48 @@ main() {
   fi
 
   echo "${BOLD}${YELLOW}McRitchie ecosystem build${RESET}"
-  echo "${DIM}Detects state, fills gaps, bounces servers. Idempotent.${RESET}"
+  echo "${DIM}Checks its needs, fills gaps, bounces servers. Idempotent.${RESET}"
+  ensure_failures_file
+  open_run_log
 
-  phase_system_tools     || stop_at 1
-  phase_languages        || stop_at 2
-  phase_shell_config
-  phase_secrets          || stop_at 4
-  phase_repos            || stop_at 5
-  phase_agent_docs       || stop_at 5b
-  phase_secrets          || stop_at 5c
-  phase_bundles_dbs
-  phase_nfl_data
-  phase_nfl_headshots
-  phase_anchor
-  phase_servers
-  phase_env_snapshot
-  phase_services
+  # THE PREFLIGHT STOPS THE BUILD BEFORE THE FIRST INSTALL. What it adds to the
+  # checklist is dropped when nothing blocks: the phases below name the same
+  # items themselves, and the closing list must hold each once.
+  if [ "$run_preflight" = 1 ]; then
+    run_phase preflight phase_preflight || stop_at preflight
+    [ -z "$CHECKLIST_FILE" ] || : > "$CHECKLIST_FILE"
+  fi
 
+  run_phase 1 phase_system_tools || stop_at 1
+  # Phase 1 installed Ruby: read the two registries again, in case the first
+  # read (top of file) ran before any Ruby existed.
+  reset_repo_lists; load_satellites; load_app_repos
+  run_phase 2 phase_languages    || stop_at 2
+  run_phase 3 phase_shell_config
+  run_phase 4 phase_secrets      || stop_at 4
+  run_phase 5 phase_repos        || stop_at 5
+  run_phase 5b phase_agent_docs  || stop_at 5b
+  run_phase 5c phase_secrets     || stop_at 5c
+  run_phase 6 phase_bundles_dbs
+  run_phase 6b phase_nfl_data
+  run_phase 6c phase_nfl_headshots
+  run_phase 7 phase_anchor
+  run_phase 8 phase_servers
+  run_phase 9 phase_env_snapshot
+  run_phase 10 phase_services
+  run_phase 11 phase_doctor
+
+  local verdict_status
   render_build_verdict
+  verdict_status=$?
   for i in "${!RAILS_APPS[@]}"; do
     printf "  %-18s http://localhost:%s\n" "${RAILS_APPS[$i]}:" "${RAILS_PORTS[$i]}"
   done
   echo "  Login:             magic link to alex@mcritchie.studio"
   # The LAST output: what only the operator can do, numbered, in order.
   render_checklist
+  close_failures_file
+  return "$verdict_status"
 }
 
 # Sourcing this file must define its functions and run NOTHING — that is what
