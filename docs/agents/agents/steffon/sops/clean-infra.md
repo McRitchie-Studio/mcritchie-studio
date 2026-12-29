@@ -167,61 +167,38 @@ bin/agent-worktree cleanup --reclaim --yes   # full teardown + Redis band shrink
 > The gate cannot see a tag, so it keeps refusing — but the tag satisfies its
 > actual concern. **Record the override in the ledger.**
 
-### Step 3 — Stale unmerged desks, by hand
+### Step 3 — Finished desks that never merged
 
-The reclaim can never take these: a clean desk on a genuinely **unmerged** branch
-is invisible to its safety gate, and these accumulate until they pin the band
-wide (2026-08-08: 14 of 27 surviving slots were exactly this). `remove --force`
-does not help — it clears the content guard only for the merged-PR case.
-
-Exclude first, then triage what survives. Never reach a desk whose task is in any
-OPEN stage, whose stack is `up`, which holds a live builder claim, which is
-`_ship`/`_gate`, or which is in this run's carve-out.
-
-For each survivor, with `<wt>` = `/Users/alex/projects/<app>/.worktrees/<slug>`:
+The reclaim sweep takes merged desks only. A clean desk whose task is `archived` (or
+`shipped`) and whose branch never merged goes by name:
 
 ```bash
-git -C <wt> status --porcelain                       # MUST be empty; a dirty desk EXITS this
-                                                      # protocol — it may hold unlanded work
-git -C <wt> branch --show-current                     # EMPTY = detached → the block above, not this
-git -C <wt> rev-list --count HEAD --not --remotes=origin   # UNPUSHED: on no origin ref. Still
-                                                      # right once the merged branch is deleted
-bin/task show <slug>                                  # board stage
+bin/agent-worktree remove <app> <slug>          # dry run: the blockers, or the candidate
+bin/agent-worktree remove <app> <slug> --yes
 ```
 
-**Preserve before removing** — no case falls through to deletion:
+`remove` clears the content guard for it only when the board names the finished stage,
+GitHub answers that the branch has no open PR, and the tree is clean. The teardown then
+**preserves first**: it pushes HEAD to `feat/<slug>` when origin has no such branch, else to
+the tag `preserved/<slug>`, asks origin for the ref, and stops with the desk whole when
+origin does not confirm it. It files the desk ledger row itself.
 
-- **Task in an open stage** — stop; it belongs to its lane.
-- **Zero unpushed, task archived or absent** — nothing owed; origin holds it.
-- **Unpushed commits, or branch absent from origin** — push it:
-  `git -C <wt> push -u origin feat/<slug>`.
-- **Push refused as non-fast-forward** — never force-push an archived task's
-  branch. Tag the local HEAD instead:
-  `git -C <wt> tag archive/<slug>-local $(git -C <wt> rev-parse HEAD) && git -C <wt> push origin refs/tags/archive/<slug>-local`.
+What `remove` does not do, so do it first:
 
-**Before writing any desk off, diff its ideas against its base branch and ask:
-did this land, or did we re-suffer it?** A branch is superseded only if you can
-point at the code that supersedes it. Record the verdict or the debt in
-[`../../../maintenance/parking-lot.md`](../../../maintenance/parking-lot.md).
+- **Task in an open stage, a live holder (`bin/agent-worktree holder <slug>`), an open
+  PR** — stop; the desk belongs to its lane.
+- **Dirty tree** — `remove` refuses. Read the diff. Commit it to a tag and push it, compare
+  the tag's tree with the desk, then reset the desk:
+  `git push origin <commit>:refs/tags/preserved/<slug>-wip`.
+- **A secret in the work, in a public repo** — never push it. Leave the desk and report it.
+- **Stashes** are per repo, not per desk, and other sessions share the stack: never pop or
+  drop one. Preserve with `git push origin <stash-sha>:refs/tags/preserved/stash-<repo>-<n>`.
+- **A local branch with no desk** can hold unpushed commits too:
+  `git rev-list --count <branch> --not --remotes=origin`. Push the ones whose task is archived.
 
-Then tear down in the launcher's own order — this hand-path drives raw git and
-bypasses every check above, so **re-assert the carve-out and the exclusions
-immediately before this block**:
-
-```bash
-bin/agent-worktree down <app> <slug>       # STOP THE STACK FIRST. Skip when the list row
-                                            # says missing-env: `down` aborts without a stack env.
-[ -z "$(git -C <wt> status --porcelain)" ] || { echo "DIRTY — STOP"; exit 1; }
-redis-cli -n <db> flushdb                  # <db> from step 1's list row; skip when blank
-git -C /Users/alex/projects/<app> worktree remove .worktrees/<slug>   # UN-forced — keep the guard
-git -C /Users/alex/projects/<app> branch -D feat/<slug>               # only after the tip is on origin
-git -C /Users/alex/projects/<app> worktree prune
-```
-
-Record the override yourself — no CLI path files an unmerged desk on the desk ledger.
-File it by hand with `bin/agent-worktree cleanup --write` if the desk is a candidate, or
-post the record directly (`POST /api/v1/desk_records`, `status: "removed"`), so the
-teardown has an audit row like every other one.
+**Before writing any branch off, diff its ideas against its base and ask: did this land,
+or did we re-suffer it?** A preserved ref is not a verdict. Record the verdict or the debt
+in [`../../../maintenance/parking-lot.md`](../../../maintenance/parking-lot.md).
 
 ### Step 4 — Sweep the regenerable disk
 
@@ -323,6 +300,9 @@ desk owns, and it refuses the whole run when a repo or the cluster cannot be rea
 bin/agent-worktree sweep-orphan-dbs           # dry run: the list, with open connections
 bin/agent-worktree sweep-orphan-dbs --apply   # drop them; a DB with a connection is skipped
 ```
+
+It also keeps a database younger than two hours (`ORPHAN_DB_MIN_AGE_SECONDS`), or one whose
+age it cannot read: `task begin` creates a desk's databases before the desk is on disk.
 
 Kill stale stack pids and drop orphaned per-desk databases that `doctor` names. File
 anything you are unsure about on the desk ledger (`bin/agent-worktree cleanup --write`)

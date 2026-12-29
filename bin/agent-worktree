@@ -83,6 +83,8 @@ require_relative "lib/remedy"
 require_relative "lib/desk_node_modules"
 # DeskGuard.no_database_app? — a Rails app with no database gets no db:prepare.
 require_relative "lib/desk_guard"
+# DeskPreserve.preserve! — a teardown first puts every commit on HEAD on an origin ref.
+require_relative "lib/desk_preserve"
 
 # This script, absolute, for the remedies it prints (bin/lib/remedy.rb).
 AGENT_WORKTREE_CMD = Remedy.command("agent-worktree", __dir__).freeze
@@ -2611,6 +2613,45 @@ def orphan_desk_databases
   [orphans, [], keep]
 end
 
+# THE AGE FLOOR. `task begin` creates a desk's databases before the desk is on disk for
+# the keep set to see, so a sweep that ran in that window named a live desk's new test
+# database as an orphan (2026-12-28). A database younger than this is never an orphan
+# yet; ORPHAN_DB_MIN_AGE_SECONDS overrides it. Two hours covers the slowest cold begin
+# and the desk channel's idle window (ClaimLease::DESK_IDLE_SECONDS).
+ORPHAN_DB_MIN_AGE_SECONDS = 2 * 60 * 60
+
+def orphan_db_min_age
+  integer_env("ORPHAN_DB_MIN_AGE_SECONDS", ORPHAN_DB_MIN_AGE_SECONDS)
+end
+
+# Seconds since each database was created ({ name => seconds }), or nil when the cluster
+# could not say. Postgres keeps no creation time; the database directory's PG_VERSION file
+# is written once, by CREATE DATABASE, so its mtime is the creation time.
+def database_ages
+  ok, out, = capture_status(
+    "psql", "-AtqF", "\t", "-c",
+    "SELECT datname, floor(extract(epoch FROM now() - (pg_stat_file('base/' || oid || '/PG_VERSION')).modification)) " \
+    "FROM pg_database WHERE NOT datistemplate",
+    "postgres"
+  )
+  return nil unless ok
+
+  out.to_s.split("\n").to_h do |line|
+    name, age = line.split("\t", 2)
+    [name.to_s.strip, age.to_s.strip.match?(/\A\d+\z/) ? age.to_i : nil]
+  end
+end
+
+# PURE. Splits the orphans into [old enough to drop, too young to judge]. A database
+# whose age is unknown (an unreadable cluster, a name the age read did not return) is
+# too young: an unknown never reads as permission to delete.
+def orphan_age_partition(orphans, ages, min_age)
+  orphans.partition do |name|
+    age = ages.is_a?(Hash) ? ages[name] : nil
+    !age.nil? && age >= min_age
+  end
+end
+
 def desk_db_shape?(name)
   name.to_s.match?(/\A[a-z0-9_]+_development_[a-z0-9_]+\z/)
 end
@@ -4029,6 +4070,34 @@ end
 # never stops the sweep.
 TEARDOWN_LEAK_EXIT = 3
 
+# A teardown that could not put the desk's commits on origin. The desk stays whole.
+class DeskPreserveRefused < StandardError; end
+
+# PRESERVE, THEN RECLAIM (task preserve-then-reclaim-desks). The teardown deletes the
+# worktree and its local branch, so a commit that is on no origin ref dies with them:
+# ten finished desks held 46 such commits on 2026-12-28. Before anything is destroyed,
+# HEAD goes to origin (bin/lib/desk_preserve.rb): the branch when its name is free there,
+# else the tag `preserved/<desk>`. A push origin refuses, or does not confirm, raises, and
+# the callers leave the desk in place. In practice this is the finished-task `remove`
+# (finished_clears_content_blocker?): the sweep's candidates have already landed.
+def preserve_desk_commits!(dir, record)
+  # Content that LANDED is not stranded work: a merged or diff-empty branch, or a PR
+  # GitHub reports merged at this HEAD (`remove --force`). A squash merge leaves the
+  # feature commits on no origin ref once the branch is pruned, and pushing them would
+  # put every pruned branch back.
+  return nil if record[:content_landed] || (record.key?(:dirty) && record.key?(:merged) && cleanup_ready?(record))
+
+  result = DeskPreserve.preserve!(dir, slug: record[:task].to_s.empty? ? File.basename(dir.to_s) : record[:task])
+  unless result.ok?
+    raise DeskPreserveRefused,
+          "#{worktree_label(record)}: #{result.error}; #{result.count || "some"} commit(s) on HEAD are on no " \
+          "origin ref and a teardown would delete them. The desk is left in place."
+  end
+
+  log_ok("preserved #{result.count} commit(s) of #{worktree_label(record)} at origin #{result.ref}") if result.pushed?
+  result
+end
+
 # The per-worktree teardown shared by `remove` and `cleanup --reclaim`:
 # open the ledger record, stop the stack, flush its Redis DB, drop the desk's
 # databases, drop the git worktree, delete the local branch, and close the record
@@ -4036,6 +4105,9 @@ TEARDOWN_LEAK_EXIT = 3
 # Callers handle band scale-in, the registry refresh and the exit code once, after
 # the (possibly batched) teardown.
 def teardown_worktree(app, dir, record)
+  # PRESERVE BEFORE EVERYTHING. It destroys nothing, so it runs ahead of the record: a
+  # desk whose commits could not reach origin is refused with no ledger row opened.
+  preserve_desk_commits!(dir, record)
   # RECORD FIRST, DESTROY SECOND. The ledger write used to sit in the middle of this
   # sequence, which was survivable while it was a local file append and is not while it
   # is a network call — a teardown that stopped the stack and then failed to record would
@@ -4202,7 +4274,13 @@ def run_reclaim(app = nil, yes: false)
 
       # A spared process is reported for THIS desk and the loop runs on: the desk itself is
       # gone either way, and stopping the batch would strand every desk after it.
-      spared = teardown_worktree(fresh[:app], dir, fresh)
+      begin
+        spared = teardown_worktree(fresh[:app], dir, fresh)
+      rescue DeskPreserveRefused => e
+        # Nothing was destroyed; the batch runs on.
+        puts "skipping #{e.message}"
+        next
+      end
       freed << { slug: "#{fresh[:app].fetch("slug")}/#{fresh[:task]}", redis_db: fresh[:redis_db], leaked: spared }
       leak_note = spared.empty? ? "" : " — left #{spared.size} process(es) running, see teardown-leak above"
       puts "reclaimed #{fresh[:app].fetch("slug")}/#{fresh[:task]} (freed redis db #{fresh[:redis_db]})#{leak_note}"
@@ -4278,6 +4356,30 @@ def refuse_primary_checkout!(app, dir)
   abort "refusing: #{dir} is the primary checkout of #{app.fetch("slug")}, not a desk"
 end
 
+# --- a finished task's desk whose branch never merged -----------------------------------
+# An archived task's branch is by definition not on the base, so `remove` refused its desk
+# for ever and clean-infra tore it down by hand with raw git. `remove` now clears the
+# content guard for it, because the teardown preserves first (preserve_desk_commits!):
+# nothing the desk holds is lost. Never the automatic sweep: only the explicit `remove`.
+#
+# PURE. All three must hold: the board NAMED a finished stage, GitHub ANSWERED that the
+# branch has no open PR (:none; an unreachable GitHub does not clear), and the tree is clean.
+def finished_clears_content_blocker?(record, stage:, pr_status:)
+  RECLAIMABLE_STAGES.include?(stage.to_s) && pr_status == :none && !record.fetch(:dirty)
+end
+
+# The board stage of the desk's task, or nil when the board did not name one. A desk with
+# no bound task is looked up by its own name, the slug `begin` cut it for.
+def finished_task_stage(record)
+  status, stage = board_stage_for(record)
+  return stage if status == :known
+  return nil unless status == :unbound
+
+  override = ENV["AGENT_WORKTREE_TASK_JSON"].to_s.strip # the test seam task_record_for_pr reads
+  found = override.empty? ? fetch_task_record(record, File.basename(record[:dir].to_s)) : parse_task_record(override)
+  found.is_a?(Hash) ? compact_value(found["stage"]) : nil
+end
+
 def run_remove(app, raw_task, yes: false, force: false)
   dir = resolve_desk_dir(app, raw_task)
   abort "missing worktree: #{dir}" unless Dir.exist?(dir)
@@ -4301,10 +4403,20 @@ def run_remove(app, raw_task, yes: false, force: false)
   force_clears = content_blocked &&
                  force_clears_content_blocker?(record, force: force, merged: merge_status == :merged)
 
+  # A FINISHED task's desk (see finished_clears_content_blocker?). Asked only when the
+  # content guard fires and --force did not clear it: one board read, one GitHub read.
+  finished_stage = content_blocked && !force_clears ? finished_task_stage(record) : nil
+  finished_clears = !finished_stage.nil? &&
+                    finished_clears_content_blocker?(record, stage: finished_stage,
+                                                             pr_status: open_pr_for_branch(record).first)
+
   blockers = []
   blockers << "dirty worktree" if record[:dirty]
-  if content_blocked && !force_clears
+  if content_blocked && !force_clears && !finished_clears
     blockers << "branch content is not represented on #{base}"
+    if RECLAIMABLE_STAGES.include?(finished_stage.to_s)
+      blockers << "the task is #{finished_stage}, but GitHub did not answer \"no open PR\" for #{record[:branch]}"
+    end
     # Explain why --force did not clear the content guard, but only when the
     # merge check itself failed (not when an unrelated guard like dirty is what
     # holds removal back — merge_status is then :merged or :skip).
@@ -4324,7 +4436,14 @@ def run_remove(app, raw_task, yes: false, force: false)
     exit 1
   end
 
-  puts "✓ #{record[:branch]} PR ##{merged_pr} merged — overriding content-not-on-#{record[:base_branch]} guard (--force)" if force_clears
+  if force_clears
+    puts "✓ #{record[:branch]} PR ##{merged_pr} merged — overriding content-not-on-#{record[:base_branch]} guard (--force)"
+    record[:content_landed] = true # preserve_desk_commits! owes nothing for a merged PR
+  end
+  if finished_clears
+    puts "✓ task is #{finished_stage} with no open PR — the branch never merged, so the teardown first puts " \
+         "every commit on an origin ref (the branch, or the tag #{DeskPreserve::TAG_NAMESPACE}/#{task})"
+  end
 
   # `remove` is the explicit operator path — a named worktree plus `--yes` — so an occupied
   # desk warns rather than blocks: you may be deliberately evicting a desk whose session
@@ -4352,7 +4471,12 @@ def run_remove(app, raw_task, yes: false, force: false)
     return
   end
 
-  spared = teardown_worktree(app, dir, record)
+  begin
+    spared = teardown_worktree(app, dir, record)
+  rescue DeskPreserveRefused => e
+    puts "refusing to remove #{e.message}"
+    exit 1
+  end
   maybe_scale_in
   # Unscoped: the registry is cross-app, and a snapshot of `app` alone erased every other
   # app's desks from it and from the desk ledger (see run_snapshot).
@@ -4891,7 +5015,7 @@ end
 #
 #   1. a `_ship`/`_gate` workspace          — release infrastructure, never swept here
 #   2. the tree is clean                    — uncommitted work exists nowhere else
-#   3. no commit unreachable from a remote  — `git rev-list --count HEAD --not --remotes`
+#   3. no commit unreachable from origin    — `git rev-list --count HEAD --not --remotes=origin`
 #   4. HEAD merged into origin's default    — or GitHub reports the branch's PR merged
 #   5. no OPEN PR for the branch            — and GitHub must answer: there is no board
 #                                             record to fall back on, unlike a bound desk
@@ -4939,9 +5063,10 @@ def discovered_git_hold(record)
   nil
 end
 
-# Commits on HEAD that no remote-tracking ref reaches, or nil when git could not say.
+# Commits on HEAD that no origin ref reaches, or nil when git could not say. Origin only:
+# a second remote is not where a reviewer or a fresh clone looks.
 def git_unpushed_count(dir)
-  value = git_value(dir, "rev-list", "--count", "HEAD", "--not", "--remotes")
+  value = git_value(dir, "rev-list", "--count", "HEAD", "--not", "--remotes=origin")
   value.match?(/\A\d+\z/) ? value.to_i : nil
 end
 
@@ -6032,6 +6157,19 @@ if $PROGRAM_NAME == __FILE__
     puts "keep set: #{keep.length} database name(s) owned by live desks"
     if orphans.empty?
       puts "sweep-orphan-dbs: no orphans — every desk-shaped database belongs to a live desk."
+      exit 0
+    end
+
+    # The age floor: a database a `task begin` is still building a desk for is not an orphan.
+    min_age = orphan_db_min_age
+    orphans, young = orphan_age_partition(orphans, database_ages, min_age)
+    unless young.empty?
+      puts "kept: #{young.length} database(s) younger than #{ClaimLease.humanize_age(min_age)}, or of unknown age — " \
+           "a desk may still be on its way to them"
+      young.each { |name| puts "  #{name}" }
+    end
+    if orphans.empty?
+      puts "sweep-orphan-dbs: no orphans old enough to drop."
       exit 0
     end
 

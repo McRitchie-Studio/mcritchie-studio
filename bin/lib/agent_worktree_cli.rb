@@ -124,9 +124,14 @@ module AgentWorktreeCli
       remove --force: override the content-on-<base> guard ONLY for a
         merge-verified branch (a merged PR on GitHub). Never overrides
         the dirty or not-git-registered guards.
+      remove, cleanup --reclaim: before a teardown, commits on HEAD that are
+        on no origin ref are pushed (the branch, or the tag preserved/<desk>).
+        A push origin does not confirm leaves the desk in place. `remove`
+        also takes a clean desk whose task is shipped or archived and whose
+        branch has no open PR, merged or not.
       sweep-orphan-dbs: DRY RUN by default. Lists desk-shaped databases with
         no live desk; --apply (or --yes) drops them, skipping any with open
-        connections.
+        connections and any younger than ORPHAN_DB_MIN_AGE_SECONDS (2 hours).
       scale [status|out|in]
       scale --provision [--yes]
 
