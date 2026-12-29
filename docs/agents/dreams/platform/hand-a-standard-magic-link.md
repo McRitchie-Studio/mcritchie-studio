@@ -1,7 +1,7 @@
 ---
-question: "Alex McRitchie wants a link to a local page. What do I hand him?"
-answer: "Run `bin/magic-link <app> <path>` and hand him the `/l/<token>` line it prints, with its expiry. Never the `/_studio/local_review?return_to=` URL, and never a console mint."
-why: "On 2026-12-21 he asked for the standard structure, with the destination held in the record, not in the URL."
+question: "Alex McRitchie wants a link to a local page. What do I send?"
+answer: "The `/l/<token>` line that `bin/magic-link <app> <path>` prints, with its expiry."
+why: "He asked for the standard form, destination in the record (2026-12-21)."
 status: approved
 source: "2026-12-21 · magic-link-standard"
 topic: [magic-link, review, handoff]
