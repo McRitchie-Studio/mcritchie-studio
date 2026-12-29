@@ -106,8 +106,9 @@ module SaddleEval
   # The seam every model call goes through. `call` answers
   # { text:, error:, warnings:, cost: }; text is nil when the runtime gave none.
   class Runner
-    def initialize(env: ENV, capture: nil, empty_dir: nil)
+    def initialize(env: ENV, capture: nil, empty_dir: nil, timeout: CALL_TIMEOUT)
       @env = env
+      @timeout = timeout
       @capture = capture || method(:capture)
       @empty_dir = empty_dir
     end
@@ -167,10 +168,10 @@ module SaddleEval
       out, err, status = Open3.popen3(*argv, chdir: cwd, pgroup: true) do |i, o, e, wait|
         (i.write(stdin) rescue nil)
         i.close
-        readers = [ o, e ].map { |io| Thread.new { io.read.to_s } }
-        unless wait.join(CALL_TIMEOUT)
+        readers = [ o, e ].map { |io| Thread.new { io.read.to_s rescue "" } }
+        unless wait.join(@timeout)
           (Process.kill("KILL", -wait.pid) rescue nil)
-          next [ "", "timed out after #{CALL_TIMEOUT}s", nil ]
+          next [ "", "timed out after #{@timeout}s", nil ]
         end
         [ *readers.map(&:value), wait.value ]
       end

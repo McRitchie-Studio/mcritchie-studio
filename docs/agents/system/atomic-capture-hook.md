@@ -344,6 +344,12 @@ command = "ATOMIC_CAPTURE_URL=https://mcritchie.studio /Users/alex/projects/.age
 timeout = 5
 ```
 
+Codex fails a `Stop` hook whose stdout is not JSON (`hook returned invalid stop
+hook JSON output`; its log shows `hook: Stop Failed`). So `close-open` prints its
+"closed open activities" note on stderr and nothing on stdout. Until 2026-12-28 the
+note went to stdout and every Codex turn ended with a failed hook; the teardown
+itself still ran. `bin/saddle-eval quiz` names a failed hook beside Codex's score.
+
 ## Fan-out token reconciliation — attributing child subagent spend
 
 An activity's tokens/cost are normally a **transcript-delta** measured LIVE at its

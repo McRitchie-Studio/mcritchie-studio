@@ -142,6 +142,25 @@ class SaddleEvalTest < Minitest::Test
     assert_match(/not supported when using Codex/, dead[:error])
   end
 
+  # The real capture: a missing binary and a runtime that hangs are "did not start".
+  def test_a_missing_binary_and_a_timeout_are_no_answer_with_a_reason
+    missing = SaddleEval::Runner.new(env: { "SADDLE_EVAL_CODEX" => "/nonexistent/codex" }).cold("codex", "q", cwd: Dir.tmpdir)
+    assert_nil missing[:text]
+    assert_match(/No such file/, missing[:error])
+
+    Dir.mktmpdir do |dir|
+      slow = File.join(dir, "claude")
+      File.write(slow, "#!/bin/sh\nsleep 5\n")
+      File.chmod(0o755, slow)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      hung = SaddleEval::Runner.new(env: { "SADDLE_EVAL_CLAUDE" => slow }, timeout: 0.3).cold("claude", "q", cwd: dir)
+
+      assert_nil hung[:text]
+      assert_match(/timed out after 0.3s/, hung[:error])
+      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 4, "the hung runtime is killed, not waited on"
+    end
+  end
+
   def test_binaries_can_be_named_by_env
     seen = []
     SaddleEval::Runner.new(env: { "SADDLE_EVAL_CODEX" => "/stub/codex" }, capture: ->(argv, *) { seen << argv.first; [ "x", "", true ] })

@@ -48,7 +48,7 @@ bin/task begin --title "Three To Five Words" --repo <app> --kind <kind> \
 ```
 
 **`begin` launches Avi's [`intent-scout`](../agents/avi/sops/intent-scout.md) itself**,
-detached, in the background, and says so in its top summary and its last line:
+detached, in the background, and says so in its top summary and its closing lines:
 `scout: Avi launched in the background (pid N, log PATH) - do not launch another`.
 Do not launch a second one. Only when that line reads `scout: NOT launched (...)`
 (no `claude` CLI, `INTENT_SCOUT_AUTO=0`, CI, five scouts already running) does the

@@ -109,7 +109,7 @@ What was decided in the build:
 - **A step dream is its own layer.** It names one registered SOP and one step and
   carries no `soul`; it lives under `docs/agents/dreams/sops/<sop>/`, never loads
   at session start or at a claim, and the selector does not match on it.
-- **Budgets per layer.** Platform 15, each soul 20, each SOP step 5 approved
+- **Budgets per layer.** Platform 25 (15 until 2026-12-28), each soul 20, each SOP step 5 approved
   dreams; proposed dreams do not count. `bin/dream index --check` and a test on
   the real bank fail over a cap. A full layer means a swap, not an add.
 - **`/dreams`** shows each step dream under its SOP and step.

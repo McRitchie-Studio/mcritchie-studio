@@ -41,7 +41,7 @@ of it against the real CLI (run by hand with `ruby script/intent_scout_permissio
 `git show --output`, `rg --pre` and a note on another task are denied, and
 `bin/task note` on the scouted task is allowed. Run
 it after any change to the launch. It then
-posts an `INTENT SCOUT OWED:` note carrying the pid, and prints, last:
+posts an `INTENT SCOUT OWED:` note carrying the pid, and prints, last but for the desk path:
 
 ```text
 scout: Avi launched in the background (pid N, log PATH) - do not launch another; read the brief before submit: …
