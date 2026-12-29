@@ -121,7 +121,9 @@ module SaddleEval
       end
     end
 
-    # An isolated Claude: no hooks, no memory, no tools, no project docs.
+    # An isolated Claude: no hooks, no memory, no tools, no project docs. Its
+    # directory must be empty AND outside the workspace: Claude loads a CLAUDE.md
+    # from any parent directory, and the entry docs would then answer the scenario.
     def isolated(prompt, system:, model:)
       claude(prompt, cwd: @empty_dir, model: model, isolated: true, system: system)
     end
@@ -221,7 +223,7 @@ module SaddleEval
     end
 
     def right?(question, answer)
-      return false if answer.strip.empty? || answer.match?(/NOT IN CONTEXT/i)
+      return false if answer.strip.empty? || answer.match?(/\A\W*NOT IN CONTEXT/i)
       return false unless question.all.all? { |pattern| answer.match?(Regexp.new(pattern, Regexp::IGNORECASE)) }
       return false if question.none.any? { |pattern| answer.match?(Regexp.new(pattern, Regexp::IGNORECASE)) }
 
@@ -268,7 +270,8 @@ module SaddleEval
       end.compact
     end
 
-    def initialize(dreams:, scenarios:, runner:, models: [ SUBJECT_MODEL ], judge: JUDGE_MODEL, reps: 1, log: $stdout)
+    # `dir`, when given, keeps each run's answer and verdict (one JSON file a run).
+    def initialize(dreams:, scenarios:, runner:, models: [ SUBJECT_MODEL ], judge: JUDGE_MODEL, reps: 1, log: $stdout, dir: nil)
       @dreams = dreams.select(&:approved?)
       @scenarios = scenarios
       @runner = runner
@@ -276,6 +279,7 @@ module SaddleEval
       @judge = judge
       @reps = reps
       @log = log
+      @dir = dir
     end
 
     # The dreams that load beside this one: its layer, as its loader prints it.
@@ -297,12 +301,15 @@ module SaddleEval
     end
 
     # true, false, or nil when the subject or the judge gave nothing usable.
-    def pass?(dream, model, loaded:)
+    def pass?(dream, model, loaded:, rep: 1)
       scenario = @scenarios.fetch(dream.slug)
       answer = @runner.isolated(scenario["scenario"] + ASK, system: system_prompt(dream, loaded: loaded), model: model)[:text]
-      return nil if answer.nil?
-
-      verdict = @runner.isolated(judge_prompt(scenario, answer), system: JUDGE, model: @judge)[:text].to_s[/"verdict"\s*:\s*"(PASS|FAIL)"/, 1]
+      ruling = answer && @runner.isolated(judge_prompt(scenario, answer), system: JUDGE, model: @judge)[:text]
+      verdict = ruling.to_s[/"verdict"\s*:\s*"(PASS|FAIL)"/, 1]
+      if @dir
+        name = "#{dream.slug}__#{model}__#{loaded ? 'with' : 'without'}__#{rep}.json"
+        File.write(File.join(@dir, name), JSON.pretty_generate("answer" => answer, "judge" => ruling) + "\n")
+      end
       verdict && verdict == "PASS"
     end
 
@@ -316,8 +323,8 @@ module SaddleEval
       Array.new([ WORKERS, jobs.size ].min) do
         Thread.new do
           while (job = (queue.pop(true) rescue nil))
-            dream, model, loaded, = job
-            results << [ dream.slug, model, loaded, pass?(dream, model, loaded: loaded) ]
+            dream, model, loaded, rep = job
+            results << [ dream.slug, model, loaded, pass?(dream, model, loaded: loaded, rep: rep) ]
           end
         end
       end.each(&:join)

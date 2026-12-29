@@ -69,8 +69,8 @@ class DreamBankTest < Minitest::Test
     context = DreamBank.context([ proposed, approved ])
 
     assert_includes context, "## Dreams"
-    assert_includes context, "**Q: Do I merge on one read?** (`wait-for-it`)\nA: No. Wait for the report.\n" \
-                             "Why: A late blocker costs a whole task."
+    assert context.end_with?("**Q: Do I merge on one read?** (`wait-for-it`)\nA: No. Wait for the report."),
+           "question and answer only: the Why stays in the dream's file"
     refute_includes context, "Should I merge"
   end
 
@@ -103,14 +103,59 @@ class DreamBankTest < Minitest::Test
     %w[one two three].map { |slug| DreamBank.parse(DREAM, slug: slug) }
   end
 
-  def test_unit_context_drops_the_why_lines_before_it_drops_a_dream
-    full = DreamBank.context(three_dreams)
-    brief = DreamBank.context(three_dreams, budget: full.size - 1)
+  def test_unit_context_never_carries_a_why_line
+    refute_includes DreamBank.context(three_dreams), "Why:"
+    assert_includes DreamBank.soul_context("carl", [ DreamBank.parse(tagged("soul: carl"), slug: "x") ]), "Why: ",
+                    "a soul's own sequence keeps its Why"
+  end
 
-    assert_includes full, "Why: A late blocker"
-    refute_includes brief, "Why:"
-    assert_equal 3, brief.scan(/^\*\*Q:/).size, "every dream survives the first degrade"
-    assert_operator brief.size, :<, full.size
+  # ── the preload: by lift, up to the session model's count ──────────────────
+
+  def test_unit_preload_limit_is_25_on_fable_and_opus_and_15_elsewhere
+    assert_equal [ 25, 25, 15, 15, 15 ],
+                 [ "claude-fable-5-2", "claude-opus-5-6[1m]", "claude-haiku-5-5", "gpt-5.6-luna", nil ].map { |m| DreamBank.preload_limit(m) }
+  end
+
+  def test_unit_by_lift_ranks_the_session_models_lift_first_and_keeps_bank_order_in_a_tie
+    lifts = { "one" => { "claude-fable-5-2" => 0.0, "claude-opus-5-6" => 1.0 }, "two" => { "claude-fable-5-2" => 1.0 },
+              "three" => { "claude-fable-5-2" => 0.0 } }
+    order = ->(model, table = lifts) { DreamBank.by_lift(three_dreams, table, model).map(&:slug) }
+
+    assert_equal %w[two one three], order.("claude-fable-5-2")
+    assert_equal %w[two one three], order.("claude-fable-5-2[1m]"), "a suffixed model id reads its own row"
+    assert_equal %w[one two three], order.(nil), "no session model: the best lift any model recorded"
+    assert_equal %w[one two three], order.("claude-fable-5-2", {}), "no lift file: bank order"
+    assert_equal %w[one two three], order.("claude-fable-5-2", lifts.except("one")), "a dream never measured loads first"
+  end
+
+  def test_unit_platform_context_drops_the_lowest_lift_first
+    lifts = { "one" => { "m" => 0.0 }, "two" => { "m" => 1.0 }, "three" => { "m" => 0.5 } }
+    budget = DreamBank.render(three_dreams, why: false).size - 1
+
+    context = DreamBank.platform_context(three_dreams, budget: budget, souls: {}, lifts: lifts)
+
+    assert_equal "two", context.scan(/\(`(\w+)`\)/).flatten.first, "highest lift first"
+    refute_includes context, "(`one`)", "the lowest lift is the first left out"
+    assert_match(/\*\*[12] more approved dream\(s\) did not fit this block\.\*\*/, context)
+  end
+
+  def test_unit_platform_context_stops_at_the_models_preload_and_says_so
+    many = (1..30).map { |n| DreamBank.parse(DREAM, slug: "d#{n}") }
+
+    assert_equal 25, DreamBank.platform_context(many, souls: {}, model: "claude-opus-5-6").scan(/^\*\*Q:/).size
+    small = DreamBank.platform_context(many, souls: {}, model: "claude-haiku-5-5")
+    assert_equal 15, small.scan(/^\*\*Q:/).size
+    assert_includes small, "**15 more approved dream(s) did not fit this block.**"
+  end
+
+  def test_unit_lifts_reads_the_banks_lift_file_and_is_empty_without_one
+    Dir.mktmpdir do |dir|
+      assert_equal({}, DreamBank.lifts(dir: dir))
+      File.write(File.join(dir, "lift.yml"), "dreams:\n  one:\n    m: { with: 1.0, without: 0.0, runs: 1, lift: 1.0 }\n")
+      assert_equal({ "one" => { "m" => 1.0 } }, DreamBank.lifts(dir: dir))
+      File.write(File.join(dir, "lift.yml"), "dreams: [")
+      assert_equal({}, DreamBank.lifts(dir: dir), "an unreadable file never breaks a session start")
+    end
   end
 
   def test_unit_context_over_budget_keeps_whole_dreams_and_says_how_many_it_left_out
@@ -294,13 +339,13 @@ class DreamBankTest < Minitest::Test
   end
 
   def test_unit_budget_errors_name_the_layer_over_its_cap
-    assert_empty DreamBank.budget_errors(approved_dreams(15, "") + approved_dreams(20, "soul: carl") +
+    assert_empty DreamBank.budget_errors(approved_dreams(25, "") + approved_dreams(20, "soul: carl") +
                                          approved_dreams(5, STEP))
 
-    over = DreamBank.budget_errors(approved_dreams(16, "") + approved_dreams(21, "soul: [carl, alex]") +
+    over = DreamBank.budget_errors(approved_dreams(26, "") + approved_dreams(21, "soul: [carl, alex]") +
                                    approved_dreams(6, STEP) + approved_dreams(5, "sop: building-sop\nstep: submit"))
     assert_equal 4, over.size, over.inspect
-    assert_includes over, "layer platform holds 16 approved dreams; its budget is 15. " \
+    assert_includes over, "layer platform holds 26 approved dreams; its budget is 25. " \
                           "A full layer means a swap, not an add: retire one before approving another."
     assert(over.any? { |line| line.start_with?("layer soul carl holds 21 approved dreams; its budget is 20.") })
     assert(over.any? { |line| line.start_with?("layer soul alex holds 21") }, "a dream counts against each soul")

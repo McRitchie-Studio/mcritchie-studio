@@ -23,7 +23,7 @@
 #
 # It also loads the DREAM BANK's platform sequence (bin/lib/dream_bank.rb): the
 # approved dreams with no soul tag, question and answer only, highest measured lift
-# first, up to the session model's preload (the hook's stdin names the model), then
+# first, up to the session model's preload (#session_model), then
 # the helper roster. Dreams are tracked files, read locally, so they load even when
 # the board gives no insights. Dreams print first; insights follow. A soul's own
 # sequence loads through bin/dream.
@@ -120,18 +120,34 @@ class SessionInsights
     ""
   end
 
-  # The model the SessionStart hook's stdin JSON names, or nil. A hook's stdin is a
-  # pipe that already holds the event; a terminal or an empty pipe is never waited on.
+  # The session's model, or nil: the hook's stdin JSON when it names one (Codex
+  # does), else ANTHROPIC_MODEL, else, under Claude Code (whose SessionStart event
+  # and environment name no model; measured on 2.1.358), the `model` its settings
+  # file configures. A `--model` given on the command line is not seen. A hook's
+  # stdin is a pipe that already holds the event; a terminal or an empty pipe is
+  # never waited on.
   def session_model
     return @session_model if defined?(@session_model)
 
-    @session_model = begin
-      io = @input
-      ready = io && !(io.respond_to?(:tty?) && io.tty?) && (io.is_a?(StringIO) || IO.select([ io ], nil, nil, 0.2))
-      ready ? JSON.parse(io.is_a?(StringIO) ? io.read : io.read_nonblock(65_536))["model"].to_s[/\S+/] : nil
-    rescue StandardError
-      nil
-    end
+    @session_model = [ stdin_model, @env["ANTHROPIC_MODEL"], configured_model ].map { |name| name.to_s.strip }
+                                                                             .find { |name| !name.empty? }
+  end
+
+  def stdin_model
+    io = @input
+    ready = io && !(io.respond_to?(:tty?) && io.tty?) && (io.is_a?(StringIO) || IO.select([ io ], nil, nil, 0.2))
+    ready ? JSON.parse(io.is_a?(StringIO) ? io.read : io.read_nonblock(65_536))["model"] : nil
+  rescue StandardError
+    nil
+  end
+
+  def configured_model
+    return nil if @env["CLAUDECODE"].to_s.empty?
+
+    home = @env["CLAUDE_CONFIG_DIR"].to_s.empty? ? File.join(@env["HOME"] || Dir.home, ".claude") : @env["CLAUDE_CONFIG_DIR"]
+    JSON.parse(File.read(File.join(home, "settings.json")))["model"]
+  rescue StandardError
+    nil
   end
 
   # What the dreams may take once the insights have their room. The insights are

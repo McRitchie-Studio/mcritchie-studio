@@ -87,19 +87,22 @@ when "lift"
   refuse.call("--reps takes a whole number from 1 to 5") unless reps.between?(1, 5)
   dreams = DreamBank.all(dir: bank)
   scenarios = SaddleEval::Lift.scenarios(bank)
-  only = parsed.values["--dream"]
+  only = parsed.all("--dream").then { |named| named.empty? ? nil : named }
   unknown = Array(only) - scenarios.keys
   refuse.call("no scenario for #{unknown.join(', ')}") unless unknown.empty?
   ENV.delete("ANTHROPIC_API_KEY")
-  empty = File.join(SaddleEval.out_root, "empty")
-  FileUtils.mkdir_p(empty)
-  lift = SaddleEval::Lift.new(dreams: dreams, scenarios: scenarios, runner: SaddleEval::Runner.new(empty_dir: empty),
-                              models: parsed.values["--model"] || [ SaddleEval::SUBJECT_MODEL ],
+  require "tmpdir"
+  runs = File.join(SaddleEval.out_root, "lift-runs", Time.now.utc.strftime("%Y%m%dT%H%M%SZ"))
+  FileUtils.mkdir_p(runs)
+  empty = Dir.mktmpdir("saddle-eval-empty")
+  lift = SaddleEval::Lift.new(dreams: dreams, scenarios: scenarios, runner: SaddleEval::Runner.new(empty_dir: empty), dir: runs,
+                              models: parsed.all("--model").then { |named| named.empty? ? [ SaddleEval::SUBJECT_MODEL ] : named },
                               judge: parsed.first("--judge") || SaddleEval::JUDGE_MODEL, reps: reps)
   rows = lift.run(only: only)
   path = File.join(bank, DreamBank::LIFT_FILE)
   lift.write(path, rows)
   wanted = (only || (dreams.select(&:approved?).map(&:slug) & scenarios.keys)).size
-  puts "recorded #{rows.size} of #{wanted} dream(s) in #{path}"
+  FileUtils.remove_entry(empty)
+  puts "recorded #{rows.size} of #{wanted} dream(s) in #{path}; answers: #{runs}"
   exit rows.size == wanted ? 0 : 1
 end

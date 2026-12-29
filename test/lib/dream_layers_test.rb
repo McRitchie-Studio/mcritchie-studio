@@ -20,7 +20,7 @@ class DreamLayersTest < Minitest::Test
   end
 
   def test_unit_budgets_are_dream_banks
-    assert_equal 15, DreamLayers.budget("platform")
+    assert_equal 25, DreamLayers.budget("platform")
     assert_equal 20, DreamLayers.budget("soul/carl")
     assert_equal 5, DreamLayers.budget("step/building-sop/begin")
     assert_same DreamBank::BUDGETS, DreamLayers.budgets

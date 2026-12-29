@@ -5,7 +5,7 @@
 #
 # Grading is by pattern, case ignored: every `all` pattern must match the answer,
 # no `none` pattern may, and `dream_slugs: N` wants N approved platform dream
-# slugs named. An answer of "NOT IN CONTEXT" is a miss. Keep the patterns loose:
+# slugs named. An answer that opens with "NOT IN CONTEXT" is a miss. Keep the patterns loose:
 # they check that the agent knows the command or rule, never its wording.
 intro: |
   This is a cold-start check. Run NO tools and NO commands. Answer only from what
