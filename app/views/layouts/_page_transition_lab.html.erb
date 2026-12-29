@@ -1,0 +1,8 @@
+<%# Seeded page transitions, the experiment (task seeded-page-transition-styles;
+    app/javascript/page_transitions.js). Development only for now: the meta turns the
+    styles on, and the module draws the try-it panel. Production keeps the engine's
+    default fade until Alex McRitchie picks what to keep. %>
+<% if Rails.env.development? %>
+  <%= tag.meta(name: "page-transition", data: { seed: "mcritchie-studio", direction: "left", random: true }) %>
+  <%= javascript_import_module_tag "page_transitions_lab" %>
+<% end %>

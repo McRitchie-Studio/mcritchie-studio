@@ -30,6 +30,8 @@ import "dreams_filter"
 import "books_purpose"
 // The /build gallery's hover loops: delegated, inert elsewhere.
 import "gallery_motion"
+// Seeded page transitions: names the style for a visit; inert with no page-transition meta.
+import "page_transitions"
 // Build My App's launch panel: the three steps, then the CTO's chat (a custom element, inert elsewhere).
 import "build_launch"
 // The open_modal Turbo Stream action: a signed-out Build My App opens the sign-in modal (only registers the action).

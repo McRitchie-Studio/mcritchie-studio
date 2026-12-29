@@ -51,6 +51,9 @@ pin "chartkick", to: "chartkick.esm.js" # @5.0.1
 # the page. The partials that need them import the *_dom entry.
 pin_all_from "app/javascript/board", under: "board"
 pin "gallery_motion"
+# Seeded page transitions, the experiment; the lab panel loads only in development.
+pin "page_transitions"
+pin "page_transitions_lab", preload: false
 # The brand page's Motion tab (task logo-motion-presets; app/javascript/logo_motion.js). GSAP 3.13.0 with
 # MorphSVGPlugin and CustomEase, free under GSAP's standard licence: the UMD builds from
 # cdn.jsdelivr.net/npm/gsap@3.13.0/dist, vendored byte for byte (self-hosted, so the CSP's script-src 'self' covers

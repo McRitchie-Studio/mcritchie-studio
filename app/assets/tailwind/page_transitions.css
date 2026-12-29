@@ -1,0 +1,269 @@
+/* Seeded page transitions (app/javascript/page_transitions.js). Each style is one
+   old-page animation and one new-page animation on the root snapshot, in the spirit
+   of the Codrops Page Transitions demo, written fresh here. The navbar is its own view-transition group (studio-header), so
+   it stays put while the page moves beneath it. The engine's reduced-motion rule
+   stands: it turns every animation here off with !important. */
+html {
+  --pt-dir: 1;
+  --pt-duration: 600ms;
+}
+
+html[data-page-transition]::view-transition {
+  /* Black behind the pages, so a page fading to 0.3 darkens as it turns: the shading. */
+  background: #000;
+}
+html[data-page-transition]::view-transition-old(root),
+html[data-page-transition]::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation-duration: var(--pt-duration);
+  animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  animation-fill-mode: both;
+  backface-visibility: hidden;
+}
+
+/* A named element on only one of the two pages (the chat's portrait and composer)
+   would be its own group, floating still and fading apart from the moving page. While
+   a style plays it stays in the page's own snapshot and moves with it. page_transitions.js
+   plays no style when both pages share a name, so those morphs are left alone. */
+html[data-page-transition] [style*="view-transition-name: agent"] {
+  view-transition-name: none !important;
+}
+
+/* The status banners (environment, QA, app notices) hold still with the navbar: they are
+   about the site, not the page. One stack per page, since a duplicate name would
+   silently cancel the whole transition. */
+.studio-bar-stack {
+  view-transition-name: studio-bar-stack;
+}
+::view-transition-old(studio-bar-stack),
+::view-transition-new(studio-bar-stack) {
+  animation: none;
+}
+
+/* slide: the old page leaves one side as the new page enters from the other. */
+html[data-page-transition="slide"]::view-transition-old(root) { animation-name: pt-slide-out; }
+html[data-page-transition="slide"]::view-transition-new(root) { animation-name: pt-slide-in; }
+@keyframes pt-slide-out { to { transform: translateX(calc(-100% * var(--pt-dir))); } }
+@keyframes pt-slide-in { from { transform: translateX(calc(100% * var(--pt-dir))); } }
+
+/* lift: the same, upward, with a fade. */
+html[data-page-transition="lift"]::view-transition-old(root) { animation-name: pt-lift-out; }
+html[data-page-transition="lift"]::view-transition-new(root) { animation-name: pt-lift-in; }
+@keyframes pt-lift-out { to { transform: translateY(calc(-30% * var(--pt-dir))); opacity: 0; } }
+@keyframes pt-lift-in { from { transform: translateY(calc(100% * var(--pt-dir))); } }
+
+/* scale: the old page sinks away, then the new page rises to meet you. */
+html[data-page-transition="scale"]::view-transition-old(root) { animation-name: pt-scale-out; }
+html[data-page-transition="scale"]::view-transition-new(root) { animation-name: pt-scale-in; animation-delay: calc(var(--pt-duration) * 0.3); animation-duration: calc(var(--pt-duration) * 0.7); }
+@keyframes pt-scale-out { to { transform: scale(0.8); opacity: 0; } }
+@keyframes pt-scale-in { from { transform: scale(1.2); opacity: 0; } }
+
+/* carousel: two faces on the outside of one turning ring. */
+html[data-page-transition="carousel"]::view-transition-old(root) { animation-name: pt-carousel-out; transform-origin: 0% 50%; }
+html[data-page-transition="carousel"]::view-transition-new(root) { animation-name: pt-carousel-in; transform-origin: 100% 50%; }
+@keyframes pt-carousel-out { to { transform: perspective(1400px) translateX(calc(-150% * var(--pt-dir))) rotateY(calc(-65deg * var(--pt-dir))) scale(0.5); opacity: 0.3; } }
+@keyframes pt-carousel-in { from { transform: perspective(1400px) translateX(calc(150% * var(--pt-dir))) rotateY(calc(65deg * var(--pt-dir))) scale(0.5); opacity: 0.3; } }
+
+/* cube: the page is one face of a box, and the box turns. */
+html[data-page-transition="cube"]::view-transition-old(root) { animation-name: pt-cube-out; transform-origin: 100% 50%; }
+html[data-page-transition="cube"]::view-transition-new(root) { animation-name: pt-cube-in; transform-origin: 0% 50%; }
+@keyframes pt-cube-out { 50% { transform: perspective(1400px) translateX(calc(-50% * var(--pt-dir))) translateZ(-180px) rotateY(calc(-45deg * var(--pt-dir))); } to { transform: perspective(1400px) translateX(calc(-100% * var(--pt-dir))) rotateY(calc(-90deg * var(--pt-dir))); } }
+@keyframes pt-cube-in { from { transform: perspective(1400px) translateX(calc(100% * var(--pt-dir))) rotateY(calc(90deg * var(--pt-dir))); } 50% { transform: perspective(1400px) translateX(calc(50% * var(--pt-dir))) translateZ(-180px) rotateY(calc(45deg * var(--pt-dir))); } }
+
+/* push: the old page swings back on its far edge as the new page slides over it. */
+html[data-page-transition="push"]::view-transition-old(root) { animation-name: pt-push-out; transform-origin: 0% 50%; }
+html[data-page-transition="push"]::view-transition-new(root) { animation-name: pt-slide-in; z-index: 1; }
+@keyframes pt-push-out { to { transform: perspective(1400px) rotateY(calc(90deg * var(--pt-dir))); opacity: 0.2; } }
+
+/* flip: the page turns over, and the new page is on its back. */
+html[data-page-transition="flip"]::view-transition-old(root) { animation-name: pt-flip-out; animation-duration: calc(var(--pt-duration) * 0.5); animation-timing-function: ease-in; }
+html[data-page-transition="flip"]::view-transition-new(root) { animation-name: pt-flip-in; animation-delay: calc(var(--pt-duration) * 0.5); animation-duration: calc(var(--pt-duration) * 0.5); animation-timing-function: ease-out; }
+@keyframes pt-flip-out { to { transform: perspective(1400px) rotateY(calc(90deg * var(--pt-dir))); } }
+@keyframes pt-flip-in { from { transform: perspective(1400px) rotateY(calc(-90deg * var(--pt-dir))); } }
+
+/* fold: the old page folds shut from one edge as the new page slides in. */
+html[data-page-transition="fold"]::view-transition-old(root) { animation-name: pt-fold-out; transform-origin: 100% 50%; }
+html[data-page-transition="fold"]::view-transition-new(root) { animation-name: pt-slide-in; }
+@keyframes pt-fold-out { to { transform: perspective(1400px) translateX(calc(-100% * var(--pt-dir))) rotateY(calc(-90deg * var(--pt-dir))); opacity: 0.2; } }
+
+/* room: the pages are two walls, and you turn from one to the other. */
+html[data-page-transition="room"]::view-transition-old(root) { animation-name: pt-room-out; transform-origin: 100% 50%; }
+html[data-page-transition="room"]::view-transition-new(root) { animation-name: pt-room-in; transform-origin: 0% 50%; }
+@keyframes pt-room-out { to { transform: perspective(1400px) translateX(calc(-100% * var(--pt-dir))) rotateY(calc(90deg * var(--pt-dir))); opacity: 0.4; } }
+@keyframes pt-room-in { from { transform: perspective(1400px) translateX(calc(100% * var(--pt-dir))) rotateY(calc(-90deg * var(--pt-dir))); opacity: 0.4; } }
+
+/* newspaper: the old page spins away to a point, and the new page spins up from one. */
+html[data-page-transition="newspaper"]::view-transition-old(root) { animation-name: pt-newspaper-out; animation-duration: calc(var(--pt-duration) * 0.55); animation-timing-function: ease-in; }
+html[data-page-transition="newspaper"]::view-transition-new(root) { animation-name: pt-newspaper-in; animation-delay: calc(var(--pt-duration) * 0.45); animation-duration: calc(var(--pt-duration) * 0.55); animation-timing-function: ease-out; }
+@keyframes pt-newspaper-out { to { transform: scale(0) rotate(calc(500deg * var(--pt-dir))); opacity: 0; } }
+@keyframes pt-newspaper-in { from { transform: scale(0) rotate(calc(-500deg * var(--pt-dir))); opacity: 0; } }
+
+/* fall: the old page tips off its corner and drops; the new page is already there. */
+html[data-page-transition="fall"]::view-transition-new(root) { animation-name: pt-settle; }
+html[data-page-transition="fall"]::view-transition-old(root) { animation-name: pt-fall-out; transform-origin: 0% 0%; z-index: 1; animation-timing-function: ease-in; }
+@keyframes pt-settle { from { transform: scale(0.92); opacity: 0.4; } }
+@keyframes pt-fall-out { 0% { transform: perspective(1400px); } 25% { transform: perspective(1400px) rotateZ(calc(14deg * var(--pt-dir))); } to { transform: perspective(1400px) translateY(110%) rotateZ(calc(24deg * var(--pt-dir))); opacity: 0.4; } }
+
+/* sides: the old page turns away on its edge, and the new one turns in from the far side. */
+html[data-page-transition="sides"]::view-transition-old(root) { animation-name: pt-sides-out; transform-origin: -50% 50%; }
+html[data-page-transition="sides"]::view-transition-new(root) { animation-name: pt-sides-in; transform-origin: 150% 50%; }
+@keyframes pt-sides-out { to { transform: perspective(1400px) rotateY(calc(-90deg * var(--pt-dir))); opacity: 0; } }
+@keyframes pt-sides-in { from { transform: perspective(1400px) rotateY(calc(90deg * var(--pt-dir))); opacity: 0; } }
+
+/* wipe: a band of the app's colour crosses the screen. The old page is cut away from
+   the leading edge, showing the colour behind it, and the new page follows. --pt-slant
+   tilts the edge; the seed sets it, so each route pair has its own angle. */
+html[data-page-transition="wipe"]::view-transition {
+  background: var(--pt-color, var(--color-primary, #7c5cff));
+}
+html[data-page-transition="wipe"]::view-transition-old(root) { animation-name: pt-wipe-old; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+html[data-page-transition="wipe"]::view-transition-new(root) { animation-name: pt-wipe-new; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); animation-delay: calc(var(--pt-duration) * 0.25); animation-duration: calc(var(--pt-duration) * 0.75); }
+@keyframes pt-wipe-old {
+  from { clip-path: polygon(calc(-30% + var(--pt-slant, 0%)) 0, 140% 0, 140% 100%, calc(-30% - var(--pt-slant, 0%)) 100%); }
+  to { clip-path: polygon(calc(130% + var(--pt-slant, 0%)) 0, 140% 0, 140% 100%, calc(130% - var(--pt-slant, 0%)) 100%); }
+}
+@keyframes pt-wipe-new {
+  from { clip-path: polygon(-40% 0, calc(-30% + var(--pt-slant, 0%)) 0, calc(-30% - var(--pt-slant, 0%)) 100%, -40% 100%); }
+  to { clip-path: polygon(-40% 0, calc(130% + var(--pt-slant, 0%)) 0, calc(130% - var(--pt-slant, 0%)) 100%, -40% 100%); }
+}
+
+/* ripple: the new page opens in a circle from where you clicked. The old page holds still. */
+html[data-page-transition="ripple"]::view-transition-old(root) { animation: none; }
+html[data-page-transition="ripple"]::view-transition-new(root) { animation-name: pt-ripple; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+@keyframes pt-ripple {
+  from { clip-path: circle(0 at var(--pt-x, 50%) var(--pt-y, 50%)); }
+  to { clip-path: circle(150vmax at var(--pt-x, 50%) var(--pt-y, 50%)); }
+}
+
+/* curtain: the old page closes like two doors onto the app's colour and logo, the logo
+   holds for a beat, and the new page opens from the centre. It runs 1.4 times the set
+   speed, so the logo can be read. The seed picks side doors or top and bottom doors. */
+html[data-page-transition="curtain"]::view-transition {
+  background: var(--pt-logo, url("/brand/icon-light.svg")) center / 112px no-repeat var(--pt-color, var(--color-primary, #7c5cff));
+}
+html[data-page-transition="curtain"]::view-transition-old(root),
+html[data-page-transition="curtain"]::view-transition-new(root) {
+  animation-duration: calc(var(--pt-duration) * 1.4);
+  animation-timing-function: linear;
+}
+html[data-page-transition="curtain"]::view-transition-old(root) { animation-name: pt-curtain-old; }
+html[data-page-transition="curtain"]::view-transition-new(root) { animation-name: pt-curtain-new; }
+html[data-page-transition="curtain"][data-page-transition-axis="y"]::view-transition-old(root) { animation-name: pt-curtain-old-y; }
+html[data-page-transition="curtain"][data-page-transition-axis="y"]::view-transition-new(root) { animation-name: pt-curtain-new-y; }
+@keyframes pt-curtain-old {
+  0% { clip-path: inset(0 0 0 0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  38%, 100% { clip-path: inset(0 50% 0 50%); }
+}
+@keyframes pt-curtain-new {
+  0%, 62% { clip-path: inset(0 50% 0 50%); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  100% { clip-path: inset(0 0 0 0); }
+}
+@keyframes pt-curtain-old-y {
+  0% { clip-path: inset(0 0 0 0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  38%, 100% { clip-path: inset(50% 0 50% 0); }
+}
+@keyframes pt-curtain-new-y {
+  0%, 62% { clip-path: inset(50% 0 50% 0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  100% { clip-path: inset(0 0 0 0); }
+}
+
+/* Motion only: no colour and no logo. The old page leaves quickly while moving a short
+   way, and the new page arrives along the same line, so the two read as one move, with only a
+   brief overlap at the midpoint. drift goes sideways, rise goes up, depth moves toward you. */
+html[data-page-transition="drift"]::view-transition-old(root),
+html[data-page-transition="rise"]::view-transition-old(root),
+html[data-page-transition="depth"]::view-transition-old(root) {
+  animation-duration: calc(var(--pt-duration) * 0.4);
+  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+html[data-page-transition="drift"]::view-transition-new(root),
+html[data-page-transition="rise"]::view-transition-new(root),
+html[data-page-transition="depth"]::view-transition-new(root) {
+  animation-delay: calc(var(--pt-duration) * 0.25);
+  animation-duration: calc(var(--pt-duration) * 0.75);
+  animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
+}
+html[data-page-transition="drift"]::view-transition-old(root) { animation-name: pt-drift-out; }
+html[data-page-transition="drift"]::view-transition-new(root) { animation-name: pt-drift-in; }
+@keyframes pt-drift-out { to { transform: translateX(calc(-48px * var(--pt-dir))); opacity: 0; } }
+@keyframes pt-drift-in { from { transform: translateX(calc(48px * var(--pt-dir))); opacity: 0; } }
+html[data-page-transition="rise"]::view-transition-old(root) { animation-name: pt-rise-out; }
+html[data-page-transition="rise"]::view-transition-new(root) { animation-name: pt-rise-in; }
+@keyframes pt-rise-out { to { transform: translateY(calc(-32px * var(--pt-dir))); opacity: 0; } }
+@keyframes pt-rise-in { from { transform: translateY(calc(32px * var(--pt-dir))); opacity: 0; } }
+html[data-page-transition="depth"]::view-transition-old(root) { animation-name: pt-depth-out; }
+html[data-page-transition="depth"]::view-transition-new(root) { animation-name: pt-depth-in; }
+@keyframes pt-depth-out { to { transform: scale(calc(1 + 0.04 * var(--pt-dir))); opacity: 0; } }
+@keyframes pt-depth-in { from { transform: scale(calc(1 - 0.04 * var(--pt-dir))); opacity: 0; } }
+
+/* The four the owner picked from the Codrops demo (its effects 9 to 12), at its own
+   values: both pages travel the full screen, fading to and from 0.3, 700ms, ease. */
+html[data-page-transition^="fade-"]::view-transition-old(root),
+html[data-page-transition^="fade-"]::view-transition-new(root) {
+  animation-timing-function: ease;
+}
+html[data-page-transition="fade-left"]::view-transition-old(root) { animation-name: pt-fade-x-out; }
+html[data-page-transition="fade-left"]::view-transition-new(root) { animation-name: pt-fade-x-in; }
+html[data-page-transition="fade-right"]::view-transition-old(root) { animation-name: pt-fade-x-out-rev; }
+html[data-page-transition="fade-right"]::view-transition-new(root) { animation-name: pt-fade-x-in-rev; }
+html[data-page-transition="fade-top"]::view-transition-old(root) { animation-name: pt-fade-y-out; }
+html[data-page-transition="fade-top"]::view-transition-new(root) { animation-name: pt-fade-y-in; }
+html[data-page-transition="fade-bottom"]::view-transition-old(root) { animation-name: pt-fade-y-out-rev; }
+html[data-page-transition="fade-bottom"]::view-transition-new(root) { animation-name: pt-fade-y-in-rev; }
+@keyframes pt-fade-x-out { to { opacity: 0.3; transform: translateX(calc(-100% * var(--pt-dir))); } }
+@keyframes pt-fade-x-in { from { opacity: 0.3; transform: translateX(calc(100% * var(--pt-dir))); } }
+@keyframes pt-fade-x-out-rev { to { opacity: 0.3; transform: translateX(calc(100% * var(--pt-dir))); } }
+@keyframes pt-fade-x-in-rev { from { opacity: 0.3; transform: translateX(calc(-100% * var(--pt-dir))); } }
+@keyframes pt-fade-y-out { to { opacity: 0.3; transform: translateY(calc(-100% * var(--pt-dir))); } }
+@keyframes pt-fade-y-in { from { opacity: 0.3; transform: translateY(calc(100% * var(--pt-dir))); } }
+@keyframes pt-fade-y-out-rev { to { opacity: 0.3; transform: translateY(calc(100% * var(--pt-dir))); } }
+@keyframes pt-fade-y-in-rev { from { opacity: 0.3; transform: translateY(calc(-100% * var(--pt-dir))); } }
+
+/* The four Room transitions the owner asked to try from the Codrops demo (its effects
+   56 to 59), at its own values: 800ms, ease, the walls hinged at their shared edge, the
+   old page on top. A move back plays the opposite room (page_transitions.js). */
+html[data-page-transition^="room-"]::view-transition-old(root),
+html[data-page-transition^="room-"]::view-transition-new(root) {
+  animation-timing-function: ease;
+}
+html[data-page-transition^="room-"]::view-transition-old(root) { z-index: 1; }
+html[data-page-transition="room-left"]::view-transition-old(root) { animation-name: pt-room-left-out; transform-origin: 100% 50%; }
+html[data-page-transition="room-left"]::view-transition-new(root) { animation-name: pt-room-left-in; transform-origin: 0% 50%; }
+html[data-page-transition="room-right"]::view-transition-old(root) { animation-name: pt-room-right-out; transform-origin: 0% 50%; }
+html[data-page-transition="room-right"]::view-transition-new(root) { animation-name: pt-room-right-in; transform-origin: 100% 50%; }
+html[data-page-transition="room-top"]::view-transition-old(root) { animation-name: pt-room-top-out; transform-origin: 50% 100%; }
+html[data-page-transition="room-top"]::view-transition-new(root) { animation-name: pt-room-top-in; transform-origin: 50% 0%; }
+html[data-page-transition="room-bottom"]::view-transition-old(root) { animation-name: pt-room-bottom-out; transform-origin: 50% 0%; }
+html[data-page-transition="room-bottom"]::view-transition-new(root) { animation-name: pt-room-bottom-in; transform-origin: 50% 100%; }
+@keyframes pt-room-left-out { to { opacity: 0.3; transform: perspective(1200px) translateX(-100%) rotateY(90deg); } }
+@keyframes pt-room-left-in { from { opacity: 0.3; transform: perspective(1200px) translateX(100%) rotateY(-90deg); } }
+@keyframes pt-room-right-out { to { opacity: 0.3; transform: perspective(1200px) translateX(100%) rotateY(-90deg); } }
+@keyframes pt-room-right-in { from { opacity: 0.3; transform: perspective(1200px) translateX(-100%) rotateY(90deg); } }
+@keyframes pt-room-top-out { to { opacity: 0.3; transform: perspective(1200px) translateY(-100%) rotateX(-90deg); } }
+@keyframes pt-room-top-in { from { opacity: 0.3; transform: perspective(1200px) translateY(100%) rotateX(90deg); } }
+@keyframes pt-room-bottom-out { to { opacity: 0.3; transform: perspective(1200px) translateY(100%) rotateX(90deg); } }
+@keyframes pt-room-bottom-in { from { opacity: 0.3; transform: perspective(1200px) translateY(-100%) rotateX(-90deg); } }
+
+/* The four Move / Unfold transitions the owner asked to try from the Codrops demo (its
+   effects 50 to 53), at its own values: the old page travels away, fading to 0.3, as the
+   new page unfolds from the opposite edge, 700ms, ease. */
+html[data-page-transition^="unfold-"]::view-transition-old(root),
+html[data-page-transition^="unfold-"]::view-transition-new(root) {
+  animation-timing-function: ease;
+}
+html[data-page-transition="unfold-left"]::view-transition-old(root) { animation-name: pt-away-right; }
+html[data-page-transition="unfold-left"]::view-transition-new(root) { animation-name: pt-unfold-left; transform-origin: 100% 50%; }
+html[data-page-transition="unfold-right"]::view-transition-old(root) { animation-name: pt-away-left; }
+html[data-page-transition="unfold-right"]::view-transition-new(root) { animation-name: pt-unfold-right; transform-origin: 0% 50%; }
+html[data-page-transition="unfold-top"]::view-transition-old(root) { animation-name: pt-away-bottom; }
+html[data-page-transition="unfold-top"]::view-transition-new(root) { animation-name: pt-unfold-top; transform-origin: 50% 100%; }
+html[data-page-transition="unfold-bottom"]::view-transition-old(root) { animation-name: pt-away-top; }
+html[data-page-transition="unfold-bottom"]::view-transition-new(root) { animation-name: pt-unfold-bottom; transform-origin: 50% 0%; }
+@keyframes pt-away-right { to { opacity: 0.3; transform: translateX(100%); } }
+@keyframes pt-away-left { to { opacity: 0.3; transform: translateX(-100%); } }
+@keyframes pt-away-bottom { to { opacity: 0.3; transform: translateY(100%); } }
+@keyframes pt-away-top { to { opacity: 0.3; transform: translateY(-100%); } }
+@keyframes pt-unfold-left { from { opacity: 0; transform: perspective(1200px) translateX(-100%) rotateY(-90deg); } }
+@keyframes pt-unfold-right { from { opacity: 0; transform: perspective(1200px) translateX(100%) rotateY(90deg); } }
+@keyframes pt-unfold-top { from { opacity: 0; transform: perspective(1200px) translateY(-100%) rotateX(90deg); } }
+@keyframes pt-unfold-bottom { from { opacity: 0; transform: perspective(1200px) translateY(100%) rotateX(-90deg); } }
