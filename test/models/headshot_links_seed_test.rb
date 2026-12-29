@@ -6,8 +6,8 @@ require "rake"
 #
 # ── WHY THIS FILE EXISTS ──────────────────────────────────────────────────────
 #
-# `SKIP_NETWORK_SEEDS=1` was a FABRICATED REMEDY. docs/agents/system/house-burn-down.md
-# has told a firewalled operator to skip this phase with it for as long as that page
+# `SKIP_NETWORK_SEEDS=1` was a FABRICATED REMEDY. The burn-down protocol page
+# had told a firewalled operator to skip this phase with it for as long as that page
 # has described the phase, and MEASURED 2026-09-28 a repo-wide grep found the string
 # in that one sentence of prose and in no code anywhere.
 #
@@ -56,7 +56,7 @@ class HeadshotLinksSeedTest < ActiveSupport::TestCase
   end
 
   # THE SPELLING IS THE DOCUMENTED ONE AND NOTHING ELSE, asserted so the hatch
-  # cannot quietly widen into "any truthy value". `= "1"` is what house-burn-down.md
+  # cannot quietly widen into "any truthy value". `= "1"` is what ecosystem-build.md
   # tells an operator to type and what this repo's other env switches read.
   test "a value other than 1 does not skip" do
     ENV["SKIP_NETWORK_SEEDS"] = "true"

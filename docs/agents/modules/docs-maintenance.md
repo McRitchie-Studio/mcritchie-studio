@@ -5,7 +5,7 @@ Docs are part of the product surface for agents. When code changes behavior, upd
 ## Source Of Truth
 
 - Cross-repo agent workflow: `mcritchie-studio/docs/agents/`
-- Ecosystem map and recovery: `mcritchie-studio/docs/ECOSYSTEM.md`, `docs/agents/system/house-burn-down.md`
+- Ecosystem map and recovery: `mcritchie-studio/docs/ECOSYSTEM.md`, `docs/agents/agents/steffon/sops/burn-down.md`
 - Shared email operations: `mcritchie-studio/docs/agents/modules/email-operations.md`
 - App-specific behavior: the owning repo's README, runbook, and topic docs
 - Audit process, and the rules for correcting a claim in prose: `mcritchie-studio/docs/agents/modules/audit-playbook.md`
@@ -40,7 +40,7 @@ primary holding a live session's work).
 Two runs stay legitimate, and neither is a response to a drift report:
 `bin/agent-runtime install` at **bringup** — a machine with no roots installed,
 whether that is a full fresh-machine rebuild
-([`../system/house-burn-down.md`](../system/house-burn-down.md) step 5b) or a
+([`burn-down`](../agents/steffon/sops/burn-down.md), the build's Phase 5b, "Agent runtime") or a
 single app cloned onto a bare machine
 ([`../system/bootstrap.md`](../system/bootstrap.md)) — and the by-hand fallback
 `bin/release ship` prints when its own `sync_agent_docs` step fails.

@@ -41,4 +41,4 @@ System Ruby 2.6 is on PATH by default on macOS and breaks `bundle exec`. If test
 PATH="/opt/homebrew/opt/ruby@3.3/bin:/opt/homebrew/lib/ruby/gems/3.3.0/bin:$PATH" bin/rails test
 ```
 
-See `docs/agents/system/house-burn-down.md` gotchas 1 and 5 for context.
+See `docs/agents/system/ecosystem-build.md`, "Gotchas the script encodes" (the two Ruby rows), for context.

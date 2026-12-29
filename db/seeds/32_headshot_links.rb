@@ -19,7 +19,7 @@ require "rake"
 Rails.application.load_tasks unless Rake::Task.task_defined?("nfl:link_coach_headshots")
 
 # THE DOCUMENTED ESCAPE HATCH, WHICH DID NOT EXIST.
-# docs/agents/system/house-burn-down.md has told a firewalled operator to "skip
+# The burn-down protocol page had told a firewalled operator to "skip
 # with SKIP_NETWORK_SEEDS=1" for as long as that page has described this phase,
 # and NOTHING read the variable — MEASURED 2026-09-28, a repo-wide grep found it
 # in that one sentence of prose and in no code at all.
