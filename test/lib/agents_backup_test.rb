@@ -424,7 +424,9 @@ class AgentsBackupTest < Minitest::Test
     r = AgentsBackup::Runner.new(env: {}, shell: BucketShell.new({}), sources: { "agents" => @root, "dotfiles" => File.dirname(@root) })
     full = Dir.mktmpdir("restore-full")
     File.write(File.join(full, "a"), "x")
-    [full, @root, File.join(@root, "inside"), File.dirname(@root), File.join(File.dirname(@root), ".zshrc")].each do |bad|
+    link = File.join(Dir.mktmpdir("restore-link"), "link") # the live folder by another spelling
+    File.symlink(@root, link)
+    [full, @root, File.join(@root, "inside"), File.join(link, "inside"), File.dirname(@root), File.join(File.dirname(@root), ".zshrc")].each do |bad|
       error = assert_raises(ArgumentError, bad) { r.restore_all(bad) }
       assert_match(/not empty|overlaps the live folder/, error.message)
     end

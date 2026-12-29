@@ -196,12 +196,23 @@ module AgentsBackup
     raise ArgumentError, "#{target} is a file" if File.exist?(target) && !File.directory?(target)
     raise ArgumentError, "#{target} is not empty; restore-all writes only into an empty folder" if File.directory?(target) && !Dir.empty?(target)
 
+    real = real_path(target)
     protected_paths(sources).each do |path|
-      next unless target == path || target.start_with?("#{path}/") || path.start_with?("#{target}/")
+      live = real_path(path)
+      next unless real == live || real.start_with?("#{live}/") || live.start_with?("#{real}/")
 
       raise ArgumentError, "#{target} overlaps the live folder #{path}; restore-all never restores in place"
     end
     target
+  end
+
+  # +path+ with its existing part resolved (symlinks, and letter case on a
+  # case-insensitive volume), so a live folder reached by another spelling is
+  # still that folder.
+  def real_path(path)
+    tail = []
+    path, tail = File.dirname(path), [File.basename(path), *tail] until File.exist?(path) || path == File.dirname(path)
+    File.join(File.realpath(path), *tail)
   end
 
   def sha256(path) = Digest::SHA256.file(path).hexdigest
