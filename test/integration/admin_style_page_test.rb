@@ -105,15 +105,18 @@ class AdminStylePageTest < ActionDispatch::IntegrationTest
       "expected the Contest-entry confirmation flow specimen"
   end
 
-  test "the admin sidebar Design System link points at /admin/style" do
+  # The admin sidebar folds into one Admin link (task
+  # combine-admin-sidebar-links-into-a-single-admin-page), so the Design System
+  # link lives on the admin page it opens.
+  test "the admin page's Design System link points at /admin/style" do
     log_in_as users(:alex)
 
-    get dashboard_path
+    get admin_links_path
     assert_response :success
 
-    assert_select "#studio-link-sidebar a[href=?]", admin_style_path
+    assert_select "main a[href=?]", admin_style_path
     # It must not regress to the legacy design_system route (which only redirects).
-    assert_select "#studio-link-sidebar a[href=?]", admin_design_system_path, count: 0
+    assert_select "a[href=?]", admin_design_system_path, count: 0
   end
 
   test "the canonical admin_style route resolves and /admin/design_system redirects to it" do

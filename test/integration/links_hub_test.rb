@@ -62,8 +62,8 @@ class LinksHubTest < ActionDispatch::IntegrationTest
     log_in_as users(:alex) # role: admin
     get admin_links_path
     assert_response :success
-    assert_select "h1", "Admin Links"
-    assert_select "a[href=?]", admin_dashboard_path
+    assert_select "h1", "Admin"
+    assert_select "main a[href=?]", admin_dashboard_path
     # The hub's only On-chain link was the Signing Console, and the section went
     # with it (/tasks/retire-signing-console). Turf Monster is the web3 hub, so
     # this one must not grow back.
@@ -78,5 +78,39 @@ class LinksHubTest < ActionDispatch::IntegrationTest
     assert_select "[data-nav-account][data-profile-image-toggle][aria-controls=?] [data-nav-name]",
                   "studio-link-sidebar studio-link-sidebar-mobile", text: Studio.navbar_user_name_for(users(:alex))
     assert_select "#studio-link-sidebar .studio-emoji-swap-hover"
+  end
+
+  # [integration] task combine-admin-sidebar-links-into-a-single-admin-page: the
+  # rendered sidebar carries one Admin link where the admin sections were, and
+  # the page it opens carries every one of their destinations, by section.
+  test "[integration] an admin's sidebar has one Admin link and the page it opens has every admin destination" do
+    log_in_as users(:alex)
+    get dashboard_path
+    assert_response :success
+
+    assert_select "#studio-link-sidebar a[href=?]", admin_links_path, count: 1, text: /Admin/
+    admin_pages = Navigation.sidebar(:admin).flat_map(&:pages)
+    admin_pages.each do |page|
+      assert_select "#studio-link-sidebar a[href=?]", page.path(self), { count: 0 },
+                    "#{page.label} should have moved from the sidebar to /admin/links"
+    end
+    # The entry stays an admin-flagged section, so the engine keeps the Geo
+    # signpost in this panel and keeps the navbar's admin dropdown off.
+    assert_select "#studio-link-sidebar", text: /Geo/
+
+    get admin_links_path
+    assert_response :success
+    Navigation.sidebar(:admin).each do |section|
+      assert_select "main section h2", text: section.title
+      assert_select "main nav[aria-label=Sections] a[href=?]", "#links-#{section.title.parameterize}"
+    end
+    admin_pages.each { |page| assert_select "main a[href=?]", page.path(self) }
+  end
+
+  test "[integration] a signed-in non-admin's sidebar has no Admin link" do
+    log_in_as users(:viewer)
+    get links_path
+    assert_response :success
+    assert_select "#studio-link-sidebar a[href=?]", admin_links_path, count: 0
   end
 end

@@ -12,25 +12,70 @@ class LinkTreeHelperTest < ActiveSupport::TestCase
     assert links.all? { |link| link[:hover_emoji].present? }, "expected every sidebar link to define hover_emoji"
   end
 
-  test "admin sidebar starts with site admin links and omits removed devops page" do
+  test "the admin page starts with the site admin links and omits the removed devops page" do
     self.admin_enabled = true
 
-    sections = sidebar_link_sections
+    sections = admin_link_sections
     links = sections.flat_map { |section| section.fetch(:links) }
 
     assert_equal "Site", sections.first.fetch(:title)
-    assert sections.first.fetch(:admin)
     assert_equal ["Admin dashboard", "Deployments", "Theme", "Design System", "Schema", "Logos", "Emails", "Link preview", "Assets"], sections.first.fetch(:links).map { |link| link.fetch(:label) }
     refute links.any? { |link| link[:href] == "/devops" || link[:label] == "DevOps" }
+  end
+
+  # [unit] task combine-admin-sidebar-links-into-a-single-admin-page: the admin
+  # sections fold into one Admin link to /admin/links. The section stays flagged
+  # admin, because that flag is what keeps the engine treating this sidebar as the
+  # admin menu (the dropdown stays off and the Geo signpost stays here).
+  test "[unit] an admin's sidebar leads with one Admin link to /admin/links in place of the admin sections" do
+    self.admin_enabled = true
+
+    sections = sidebar_link_sections
+    entry = sections.first
+
+    assert_equal "Manage", entry.fetch(:title)
+    assert entry.fetch(:admin), "the entry section must stay admin-flagged for the engine"
+    assert_equal [ [ "Admin", "/admin/links" ] ], entry.fetch(:links).map { |link| link.values_at(:label, :href) }
+    assert entry.fetch(:links).first[:hover_emoji].present?
+    assert_equal [ entry ], sections.select { |section| section[:admin] }, "only the entry section is admin-flagged"
+
+    admin_titles = admin_link_sections.map { |section| section.fetch(:title) }
+    assert_empty sections.map { |section| section.fetch(:title) } & admin_titles,
+                 "no admin section may stay in the sidebar"
+    admin_hrefs = admin_link_sections.flat_map { |section| section.fetch(:links) }.map { |link| link.fetch(:href) }
+    sidebar_hrefs = sections.flat_map { |section| section.fetch(:links) }.map { |link| link.fetch(:href) }
+    assert_empty sidebar_hrefs & admin_hrefs, "every admin destination now lives on /admin/links"
+    assert_equal "/admin/links", Rails.application.routes.url_helpers.admin_links_path
+  end
+
+  # [unit] Nothing is lost in the fold: the page holds every destination the
+  # admin sidebar sections held, which is every page of a group: admin section.
+  test "[unit] the admin page lists every page of every admin sidebar section, in registry order" do
+    self.admin_enabled = true
+
+    expected = Navigation.sidebar(:admin).map { |section| [ section.title, section.pages.map(&:label) ] }
+    assert_equal expected, admin_link_sections.map { |section| [ section.fetch(:title), section.fetch(:links).map { |link| link.fetch(:label) } ] }
+    assert_equal %w[Site Clients Email Finance Ops Data Video], expected.map(&:first)
+  end
+
+  test "[unit] a non-admin's sidebar carries no Admin entry" do
+    [ false, true ].each do |signed_in|
+      self.admin_enabled = false
+      self.logged_in_enabled = signed_in
+      sections = sidebar_link_sections
+
+      refute sections.any? { |section| section[:admin] }, "signed_in=#{signed_in}"
+      refute sections.flat_map { |section| section.fetch(:links) }.any? { |link| link[:href] == "/admin/links" }
+    end
   end
 
   # The adoption of the engine's standard email page: the sidebar points at the
   # shared /admin/emails, not the retired /admin/email_images fork. Asserted on
   # the href because the label alone would still pass if the link were repointed.
-  test "admin sidebar links the shared emails page, not the retired image page" do
+  test "the admin page links the shared emails page, not the retired image page" do
     self.admin_enabled = true
 
-    links = sidebar_link_sections.flat_map { |section| section.fetch(:links) }
+    links = admin_link_sections.flat_map { |section| section.fetch(:links) }
     emails = links.find { |link| link[:label] == "Emails" }
 
     assert emails, "the Site section should carry an Emails link"
@@ -41,48 +86,48 @@ class LinkTreeHelperTest < ActiveSupport::TestCase
   # task hub-adopts-link-preview: the engine's site-identity page (studio-engine
   # 0.82) is reached from the hub's own admin menu. The second assertion pins the
   # stubbed href to the route the engine actually draws in this app.
-  test "admin sidebar links the engine link preview page" do
+  test "the admin page links the engine link preview page" do
     self.admin_enabled = true
 
-    preview = sidebar_link_sections.flat_map { |section| section.fetch(:links) }.find { |link| link[:label] == "Link preview" }
+    preview = admin_link_sections.flat_map { |section| section.fetch(:links) }.find { |link| link[:label] == "Link preview" }
 
     assert_equal "/admin/link_preview", preview&.fetch(:href)
     assert_equal "/admin/link_preview", Rails.application.routes.url_helpers.admin_link_preview_path
   end
 
-  test "admin sidebar links the object store browser" do
+  test "the admin page links the object store browser" do
     self.admin_enabled = true
 
-    assets = sidebar_link_sections.flat_map { |section| section.fetch(:links) }.find { |link| link[:label] == "Assets" }
+    assets = admin_link_sections.flat_map { |section| section.fetch(:links) }.find { |link| link[:label] == "Assets" }
 
     assert_equal "/assets", assets&.fetch(:href)
     assert_equal "/assets", Rails.application.routes.url_helpers.asset_browser_path
   end
 
   # task contacts-admin-page: the mailing list sits beside the broadcasts sent to it.
-  test "admin sidebar has a Finance section that links the books review page" do
+  test "the admin page has a Finance section that links the books review page" do
     self.admin_enabled = true
 
-    finance = sidebar_link_sections.find { |section| section[:title] == "Finance" }
+    finance = admin_link_sections.find { |section| section[:title] == "Finance" }
 
-    assert finance&.fetch(:admin), "expected an admin Finance section"
+    assert finance, "expected an admin Finance section"
     assert_equal [ [ "Books", "/books" ] ], finance.fetch(:links).map { |link| link.values_at(:label, :href) }
     assert_equal "/books", Rails.application.routes.url_helpers.books_path
   end
 
-  test "admin sidebar has an Email section with Broadcasts then Contacts" do
+  test "the admin page has an Email section with Broadcasts then Contacts" do
     self.admin_enabled = true
 
-    email = sidebar_link_sections.find { |section| section[:title] == "Email" }
+    email = admin_link_sections.find { |section| section[:title] == "Email" }
 
-    assert email&.fetch(:admin), "expected an admin Email section"
+    assert email, "expected an admin Email section"
     assert_equal [ "/broadcasts", "/contacts", "/broadcasts/analytics" ], email.fetch(:links).map { |link| link.fetch(:href) }
   end
 
-  test "admin sidebar includes the Activities feed link" do
+  test "the admin page includes the Activities feed link" do
     self.admin_enabled = true
 
-    links = sidebar_link_sections.flat_map { |section| section.fetch(:links) }
+    links = admin_link_sections.flat_map { |section| section.fetch(:links) }
     activities = links.find { |link| link[:label] == "Activities" }
 
     assert activities, "expected an Activities link in the admin sidebar"
@@ -128,10 +173,10 @@ class LinkTreeHelperTest < ActiveSupport::TestCase
 
   # [component] The engine's living style guide (/admin/style) is reachable from
   # the admin sidebar, and the engine-provided route resolves in this host app.
-  test "admin sidebar exposes the Design System page link" do
+  test "the admin page exposes the Design System page link" do
     self.admin_enabled = true
 
-    links = sidebar_link_sections.flat_map { |section| section.fetch(:links) }
+    links = admin_link_sections.flat_map { |section| section.fetch(:links) }
     design_system = links.find { |link| link[:label] == "Design System" }
 
     assert design_system, "expected a Design System link in the admin sidebar"
@@ -144,10 +189,10 @@ class LinkTreeHelperTest < ActiveSupport::TestCase
     assert_equal "/admin/style", Rails.application.routes.url_helpers.admin_style_path
   end
 
-  test "admin sidebar links Deployments to the deploy lane board" do
+  test "the admin page links Deployments to the deploy lane board" do
     self.admin_enabled = true
 
-    links = sidebar_link_sections.flat_map { |section| section.fetch(:links) }
+    links = admin_link_sections.flat_map { |section| section.fetch(:links) }
     deployments = links.find { |link| link[:label] == "Deployments" }
 
     assert deployments, "expected an admin Deployments link"
@@ -190,14 +235,13 @@ class LinkTreeHelperTest < ActiveSupport::TestCase
     end
   end
 
-  test "admins get a Clients section: app requests, stack and credentials" do
+  test "the admin page has a Clients section: app requests, stack and credentials" do
     self.admin_enabled = true
     self.logged_in_enabled = true
 
-    clients = sidebar_link_sections.find { |section| section.fetch(:title) == "Clients" }
+    clients = admin_link_sections.find { |section| section.fetch(:title) == "Clients" }
 
     assert clients, "admins should see a Clients section"
-    assert clients[:admin], "Clients is an admin section"
     assert_equal [ "/build/requests", "/stack", "/credentials" ], clients.fetch(:links).map { |link| link.fetch(:href) }
   end
 
@@ -329,6 +373,7 @@ class LinkTreeHelperTest < ActiveSupport::TestCase
   def books_path = "/books"
   def deployments_path = "/deployments"
   def admin_dashboard_path = "/admin"
+  def admin_links_path = "/admin/links"
   def admin_theme_path = "/admin/theme"
   def admin_style_path = "/admin/style"
   def admin_design_system_path = "/admin/design_system"
