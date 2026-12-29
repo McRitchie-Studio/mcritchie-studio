@@ -94,6 +94,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Alex `brand-kit-rollout` SOP (apply a saved brand kit to one or more apps and record it applied) | `mcritchie-studio/docs/agents/agents/alex/sops/brand-kit-rollout.md` |
 | Alex `constraint-diagnosis` SOP (find the one thing limiting demand) | `mcritchie-studio/docs/agents/agents/alex/sops/constraint-diagnosis.md` |
 | Alex `content-sprint` SOP (the weekly test-at-volume loop) | `mcritchie-studio/docs/agents/agents/alex/sops/content-sprint.md` |
+| Alex `email-to-prospect` SOP (turn a team@commercialwelding.llc quote email into a Commercial Welding prospect, after the owner's go) | `mcritchie-studio/docs/agents/agents/alex/sops/email-to-prospect.md` |
 | Alex `focus-session` SOP (hold an epic, file just-in-time, build wide, review your own PRs) | `mcritchie-studio/docs/agents/agents/alex/sops/focus-session.md` |
 | Alex `launch-build-queue` SOP (work /build app requests: claim, build, point the subdomain, mark live) | `mcritchie-studio/docs/agents/agents/alex/sops/launch-build-queue.md` |
 | Alex `launch-warmup` SOP (gated rollout of a new app, domain or email list) | `mcritchie-studio/docs/agents/agents/alex/sops/launch-warmup.md` |
