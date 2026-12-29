@@ -123,6 +123,7 @@ class DreamBankTest < Minitest::Test
 
     assert_equal %w[two one three], order.("claude-fable-5-2")
     assert_equal %w[two one three], order.("claude-fable-5-2[1m]"), "a suffixed model id reads its own row"
+    assert_equal %w[two one three], order.("fable"), "so does the alias Claude Code's settings hold"
     assert_equal %w[one two three], order.(nil), "no session model: the best lift any model recorded"
     assert_equal %w[one two three], order.("claude-fable-5-2", {}), "no lift file: bank order"
     assert_equal %w[one two three], order.("claude-fable-5-2", lifts.except("one")), "a dream never measured loads first"

@@ -332,13 +332,15 @@ module DreamBank
     {}
   end
 
-  # One dream's lift on the session model, else the best lift any model recorded,
-  # else nil (never measured).
+  # One dream's lift on the session model (`claude-fable-5-2[1m]` and the alias
+  # `fable` both read the `claude-fable-5-2` row), else the best lift any model
+  # recorded, else nil (never measured).
   def lift_for(lifts, slug, model)
     mine = lifts[slug]
     return nil if mine.nil? || mine.empty?
 
-    mine.find { |name, _| !model.to_s.empty? && (name == model.to_s || model.to_s.start_with?(name)) }&.last || mine.values.max
+    wanted = model.to_s
+    mine.find { |name, _| !wanted.empty? && (wanted.start_with?(name) || name.include?(wanted)) }&.last || mine.values.max
   end
 
   # Highest lift first; bank order within a tie. A dream never measured sorts with

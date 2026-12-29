@@ -95,9 +95,9 @@ read the brief before you submit (Step 5).
      never writes your desk.
 
 `begin` prints the **worktree path, port, and task URL**. Announce the task line
-every session: `<app-slug> · <feature-slug> · <task URL>`. Its last lines,
-`scout:`, say whether it launched Avi's scout (above); they print after the dream
-bank, so `begin | tail` keeps them.
+every session: `<app-slug> · <feature-slug> · <task URL>`. Its last lines print
+after the dream bank, so `begin | tail` keeps them: `scout:`, which says whether it
+launched Avi's scout (above), then `worktree: <desk path>`, always the last line.
 
 To resume a held or blocked task instead:
 

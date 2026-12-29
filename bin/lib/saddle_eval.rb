@@ -55,21 +55,24 @@ module SaddleEval
     TaskUsageSandbox.enforce!(store_location(env), store: STORE, env: TaskUsageSandbox.guard_env(env))
   end
 
-  # The same folder for a read, or nil where a sandboxed process may not name it.
-  def readable_root(env = ENV)
-    guard = TaskUsageSandbox.guard_env(env)
-    TaskUsageSandbox.violation(store_location(env), store: STORE, env: guard) ? nil : out_root(env)
-  end
-
   def store_location(env)
     root = env["SADDLE_EVAL_ROOT"].to_s.strip
     root.empty? ? File.join(projects_dir(env), ".agents/#{STORE}") : File.expand_path(root)
   end
   private_class_method :store_location
 
+  # Whether a sandboxed (test) process may not name the store. A read answers
+  # nothing there; it never aborts a session start.
+  def read_refused(env)
+    !TaskUsageSandbox.violation(store_location(env), store: STORE, env: TaskUsageSandbox.guard_env(env)).nil?
+  end
+  private_class_method :read_refused
+
+  # The quiz's last recorded result, or nil.
   def quiz_state(env = ENV)
-    root = readable_root(env)
-    data = root && JSON.parse(File.read(File.join(root, "quiz.json"), encoding: "UTF-8"))
+    return nil if read_refused(env)
+
+    data = JSON.parse(File.read(File.join(out_root(env), "quiz.json"), encoding: "UTF-8"))
     data.is_a?(Hash) ? data : nil
   rescue StandardError
     nil
@@ -339,7 +342,7 @@ module SaddleEval
 
         rate = ->(side) { side.count { |row| row[3] }.fdiv(side.size) }
         row = { "with" => rate.(with).round(2), "without" => rate.(without).round(2), "runs" => [ with.size, without.size ].min,
-                "lift" => (rate.(with) - rate.(without)).round(2), "on" => today.iso8601 }
+                "lift" => (rate.(with) - rate.(without)).round(2), "date" => today.iso8601 }
         @log.puts("lift #{slug} #{model}: with #{row['with']} without #{row['without']} lift #{row['lift']}")
         (out[slug] ||= {})[model] = row
       end

@@ -177,7 +177,7 @@ class SaddleEvalTest < Minitest::Test
 
     rows = lift.run(today: Date.new(2026, 12, 29))
 
-    assert_equal({ "with" => 1.0, "without" => 0.0, "runs" => 1, "lift" => 1.0, "on" => "2026-12-29" }, rows.dig("fact", "m1"))
+    assert_equal({ "with" => 1.0, "without" => 0.0, "runs" => 1, "lift" => 1.0, "date" => "2026-12-29" }, rows.dig("fact", "m1"))
     assert_equal [ 1.0, 1.0, 0.0 ], rows.dig("judgment", "m1").values_at("with", "without", "lift")
     assert_equal 8, calls.size, "two dreams x two conditions x (subject + judge)"
   end
@@ -266,7 +266,7 @@ class SaddleEvalTest < Minitest::Test
   def test_an_unpinned_sandboxed_process_reads_nothing_and_never_names_the_real_store
     env = { TaskUsageSandbox::ENV_KEY => "1" }
 
-    assert_nil SaddleEval.readable_root(env)
+    assert_nil SaddleEval.quiz_state(env)
     assert_equal "", SaddleEval.session_line(env: env)
   end
 
