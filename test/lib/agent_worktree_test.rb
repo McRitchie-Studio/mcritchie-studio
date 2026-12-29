@@ -1985,6 +1985,61 @@ class AgentWorktreeTest < Minitest::Test
     assert_includes steps, :"git-remove", "…and the git worktree still goes, after the record"
   end
 
+  # PRESERVE BEFORE EVERYTHING (task preserve-then-reclaim-desks). Putting the desk's commits
+  # on origin destroys nothing, so it runs ahead of the ledger write and of every delete.
+  def test_the_desk_commits_are_preserved_before_the_record_and_before_anything_is_destroyed
+    out = run_in_script(<<~RUBY)
+      RECORD_PRESERVE = true
+      #{TEARDOWN_HARNESS}
+      module DeskLedger
+        def self.file(**_kw); STEPS << :ledger; Result.new(ok: true); end
+      end
+      teardown_worktree(APP, RECORD[:dir], RECORD)
+      print STEPS.inspect
+    RUBY
+
+    steps = eval(out) # rubocop:disable Security/Eval -- the child prints its own Array#inspect
+
+    assert_equal %i[preserve ledger], steps.first(2)
+    assert_includes steps, :"git-remove"
+  end
+
+  # A desk whose commits could not reach origin keeps everything: no ledger row is opened,
+  # no stack is stopped, no database is dropped, no worktree is removed.
+  def test_a_desk_whose_commits_cannot_reach_origin_is_not_torn_down
+    out = run_in_script(<<~RUBY)
+      #{TEARDOWN_HARNESS}
+      module DeskLedger
+        def self.file(**_kw); STEPS << :ledger; Result.new(ok: true); end
+      end
+      def preserve_desk_commits!(*); raise DeskPreserveRefused, "origin refused"; end
+      begin
+        teardown_worktree(APP, RECORD[:dir], RECORD)
+      rescue DeskPreserveRefused
+        print [:refused, STEPS].inspect
+      end
+    RUBY
+
+    assert_equal [:refused, []], eval(out) # rubocop:disable Security/Eval -- the child prints its own Array#inspect
+  end
+
+  # The real helper: landed content owes nothing, and a desk git cannot read is refused.
+  def test_preserve_owes_nothing_for_landed_content_and_refuses_an_unreadable_desk
+    out = run_in_script(<<~RUBY)
+      landed = preserve_desk_commits!("/nonexistent/desk", { dirty: false, merged: true, equivalent_to_main: false })
+      forced = preserve_desk_commits!("/nonexistent/desk", { content_landed: true })
+      refused = begin
+        preserve_desk_commits!("/nonexistent/desk", { dirty: false, merged: false, equivalent_to_main: false, task: "x" })
+        false
+      rescue DeskPreserveRefused
+        true
+      end
+      print [landed, forced, refused].inspect
+    RUBY
+
+    assert_equal [nil, nil, true], eval(out) # rubocop:disable Security/Eval -- the child prints its own Array#inspect
+  end
+
   # A record that could be neither filed nor queued (the board answered with a refusal,
   # or the queue could not be written) still refuses, with nothing half-done — which is
   # only true because the write comes first.
