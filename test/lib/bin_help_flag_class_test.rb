@@ -270,6 +270,9 @@ class BinHelpFlagClassTest < Minitest::Test
     # Read-only (it lists Playwright's suite and counts e2e/): `--help` prints usage
     # and an argument it cannot place aborts before anything runs.
     "e2e-census-check"       => :own_guard,
+    # Read-only (one GET of the board's cluster report): `--help` prints usage and an
+    # argument it cannot place exits 3 before any request. test/lib/insight_clusters_cli_test.rb.
+    "insight-clusters"       => :own_guard,
     # --- OptionParser ---------------------------------------------------------
     "submit"                 => :optparse,
     # submit-wait rescues OptionParser::ParseError to REFUSE with its usage banner and

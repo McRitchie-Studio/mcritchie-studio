@@ -149,7 +149,7 @@ module HarnessKey
     [:get, %r{\A/api/v1/tasks\z}],
     [:get, %r{\A/api/v1/tasks/[^/]+\z}],
     [:get, %r{\A/api/v1/tasks/[^/]+/(?:building_lane|review_claim)\z}],
-    [:get, %r{\A/api/v1/(?:activities|review_pending_actions|devops_shifts|desk_records|agents|insights)\z}],
+    [:get, %r{\A/api/v1/(?:activities|review_pending_actions|devops_shifts|desk_records|agents|insights|state_brief)\z}],
     [:get, %r{\A/api/v1/agents/[^/]+\z}],
     [:get, %r{\A/api/v1/gates/[^/]+/[^/]+\z}],
     [:get, %r{\A/api/v1/release_conductor_claims/live\z}],

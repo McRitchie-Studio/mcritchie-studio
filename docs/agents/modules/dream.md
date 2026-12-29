@@ -101,6 +101,11 @@ SessionStart hook for Claude and Codex, prints a `## Dreams` block and a
 `### Helper agents` roster ahead of the insights. It reads the tracked files, so
 it needs no token and no board.
 
+An answer on Slack, the web or email carries the same sequence: the dispatcher's
+context builder reads it through the same `DreamBank.platform_context`, for the
+owner only
+([`agent-message-loop.md`](../system/agent-message-loop.md#memory-the-context-layers), "The dream layer").
+
 A soul's dreams load when the soul takes its seat. A command that names a task
 prints the dreams selected for that task ([below](#a-claim-loads-the-dreams-that-match-its-task));
 the others print the soul's whole sequence:
