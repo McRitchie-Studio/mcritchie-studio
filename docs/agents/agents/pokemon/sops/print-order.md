@@ -1,7 +1,6 @@
 # Print Order
 <!-- registry: send Google Docs to the FedEx Office store as print-ready PDFs from team@, on Alex McRitchie's ask -->
-
-## Status: Active
+<!-- kind: sop -->
 
 The Pokémon's `print-order` SOP: turn finished Google Docs into a print order
 that the FedEx Office store fills from email. You export fresh PDFs, check

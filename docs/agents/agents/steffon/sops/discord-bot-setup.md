@@ -1,7 +1,6 @@
 # Discord Bot Setup
 <!-- registry: the agents' Discord bot, once, then each client's invite -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `discord-bot-setup` SOP: the operator-only half of putting
 agents in a Discord server. Part 1 creates a bot, once per bot. Part 2 runs for

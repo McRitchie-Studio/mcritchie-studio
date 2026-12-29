@@ -1,4 +1,5 @@
 # T-Shirt Sizing Rubric
+<!-- kind: reference -->
 
 Every ticket is sized by three roles (PM, PO, Dev) using a t-shirt scale, sealed-bid. Avi (PO) is accountable for the **official** size; PM and Dev sizes are calibration signals that reveal systematic bias.
 

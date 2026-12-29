@@ -1,7 +1,6 @@
 # Download TikTok
 <!-- registry: yt-dlp download of a TikTok video; unmeasured -->
-
-## Status: Active
+<!-- kind: sop -->
 
 The Pokémon's `download-tiktok` SOP: the TikTok sub-SOP of
 [`digest-video`](digest-video.md). `bin/digest-video <url>` runs it for

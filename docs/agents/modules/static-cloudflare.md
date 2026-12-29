@@ -1,4 +1,5 @@
 # Static apps on Cloudflare R2
+<!-- kind: reference -->
 
 **Purpose.** Serve a database-free app as plain files from Cloudflare R2, with no
 Heroku dyno, and ship it through the release like any other app.

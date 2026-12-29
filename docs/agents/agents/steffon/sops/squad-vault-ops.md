@@ -1,7 +1,6 @@
 # Squad Vault Ops
 <!-- registry: mainnet Squad vault transfers and upgrades: agents queue and double-sign, Alex McRitchie approves -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `squad-vault-ops` SOP. It covers two kinds of mainnet Squad
 vault transaction: moving SOL or a classic SPL token out of the vault, and

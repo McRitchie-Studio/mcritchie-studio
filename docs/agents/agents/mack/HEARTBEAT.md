@@ -1,6 +1,5 @@
 # Mack Heartbeat
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Mack's heartbeat launcher: the CFO acts. It sets Mack's session
 attribution and routes to his act SOPs:

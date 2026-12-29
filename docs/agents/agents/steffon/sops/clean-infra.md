@@ -1,7 +1,6 @@
 # Clean Infra
 <!-- registry: worktrees, disk, "no space" -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `clean-infra` SOP. It reclaims **this machine's** local
 infrastructure: finished worktrees, the Redis band they hold, regenerable disk

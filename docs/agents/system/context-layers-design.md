@@ -1,4 +1,5 @@
 # Context layers — design
+<!-- kind: design -->
 
 **Status: situational layer built.** Written with `scout-launches-itself`
 (2026-10-13), which built the split between mechanical must-dos and judgment

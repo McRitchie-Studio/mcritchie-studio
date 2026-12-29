@@ -1,7 +1,6 @@
 # Workspace Provision
 <!-- registry: client Google Workspace read access -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `workspace-provision` SOP. It gives the agents **read access
 to one client's Google Workspace** — their Drive and their mail — so the

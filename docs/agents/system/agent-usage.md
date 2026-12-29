@@ -1,4 +1,5 @@
 # Agent usage: run summaries, tiers and the allowance
+<!-- kind: reference -->
 
 **What it is.** Each domain CTO's answers (Avi for McRitchie Studio, Turf for
 Turf Monster) cost tokens. The hub stores what each answer cost and rolls it up

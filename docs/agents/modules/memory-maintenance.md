@@ -1,4 +1,5 @@
 # Memory Maintenance
+<!-- kind: reference -->
 
 The agent auto-memory store is part of the recall surface for every session.
 Keep it lean and accurate so the index loads in full — a bloated index degrades

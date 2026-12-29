@@ -1,4 +1,5 @@
 # DevOps shift lease — one live conductor per role
+<!-- kind: design -->
 
 The elegant fix for concurrent devops/builder collisions: two Avi heartbeats, an
 Avi heartbeat launched alongside a `pr-review`, two `qa-release` sweeps racing the

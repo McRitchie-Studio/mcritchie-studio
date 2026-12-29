@@ -1,4 +1,5 @@
 # Core Four — the only four ways to let people know
+<!-- kind: reference -->
 
 **Kind:** framework · **Sources:** 2 videos (`reisEL_D7xc`, `DaRXece2ItE`) ·
 **Contrarian:** no · **Fit:** operator-brand, turf-monster, industries

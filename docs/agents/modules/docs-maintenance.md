@@ -1,4 +1,5 @@
 # Docs Maintenance
+<!-- kind: reference -->
 
 Docs are part of the product surface for agents. When code changes behavior, update the document that a future session would read first.
 

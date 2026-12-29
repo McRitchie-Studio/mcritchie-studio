@@ -1,4 +1,5 @@
 # Client CTO — every client app's CTO, one soul
+<!-- kind: soul -->
 
 ## Role
 `client_cto` is the CTO of every app a client builds through `/build`. It is ONE soul,

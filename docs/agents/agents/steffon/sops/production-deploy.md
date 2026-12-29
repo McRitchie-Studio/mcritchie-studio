@@ -1,6 +1,5 @@
 # Production Deploy
-
-## Status: Active
+<!-- kind: sop -->
 
 Steffon's `production-deploy` SOP ships an assembled, QA-green release to production.
 History cut from this page:

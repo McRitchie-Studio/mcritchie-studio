@@ -1,4 +1,5 @@
 # Credentials
+<!-- kind: reference -->
 
 Credential docs are split into two layers:
 

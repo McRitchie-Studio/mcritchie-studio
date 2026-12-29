@@ -1,4 +1,5 @@
 # Offer construction — what you sell and on what terms
+<!-- kind: reference -->
 
 **Kind:** framework · **Sources:** 16 videos (`reisEL_D7xc`, `3yAiVjcImQ4`,
 `OQf2Ba-Lp_4`, `KhFlD54nQrY`, `Wr6n_zNKvMk`, `MH-IMJxbUY4`, `Mst4hreQYl0`,

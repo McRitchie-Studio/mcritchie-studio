@@ -1,5 +1,6 @@
 # Focus Session — hold an epic, file just-in-time, build wide, review your own PRs
 <!-- registry: hold an epic, file just-in-time, build wide, review your own PRs -->
+<!-- kind: sop -->
 
 You are the session Alex McRitchie is working with on an epic: a body of work larger than
 one task. This module is the standing procedure for running it. You hold the
@@ -9,8 +10,6 @@ yourself. It stands alone: every command is inline.
 
 The design behind it is [`../system/devops-v3-design.md`](../../../system/devops-v3-design.md)
 §3 and §4. You do not need it to run this.
-
-## Status: Active
 
 ## Scope
 

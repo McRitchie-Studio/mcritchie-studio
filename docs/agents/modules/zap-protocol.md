@@ -1,4 +1,5 @@
 # Zap Protocol — fix small defects in place
+<!-- kind: reference -->
 
 You found a small defect mid-cycle: a typo in the UI, a wrong doc path, an
 off-by-one in a label, a missing nil-guard one line wide. **Zap it.** Fix it in

@@ -1,4 +1,5 @@
 # Agent sessions and capability APIs — design
+<!-- kind: design -->
 
 **Status: decided; phase two in progress.** Piece 3b of the
 `platform-audit-refactors` epic. Sections 1 to 7 state the model: what the code

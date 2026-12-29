@@ -1,4 +1,5 @@
 # Communication Style — reporting to Alex McRitchie
+<!-- kind: reference -->
 
 This module governs every operator-facing message: chat replies, handoffs, task
 notes, PR summaries, QA reports, and blocker escalations. It complements

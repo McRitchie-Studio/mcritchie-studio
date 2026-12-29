@@ -1,4 +1,5 @@
 # House Burn-Down Recovery Protocol
+<!-- kind: sop -->
 
 How to rebuild the McRitchie dev environment from a freshly-reset Mac. This is the detailed fallback behind `mcritchie-studio/bin/ecosystem-build`; start with the fast path and only drop into manual phases when a script phase fails. For the script itself — its phases, when to run it, idempotency, and reset semantics — see [ecosystem-build.md](ecosystem-build.md).
 

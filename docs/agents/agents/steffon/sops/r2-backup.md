@@ -1,7 +1,6 @@
 # R2 Backup
 <!-- registry: backup bucket, nightly run, garbage collection, restore -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `r2-backup` SOP. Cloudflare R2 has **no object versioning**,
 so an overwrite or delete on a production bucket is gone from that bucket the

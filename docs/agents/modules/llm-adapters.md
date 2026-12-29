@@ -1,4 +1,5 @@
 # LLM Adapters
+<!-- kind: reference -->
 
 The root generated `AGENTS.md` is the intended cross-LLM entrypoint.
 

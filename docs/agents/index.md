@@ -1,4 +1,5 @@
 # McRitchie Agent Entry
+<!-- kind: map -->
 
 The map every session loads (source: `mcritchie-studio/docs/agents/index.md`). Read
 it once, then drill into the page your work needs; each rule is one line with a link

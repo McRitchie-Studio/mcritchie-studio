@@ -1,4 +1,5 @@
 # Shared Email Operations
+<!-- kind: reference -->
 
 McRitchie Studio owns the cross-app email operating playbook. `studio-engine`
 owns the shared Rails mechanics: `Studio::MailTransport`, `Studio::Email.deliver`,

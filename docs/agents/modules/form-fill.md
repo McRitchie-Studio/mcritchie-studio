@@ -1,7 +1,6 @@
 # Form Fill — complete an application on Alex McRitchie's behalf
 <!-- registry: complete an application from records, ask only what they cannot answer -->
-
-## Status: Active
+<!-- kind: sop -->
 
 Alex McRitchie forwards an application: insurance, benefits, a bank or vendor
 form. The agent **fills in everything the records can answer**. It asks only the

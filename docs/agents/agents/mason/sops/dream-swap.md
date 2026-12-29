@@ -1,7 +1,6 @@
 # Dream Swap — put the pending dream decisions to Alex McRitchie
 <!-- registry: print the dream cards (adds, swaps, retires) for Alex McRitchie and record his answer with his words -->
-
-## Status: Active
+<!-- kind: sop -->
 
 **Purpose.** Put every dream decision that waits on Alex McRitchie to him in one message, in
 the card standard, and record his answer. The bank holds the good answers past

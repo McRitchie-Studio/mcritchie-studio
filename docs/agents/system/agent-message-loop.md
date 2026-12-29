@@ -1,4 +1,5 @@
 # Agent message loop (the agent mailbox, phase 1)
+<!-- kind: reference -->
 
 **What it is.** A message to an agent on Discord reaches the hub, is routed to a
 soul, waits in a queue, and is answered in the same channel by `bin/dispatcher`,

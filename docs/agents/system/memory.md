@@ -1,4 +1,5 @@
 # Memory System
+<!-- kind: reference -->
 
 ## The Insight Bank is canonical (distilled lessons)
 

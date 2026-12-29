@@ -1,4 +1,5 @@
 # Workflows — the soul launchers
+<!-- kind: reference -->
 
 The **Workflows card** on `/deployments` (`tasks/_heartbeats_card`) renders eight
 **soul-avatar heartbeat launchers** (`ApplicationHelper#heartbeat_launchers`, one

@@ -1,9 +1,8 @@
 # Brand Kit Rollout SOP
 <!-- registry: apply a saved brand kit to one or more apps and record it applied -->
+<!-- kind: sop -->
 
 > **Stale GitHub credential?** Run `eval "$(/Users/alex/projects/mcritchie-studio/bin/gh-auth-refresh --export)"` in the same shell command as the retry, read its stderr (eval hides the exit code), and never ask for `gh auth login` ([`token-session.md`](../../../modules/token-session.md)).
-
-## Status: Active
 
 This is Alex's `brand-kit-rollout` SOP. A brand kit is saved on the hub's
 `/logos/<brand>` page; an app draws its logo from the kit's files committed under

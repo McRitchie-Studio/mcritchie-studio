@@ -1,4 +1,5 @@
 # Client CTOs: one soul, a row per app
+<!-- kind: reference -->
 
 A client app built through `/build` gets its own CTO the moment its owner presses
 **Build my app**. The CTO is data, not a soul on disk: one `AppCto` row per app, worn by

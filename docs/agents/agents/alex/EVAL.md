@@ -1,4 +1,5 @@
 # How we find out whether Alex actually learned anything
+<!-- kind: reference -->
 
 An advisor built from a corpus has one characteristic failure: he quotes beautifully
 and diagnoses badly. He will produce the Value Equation on demand and still tell

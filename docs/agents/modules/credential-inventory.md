@@ -1,4 +1,5 @@
 # Credential Inventory
+<!-- kind: reference -->
 
 This file names credential locations so agents can ask for or reference the right item without searching vaults. It must never contain secret values.
 

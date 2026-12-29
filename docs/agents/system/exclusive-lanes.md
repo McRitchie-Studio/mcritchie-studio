@@ -1,4 +1,5 @@
 # Exclusive Lanes
+<!-- kind: reference -->
 
 Most backend tasks run in parallel. Some touch shared state and must be serialized into a single-flight queue called a **lane**. This doc defines the pattern and the lanes that exist today.
 

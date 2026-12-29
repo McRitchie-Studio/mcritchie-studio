@@ -1,4 +1,5 @@
 # Codex Updates
+<!-- kind: reference -->
 
 McRitchie machines keep Codex updates deliberate because the Pokemon status-line
 marker depends on live `thread-title` hook behavior. A stock Codex update may

@@ -13,7 +13,8 @@ module DocBudget
   CONFIG_PATH = "config/doc_budgets.yml"
   TREE = "docs/agents"
   KIND_LINE = /\A<!-- kind: (?<kind>[a-z]+) -->\s*\z/
-  # The kind line sits under the H1, the registry marker or the front matter.
+  # The kind line sits under the H1, the registry marker or the front matter: within
+  # this many lines of the top, front matter not counted.
   KIND_WITHIN = 15
   RECORD = "bin/doc-budget record"
 
@@ -46,7 +47,9 @@ module DocBudget
     by_path = config.fetch("path_kinds", {}).find { |glob, _| File.fnmatch?(glob, rel, File::FNM_PATHNAME) }
     return by_path.last if by_path
 
-    File.foreach(File.join(root, rel)).first(KIND_WITHIN).filter_map { |line| KIND_LINE.match(line)&.[](:kind) }.first
+    lines = File.readlines(File.join(root, rel))
+    lines = lines.drop(lines.drop(1).index { |line| line.strip == "---" }.to_i + 2) if lines.first&.strip == "---"
+    lines.first(KIND_WITHIN).filter_map { |line| KIND_LINE.match(line)&.[](:kind) }.first
   end
 
   # Every way the tree breaks its budget, one sentence each; [] when it holds.

@@ -1,4 +1,5 @@
 # Credentials
+<!-- kind: reference -->
 
 > **Restoring credentials on a fresh Mac?** `bin/ecosystem-build` writes each Rails app's local env files, and since 2026-10-10 reads no deployed app's config to do it: a new `.env` holds a generated `SECRET_KEY_BASE` and `LOCAL_EMAIL_CAPTURE=1`, `.env.development` holds the R2 dev bucket pair from 1Password `r2.<app>`, and everything else (`RAILS_MASTER_KEY` included) is named with its source and left to the operator ([`ecosystem-build.md`](ecosystem-build.md#what-phase-4-writes), [`../modules/credentials.md`](../modules/credentials.md#local-env-files-hold-development-keys)). See [house-burn-down.md](house-burn-down.md). This doc is legacy system context while the neutral modules in `docs/agents/modules/` become canonical.
 

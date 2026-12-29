@@ -1,4 +1,5 @@
 # Hub Web Memory: the Allocator Change and Its Measurement Plan
+<!-- kind: reference -->
 
 **Task:** [`hub-web-memory-stays-under`](https://mcritchie.studio/tasks/hub-web-memory-stays-under).
 **Owner:** Steffon. **Status:** jemalloc live on QA (v551) and prod (v561/v562) since

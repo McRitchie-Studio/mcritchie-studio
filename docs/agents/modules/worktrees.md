@@ -1,4 +1,5 @@
 # Worktrees
+<!-- kind: reference -->
 
 Every code or active-doc edit happens in an isolated worktree (a **desk**,
 `/Users/alex/projects/<repo>/.worktrees/<task-slug>`) on an allocated port; primary

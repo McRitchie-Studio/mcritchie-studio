@@ -1,6 +1,5 @@
 # Avi Heartbeat
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Avi's heartbeat launcher. It sets Avi's session attribution and routes to
 Avi's two independent act SOPs.

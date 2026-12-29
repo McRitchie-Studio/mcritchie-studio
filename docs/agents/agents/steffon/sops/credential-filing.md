@@ -1,7 +1,6 @@
 # Credential Filing SOP (Steffon)
 <!-- registry: naming, logos, vault lanes -->
-
-## Status: Active
+<!-- kind: sop -->
 
 Which lane, soul class and future machine may read each vault is the vault permission
 map in [`credential-access`](../../../modules/credential-access.md); file a credential

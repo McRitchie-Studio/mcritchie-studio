@@ -1,7 +1,6 @@
 # Pay Benchmark Refresh: market pay data for the Industries pay page
 <!-- registry: refresh the BLS wage percentiles behind /admin/pay, check them, and flag anyone below their role's target -->
-
-## Status: Active
+<!-- kind: sop -->
 
 Alex McRitchie asked for it on 2026-11-05: "a SOP for refreshing pay rate data and
 a UI where I can see where my employees chart to their role." The UI is

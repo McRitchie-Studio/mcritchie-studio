@@ -1,4 +1,5 @@
 # Task-Board API
+<!-- kind: reference -->
 
 The McRitchie Studio task board is the durable coordination surface for the
 feature → task → PR → QA → deploy loop (see

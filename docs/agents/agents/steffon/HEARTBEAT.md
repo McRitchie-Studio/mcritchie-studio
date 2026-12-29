@@ -1,6 +1,5 @@
 # Steffon Heartbeat
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's heartbeat launcher. It sets Steffon's session attribution and
 routes to four independent act SOPs (a fifth, `workspace-launch`, is invoked

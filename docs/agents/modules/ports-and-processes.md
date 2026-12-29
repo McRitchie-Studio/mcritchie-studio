@@ -1,4 +1,5 @@
 # Ports And Processes
+<!-- kind: reference -->
 
 Local app ports are assigned in hundreds so each app has room for worktree and parallel-test stacks.
 

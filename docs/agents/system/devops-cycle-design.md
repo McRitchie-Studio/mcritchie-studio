@@ -1,4 +1,5 @@
 # DevOps Cycle — Design (v2)
+<!-- kind: design -->
 
 > **Status:** approved model, landing incrementally. The **two-workflow task
 > status model is now live** — `Task` stages are

@@ -1,4 +1,5 @@
 # Pre-flight — the builder's local check before the push
+<!-- kind: reference -->
 
 `bin/fast-check` is the builder's **local pre-flight**: it runs the tests the
 branch diff maps to, the core spine, rubocop on the changed files and the

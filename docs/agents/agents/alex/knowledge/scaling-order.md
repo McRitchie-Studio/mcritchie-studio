@@ -1,4 +1,5 @@
 # Scaling order — what you do first, and what breaks next
+<!-- kind: reference -->
 
 **Kind:** framework · **Sources:** 9 videos (`reisEL_D7xc`, `OQf2Ba-Lp_4`,
 `0EqJD2o-Mnk`, `BYpTRiRqS1Y`, `N5MExtki_VI`, `MH-IMJxbUY4`, `j2TZMFkj71Q`,

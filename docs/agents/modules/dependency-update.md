@@ -1,5 +1,6 @@
 # Dependency Update — bump a dependency when something asks for it
 <!-- registry: reactive gem and action bumps: advisory, bundler-audit red, builder need, drift at release -->
+<!-- kind: sop -->
 
 Dependencies move when something asks for it, never on a calendar. Alex McRitchie
 ruled on 2026-11-10 that CI costs too much and that "everything should be reactive

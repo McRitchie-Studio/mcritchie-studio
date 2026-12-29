@@ -1,4 +1,5 @@
 # Guard catalog — guards to success
+<!-- kind: reference -->
 
 **Status: decided, with deviations awaiting Alex McRitchie's call.** Piece 1h of the
 `platform-audit-refactors` epic. Alex McRitchie's rule: prefer designs that succeed by

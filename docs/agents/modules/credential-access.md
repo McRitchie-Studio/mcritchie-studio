@@ -1,5 +1,6 @@
 # Credential Access: one way into 1Password
 <!-- registry: read order, rotation, names-never-values, the vault permission map -->
+<!-- kind: sop -->
 
 Every agent, script and app process on this Mac that needs a credential follows
 this procedure. It is the standing answer to one question: **where does this

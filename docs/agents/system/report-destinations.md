@@ -1,4 +1,5 @@
 # Report destinations (deliver a report to Discord)
+<!-- kind: reference -->
 
 **What it is.** One call that posts a registered report into the Discord channel
 Alex McRitchie picked for it, at most once per run: as the agents' shared bot, or, for a

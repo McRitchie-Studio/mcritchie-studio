@@ -1,6 +1,5 @@
 # QA Release
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Avi's `qa-release` SOP: the self-healing release prepare sweep. It detects
 reviewed work and release stragglers, promotes `accepted → release` per repo (a

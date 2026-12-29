@@ -1,5 +1,6 @@
 # TikTok Draft
 <!-- registry: clip slug in, a notification in Alex McRitchie's TikTok inbox and its code-written caption out -->
+<!-- kind: sop -->
 
 ## Status: Built; step 0 says whether this server is connected
 

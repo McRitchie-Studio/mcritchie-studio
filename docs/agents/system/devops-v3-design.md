@@ -1,4 +1,5 @@
 # DevOps v3 — the focus-session pipeline
+<!-- kind: design -->
 
 > **Status:** proposal ratified by Alex McRitchie on 2026-09-24, landing in phases. The
 > published, illustrated version of this document is

@@ -1,4 +1,5 @@
 # Coding Standards
+<!-- kind: reference -->
 
 ## General
 - Keep code barebones and hackable

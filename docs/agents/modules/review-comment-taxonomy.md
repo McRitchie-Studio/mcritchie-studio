@@ -1,4 +1,5 @@
 # Review Comment Taxonomy
+<!-- kind: reference -->
 
 Task conversations are the durable channel between feature agents, reviewers,
 DevOps, and Alex McRitchie. Use the activity type to say whether the note is

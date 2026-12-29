@@ -1,5 +1,6 @@
 # Egnyte — read, write and organize Commercial Welding's files through the API
 <!-- registry: read, upload, change, move, copy, delete and organize files in welding.egnyte.com with bin/egnyte; the key, the sign-in, the limits and the rules -->
+<!-- kind: sop -->
 
 ## Status: Active (2026-12-03)
 
