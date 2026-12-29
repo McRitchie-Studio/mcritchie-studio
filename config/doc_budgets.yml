@@ -8,7 +8,7 @@
 # `bin/doc-budget record` lowers the numbers after a cut. It never raises one:
 # raising a number here needs Alex McRitchie's ruling.
 
-tree_total: 67966
+tree_total: 67965
 
 kinds:
   map: 200
@@ -111,7 +111,7 @@ over_budget:
   docs/agents/modules/secret-cache.md: 475
   docs/agents/modules/slack-capture.md: 268
   docs/agents/modules/source-control.md: 366
-  docs/agents/modules/task-board-api.md: 1022
+  docs/agents/modules/task-board-api.md: 1012
   docs/agents/modules/testing.md: 1204
   docs/agents/modules/token-session.md: 523
   docs/agents/modules/work-backlog.md: 211

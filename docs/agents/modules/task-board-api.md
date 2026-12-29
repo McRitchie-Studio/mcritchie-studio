@@ -486,15 +486,9 @@ POST /api/v1/desk_records/sync    # fold a whole `snapshot --write` registry in
 GET  /api/v1/desk_records         # read (filters: app, status, worktree_path, open=1)
 ```
 
-**Why this exists.** `bin/agent-worktree` used to append its teardown row to
-a markdown ledger, resolved against the hub checkout. A cleanup
-is normally run from the **primary**, which sits on `main` — a branch nobody may commit
-to — so the audit row was created in the one place it could never be saved from. Twelve
-"restore later" stashes carrying 166 rows accumulated, plus the primary's own uncommitted
-tree, and none was ever restored. The records live here now and render on the **Desks
-panel at `/deployments`**. The 166 stranded rows were imported on 2026-11-01 and carry
-`source: import`; that import path is retired, and a post naming `import_key` answers 410
-`DESK_IMPORT_RETIRED`. The older rows stay in git: [`parking-lot.md`](../maintenance/parking-lot.md#retired-delete-later-ledger).
+The records render on the **Desks panel at `/deployments`**. A post naming
+`import_key` answers 410 `DESK_IMPORT_RETIRED`. Rows older than the board's stay in
+git: [`parking-lot.md`](../maintenance/parking-lot.md#retired-delete-later-ledger).
 
 **Post the registry record verbatim.** The caller sends the hash
 `bin/agent-worktree snapshot` already builds; the server owns the mapping onto columns
