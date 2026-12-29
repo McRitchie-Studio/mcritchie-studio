@@ -473,6 +473,28 @@ insight fetch fails still starts with its dreams. Both blocks share Claude Code'
 and fits the dreams into what is left, degrading on purpose. Procedure:
 [`../modules/dream.md`](../modules/dream.md).
 
+**It leaves the timing lines out.** The read is `/api/v1/insights?limit=N&actionable=1`.
+The board then leaves out every learning the grader banked for a measurement
+alone (`LearningSignal::METRIC_KEYS`: a slow build, a slow review, a cost above
+the percentile, a gate that failed N times). The hook drops the same headlines
+itself (`LearningSignal.metric_only?`), so a board that predates the filter still
+prints none. Such a line names no cause and no action; they are read together, by
+cause, in the weekly cluster report
+([`grade-events.md`](../agents/mason/sops/grade-events.md#weekly-cause-clusters)).
+When nothing else is banked, the hook prints no insight block.
+
+**It leads with a state brief.** The first block, `## In flight right now`, says
+what is on the board at this moment: the tasks in `building` and `submitted` with
+their souls (a blocked task and one waiting on Alex McRitchie say so), the current
+release with its stage, and a `RED` line for each release gate whose newest
+attempt failed and each blocked task. It is one request,
+`GET /api/v1/state_brief` (`Devops::StateBrief`; a harness key may read it), with a
+1-second connect and a 2-second read timeout (`bin/lib/state_brief.rb`). A board
+that does not answer is asked once, not once per credential. No token, a timeout,
+a board that predates the endpoint, or an unexpected body all print nothing.
+`SESSION_STATE_BRIEF=0` turns it off. The brief and the insights keep their room;
+the dreams fit into what is left of the cap.
+
 **Wiring — `bin/install-agent-docs` owns it.** As of the *wire-bank-to-session-bridge*
 task the installer registers this hook idempotently, exactly like the capture +
 SessionEnd hooks: it points the command at the fixed path

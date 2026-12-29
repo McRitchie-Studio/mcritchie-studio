@@ -25,7 +25,7 @@ Future single interactive script that:
 4. Provisions the Heroku app and writes a starter set of config vars
 5. Adds the `RAILS_MASTER_KEY` to 1Password
 6. Prints DNS-setup instructions (operator runs in Google Domains)
-7. Cross-links the new repo into `mcritchie-studio/docs/ECOSYSTEM.md` + `house-burn-down.md`
+7. Cross-links the new repo into `mcritchie-studio/docs/ECOSYSTEM.md` + `config/apps.yml`
 
 End state: operator can answer the prompts, then visit `http://localhost:<port>` and see the branded Rails app's login screen, ready to consume the engine + accept SSO from the hub.
 
@@ -82,7 +82,7 @@ After prompts, confirm summary and proceed.
 5. **Add to 1Password** — store the RAILS_MASTER_KEY as item `<slug>/RAILS_MASTER_KEY` in the AGENT vault (`bin/lib/op_vaults.rb` names it; do not hardcode).
 6. **Cross-link docs**:
    - Update `docs/ECOSYSTEM.md` to add the new repo row + per-repo summary entry
-   - Update `docs/agents/system/house-burn-down.md` to add the row in The Ecosystem table
+   - Add the app's record to `config/apps.yml`: `bin/ecosystem-build` clones every repo it names, so the burn-down needs no edit
    - Capture any agent-workflow lesson the new app teaches in the **Insight Bank**
      (`bin/agent-activity grade <activity-id> --bank`), not a hand-edited doc; update
      `docs/ECOSYSTEM.md` for ecosystem assumptions

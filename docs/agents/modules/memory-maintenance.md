@@ -10,7 +10,9 @@ same owner, same cadence, tracked like any other task.
 
 ## Where It Lives
 
-The store sits at `~/.claude/projects/-Users-alex-projects/memory/`:
+The store sits under `~/.claude/projects/`, one folder per start directory
+(`-Users-alex/memory/`, `-Users-alex-projects/memory/`); a session loads the one
+for the folder it started in:
 
 - **`MEMORY.md`** — the index. One line per memory, loaded into *every* session.
   Each line is a tight hook plus a link to the topic file:
@@ -44,6 +46,30 @@ loaded partially, and was trimmed back to ~24KB by shortening over-long hooks.)
   members' index lines, so index → hub → member keeps every link alive.
 - **Never shorten a line through its link.** A hook cut inside `[Title](file.md)`
   leaves an entry that still contains `](` and resolves to nothing.
+
+## Rules leave memory at wrap
+
+Alex McRitchie's ruling of 2026-12-28: a rule or a ruling does not live in
+Claude's memory. The memory folder loads for Claude on this Mac only. Codex, the
+dispatcher and a session on another machine never see it, so a rule kept there
+is a rule only one runtime follows.
+
+The [`/wrap`](../skills/wrap/SKILL.md) ceremony, Step 3a, does the move in every
+session, for Claude and Codex alike:
+
+1. Find each note that tells a future session what to do: a standing
+   instruction, a ruling, a recipe, a binding preference.
+2. Write it on the repo page that owns its subject: the module or SOP of the
+   mechanism, a dream proposal for a decision, `business-data/FACTS.md` for a
+   business fact. A rule that carries a private fact goes to the private
+   `mcritchie-industries` repo, never to the public hub.
+3. Ship that edit through the DevOps cycle; one wrap task may carry them all.
+4. Cut the memory note to a pointer: the repo path, and the task slug until it ships.
+5. Confirm the owning page is reachable from `AGENTS.md`, so Codex reads the
+   same rule.
+
+What stays in memory: pointers, work in flight, and private facts that may enter
+no repo. The monthly pass below is the backstop for what a wrap missed.
 
 ## Owner & Cadence
 

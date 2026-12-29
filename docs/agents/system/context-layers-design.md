@@ -38,7 +38,7 @@ detached, and prints what it did last, after the dream bank.
 
 | Layer | Answers | Holds | Loads | Size |
 |-------|---------|-------|-------|------|
-| **General** | Who am I? | First Rules, the pipeline, the SOP registry, the platform dreams | At session start (`CLAUDE.md` → `AGENTS.md`, the session-start dream sequence) | Small, by budget; every line costs every session |
+| **General** | Who am I? | First Rules, the pipeline, the SOP registry, the platform dreams | At session start (`CLAUDE.md` → `AGENTS.md`, the session-start dream sequence; an answer to the owner on Slack, the web or email reads the same dream sequence) | Small, by budget; every line costs every session |
 | **Situational** | Where am I? | The current SOP step: its must-dos, its traps, its exit seam | On the first real request, and on entering each SOP step | One step's worth |
 | **Specific** | What am I working on? | The task (title, acceptance, context), Avi's brief, the dreams matched to the task's tags | On the first real request that names a task; re-read before submit | One task's worth |
 

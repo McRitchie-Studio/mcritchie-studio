@@ -38,7 +38,7 @@ Each file only depends on files above it. Teams → Seasons → People → Grade
 
 ## Full rebuild vs plain seed
 
-For a house-burned-down recovery, use `docs/agents/system/house-burn-down.md` and `bin/ecosystem-build`. The full sports-data rebuild runs `db:reset`, then `db:seed`, then `nfl:players_seed` (nflverse master CSV identity backbone with cross-ref IDs + S3 headshot caching), then `espn:scrape_depth_charts` (ESPN-driven roster + depth chart truth). The plain `db:seed` alone gets you a working dev DB with the Spotrac star roster but without the long-tail of backups/UDFAs and without the ESPN-current depth chart.
+For a house-burned-down recovery, use `docs/agents/agents/steffon/sops/burn-down.md` and `bin/ecosystem-build`. The full sports-data rebuild runs `db:reset`, then `db:seed`, then `nfl:players_seed` (nflverse master CSV identity backbone with cross-ref IDs + S3 headshot caching), then `espn:scrape_depth_charts` (ESPN-driven roster + depth chart truth). The plain `db:seed` alone gets you a working dev DB with the Spotrac star roster but without the long-tail of backups/UDFAs and without the ESPN-current depth chart.
 
 For weekly in-season refresh, use the non-destructive nflverse delta + ESPN scrape workflow captured in the recovery docs.
 

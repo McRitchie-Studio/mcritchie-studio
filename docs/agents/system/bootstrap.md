@@ -2,7 +2,7 @@
 <!-- kind: reference -->
 
 > **Rebuilding a fresh Mac with the ecosystem repos?** Use `bin/ecosystem-build` instead.
-> See [house-burn-down.md](house-burn-down.md) for the canonical recovery protocol.
+> See [burn-down.md](../agents/steffon/sops/burn-down.md) for the canonical recovery protocol.
 > This doc covers a quick single-app bringup once toolchain + `.env` are already in place.
 
 ## First-Time Setup

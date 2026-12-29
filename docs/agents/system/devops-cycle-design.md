@@ -1265,6 +1265,20 @@ friction / follow-ups — `--worked`/`--friction`/`--followup` supply them from 
 nothing to commit. Until 2026-12-20 it wrote into the public hub and committed the
 doc to `release`; git history keeps that design.
 
+**How a finding leaves the inbox.** A promote makes it a task (the operator's
+web action). Everything else closes with a recorded way and reason
+(`TriageFinding#close!`: `resolution` and `resolution_note`; the status reads
+`dismissed`). `resolved`: the thing it named is fixed. `folded`: a newer finding
+with the same title and repo carries it. `expired`: it sat open past the window
+with no promote. `bin/rails triage:close_out` plans the last two for every open
+finding and prints the plan; `APPLY=1` writes it in one transaction
+(`EXPIRE_DAYS`, default 30). A job's own signal (`state-checks-unsettled`) is
+always kept. `resolved` is a judgment, so it is one finding at a time:
+`bin/rails "triage:close[<slug>,resolved,<reason>]"`. A closed finding keeps its
+row and body, so `bin/dream import` still reads an expired dream proposal by
+slug; the grader never proposes that task's dream again. Before 2026-12-28 the inbox had no such path: 136 findings were open and
+none had ever closed.
+
 **Where follow-ups land, and how they stay de-duplicated.** By default each
 `--followup` is filed as a **triage finding** (`bin/triage file`) — a finding costs
 nothing sitting in the inbox, while a task costs a worktree, a review, and a

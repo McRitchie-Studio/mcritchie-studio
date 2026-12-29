@@ -1,6 +1,6 @@
 # The always-on local services: the ONE list of what a Mac must be running
 # besides the Rails servers, so that nobody has to remember a service name after
-# a fresh-Mac rebuild (docs/agents/system/house-burn-down.md).
+# a fresh-Mac rebuild (docs/agents/agents/steffon/sops/burn-down.md).
 #
 # Read by bin/local-services (bin/lib/local_services.rb), which the services
 # phase of bin/ecosystem-build runs at the end of every build:

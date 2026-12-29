@@ -32,7 +32,9 @@ module Api
     # AUTH is the board's, unchanged (BaseController): an agent session or the
     # shared secret's token. A SESSION acts only for its own soul: an admin session
     # (Steffon, Mason) may act for any soul, any other session only for the soul it
-    # names. A client session and a harness key reach none of this. The shared
+    # names. The reads hold the same line: a session lists and opens only its own
+    # soul's messages (a list that names no soul is its own soul's).
+    # A client session and a harness key reach none of this. The shared
     # token carries no soul, so the `soul` it sends is the actor, exactly as every
     # other board write records it (session_actor).
     class AgentMessagesController < BaseController
@@ -42,6 +44,7 @@ module Api
 
       before_action :load_message, only: [ :show, :context, :lookup, :complete, :release, :renew, :typing ]
       before_action :require_soul_scope!, only: [ :next_message, :claim, :context, :lookup, :complete, :release, :renew, :typing ]
+      before_action :require_read_scope!, only: [ :index, :show ]
 
       LIST_LIMIT = 200
       WAIT_CAP = 20
@@ -51,7 +54,7 @@ module Api
 
       def index
         scope = AgentMessage.newest_first
-        scope = scope.for_soul(params[:soul]) if params[:soul].present?
+        scope = scope.for_soul(@read_soul) if @read_soul.present?
         scope = scope.with_status(params[:status]) if params[:status].present?
         scope = scope.on_channel(params[:channel]) if params[:channel].present?
         scope = scope.where("updated_at > ?", Time.zone.parse(params[:since])) if params[:since].present?
@@ -276,6 +279,24 @@ module Api
 
         render_session_refusal("#{session.soul}'s #{session.tier} session cannot act for #{foreign.join(', ')}; " \
                                "a session acts only for its own soul (an admin session for any)")
+      end
+
+      # The reads. `show` names its soul by the message; `index` by the `soul`
+      # param, and a session that sends none lists its own soul's messages. A
+      # message that names no soul (unrouted) is no session's own: `show` answers
+      # 403. The shared token and an admin session read any soul's, as before.
+      def require_read_scope!
+        @read_soul = params[:soul].presence
+        session = current_agent_session
+        return if session.nil? || session.admin?
+
+        own = Task.canonical_soul(session.soul)
+        asked = @message ? @message.soul_slug.to_s : @read_soul.to_s
+        return @read_soul = own if asked.empty? && @message.nil?
+        return if Task.canonical_soul(asked) == own
+
+        render_session_refusal("#{session.soul}'s #{session.tier} session cannot read #{asked.presence || "an unrouted soul"}'s messages; " \
+                               "a session reads only its own soul's (an admin session any)")
       end
 
       # A write under rescue_and_log, with the model's REFUSALS (not the holder,

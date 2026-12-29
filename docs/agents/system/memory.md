@@ -13,8 +13,10 @@ The bank is the **single source of truth**; the tracked doc
   good|not --slug "<4–7 words>" [--long-form "<anchor>"] --bank` (Mason heartbeat
   `grade-events`). The audit of that agent grade (`grader: mcr`) is Alex McRitchie's admin path.
 - **Feed it forward** — a fresh session loads the top-N via the `bin/session-insights`
-  SessionStart loader, which GETs `/api/v1/insights`, so a new agent hatches already
-  knowing them. Banking a lesson is what publishes it; the tracked doc below is the
+  SessionStart loader, which GETs `/api/v1/insights?actionable=1`, so a new agent hatches already
+  knowing them. The feed leaves out a learning that only reports a slow or costly
+  task; those are read by cause, weekly
+  ([`grade-events.md`](../agents/mason/sops/grade-events.md#weekly-cause-clusters)). Banking a lesson is what publishes it; the tracked doc below is the
   readable record, not the delivery path.
 - **Regenerate the doc** — `bin/rails insights:doc`, pointed at the **board's**
   database. The generator reads whatever `DATABASE_URL` your shell carries, and a
@@ -36,7 +38,9 @@ module or SOP that owns that mechanism, in the same PR, verified against the cod
 A **graded lesson from a past session** goes into the Insight Bank, so every
 runtime (Claude, Codex) sees the same set. Local provider memory
 (`~/.claude/projects/*/memory/`) is scratch, never a source of truth; once one of
-its rules is promoted, the memory file points at the owning doc.
+its rules is promoted, the memory file points at the owning doc. The promotion
+happens at wrap, every session
+([`memory-maintenance.md`](../modules/memory-maintenance.md#rules-leave-memory-at-wrap)).
 
 ## The dream bank (worked decisions)
 

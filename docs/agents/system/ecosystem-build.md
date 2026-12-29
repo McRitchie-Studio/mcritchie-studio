@@ -2,10 +2,9 @@
 <!-- kind: reference -->
 
 `mcritchie-studio/bin/ecosystem-build` is the one command that stands up — or
-re-verifies — the entire McRitchie dev environment. It is the **fast path**; the
-phase-by-phase manual fallback lives in
-[house-burn-down.md](house-burn-down.md), which you only drop into when a script
-phase fails.
+re-verifies — the entire McRitchie dev environment. The whole fresh-Mac
+procedure around it (the owner's touches, the state restore, the run log) is the
+[`burn-down`](../agents/steffon/sops/burn-down.md) SOP.
 
 Run it from anywhere; the script locates itself relative to the
 `mcritchie-studio` checkout.
@@ -27,9 +26,19 @@ It runs `set -uo pipefail` (no `-e`): each phase reports its own failures and th
 script keeps going where it is safe to. When a phase genuinely blocks (e.g. no
 1Password token), it prints exactly what to do and exits.
 
+**The verdict is honest.** Every red line (`log_fail`) goes to a ledger. The
+closing banner reads `Ecosystem build FAILED (n)` and lists the lines when the
+ledger is not empty, and the script exits 1; `--phase services` exits the same
+way. Until 2026-12-28 a red line changed neither the banner nor the exit code.
+The ledger is a file because half the phases log from a subshell. Phase 2, 5b
+and 7 used to print a check mark without asking whether the install worked; each
+now asks the tool. Each phase's start, end and result go to
+`~/Library/Logs/ecosystem-build-<stamp>.log`. Guarded by
+`test/lib/ecosystem_build_verdict_test.rb`.
+
 ## When to run it
 
-- **Fresh machine** — the full cold-boot rebuild. See the cold-boot note below.
+- **Fresh machine** — the full rebuild, in one pass. See the note below.
 - **Reset to a clean dev state** — after pulling new commits, switching
   branches, or anytime you want to confirm "everything still works." It
   re-migrates, re-checks bundles, and **always** restarts both Rails servers
@@ -51,38 +60,40 @@ servers.
 `WITH_NFL_HEADSHOTS=1 bin/ecosystem-build` (adds the nflverse CSV + headshot
 cache; needs the R2 dev pair Phase 4 writes into `.env.development`).
 
-## Cold-boot invocation count
+## One pass on a fresh machine
 
-On a truly fresh machine you run it **twice**:
+`bin/ecosystem-build --preflight` installs nothing. It checks what the build
+needs (Xcode Command Line Tools, Homebrew, the `Brewfile`, network, the
+1Password agent token and its vault) and prints, once and before anything is
+installed, every step only the operator can take. It exits 1 while something
+blocks the build and 0 when the build can run in one pass.
 
-1. **First pass** installs the toolchain (Homebrew packages, Node, Rust, Solana,
-   Anchor) and **bails at Phase 4** because the 1Password service token is not
-   set yet.
-2. Run `bin/setup-1pass-token` (copy your `ops_...` token to the clipboard
-   first — see [house-burn-down.md](house-burn-down.md) §5a).
-3. **Second pass** picks up at Phase 4 with the token present: writes the
-   local env files, clones the sibling repos, replays the env write for the
-   freshly cloned satellites, then seeds the DBs and boots the servers.
+The build runs the same preflight first and **stops there, before the first
+install**, when something blocks. So on a fresh machine: run the preflight,
+install the token (`brew install --cask 1password-cli && bin/setup-1pass-token`),
+then run the build once. Until 2026-12-28 the build installed the toolchain for
+twenty minutes, stopped at Phase 4 for the token, and was run a second time.
+`--skip-preflight` keeps that older shape for a machine that wants the toolchain
+without the token. Guarded by `test/integration/ecosystem_build_preflight_test.rb`.
 
-Every later run is a single pass. The token boundary at Phase 4 is the only
-step that **stops** the build — by design, since the token has to come from your
-clipboard. The other operator-only steps (the Claude Code claude.ai sign-in,
-Chrome's Google accounts, the 1Password admin token) block nothing, so the build
-goes on and ends with a numbered checklist, "What only you can do", naming each
-one with its exact command. A step that waits on a sign-in ends with
+The other operator-only steps (the Claude Code claude.ai sign-in, Chrome's Google
+accounts, the 1Password admin token) block nothing, so the build goes on and ends
+with a numbered checklist, "What only you can do", naming each one with its exact
+command. A step that waits on a sign-in ends with
 `bin/ecosystem-build --phase services`, which re-runs only Phase 10 and the
-checklist. The full audit of every first-run step is
-[house-burn-down.md § First-run audit](house-burn-down.md#first-run-audit).
+checklist. The owner's touches, in order:
+[`burn-down`, Step 1](../agents/steffon/sops/burn-down.md#step-1-owner-touches).
 
 ## Phases
 
 | Phase | Responsibility |
 |-------|----------------|
-| 1. System tools | Xcode Command Line Tools check, Homebrew packages (`ruby@3.3`, `postgresql@14`, `redis`, `mise`, `gh`, `heroku`, `jq`, etc.), Google Chrome (cask, unless already in `/Applications`), starts Postgres + Redis services, verifies the Ruby socket extension |
+| Preflight | Checks the build's needs and installs nothing; a blocked preflight stops the build before Phase 1 (see [One pass on a fresh machine](#one-pass-on-a-fresh-machine)) |
+| 1. System tools | Xcode Command Line Tools check, `brew bundle install --no-upgrade` on the hub's `Brewfile` (the one list of Homebrew packages; it never moves a version already installed), then a check of each package by name, Google Chrome (cask, unless already in `/Applications`), starts Postgres + Redis services, verifies the Ruby socket extension |
 | 2. Languages | Node 22 + yarn (mise), Rust 1.89.0 (rustup), Solana CLI (Anza), Anchor 0.32.1 (cargo), local Solana devnet keypair |
 | 3. Shell config | `~/.zshrc` PATH lines (brew Ruby, mise, Solana, Cargo), `~/.zprofile` chmod 600 |
-| 4. Secrets | Verifies `OP_SERVICE_ACCOUNT_TOKEN` **and that the agent vault is visible to it** (see [The Phase 4 vault guard](#the-phase-4-vault-guard)); pulls Heroku key from 1Password; writes each active Rails app's local env files (see [What Phase 4 writes](#what-phase-4-writes)). **Bails here on the first pass if the OP token is missing.** |
-| 5. Sibling repos | `gh repo clone` for `studio-engine`, `solana-studio`, `turf-vault`, and any satellites (skips ones already present). With no `gh` login it first mints the agent App token from 1Password (`bin/gh-auth-refresh --export`) |
+| 4. Secrets | Verifies `OP_SERVICE_ACCOUNT_TOKEN` **and that the agent vault is visible to it** (see [The Phase 4 vault guard](#the-phase-4-vault-guard)); pulls Heroku key from 1Password; writes each active Rails app's local env files (see [What Phase 4 writes](#what-phase-4-writes)). With `--skip-preflight` and no token, the build stops here. |
+| 5. Sibling repos | `gh repo clone` for `studio-engine`, `solana-studio`, `turf-vault`, and the active satellites (skips ones already present). Then every other repo `config/apps.yml` names, **clone only**: no bundle, database or server, and a failed clone is a red line that does not stop the build. With no `gh` login it first mints the agent App token from 1Password (`bin/gh-auth-refresh --export`) |
 | 5b. Agent runtime | Runs `bin/agent-runtime install`, which installs **both** entrypoints to `$PROJECTS_DIR`: `AGENTS.md` (from `docs/agents/index.md`, read natively by Codex) and `CLAUDE.md` (from `docs/agents/claude.md`, the Claude Code adapter that `@import`s AGENTS.md). It mirrors the shared user-global agent skills `docs/agents/skills/*` → `~/.claude/skills/*` + `~/.codex/skills/*`, configures Codex marker hooks, and keeps `bin/install-agent-docs` as the lower-level copy/drift implementation. |
 | 5c. Secrets replay | Re-runs Phase 4 now that sibling repos exist, so newly cloned satellites get their local env files before DB setup |
 | 6. Bundles + DBs | `bundle install` (only when `bundle check` fails) + `db:migrate` (existing DB) or `db:create db:migrate db:seed` (first run) for each Rails app; bundle for `solana-studio` and `studio-engine` |
@@ -91,7 +102,9 @@ checklist. The full audit of every first-run step is
 | 7. Anchor + e2e | `yarn install` + `anchor build` for `turf-vault`; `npm install` + `npx playwright install chromium` for the Rails apps |
 | 8. Servers | **Always** kills + restarts each active Rails app on its registered port, then curls each to verify HTTP 2xx/3xx |
 | 9. Env snapshot | Writes `mcritchie-studio/tmp/env-snapshot-YYYY-MM-DD.json` (raw `.env` contents, gitignored, chmod 600): Phase 4 writes two lines into a new `.env`, so the snapshot is what keeps the operator's own additions |
-| 10. Always-on services | The services in `config/local_services.yml` (the agent dispatcher and the client build launcher): prerequisites met and not running → install, then status again; unmet → skipped and put on the checklist. Also merges `config/claude_allow_rules.json` into the user `~/.claude/settings.json` (adds only), reads `claude auth status` (must be `claude.ai`; never logs in for you), and checks for the 1Password admin token and the Chrome profile launcher. Warns only; never fails the build. Skips both services on a Mac holding the `conductor-elsewhere` marker ([conductor-host](../agents/steffon/sops/conductor-host.md)). Run alone with `bin/ecosystem-build --phase services` |
+| 10. Always-on services | The services in `config/local_services.yml` (the agent dispatcher and the client build launcher): prerequisites met and not running → install, then status again; unmet → skipped and put on the checklist. Also merges `config/claude_allow_rules.json` into the user `~/.claude/settings.json` (adds only), reads `claude auth status` (must be `claude.ai`; never logs in for you), and checks for the 1Password admin token and the Chrome profile launcher. A service that will not start is a warning and a checklist item; a crash of `bin/local-services` itself is a red line. Skips both services on a Mac holding the `conductor-elsewhere` marker ([conductor-host](../agents/steffon/sops/conductor-host.md)). Run alone with `bin/ecosystem-build --phase services` |
+| 11. Doctor | `bin/agent-runtime doctor` (read-only); a red doctor is a red line |
+| Verdict | `Ecosystem at steady state`, `Ecosystem up, DEGRADED` (both exit 0) or `Ecosystem build FAILED (n)` with each red line (exit 1) |
 | Checklist | The last output, on a finished build and on a stopped one: every operator-only step found on the way, numbered in the order to do them |
 
 ## What Phase 4 writes
@@ -121,7 +134,7 @@ What it leaves out, it names on the terminal with the source:
 
 | Variable | Why it is not written | Where it comes from |
 |---|---|---|
-| `RAILS_MASTER_KEY` | it is the same key the deployed app holds | the operator places it in `<app>/config/master.key` when a seed reads Rails credentials. Turf's default seed does not: its wallet backfill returns early under web3-only onboarding, the default, and needs the key only with `ENABLE_WEB3_ONLY_ONBOARDING=false` ([`house-burn-down.md`](house-burn-down.md), gotcha 10). `agent.rails_master_key` is listed in `studio-agents`, but the inventory does not say which app's key it holds |
+| `RAILS_MASTER_KEY` | it is the same key the deployed app holds | the operator places it in `<app>/config/master.key` when a seed reads Rails credentials. Turf's default seed does not: its wallet backfill returns early under web3-only onboarding, the default, and needs the key only with `ENABLE_WEB3_ONLY_ONBOARDING=false` ([Gotchas](#gotchas-the-script-encodes)). `agent.rails_master_key` is listed in `studio-agents`, but the inventory does not say which app's key it holds |
 | `AGENT_API_SECRET` | the board scripts read 1Password `Agent API Secret` themselves (`bin/lib/agent_api.rb`) | nothing to do |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional: the magic link signs in without them | set the id from `google.studio.local`, then `bin/dev-google-client --write` |
 | any feature's API key | not needed to boot | the row naming the variable in [`credential-inventory.md`](../modules/credential-inventory.md) |
@@ -319,6 +332,40 @@ The last row is a separate message on purpose. Sending an operator to audit
 1Password grants when the real fault is an uninstalled binary is a confident,
 specific, wrong diagnosis, and the remedy it prescribes is pure waste.
 
+## Gotchas the script encodes
+
+Each of these cost a run once. The script already handles it; this is the why.
+
+- **Ruby is Homebrew's, never mise's.** mise builds Ruby without the `socket`
+  extension on Apple Silicon, and every `bundle exec` then dies with
+  `cannot load such file -- socket`. mise is for Node only.
+- **macOS's own Ruby is 2.6** and cannot run the hub's scripts or `bundle`.
+  Homebrew's `ruby@3.3` must come first on PATH (Phase 3 writes the lines).
+- **Solana comes from `release.anza.xyz`**; `release.solana.com` answers with SSL
+  errors. The installer writes its PATH line to `~/.profile`, which zsh does not
+  read; Phase 3's `~/.zshrc` block is what works.
+- **The public devnet RPC is rate-limited.** `SOLANA_RPC_URL` defaults to it and
+  it answers 429 under load; use a paid provider for real work.
+- **Sidekiq dies silently without Redis.** `bin/tm up` checks Redis first.
+- **Turf's `db:seed` needs `RAILS_MASTER_KEY` only with web3-only onboarding off**
+  (`ENABLE_WEB3_ONLY_ONBOARDING=false`). The default seed returns before it
+  encrypts a wallet key. With the flag off and no key, the seed dies with
+  `undefined method '[]' for nil:NilClass`.
+- **Never pipe `bin/rails db:seed` into `tail`**: the pipe returns `tail`'s exit
+  code and hides a failed seed.
+- **Never paste a token into a shell command.** Smart quotes, line wrap and
+  stray whitespace break it. `bin/setup-1pass-token` reads the clipboard, so the
+  token never passes through shell parsing; for any other key use
+  `KEY=$(pbpaste | tr -d '[:space:]')`.
+- **Ask whether a deployed app holds a config var by name, never by printing it:**
+  `heroku config --json --app <app> | jq '(.NAME // "") != ""'` answers `true`
+  only when the name is present and non-empty. Without the `// ""` an absent
+  name also answers `true`.
+- **A hand push to Heroku is break-glass only**, and it skips the release gate.
+  The hub's history holds retired LFS pointers that Heroku's remote cannot
+  read, so such a push needs `--no-verify` and an explicit SHA
+  ([How Production Deploys](../modules/deployment.md#how-production-deploys)).
+
 ## Reset semantics
 
 "Reset" here means **re-converge to a clean running state**, not "wipe and
@@ -364,8 +411,10 @@ or review weight.
 
 ## Cross-references
 
-- [house-burn-down.md](house-burn-down.md) — the detailed phase-by-phase manual
-  fallback, gotchas (Appendix A), and tooling-version reference (Appendix C)
+- [`burn-down`](../agents/steffon/sops/burn-down.md) — the fresh-Mac SOP this
+  script is the engine of: owner touches, state restore, the run log
+- `Brewfile` (hub root) — the Homebrew toolchain Phase 1 installs
+- `config/apps.yml` — every repo it names is cloned in Phase 5
 - `bin/agent-runtime` — installs and checks the `AGENTS.md` + `CLAUDE.md`
   entrypoints, shared user-global agent skills (`docs/agents/skills/*` →
   `~/.claude/skills/*` + `~/.codex/skills/*`), and Codex marker hooks

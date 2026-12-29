@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_030000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -3097,6 +3097,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_030000) do
     t.string "status", default: "open", null: false
     t.string "title", null: false
     t.datetime "updated_at", null: false
+    t.string "resolution"
+    t.text "resolution_note"
     t.index ["slug"], name: "index_triage_findings_on_slug", unique: true
     t.index ["status"], name: "index_triage_findings_on_status"
     t.check_constraint "prior_art::text = ANY (ARRAY['unknown'::character varying::text, 'none'::character varying::text, 'found'::character varying::text])", name: "triage_findings_prior_art_known"

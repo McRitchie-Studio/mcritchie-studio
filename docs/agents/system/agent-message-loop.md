@@ -257,7 +257,9 @@ claim, its count updated in place.
 
 **Auth.** The board's own (`Api::V1::BaseController`): an agent session or the
 shared token, never a new secret. A session acts only for its own soul (an admin
-session for any). A client session or a harness key reaches none of it.
+session for any), and reads only its own soul's messages: the list and the
+single read answer 403 for another soul's. A client session or a harness key
+reaches none of it.
 
 **The dispatcher.** `bin/dispatcher run` serves every soul `config/agent_routes.yml`
 routes (or `--souls`). It long-polls one claim at a time, answers each message on
@@ -868,6 +870,7 @@ of its answer. Two pieces build the memory:
 | Layer | What | Source | Budget |
 |-------|------|--------|--------|
 | GENERAL | Who the soul is, who it is speaking with, and that audience's rules | `docs/agents/agents/<soul>/role.md` for owner and team (`public.md`, else one line, for anyone else); the rules from the `agent-communication` SOP | 6,000 (rules 3,000) |
+| DREAMS | Part of GENERAL, for the owner only: the platform dream sequence, question and answer lines ("The dream layer", below) | `docs/agents/dreams/`, through `DreamBank.platform_context`, the source the terminal's SessionStart hook reads | 12,000 |
 | DOMAIN | The business it answers for | `config/agent_domains.yml` maps soul → domain → doc (`docs/agents/domains/`); no mapping, a missing doc, or an `internal: true` domain for a client or the public is an empty layer | 4,000 |
 | USER | The notes about the sender, from every channel, each with its date and source: every soul's for an owner or team sender, the answering soul's domain's only for a client or the public ("Whose memory") | `agent_person_notes` for the message's person (`AgentPersonNote.visible_for`) | 2,000 |
 | PERSON | The sender's earlier exchanges with this soul on every channel, each labeled with its place | `agent_messages` by `(soul_slug, person_id)`: the summary, then the recent turns | 9,000 (summary 3,000) |
@@ -878,6 +881,20 @@ HOW TO ANSWER, between DOMAIN and USER, is code-written rules, not a layer. Its
 second line is `ContextBuilder::STE80_RULE`: write the reply in STE-80, plain
 technical English at about 80% of ASD-STE100, for every soul and audience
 ([`../modules/plain-technical-english.md`](../modules/plain-technical-english.md)).
+
+**The dream layer.** A terminal session starts with the platform dreams; until
+2026-12-28 an answer on Slack, the web or email carried none. `ContextBuilder#dreams_layer`
+now reads the same source as the SessionStart hook (`bin/session-insights`):
+`DreamBank.platform_context` over the approved platform dreams in
+`docs/agents/dreams/`. A change to what a session preloads therefore changes what
+an answer carries. The layer prints inside GENERAL, after the role doc and before
+the audience rules, with one line that says a command a dream names is for a
+terminal session. It prints for the owner only, never for the team, a client,
+the public or the client CTO, and it leaves out the helper roster. It is approved
+repo text, so it sits outside the fence. An empty or unreadable bank prints
+nothing. A resumed warm turn does not repeat it. The terminal has one more block
+the dispatcher does not: the state brief
+([`atomic-capture-hook.md`](atomic-capture-hook.md#feed-forward-binsession-insights-sessionstart--closing-the-loop)).
 
 **The Google layer.** The bundle's `google_context` is a small read-only
 snapshot of the sender's own connected Google: the next 7 days of calendar

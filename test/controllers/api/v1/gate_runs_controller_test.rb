@@ -8,6 +8,9 @@ module Api
         @headers = {
           "Authorization" => "Bearer #{Rails.application.message_verifier("api_auth").generate("test", purpose: :api_auth, expires_in: 1.hour)}"
         }
+        # A release's gate is an admin-tier write: an admin session, never the shared token.
+        admin = AgentSession.create!(soul: "steffon", tier: "admin", issued_by: "operator_grant")
+        @admin = { "Authorization" => "Bearer #{admin.token}" }
       end
 
       test "requires a bearer token" do
@@ -130,7 +133,7 @@ module Api
 
         assert_no_difference "GateRun.count" do
           wrong.each do |path, (params, sentence)|
-            post path, params: params, headers: @headers, as: :json
+            post path, params: params, headers: path.include?("/gates/release/") ? @admin : @headers, as: :json
 
             assert_response :unprocessable_entity, path
             assert_equal "VALIDATION_FAILED", response.parsed_body["error_code"], path
@@ -142,7 +145,7 @@ module Api
       test "release subjects take release-grain gates" do
         release = Release.create!(state: "assembling")
 
-        post "/api/v1/gates/release/#{release.slug}/g3_candidate/open", headers: @headers, as: :json
+        post "/api/v1/gates/release/#{release.slug}/g3_candidate/open", headers: @admin, as: :json
 
         assert_response :created
         run = GateRun.last
@@ -150,11 +153,26 @@ module Api
         assert_equal release.slug, run.subject_slug
       end
 
+      test "[integration] the shared token opens no release gate: an admin endpoint answers 403 without a session" do
+        release = Release.create!(state: "assembling")
+
+        assert_no_difference "GateRun.count" do
+          post "/api/v1/gates/release/#{release.slug}/g3_candidate/open", headers: @headers, as: :json
+          assert_response :forbidden
+          post "/api/v1/gates/release/#{release.slug}/g3_candidate/close", params: { success: true }, headers: @headers, as: :json
+          assert_response :forbidden
+        end
+        assert_equal "SESSION_FORBIDDEN", response.parsed_body["error_code"]
+
+        get "/api/v1/gates/release/#{release.slug}", headers: @headers, as: :json
+        assert_response :ok, "the read is not an admin write"
+      end
+
       test "[unit] a release read carries its stage events for the ship clock; a task read does not" do
         release = Release.create!(state: "assembling")
         ReleaseEvent.create!(release: release, step: "assemble_release", status: "started",
                              occurred_at: Time.utc(2026, 10, 13, 14, 45))
-        post "/api/v1/gates/release/#{release.slug}/g3_candidate/open", headers: @headers, as: :json
+        post "/api/v1/gates/release/#{release.slug}/g3_candidate/open", headers: @admin, as: :json
 
         get "/api/v1/gates/release/#{release.slug}", headers: @headers, as: :json
 

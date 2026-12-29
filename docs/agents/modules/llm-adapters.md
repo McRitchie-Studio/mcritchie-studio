@@ -17,6 +17,12 @@ The root generated `AGENTS.md` is the intended cross-LLM entrypoint.
 - Do **not** create a root `CODEX.md` — Codex reads `AGENTS.md` natively.
 - App-level `CLAUDE.md` files were deleted on 2026-06-14 after final review.
   Current app context lives in README/RUNBOOK/topic docs.
+- **One exception: the hub repo's own root `CLAUDE.md` and `AGENTS.md`**
+  (2026-12-28). They are the fresh-clone entry and nothing else: on a Mac with
+  no `/Users/alex/projects/AGENTS.md`, "go" means run the
+  [`burn-down`](../agents/steffon/sops/burn-down.md) SOP. They carry no project
+  facts and defer to the generated pair on a working Mac. Guarded by
+  `test/lib/burn_down_entry_test.rb`.
 
 ## Claude Compatibility Smoke Test
 

@@ -374,7 +374,7 @@ class InstallAgentSkillsTest < Minitest::Test
   #
   # BOUNDARY (checked, not missed): two hand-runs stay legitimate and are NOT
   # drift reports — `bin/agent-runtime install` during fresh-machine bringup
-  # (house-burn-down step 5b, install mode, never this branch), and bin/release.rb's
+  # (ecosystem-build Phase 5b, install mode, never this branch), and bin/release.rb's
   # own warn line when the ship's `sync_agent_docs` step fails, which is Steffon
   # standing at the ship.
   #

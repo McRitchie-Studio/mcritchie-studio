@@ -13,7 +13,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Need | Read |
 |------|------|
 | Ecosystem map | `mcritchie-studio/docs/ECOSYSTEM.md` |
-| Fresh-machine rebuild | `mcritchie-studio/docs/agents/system/house-burn-down.md` |
+| Fresh-machine rebuild | `mcritchie-studio/docs/agents/agents/steffon/sops/burn-down.md` |
 | DevOps v3 design (ratified 2026-09-24, landing in phases) | `mcritchie-studio/docs/agents/system/devops-v3-design.md` |
 | Agent sessions and capability APIs design (decided; phase two in progress; tiers, grants, capability matrix) | `mcritchie-studio/docs/agents/system/agent-sessions-design.md` |
 | Gem release flow (decided 2026-10-28: publish the final at prepare, no ship re-lock; the measured saving and the burned-version story) | `mcritchie-studio/docs/agents/system/gem-release-flow.md` |
@@ -55,7 +55,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Pokémon builder soul (the general builder every task is built by) | `mcritchie-studio/docs/agents/agents/pokemon/role.md` |
 | Tywin, the Cyvasse admin soul (character, admin charter, playbook and five setups) | `mcritchie-studio/docs/agents/agents/tywin/soul.md` |
 | Modal lifecycle (build in the app, graduate to a gem) | `mcritchie-studio/docs/agents/modules/modal-lifecycle.md` |
-| Workflows (five soul launchers) | `mcritchie-studio/docs/agents/modules/heartbeats.md` |
+| Workflows (eight soul launchers) | `mcritchie-studio/docs/agents/modules/heartbeats.md` |
 | Tyrion soul (Cyvasse's house player: character, game style, five setups, voice) | `mcritchie-studio/docs/agents/agents/tyrion/soul.md` |
 | Tyrion runtime design (isolated runner, bot API, threat model; not built) | `mcritchie-studio/docs/agents/agents/tyrion/runtime.md` |
 | Hank soul (Commercial Welding business agent; badger; not yet launched) | `mcritchie-studio/docs/agents/agents/hank/soul.md` |
@@ -136,6 +136,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Steffon `app-deploy-standard` SOP (single-use apps: profile, contract, `bin/register-app`) | `mcritchie-studio/docs/agents/agents/steffon/sops/app-deploy-standard.md` |
 | Steffon `archive-shipped` SOP | `mcritchie-studio/docs/agents/agents/steffon/sops/archive-shipped.md` |
 | Steffon `bucket-provision` SOP (per-app R2 pair + tokens) | `mcritchie-studio/docs/agents/agents/steffon/sops/bucket-provision.md` |
+| Steffon `burn-down` SOP (rebuild a new or wiped Mac from a fresh clone of the hub; what "go" runs there) | `mcritchie-studio/docs/agents/agents/steffon/sops/burn-down.md` |
 | Steffon `chrome-profiles` SOP (avatar-menu roster, fresh Mac) | `mcritchie-studio/docs/agents/agents/steffon/sops/chrome-profiles.md` |
 | Steffon `clean-infra` SOP (worktrees, disk, "no space") | `mcritchie-studio/docs/agents/agents/steffon/sops/clean-infra.md` |
 | Steffon `conductor-host` SOP (turn a new Mac mini into the always-on conductor: dispatcher, build launcher, harness key, power) | `mcritchie-studio/docs/agents/agents/steffon/sops/conductor-host.md` |

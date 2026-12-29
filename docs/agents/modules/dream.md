@@ -28,7 +28,7 @@ The hub's `/dreams` page (admin only, linked from `/agents`) shows the bank as
 an org chart: platform dreams on top, then each soul's dreams by stage, then the
 SOPs it runs with a dream count each and, under each SOP, its step dreams by step.
 Each card carries its fire count ([Fired](#fired--the-heat-map)) and mean grade, a
-proposed one carries Alex McRitchie's Approve button ([Act 3](#act-3--sign-off-alex)), and an
+proposed one carries Alex McRitchie's Approve button ([Act 3](#act-3--sign-off-alex-mcritchie)), and an
 approved one his Retire button. A KPI strip and the open swap proposals sit on top
 ([Act 4](#act-4--the-loop-every-wrap)).
 
@@ -99,6 +99,11 @@ The platform sequence loads automatically. `bin/session-insights`, wired as the
 SessionStart hook for Claude and Codex, prints a `## Dreams` block and a
 `### Helper agents` roster ahead of the insights. It reads the tracked files, so
 it needs no token and no board.
+
+An answer on Slack, the web or email carries the same sequence: the dispatcher's
+context builder reads it through the same `DreamBank.platform_context`, for the
+owner only
+([`agent-message-loop.md`](../system/agent-message-loop.md#memory-the-context-layers), "The dream layer").
 
 A soul's dreams load when the soul takes its seat. A command that names a task
 prints the dreams selected for that task ([below](#a-claim-loads-the-dreams-that-match-its-task));
@@ -537,7 +542,7 @@ past grace.
 retirement, together. A **Retire** button on any approved card retires one on its
 own. Both are his alone, checked exactly as Approve is: another admin seat sees no
 button and is refused. In chat, his word does the same through
-`bin/dream approve` and `bin/dream retire` ([Act 3](#act-3--sign-off-alex)).
+`bin/dream approve` and `bin/dream retire` ([Act 3](#act-3--sign-off-alex-mcritchie)).
 
 The next batch task's `bin/dream apply-approvals` writes both: it sets each
 approved file to `status: approved` and **deletes** each retired file (Act 3's
