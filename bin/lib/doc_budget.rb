@@ -78,8 +78,8 @@ module DocBudget
       return "#{rel} is #{size} lines, over the #{cap}-line cap for a #{kind} page. Cut it, or split it."
     end
     return "#{rel} grew to #{size} lines, past its recorded size of #{recorded}. Cut what you added." if size > recorded
-    return "#{rel} shrank to #{size} lines (recorded #{recorded}). Lower the record: #{RECORD}." if size < recorded
     return "#{rel} is recorded at #{recorded} lines but fits its #{cap}-line cap. Drop the record: #{RECORD}." if size <= cap
+    return "#{rel} shrank to #{size} lines (recorded #{recorded}). Lower the record: #{RECORD}." if size < recorded
 
     nil
   end
