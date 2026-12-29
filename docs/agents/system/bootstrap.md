@@ -95,6 +95,8 @@ curl -X POST http://localhost:3000/api/v1/tasks \
   -H "Content-Type: application/json" \
   -d '{"title": "Test task", "agent_slug": "mack", "priority": 0}'
 
-# Start a task
-curl -X POST http://localhost:3000/api/v1/tasks/SLUG/start
+# Start a task (a stage moves by update)
+curl -X PATCH http://localhost:3000/api/v1/tasks/SLUG \
+  -H "Content-Type: application/json" \
+  -d '{"stage": "building"}'
 ```

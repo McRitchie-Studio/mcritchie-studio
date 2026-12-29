@@ -144,6 +144,17 @@ Base path `/api/v1`. From `config/routes.rb`:
 | `PATCH`/`PUT` | `/tasks/:slug` | Update a task |
 | `DELETE` | `/tasks/:slug` | Delete a task |
 | `POST` | `/tasks/:slug/intent` | Record live agent intent for a target stage |
+| `PATCH` | `/tasks/:slug/block` | Block a `building` task (an attribute, not a stage) |
+| `PATCH` | `/tasks/:slug/unblock` | Clear a live block |
+| `GET` | `/tasks/:slug/building_lane` | Would a claim into `building` fit the app's lane cap? |
+| `POST` | `/tasks/claim_next_review` | Claim the highest-ranked reviewable task; the server picks it |
+| `GET` | `/tasks/:slug/review_claim` | Read the task's review claim |
+| `POST` | `/tasks/:slug/review_claim` | Take the review claim, or learn who holds it |
+| `POST` | `/tasks/:slug/review_claim/renew` | Renew the review claim |
+| `POST` | `/tasks/:slug/review_claim/release` | Release the review claim |
+| `POST` | `/tasks/:slug/review_pending_action` | Arm the merge a merge-ready verdict earned |
+| `DELETE` | `/tasks/:slug/review_pending_action` | Disarm it |
+| `POST` | `/tasks/:slug/review_pending_action/execute` | Run the armed merge now |
 | `POST` | `/tasks/:slug/review_events` | Record a primary/light reviewer check-in |
 | `POST` | `/tasks/:slug/events/:stage/start` | Record a task transition start checkpoint |
 | `POST` | `/tasks/:slug/events/:stage/complete` | Complete a task transition stage/checkpoint |
@@ -598,19 +609,21 @@ it captures the specific check-in moment and message.
 
 `POST`/`PATCH` permit exactly (`tasks_controller.rb#task_params`):
 
+- `slug` — on create only; a readable handle. Omit it for `task-<hex>`. An update ignores it
 - `title` (required), `description`
 - `priority` — `0`, `1`, or `2`
 - `agent_slug` — owning agent (optional)
 - `stage` — see stages below
+- `pm_size`, `po_size`, `dev_size`, `actual_size` — the sizes
+- `merged` — where the code is: `accepted`, `release` or `main`
+- `requires_migration` — the builder's flag for a schema change
+- `epic_slug` — the epic; `null` or `"none"` clears it
+- `dependencies` — a list of task slugs this task ships after
 - `metadata` — free-form hash
-- `devops` — **top-level** object, normalized and stored at `metadata.devops`
+- `devops` — **top-level** object, merged per key into `metadata.devops`
 
-`slug` is **not** writable — it is auto-generated as `task-<hex>` on create. The
-human-readable handle lives in `devops.worktree_slug`; see
-[`devops-task-board.md`](devops-task-board.md). Bind the generated production
-task URL to the local stack with
-`bin/agent-worktree bind-task <app> <worktree-slug> <task-slug-or-url>` so
-terminal context and PR bodies can lead from the task record.
+`bin/task create --slug` and `bin/task begin` set the slug; see
+[`devops-task-board.md`](devops-task-board.md).
 
 ## Stages
 
@@ -619,7 +632,8 @@ Seven stages (`Task::STAGES`):
 plus `archived`. `blocked` is **no longer a stage** — it's an ATTRIBUTE of a
 `building` task (`blocked_at`/`blocked_from`/`blocked_by`/`block_kind`).
 
-There are no named transition endpoints. Move stages with a raw update:
+Move stages with an update. (`events/:stage/complete` also moves the task when
+`:stage` names a stage it is not on, and `events/:stage/fail` blocks it.)
 
 ```
 PATCH /api/v1/tasks/:slug   { "stage": "submitted" }
@@ -786,17 +800,6 @@ See footgun 4 for the full set of fields that live outside `devops`.
    `bin/task update` also does a client-side read-merge-write, so partial updates
    are safe through the CLI whichever board version you are pointed at.
 
-   **⚠ IT REPLACED THE HASH WHOLESALE UNTIL 2026-08-30**, and this footgun told
-   you so — correctly, and at the cost of a task. A one-key PATCH
-   (`{"devops": {"included_in_release": false}}`) took a **`reviewed`** task from
-   20 devops keys to 8 at HTTP 200 with no warning; `acceptance`,
-   `agent_context`, `checks_run` and `risk_tags` were unrecoverable, and the lost
-   acceptance criteria were the contract that review had been conducted against.
-   The board keeps no task-version history, so **prevention is the whole remedy**
-   — there is nothing to restore from. If you are reading a cached copy of this
-   page, or code whose comments still say "wholesale": the merge landed with
-   task `api-devops-patch-replaces`, and the board form has always merged.
-
    **The merge is per KEY, not per list element.** A `devops` name you post
    replaces that name's whole value — so sending `acceptance` replaces the whole
    acceptance list, and sending one `pr_urls` entry replaces the whole map. Send
@@ -932,25 +935,18 @@ api POST /api/v1/tasks '{
 # 2. Claim it (creates/enters the worktree first, then:)
 api PATCH /api/v1/tasks/task-XXXX '{"stage": "building"}'
 
-# 3. Submit for review — PATCH the stage and
-#    RE-SEND the full devops (update overwrites it) plus branch + pr_url:
+# 3. Submit for review — PATCH the stage and send only the devops keys that
+#    change (devops merges per key; footgun 1):
 api PATCH /api/v1/tasks/task-XXXX '{
   "stage": "submitted",
   "devops": {
-    "kind": "feature",
-    "worktree_slug": "admin-users-sticky-header",
-    "repositories": ["mcritchie-studio"],
-    "risk_tags": ["ui"],
     "branch": "feat/admin-users-sticky-header",
-    "pr_url": "https://github.com/McRitchie-Studio/mcritchie-studio/pull/123",
-    "acceptance": ["Header stays pinned while the table scrolls"],
-    "test_plan": ["bin/rails test"],
-    "checks_run": ["bin/rails test test/controllers/tasks_controller_test.rb"]
+    "pr_url": "https://github.com/McRitchie-Studio/mcritchie-studio/pull/123"
   }
 }'
 
 # Preferred CLI path for the pre-PR operator validation gate:
-bin/task update task-XXXX --local-url http://localhost:3001/admin/users --approval waiting
+bin/task update task-XXXX --local-url http://localhost:<port>/admin/users --approval waiting
 # `waiting` is legal for as long as the local demo it points at can be served —
 # `designed`, `building` and `submitted` — so it SURVIVES `bin/submit`. Any save at
 # `reviewed` or later settles an open request to `none` (settled — never a

@@ -69,9 +69,8 @@ bin/agent-worktree up turf-monster task-slug
 
 Keep callback-heavy flows on the primary stack unless the external provider has been configured for the alternate port.
 
-For parallel work, primary ports (`3000`, `3100`, `3200`, `3300`, `3400`,
-`3500`, `3600`) are stable review and callback lanes. Worktree ports (`3001+`, `3101+`,
-`3201+`, `3301+`, `3401+`, `3501+`, `3601+`) are isolated desks
+For parallel work, each app's primary port (the table above) is a stable review
+and callback lane. The rest of its block (`3001+`, `3101+`, …) is isolated desks
 for agents to build, test, and hand back URLs without moving another agent's
 ground.
 
