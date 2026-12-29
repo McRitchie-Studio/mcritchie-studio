@@ -62,6 +62,12 @@ token, an agent session's token, or a machine's harness key (step 4).
    in the legacy-use census, and it stops writing once that reads zero
    ([`credentials.md`](credentials.md#how-a-soul-logs-in-to-the-board)). Send
    `X-Agent-Caller: <script>` so the census can name the caller.
+
+   The API is rate-limited: 600 calls a minute for one token, 120 for an address
+   that sends none. Ten refused exchanges from one address inside a minute bar
+   that address from `POST /api/v1/auth` for a minute. A limited call answers
+   `429` with `Retry-After`
+   ([`agent-sessions-design.md`](../system/agent-sessions-design.md), section 5).
 4. **The harness key.** A machine the operator has granted one
    (`bin/harness-key request`) presents its key as the bearer on these
    endpoints, and the board counts no legacy use for it:
@@ -155,8 +161,8 @@ Base path `/api/v1`. From `config/routes.rb`:
 | `POST` | `/gates/:subject_type/:subject_slug/:key/sops` | Append one executed-SOP entry to the in-flight attempt |
 | `POST` | `/gates/:subject_type/:subject_slug/:key/close` | Close the in-flight attempt with its verdict |
 
-`GET /tasks` accepts `?stage=<stage>` and `?agent_slug=<slug>` filters (plus
-`?page` / `?per_page`) and returns `{ "data": [...], "meta": { page, per_page,
+`GET /tasks` accepts `?stage=<stage>`, `?agent_slug=<slug>`, `?epic=<slug>`,
+`?reviewable` and `?full` (plus `?page` / `?per_page`) and returns `{ "data": [...], "meta": { page, per_page,
 total, total_pages } }`. Each list item includes its `stage`, so callers can
 filter/triage without a per-task `show`. **The filter param is `stage`, not
 `status`** — an unsupported query param is rejected with `400
@@ -167,7 +173,8 @@ rather than silently ignored (which used to return every task). **The default is
 returns only the 20 most recent tasks. `meta.total` is the real count; a client
 that ignores `meta` sees no truncation signal. To enumerate a stage in full,
 filter with `?stage=` (an actionable stage holds far fewer than 20 rows). A `GET
-/tasks/:slug` for an unknown slug returns `404 { "error": "task not found" }`.
+/tasks/:slug` for an unknown slug returns
+`404 { "error": "task not found", "error_code": "NOT_FOUND" }`.
 
 Task JSON (show and index) carries a cached `gates` projection — the LATEST
 attempt per task-grain gate, keyed under `gates.gates`:
@@ -206,7 +213,8 @@ here. The dream routes are in [`dream.md`](dream.md), Acts 3 and 4.)
 ### Release Notes
 
 `POST /api/v1/release_notes` is the canonical way to post production Release
-Notes to Discord. Do not hand-compose the Discord message when this API is
+Notes to Discord. It takes an admin session; the shared token answers 403
+(`bin/release ship` posts the notes itself, through the conductor). Do not hand-compose the Discord message when this API is
 available.
 
 The endpoint:
@@ -292,9 +300,9 @@ POST /api/v1/releases/:slug/events/:step/complete
 POST /api/v1/releases/:slug/events/:step/fail
 ```
 
-The `ship_authorized` step is production authority, so it takes an admin session
-and nothing else: the shared token and a studio session answer 403 with the
-reason. An admin soul asks for the session with `bin/agent-activity heartbeat
+Every release event takes an admin session and nothing else: the shared token
+and a studio session answer 403 with the reason. The `ship_authorized` step is
+production authority, and its refusal names the way in. An admin soul asks for the session with `bin/agent-activity heartbeat
 steffon`, and the operator grants it on the tasks page. The Approve button on
 /deployments is the other door.
 
@@ -949,7 +957,7 @@ api PATCH /api/v1/tasks/task-XXXX '{
 }'
 
 # Preferred CLI path for the pre-PR operator validation gate:
-bin/task update task-XXXX --local-url http://localhost:3001/admin/users --approval waiting
+bin/task update task-XXXX --local-url http://localhost:<port>/admin/users --approval waiting
 # `waiting` is legal for as long as the local demo it points at can be served —
 # `designed`, `building` and `submitted` — so it SURVIVES `bin/submit`. Any save at
 # `reviewed` or later settles an open request to `none` (settled — never a

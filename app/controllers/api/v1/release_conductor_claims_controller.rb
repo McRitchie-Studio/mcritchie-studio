@@ -11,7 +11,7 @@ module Api
     # stale claim can never strand a global lane. Role travels in the body/param.
     # Authed like the rest of the API (Bearer).
     class ReleaseConductorClaimsController < BaseController
-      require_admin_session except: [:show, :live]
+      require_admin_session shared_token: true, except: [:show, :live]
       # A harness key reads the board here (agent-sessions-design.md, section 2).
       accepts_harness_key :show, :live
 

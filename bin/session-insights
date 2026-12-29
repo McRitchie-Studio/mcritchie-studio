@@ -79,6 +79,7 @@ class SessionInsights
   # Read the dreams, fetch the feed and, if either has anything to say, print the
   # SessionStart injection JSON. Silent no-op otherwise. ALWAYS returns without raising.
   def run
+    @state_brief = read_state_brief
     insights = additional_context(fetch_insights).to_s.strip
     insights = [ secret_cache_context, saddle_context, insights ].reject(&:empty?).join(SEPARATOR)
     context = session_context(dreams: dream_context(budget: dream_budget(insights)), insights: insights)
@@ -150,16 +151,37 @@ class SessionInsights
     nil
   end
 
-  # What the dreams may take once the insights have their room. The insights are
-  # never trimmed to make space for a dream.
+  # What the dreams may take once the state brief and the insights have their
+  # room. Neither is trimmed to make space for a dream.
   def dream_budget(insights)
-    used = insights.to_s.strip.size
-    used.zero? ? CONTEXT_BUDGET : CONTEXT_BUDGET - used - SEPARATOR.size
+    used = [ state_brief_context, insights.to_s.strip ].reject(&:empty?).sum { |block| block.size + SEPARATOR.size }
+    CONTEXT_BUDGET - used
   end
 
-  # Join the blocks that have content. Either one alone is a full context.
+  # Join the blocks that have content: the state brief, the dreams, the insights.
+  # Any one alone is a full context.
   def session_context(dreams:, insights:)
-    [ dreams, insights ].map { |block| block.to_s.strip }.reject(&:empty?).join(SEPARATOR)
+    [ state_brief_context, dreams, insights ].map { |block| block.to_s.strip }.reject(&:empty?).join(SEPARATOR)
+  end
+
+  # THE STATE BRIEF (bin/lib/state_brief.rb): what is in flight right now, read
+  # from the board in one short request: the tasks in building and submitted with
+  # their souls, the current release, anything red. "" when the board does not
+  # answer inside the timeout, predates the endpoint, or the lib is absent. `run`
+  # reads it once; nothing else does, so the formatters stay pure.
+  # SESSION_STATE_BRIEF=0 turns it off.
+  def state_brief_context
+    @state_brief.to_s
+  end
+
+  def read_state_brief
+    return "" if @env["SESSION_STATE_BRIEF"].to_s == "0"
+
+    require_relative "lib/state_brief"
+    api = AgentApi.new(env: @env, open_timeout: StateBrief::OPEN_TIMEOUT, read_timeout: StateBrief::READ_TIMEOUT)
+    StateBrief.session_block(api: api).to_s.strip
+  rescue LoadError, StandardError
+    ""
   end
 
   # ── Pure formatter (unit-tested directly) ─────────────────────────────────
@@ -167,14 +189,28 @@ class SessionInsights
   # Render the insight list as a compact, readable context block. A GOOD insight
   # is a "do this" (✓); a NOT insight is a "watch out" (✗). The slug is the lesson
   # headline; long_form (when present) is the anchor; task_slug is provenance.
+  #
+  # A learning that only reports a number ("slow build — 3.2h building vs p90
+  # 2.4h", "cost above p90", "gate dor failed repeatedly") is left out: it names
+  # no cause and no action (LearningSignal). When nothing else is banked the block
+  # is empty, and the session starts with no insight block at all.
   def additional_context(insights)
-    rows = Array(insights).map { |i| insight_line(i) }.reject(&:empty?)
+    rows = Array(insights).reject { |i| metric_only?(i) }.map { |i| insight_line(i) }.reject(&:empty?)
     return "" if rows.empty?
 
     header = "## Insights from past sessions — the McRitchie learning loop\n" \
              "Lessons distilled from graded agent trajectories (✓ do · ✗ avoid). " \
              "Apply the relevant ones as you work.\n\n"
     header + rows.join("\n")
+  end
+
+  # Is this insight one of the grader's measurement-only learnings? false when the
+  # lib is absent, so an old tree prints the feed as it always did.
+  def metric_only?(insight)
+    require_relative "lib/learning_signal"
+    insight.respond_to?(:transform_keys) && LearningSignal.metric_only?(insight.transform_keys(&:to_s)["slug"])
+  rescue LoadError, StandardError
+    false
   end
 
   # One "- ✓/✗ <slug> — <long_form> (task: <slug>)" line, or "" when there's no
@@ -219,7 +255,7 @@ class SessionInsights
   # the machine's harness key, else the shared token; with none there is no read
   # and the start is silent. A refused shared token never drops its cache here.
   def insights_response
-    path = "/api/v1/insights?limit=#{limit}"
+    path = "/api/v1/insights?limit=#{limit}&actionable=1"
     session = @api.held_session
     if session
       res = @api.http_get(path, bearer: session["token"])

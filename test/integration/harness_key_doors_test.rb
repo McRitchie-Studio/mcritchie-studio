@@ -34,6 +34,7 @@ class HarnessKeyDoorsTest < ActionDispatch::IntegrationTest
       "GET api/v1/agents#index" => ->(h) { get "/api/v1/agents", headers: h },
       "GET api/v1/agents#show" => ->(h) { get "/api/v1/agents/alex", headers: h },
       "GET api/v1/insights#index" => ->(h) { get "/api/v1/insights", headers: h },
+      "GET api/v1/state_briefs#show" => ->(h) { get "/api/v1/state_brief", headers: h },
       "GET api/v1/agent_activities#windows" => ->(h) { get "/api/v1/agent_activities/windows?session_id=#{sid}", headers: h },
       "GET api/v1/activity_grades#awaiting" => ->(h) { get "/api/v1/agent_activities/awaiting_grade", headers: h },
       "POST api/v1/agent_activities#create" => ->(h) { post "/api/v1/agent_activities", params: { session_id: sid, category: "Explore", reason: "read the board" }, headers: h, as: :json },

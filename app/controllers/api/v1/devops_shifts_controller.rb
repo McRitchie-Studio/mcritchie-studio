@@ -7,10 +7,10 @@ module Api
     # `index` the "who's on shift" read. Authed like the rest of the API (Bearer).
     #
     # The conductor lanes are admin-tier writes: a studio session answers 403 with
-    # the reason (Api::AgentSessionGate). The shared secret's token passes, as it
-    # does on every gate, for the one release it stays accepted.
+    # the reason (Api::AgentSessionGate). The shared secret's token still passes
+    # here: bin/devops-shift holds no login (SHARED_TOKEN_ADMIN_DOORS).
     class DevopsShiftsController < BaseController
-      require_admin_session only: %i[acquire renew release]
+      require_admin_session shared_token: true, only: %i[acquire renew release]
       # A harness key reads the board here (agent-sessions-design.md, section 2).
       accepts_harness_key :index
 

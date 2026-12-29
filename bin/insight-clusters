@@ -1,0 +1,61 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/insight-clusters — the grader's slow, cost and gate learnings rolled up BY
+# CAUSE, read from the board (GET /api/v1/insights/clusters,
+# Insights::LearningClusters). Mason's weekly read
+# (docs/agents/agents/mason/sops/grade-events.md, "Weekly cause clusters"): a
+# cluster of three or more is one finding, so a lesson comes from the cluster and
+# not from hundreds of single "slow build" rows.
+#
+#   bin/insight-clusters              the last 7 days
+#   bin/insight-clusters --days 30    another window (1..366)
+#   bin/insight-clusters --all        every graded task
+#   bin/insight-clusters --json       the data (clusters, counts, example tasks)
+#
+# Read-only. Auth and base URL as bin/triage: AGENT_API_SECRET from ENV, the repo
+# .env, then 1Password; TASK_API_BASE (default https://mcritchie.studio).
+
+require "json"
+require_relative "lib/task_board"
+
+BASE_URL = ENV.fetch("TASK_API_BASE", "https://mcritchie.studio")
+
+def die!(message, code: 1)
+  warn("insight-clusters: #{message}")
+  exit(code)
+end
+
+def api(method, path, body = nil, auth: true)
+  token = auth ? api(:post, "/api/v1/auth", { secret: agent_secret }, auth: false).fetch("token") : nil
+  res = TaskBoard.request(method, path, base_url: BASE_URL, token: token, body: body)
+  parsed = TaskBoard.parse_body(res)
+  die!("#{method.upcase} #{path} -> #{res.code}: #{parsed["error"] || res.body}") unless res.code.to_i.between?(200, 299)
+  parsed
+end
+
+def agent_secret
+  dotenv = File.join(__dir__, "..", ".env")
+  TaskBoard.agent_secret(dotenv) || die!("AGENT_API_SECRET not found (checked ENV, #{dotenv}, 1Password)")
+end
+
+argv = ARGV.dup
+if argv.delete("--help") || argv.delete("-h")
+  puts File.readlines(__FILE__).drop(3).take_while { |line| line.start_with?("#") }.map { |line| line.sub(/\A# ?/, "") }
+  exit 0
+end
+json = !argv.delete("--json").nil?
+all = !argv.delete("--all").nil?
+days = nil
+if (idx = argv.index("--days"))
+  days = argv[idx + 1].to_s
+  die!("--days needs a whole number of days", code: 3) unless days.match?(/\A\d+\z/)
+  argv.slice!(idx, 2)
+end
+die!("unexpected argument(s): #{argv.join(' ')} (see --help)", code: 3) unless argv.empty?
+
+query = all ? "all=1" : "days=#{days || 7}"
+data = api(:get, "/api/v1/insights/clusters?#{query}")["data"]
+die!("the board answered without a cluster report (does it predate the endpoint?)") unless data.is_a?(Hash)
+
+puts(json ? JSON.pretty_generate(data) : data["report"].to_s)
