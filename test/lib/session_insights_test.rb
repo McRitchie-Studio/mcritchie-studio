@@ -309,6 +309,7 @@ class SessionInsightsTest < Minitest::Test
       assert_equal 1, red.size, "one line"
       assert_match(/the last run FAILED .*could not read access-key-id/, red.first)
       assert_operator context.index("RED agents-backup"), :<, context.index("write the failing test first")
+      assert context.start_with?("RED agents-backup"), "the red line leads the whole context, dreams included"
       assert_operator context.size, :<, HOOK_CAP
       refute File.exist?(File.join(receipts, "warm.log")), "a test run starts no warm"
 
@@ -316,6 +317,12 @@ class SessionInsightsTest < Minitest::Test
       out, = run_bin(proj: proj, insights: [ { "slug" => "write the failing test first", "disposition" => "good" } ],
                      extra_env: { "AGENTS_BACKUP_RECEIPT_DIR" => receipts })
       assert_match(/RED agents-backup: no backup has ever run on this Mac/, out, "a night that never ran writes nothing: still red")
+      with_dream_dir do |dreams|
+        out, = run_bin(proj: proj, dreams_dir: dreams, insights: [], extra_env: { "AGENTS_BACKUP_RECEIPT_DIR" => receipts })
+        context = JSON.parse(out).dig("hookSpecificOutput", "additionalContext")
+        assert_includes context, "## Dreams"
+        assert context.start_with?("RED agents-backup"), "the red line leads the dreams too"
+      end
     end
   end
 

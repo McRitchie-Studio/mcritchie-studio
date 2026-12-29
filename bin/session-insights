@@ -94,9 +94,12 @@ class SessionInsights
     insights = additional_context(fetch_insights).to_s.strip
     secrets = secret_cache_context
     backup = agents_backup_context
-    insights = [ backup, secrets, insights ].reject(&:empty?).join(SEPARATOR)
+    insights = [ secrets, insights ].reject(&:empty?).join(SEPARATOR)
     warm_backup_keys
-    context = session_context(dreams: dream_context(budget: dream_budget(insights)), insights: insights)
+    # The red line leads the WHOLE context, ahead of the dreams, and takes its
+    # room out of their budget: after 7,000 characters of dreams nobody read it.
+    budget = dream_budget([ backup, insights ].reject(&:empty?).join(SEPARATOR))
+    context = session_context(dreams: dream_context(budget: budget), insights: insights, alarm: backup)
     return if context.empty?
 
     @out.puts(JSON.generate(
@@ -168,8 +171,8 @@ class SessionInsights
   end
 
   # Join the blocks that have content. Either one alone is a full context.
-  def session_context(dreams:, insights:)
-    [ dreams, insights ].map { |block| block.to_s.strip }.reject(&:empty?).join(SEPARATOR)
+  def session_context(dreams:, insights:, alarm: "")
+    [ alarm, dreams, insights ].map { |block| block.to_s.strip }.reject(&:empty?).join(SEPARATOR)
   end
 
   # ── Pure formatter (unit-tested directly) ─────────────────────────────────
