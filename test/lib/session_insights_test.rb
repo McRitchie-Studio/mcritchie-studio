@@ -246,9 +246,9 @@ class SessionInsightsTest < Minitest::Test
     end
   end
 
-  def test_unit_a_good_night_and_a_mac_with_no_backup_say_nothing
+  def test_unit_a_good_night_says_nothing_and_a_mac_with_no_receipt_is_red
     Dir.mktmpdir do |dir|
-      assert_equal "", tool("AGENTS_BACKUP_RECEIPT_DIR" => dir).agents_backup_context
+      assert_match(/RED agents-backup: no backup has ever run/, tool("AGENTS_BACKUP_RECEIPT_DIR" => dir).agents_backup_context)
       now = Time.now.utc.strftime("%Y%m%dT%H%M%SZ")
       backup_receipt(dir, "stamp" => now, "ok" => true, "last_good" => now)
       assert_equal "", tool("AGENTS_BACKUP_RECEIPT_DIR" => dir).agents_backup_context
@@ -315,7 +315,7 @@ class SessionInsightsTest < Minitest::Test
       File.delete(File.join(receipts, "last-run.json"))
       out, = run_bin(proj: proj, insights: [ { "slug" => "write the failing test first", "disposition" => "good" } ],
                      extra_env: { "AGENTS_BACKUP_RECEIPT_DIR" => receipts })
-      refute_includes out, "agents-backup", "no receipt, no line"
+      assert_match(/RED agents-backup: no backup has ever run on this Mac/, out, "a night that never ran writes nothing: still red")
     end
   end
 

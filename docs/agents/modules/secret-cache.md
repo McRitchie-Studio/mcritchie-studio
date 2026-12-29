@@ -211,9 +211,13 @@ is no loop and no back-off: at most one fresh read and two calls.
 
 - **Session start** (`bin/session-insights`, the SessionStart hook) names every
   entry that has expired or expires within the hour, and any whose last refresh
-  failed. It reads files only, spawns nothing, and says nothing when no entry is
-  due. A GitHub token always expires within the hour, so expect one line saying
-  it refreshes itself on read.
+  failed. It reads files only, waits on nothing, and says nothing when no entry
+  is due. A GitHub token always expires within the hour, so expect one line
+  saying it refreshes itself on read.
+- **The backup keys** are the one thing the hook starts: when they have under
+  72 hours left it launches `bin/agents-backup warm`, detached, by day, at most
+  once in 4 hours, and returns without waiting
+  ([`r2-backup`](../agents/steffon/sops/r2-backup.md) §7).
 - **`bin/release prepare` and `bin/release ship`** run `bin/secret prewarm` first,
   so a GitHub token cannot expire mid-run. The prewarm never fails the run.
 

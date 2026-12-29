@@ -311,16 +311,17 @@ module AgentsBackup
 
   # The ONE line the SessionStart hook prints, or "" when there is nothing to
   # say: the last run failed, a night was missed (the last good run is older
-  # than STALE_HOURS), the receipt is unreadable, or a day warm failed with the
-  # keys close to expiry. No receipt at all means the job is not installed on
-  # this Mac, and that is silent. Never a secret: the reason names an item and
-  # a field at most. Capped at SESSION_LINE_MAX characters.
+  # than STALE_HOURS), the receipt is unreadable or absent, or a day warm failed
+  # with the keys close to expiry. No receipt at all is red too: a job that was
+  # never installed writes nothing, and a Mac that starts agent sessions holds
+  # state worth a backup. Never a secret: the reason names an item and a field
+  # at most. Capped at SESSION_LINE_MAX characters.
   def session_line(dir, now: Time.now.utc)
     receipt = read_json(File.join(dir, RECEIPT_FILE))
-    return "" if receipt.nil?
-
     problems = []
-    if receipt == :unreadable || !receipt.is_a?(Hash)
+    if receipt.nil?
+      problems << "no backup has ever run on this Mac (no receipt in #{dir}; install the nightly job: bin/sop r2-backup, section 7)"
+    elsif receipt == :unreadable || !receipt.is_a?(Hash)
       problems << "the receipt #{File.join(dir, RECEIPT_FILE)} is unreadable"
     else
       green, = verdict(receipt, now: now)

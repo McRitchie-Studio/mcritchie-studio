@@ -34,8 +34,8 @@
 # And, first of all, ONE RED LINE when the nightly agent-state backup failed or
 # missed a night (bin/lib/agents_backup.rb#session_line; task
 # backup-restores-whole-state): the receipt was written for weeks and nobody
-# read it. One small file read, silent when the night was good or the backup
-# has never run on this Mac. The same read decides whether to start
+# read it. One small file read, silent when the night was good; a Mac with no
+# receipt at all is red too (the job was never installed). The same read decides whether to start
 # `bin/agents-backup warm`, DETACHED, so the backup's keys are renewed by day
 # while 1Password can answer; the hook does not wait for it.
 
@@ -121,8 +121,8 @@ class SessionInsights
     home.empty? ? nil : File.join(home, ".agent-state-backup")
   end
 
-  # The one red line for a failed or missed backup night; "" when green, when
-  # the backup never ran here, or when the lib is absent.
+  # The one red line for a failed, missed or never-run backup night; "" when
+  # green, when this process may not look, or when the lib is absent.
   def agents_backup_context
     return "" unless defined?(AgentsBackup) && (dir = agents_backup_dir)
 

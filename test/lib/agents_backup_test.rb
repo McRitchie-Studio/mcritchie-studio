@@ -286,8 +286,8 @@ class AgentsBackupTest < Minitest::Test
 
   def write_receipt(receipt) = File.write(File.join(@root, "last-run.json"), JSON.generate(receipt))
 
-  def test_session_line_is_silent_for_a_good_night_and_where_no_backup_ever_ran
-    assert_equal "", AgentsBackup.session_line(File.join(@root, "absent"), now: NOW)
+  def test_session_line_is_silent_for_a_good_night_and_red_where_no_backup_ever_ran
+    assert_match(/\ARED agents-backup: no backup has ever run on this Mac/, AgentsBackup.session_line(File.join(@root, "absent"), now: NOW))
     write_receipt(good("20261107T094100Z").merge("last_good" => "20261107T094100Z"))
     assert_equal "", AgentsBackup.session_line(@root, now: NOW + (20 * 3600))
   end

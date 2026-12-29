@@ -447,10 +447,11 @@ repository, so this Mac was their only copy until 2026-11-06 (task
 - **Red at session start.** The SessionStart hook (`bin/session-insights`)
   reads the receipt and prints ONE line, first in the context, when the last
   run failed, when the last good run is older than 36 hours (a night was
-  missed), or when the receipt is unreadable:
+  missed), or when the receipt is unreadable or absent (the job was never
+  installed on this Mac):
   `RED agents-backup: the last run FAILED (<stamp>: <reason>); last good run
   <stamp>, <n> h ago. Check: bin/agents-backup status`. It is silent on a good
-  night and on a Mac where the backup has never run. The line is capped at 300
+  night. The line is capped at 300
   characters (`AgentsBackup.session_line`).
 - **Keys warmed by day.** The five keys are served from the secret cache for 7
   days. `bin/agents-backup warm` re-reads from 1Password each key that has
