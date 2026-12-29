@@ -4,34 +4,44 @@ require "test_helper"
 require "open3"
 require_relative "../../bin/lib/doc_budget"
 
-# THE DOC BUDGET. Every page under docs/agents names its kind, a kind has a line cap,
-# and a page already over its cap may only shrink (config/doc_budgets.yml). The tree
-# total may only shrink too. Without this, a page cut to its cap grows back one
-# six-line edit at a time. The rules are unit-tested in test/lib/doc_budget_test.rb.
+# THE DOC BUDGET. Every page under docs/agents names its kind, a kind has a line cap
+# (config/doc_budgets.yml), a page over its cap may only shrink, and the tree may only
+# shrink. Without this, a page cut to its cap grows back one six-line edit at a time.
+# The rules are unit-tested in test/lib/doc_budget_test.rb.
 class DocBudgetTest < ActiveSupport::TestCase
   ROOT = Rails.root.to_s
+  CONFIG = DocBudget.load(ROOT).freeze
 
-  test "[integration] no page under docs/agents is over its budget, and the tree did not grow" do
+  test "[integration] no page under docs/agents broke its budget, and the tree did not grow" do
     problems = DocBudget.problems(ROOT)
 
     assert_empty problems, "the doc budget is broken:\n  #{problems.join("\n  ")}\n" \
-                           "Cut the page; do not raise a number in #{DocBudget::CONFIG_PATH} without Alex McRitchie's ruling."
+                           "Cut the page. No number in #{DocBudget::CONFIG_PATH} may rise in a pull request."
   end
 
-  # Not inert: one line added to a recorded page of the live tree turns the check red.
-  test "[integration] the live budget goes red when a recorded page grows by one line" do
-    rel, recorded = DocBudget.load(ROOT).fetch("over_budget").first
+  test "[unit] every budgeted page in the tree names a known kind" do
+    pages = DocBudget.pages(ROOT, CONFIG)
+
+    assert_operator pages.size, :>=, 200
+    unknown = pages.reject { |_rel, page| CONFIG.fetch("kinds").key?(page.kind) }.keys
+    assert_empty unknown, "these pages name no known kind: #{unknown.join(", ")}"
+  end
+
+  # Not inert: one line added to a page of the live tree that is over its cap turns
+  # the check red, for the page and for the tree.
+  test "[integration] the live budget goes red when a page over its cap grows by one line" do
+    live = DocBudget.pages(ROOT, CONFIG)
+    rel, page = DocBudget.over_cap(live, CONFIG).first
 
     Dir.mktmpdir("doc-budget-live") do |root|
-      FileUtils.mkdir_p(File.join(root, "config"))
       FileUtils.cp_r(File.join(ROOT, "docs"), root)
-      FileUtils.cp(File.join(ROOT, DocBudget::CONFIG_PATH), File.join(root, DocBudget::CONFIG_PATH))
       File.write(File.join(root, rel), "one more line\n", mode: "a")
 
-      problems = DocBudget.problems(root)
+      problems = DocBudget.problems(root, CONFIG, { pages: live, config: CONFIG })
 
-      assert_includes problems, "#{rel} grew to #{recorded + 1} lines, past its recorded size of #{recorded}. Cut what you added."
-      assert(problems.any? { |line| line.start_with?("#{DocBudget::TREE} is ") }, "the tree total did not go red")
+      assert_equal 2, problems.size, problems.join("\n")
+      assert_match "#{rel} grew to #{page.lines + 1} lines, past its #{page.lines} at the merge base", problems.first
+      assert_equal "docs/agents grew by 1 line since the merge base. To add a line, cut a line.", problems.last
     end
   end
 
@@ -43,8 +53,8 @@ class DocBudgetTest < ActiveSupport::TestCase
   end
 
   # The caps came with the card Alex McRitchie approved. Raising one takes an edit here too.
-  test "[unit] the caps per kind are the ruled ones" do
-    assert_equal({ "map" => 200, "sop" => 200, "reference" => 300, "soul" => 120, "design" => 300,
-                   "record" => 150, "dream" => 40 }, DocBudget.load(ROOT).fetch("kinds"))
+  test "[unit] the caps per kind are the approved ones" do
+    assert_equal({ "map" => 200, "sop" => 200, "reference" => 300, "soul" => 120, "design" => 300, "record" => 150 },
+                 CONFIG.fetch("kinds"))
   end
 end

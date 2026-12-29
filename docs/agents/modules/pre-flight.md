@@ -80,7 +80,7 @@ Lanes, in order:
   - `repo-ratchets` (hub) and `turf-ratchets` (turf-monster), on ANY change: the
     cheap guards that read every file, so any line can trip them. The hub's are
     the test-health ratchet, the bin help-flag classification, the fast-cert
-    subject cap margin and the citation-resolution guard (~20s together); turf's
+    subject cap margin, the citation-resolution guard and the doc budget (~20s together); turf's
     are its workflow-citation and dated-comment ratchets. About 30 of 139 failed
     PR jobs in the 14 days to 2026-10-12 were one of these. Each repo carries only
     its own files, so each desk runs only its own.

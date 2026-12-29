@@ -3,43 +3,34 @@
 
 # bin/doc-budget — hold docs/agents to its line budget (config/doc_budgets.yml).
 #
-#   bin/doc-budget                    check: exit 1 naming each page over its budget
-#   bin/doc-budget record             lower the recorded sizes after a cut; raises nothing
-#   bin/doc-budget record --baseline  record the tree as it stands (may raise a number:
-#                                     needs Alex McRitchie's ruling)
+#   bin/doc-budget           check: exit 1 naming each page over its budget
+#   bin/doc-budget record    lower tree_total to the tree after a cut; raises nothing
 #
 # The rule lives in bin/lib/doc_budget.rb.
 
 require "optparse"
 require_relative "lib/doc_budget"
 
-baseline = false
+USAGE = "usage: bin/doc-budget [record]"
 OptionParser.new do |opts|
-  opts.banner = "usage: bin/doc-budget [record [--baseline]]"
-  opts.on("--baseline", "record the tree as it stands, raising numbers") { baseline = true }
+  opts.banner = USAGE
   opts.on("-h", "--help", "print this help") do
     puts opts
     exit 0
   end
 end.parse!(ARGV)
 command = ARGV.shift || "check"
-unless ARGV.empty? && %w[check record].include?(command) && (command == "record" || !baseline)
-  abort "usage: bin/doc-budget [record [--baseline]]"
-end
+abort USAGE unless ARGV.empty? && %w[check record].include?(command)
 
 root = File.expand_path("..", __dir__)
+puts "wrote #{DocBudget::CONFIG_PATH}: tree_total #{DocBudget.record!(root)}" if command == "record"
+
 config = DocBudget.load(root)
-
-if command == "record"
-  DocBudget.write!(root, baseline ? DocBudget.baseline(root, config) : DocBudget.lowered(root, config))
-  config = DocBudget.load(root)
-  puts "wrote #{DocBudget::CONFIG_PATH}: tree_total #{config.fetch("tree_total")}, " \
-       "#{config.fetch("over_budget").size} pages over their cap"
-end
-
 problems = DocBudget.problems(root, config)
 if problems.empty?
-  puts "doc budget holds: #{DocBudget.pages(root).size} pages, #{DocBudget.sizes(root).values.sum} lines"
+  pages = DocBudget.pages(root, config)
+  puts "doc budget holds: #{pages.size} pages, #{DocBudget.total(pages)} lines (tree_total #{config.fetch("tree_total")}); " \
+       "#{DocBudget.over_cap(pages, config).size} pages are over their cap and may only shrink"
   exit 0
 end
 

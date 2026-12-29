@@ -144,13 +144,14 @@ its H1. A kind has a line cap in `config/doc_budgets.yml`.
 | `record` | What happened? |
 | `dream` | A good past answer |
 
-- A page over its cap is recorded in the config at its size. That size only
-  falls, and so does the tree total. To add a line, cut a line.
-- A new page fits its cap.
-- After a cut, run `bin/doc-budget record`. It lowers the numbers and raises
-  none. Raising a number needs Alex McRitchie's ruling.
-- `bin/doc-budget` prints every break. A tool-owned page (a dream, a generated
-  page) takes its kind from `path_kinds` in the config.
+- A page over its cap may only shrink, and so may the tree. The check compares
+  both with the merge base. To add a line, cut a line.
+- A new page fits its cap. A page that a pull request adds or edits names its
+  kind. The kind line is not counted.
+- `bin/doc-budget` prints every break. After a cut, `bin/doc-budget record`
+  lowers `tree_total` in the config. No number there may rise in a pull request.
+- The dream bank and the generated insights page have their own budgets
+  (`outside_budget`). A page that code reads whole takes its kind from `path_kinds`.
 
 ## Drift Review
 

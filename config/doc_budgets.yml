@@ -1,15 +1,13 @@
 # The doc budget for docs/agents. Rule and commands: docs/agents/modules/docs-maintenance.md.
 #
-#   kinds        line cap per page kind; a page names its kind in `<!-- kind: … -->`
-#   path_kinds   the kind of a tool-owned page that cannot carry a kind line
-#   over_budget  pages over their cap, with their recorded size; a size only falls
-#   tree_total   lines in every page together; it only falls
-#
-# `bin/doc-budget record` lowers the numbers after a cut. It never raises one:
-# raising a number here needs Alex McRitchie's ruling.
+# Sizes are not stored here. bin/lib/doc_budget.rb reads them at the merge base, so a
+# diff cannot raise its own baseline. No number in this file may rise in a pull request.
 
-tree_total: 67965
+# Ceiling for the lines of every budgeted page together (kind lines not counted).
+# `bin/doc-budget record` lowers it to the tree.
+tree_total: 67281
 
+# Line cap per page kind. A page names its kind in a `<!-- kind: … -->` line.
 kinds:
   map: 200
   sop: 200
@@ -17,124 +15,13 @@ kinds:
   soul: 120
   design: 300
   record: 150
-  dream: 40
 
+# Pages that code reads whole, so they carry no kind line.
 path_kinds:
-  docs/agents/dreams/README.md: reference
-  docs/agents/dreams/INDEX.md: map
-  docs/agents/dreams/**/*.md: dream
   docs/agents/domains/*.md: reference
-  docs/agents/shared/insights.md: reference
 
-over_budget:
-  docs/agents/agents/alex/knowledge/channel-affiliates-and-referrals.md: 455
-  docs/agents/agents/alex/knowledge/channel-content-system.md: 458
-  docs/agents/agents/alex/knowledge/channel-email.md: 500
-  docs/agents/agents/alex/knowledge/channel-paid-ads.md: 483
-  docs/agents/agents/alex/knowledge/when-his-advice-does-not-apply.md: 907
-  docs/agents/agents/alex/role.md: 139
-  docs/agents/agents/alex/sops/focus-session.md: 326
-  docs/agents/agents/alex/sops/launch-warmup.md: 258
-  docs/agents/agents/alex/sops/marketing-kit.md: 539
-  docs/agents/agents/avi/sops/deploy-with-task.md: 278
-  docs/agents/agents/avi/sops/qa-release.md: 679
-  docs/agents/agents/carl/sops/pr-review-primary.md: 331
-  docs/agents/agents/carl/sops/pr-review.md: 335
-  docs/agents/agents/mack/sops/close-the-month.md: 245
-  docs/agents/agents/mason/sops/clean-up.md: 299
-  docs/agents/agents/mason/sops/full-cycle.md: 230
-  docs/agents/agents/pokemon/sops/digest-video.md: 679
-  docs/agents/agents/pokemon/sops/email-image.md: 334
-  docs/agents/agents/pokemon/sops/wrap-it-up.md: 223
-  docs/agents/agents/steffon/sops/agent-dispatcher.md: 362
-  docs/agents/agents/steffon/sops/agent-onboarding.md: 277
-  docs/agents/agents/steffon/sops/app-deploy-standard.md: 203
-  docs/agents/agents/steffon/sops/archive-shipped.md: 385
-  docs/agents/agents/steffon/sops/bucket-provision.md: 223
-  docs/agents/agents/steffon/sops/chrome-profiles.md: 324
-  docs/agents/agents/steffon/sops/clean-infra.md: 424
-  docs/agents/agents/steffon/sops/conductor-host.md: 308
-  docs/agents/agents/steffon/sops/credential-filing.md: 319
-  docs/agents/agents/steffon/sops/credential-rotation.md: 431
-  docs/agents/agents/steffon/sops/db-restore-drill.md: 243
-  docs/agents/agents/steffon/sops/discord-bot-setup.md: 245
-  docs/agents/agents/steffon/sops/domain-dns.md: 342
-  docs/agents/agents/steffon/sops/production-deploy.md: 754
-  docs/agents/agents/steffon/sops/program-upgrade.md: 302
-  docs/agents/agents/steffon/sops/r2-backup.md: 452
-  docs/agents/agents/steffon/sops/squad-vault-ops.md: 271
-  docs/agents/agents/steffon/sops/workspace-provision.md: 905
-  docs/agents/agents/turf_monster/role.md: 124
-  docs/agents/agents/turf_monster/sops/collect-vault-revenue.md: 509
-  docs/agents/agents/turf_monster/sops/content-build.md: 277
-  docs/agents/agents/turf_monster/sops/contest-rehearsal.md: 364
-  docs/agents/agents/turf_monster/sops/entry-forfeit.md: 300
-  docs/agents/agents/turf_monster/sops/game-character-models.md: 207
-  docs/agents/agents/turf_monster/sops/live-score-watch.md: 378
-  docs/agents/agents/turf_monster/sops/market-refresh.md: 273
-  docs/agents/agents/turf_monster/sops/post-to-x.md: 226
-  docs/agents/agents/turf_monster/sops/roster-sync.md: 288
-  docs/agents/agents/turf_monster/sops/sleeper-auction-watch.md: 443
-  docs/agents/agents/turf_monster/sops/tiktok-draft.md: 480
-  docs/agents/agents/turf_monster/soul.md: 127
-  docs/agents/agents/tywin/soul.md: 176
-  docs/agents/dreams/platform/one-master-and-shortcuts.md: 42
-  docs/agents/maintenance/dependency-decisions.md: 462
-  docs/agents/maintenance/kickoff-log-rotation.md: 249
-  docs/agents/maintenance/parking-lot.md: 318
-  docs/agents/modules/address-blocker.md: 207
-  docs/agents/modules/app-registry.md: 339
-  docs/agents/modules/backend-discipline.md: 366
-  docs/agents/modules/building-sop.md: 371
-  docs/agents/modules/communication-style.md: 330
-  docs/agents/modules/contact-capture.md: 212
-  docs/agents/modules/credential-access.md: 221
-  docs/agents/modules/credentials.md: 764
-  docs/agents/modules/deployment.md: 1073
-  docs/agents/modules/devops-task-board.md: 1405
-  docs/agents/modules/dream.md: 594
-  docs/agents/modules/egnyte.md: 267
-  docs/agents/modules/fast-lane.md: 395
-  docs/agents/modules/form-fill.md: 374
-  docs/agents/modules/gates/dor.md: 682
-  docs/agents/modules/gates/g2-review.md: 301
-  docs/agents/modules/gates/g3-candidate.md: 451
-  docs/agents/modules/gates/g4-ship.md: 481
-  docs/agents/modules/gmail-capture.md: 310
-  docs/agents/modules/heartbeats.md: 344
-  docs/agents/modules/knowledge-capture.md: 269
-  docs/agents/modules/modal-lifecycle.md: 360
-  docs/agents/modules/parallel-agent-devops.md: 924
-  docs/agents/modules/pr-review-sop.md: 379
-  docs/agents/modules/process-backlog.md: 366
-  docs/agents/modules/quickbooks.md: 279
-  docs/agents/modules/secret-cache.md: 475
-  docs/agents/modules/slack-capture.md: 268
-  docs/agents/modules/source-control.md: 366
-  docs/agents/modules/task-board-api.md: 1012
-  docs/agents/modules/testing.md: 1204
-  docs/agents/modules/token-session.md: 523
-  docs/agents/modules/work-backlog.md: 211
-  docs/agents/modules/worktrees.md: 500
-  docs/agents/modules/zap-protocol.md: 680
-  docs/agents/system/agent-message-loop.md: 2569
-  docs/agents/system/agent-presence.md: 745
-  docs/agents/system/agent-sessions-design.md: 429
-  docs/agents/system/asset-library-plan.md: 508
-  docs/agents/system/atomic-capture-hook.md: 527
-  docs/agents/system/cdn-rollout.md: 264
-  docs/agents/system/client-app-host.md: 322
-  docs/agents/system/client-build-launcher.md: 490
-  docs/agents/system/devops-cycle-design.md: 1901
-  docs/agents/system/devops-shift-lease.md: 504
-  docs/agents/system/devops-v3-design.md: 495
-  docs/agents/system/ecosystem-build.md: 379
-  docs/agents/system/house-burn-down.md: 685
-  docs/agents/system/knowledge-layer-design.md: 311
-  docs/agents/system/music-video-pipeline-plan.md: 330
-  docs/agents/system/new-app-onboarding-sop.md: 419
-  docs/agents/system/prospecting-primitive-design.md: 450
-  docs/agents/system/r2-cutover-record.md: 180
-  docs/agents/system/secrets-rotation.md: 626
-  docs/agents/system/squads-upgrade-authority-migration.md: 297
-  docs/agents/system/turf-vault-mainnet-rollout.md: 262
+# Pages another tool budgets or generates: the dream bank (`bin/dream index --check`)
+# and the generated insights page.
+outside_budget:
+  - docs/agents/dreams/**/*.md
+  - docs/agents/shared/insights.md
