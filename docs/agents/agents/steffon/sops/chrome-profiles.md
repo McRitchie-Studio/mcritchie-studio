@@ -320,6 +320,6 @@ this section says render rather than trust a table.
 
 ## Background — not needed to execute
 
-- `docs/agents/system/house-burn-down.md` — the wider fresh-machine protocol.
+- `docs/agents/agents/steffon/sops/burn-down.md` — the wider fresh-machine protocol.
 - `bin/lib/chrome_profiles.rb`'s header carries the evidence behind each
   constraint above.

@@ -214,7 +214,7 @@ inconvenience is one who stole the key without the filesystem.
 
 **Why the repo, rather than somewhere less public.** It is the only store that
 survives BOTH a wiped Mac and a 1Password outage. That pair of failures is
-exactly the case the number is needed for, and it is what `house-burn-down.md`
+exactly the case the number is needed for, and it is what `burn-down.md`
 rebuilds from.
 
 **What stays secret, and never enters this repo:** the `.pem` private key (the

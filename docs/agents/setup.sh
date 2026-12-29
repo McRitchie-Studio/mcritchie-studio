@@ -3,7 +3,7 @@
 #
 # For full ecosystem setup across the stack on a fresh Mac, use:
 #   bin/ecosystem-build
-# (See docs/agents/system/house-burn-down.md for the canonical recovery flow.)
+# (See docs/agents/agents/steffon/sops/burn-down.md for the canonical recovery flow.)
 #
 # This script only handles the gem install + DB seed for THIS one repo.
 # Run from the mcritchie-studio directory.
