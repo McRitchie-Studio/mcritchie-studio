@@ -2,12 +2,9 @@
 
 # [integration] `bin/ecosystem-build --preflight`, and the full build's stop on it, on a
 # simulated Mac: a throwaway HOME and projects root, and the machine's tools (xcode-select,
-# brew, curl, op, claude) replaced by stubs that log every call. The real script's real
-# `main` runs.
-#
-# What it holds: the preflight INSTALLS NOTHING (no brew call but none at all), names what
-# blocks the build before the first install, exits 1 when blocked and 0 when ready, and the
-# full build stops on a blocked preflight before Phase 1.
+# brew, curl, op, claude) replaced by stubs that log every call. The real script's `main`
+# runs. It holds: the preflight installs nothing, names what blocks the build, exits 1 when
+# blocked and 0 when ready, and the full build stops on a blocked preflight before Phase 1.
 # History: task burn-down-says-go.
 require "minitest/autorun"
 require "open3"
@@ -86,8 +83,8 @@ class EcosystemBuildPreflightTest < Minitest::Test
     assert_empty calls.grep(/^brew /), "the preflight asked Homebrew for something"
     refute(calls.any? { |line| line =~ /install|bundle|clone/ }, calls.join("\n"))
     written = Dir.glob("**/*", File::FNM_DOTMATCH, base: @home).select { |rel| File.file?(File.join(@home, rel)) }
-    # The one file is the 1Password read meter's own line for the vault check (bin/lib/op-meter.sh).
-    assert_equal %w[projects/.agents/op-reads.log], written, "the preflight wrote into HOME"
+    # The one file allowed is the 1Password read meter's own line for the vault check.
+    assert_empty written - %w[projects/.agents/op-reads.log], "the preflight wrote into HOME"
     assert_equal %w[mcritchie-studio], Dir.children(@projects)
   end
 

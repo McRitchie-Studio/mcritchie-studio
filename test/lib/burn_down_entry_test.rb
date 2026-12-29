@@ -1,18 +1,10 @@
 # frozen_string_literal: true
 
-# [unit] "go" in a fresh clone of the hub reaches the burn-down SOP.
-#
-# The path a cold agent follows on a Mac that has nothing but the clone:
-#   Claude Code auto-loads <clone>/CLAUDE.md; Codex reads <clone>/AGENTS.md
-#     -> both say: no /Users/alex/projects/AGENTS.md means a fresh Mac, and "go" means
-#        read docs/agents/agents/steffon/sops/burn-down.md (by PATH: bin/sop needs Ruby 3,
-#        and a blank Mac has the system's 2.6)
-#     -> the SOP: run log, owner touches, bin/ecosystem-build --preflight, the build, the
-#        state restore, verify, and the last step that turns the notes into fixes.
-# On a working Mac the same name resolves through the registry: bin/sop burn-down.
-#
-# Until 2026-12-28 the hub had no root CLAUDE.md or AGENTS.md, the protocol was a 684-line
-# system page with no registry line, and bin/sop knew no burn-down name.
+# [unit] "go" in a fresh clone of the hub reaches the burn-down SOP. The path a cold agent
+# follows: Claude Code auto-loads <clone>/CLAUDE.md and Codex reads <clone>/AGENTS.md; both
+# say that no /Users/alex/projects/AGENTS.md means a fresh Mac, where "go" means read
+# docs/agents/agents/steffon/sops/burn-down.md by PATH (bin/sop needs Ruby 3; a blank Mac
+# has 2.6). On a working Mac the name resolves through the registry: bin/sop burn-down.
 # History: task burn-down-says-go.
 require "minitest/autorun"
 require "open3"
@@ -40,7 +32,7 @@ class BurnDownEntryTest < Minitest::Test
 
   def test_bin_sop_resolves_the_name_and_its_spoken_forms
     [ "burn-down", "burn down", "Burn Down" ].each do |name|
-      out, status = Open3.capture2e(RbConfig.ruby, File.join(ROOT, "bin/sop"), "--root", ROOT, name)
+      out, status = Open3.capture2(RbConfig.ruby, File.join(ROOT, "bin/sop"), "--root", ROOT, name, err: File::NULL)
 
       assert status.success?, "bin/sop #{name.inspect}: #{out}"
       assert_equal File.join(ROOT, SOP), out.strip

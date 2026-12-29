@@ -12,6 +12,7 @@ require "open3"
 require "tmpdir"
 require "fileutils"
 require "yaml"
+require_relative "../../lib/app_catalog"
 
 class EcosystemBuildVerdictTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
@@ -232,7 +233,7 @@ class EcosystemBuildVerdictTest < Minitest::Test
     assert_includes calls, "brew list rclone"
   end
 
-  # Every repo config/apps.yml names is cloned: as a sibling the build also
+  # Every repo the app catalog names is cloned: as a sibling the build also
   # bundles, or as a clone-only checkout.
   def test_every_repo_in_the_app_catalog_is_cloned
     FileUtils.mkdir_p(File.join(@projects, "mcritchie-studio"))
@@ -243,14 +244,14 @@ class EcosystemBuildVerdictTest < Minitest::Test
       for row in "${CLONE_ONLY_REPOS[@]}"; do printf 'clone %s %s\n' "${row%%$'\t'*}" "${row#*$'\t'}"; done
     SH
     cloned = out.scan(/^(?:sibling|clone) (\S+)/).flatten
-    catalog = YAML.safe_load_file(File.join(ROOT, "config/apps.yml"))
+    catalog = YAML.safe_load_file(AppCatalog::PATH)
     named = (catalog.fetch("apps") + catalog.fetch("libraries")).select { |row| row["repo"] }
 
     refute_empty named
     named.each do |row|
       next if row["slug"] == "mcritchie-studio" # the hub is the checkout the script runs from
 
-      assert_includes cloned, row["slug"], "#{row['repo']} is in config/apps.yml and the build does not clone it"
+      assert_includes cloned, row["slug"], "#{row['repo']} is in the app catalog and the build does not clone it"
     end
     assert_equal cloned.uniq, cloned, "no repo is cloned twice"
     assert_includes out, "clone commercial-welding McRitchie-Studio/commercial-welding"
