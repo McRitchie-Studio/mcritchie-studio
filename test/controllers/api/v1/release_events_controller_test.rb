@@ -5,9 +5,12 @@ module Api
     class ReleaseEventsControllerTest < ActionDispatch::IntegrationTest
       setup do
         @release = Release.open!
-        @headers = {
+        @shared = {
           "Authorization" => "Bearer #{Rails.application.message_verifier("api_auth").generate("test", purpose: :api_auth, expires_in: 1.hour)}"
         }
+        # An admin-tier write takes an admin session; the shared token answers 403.
+        admin = AgentSession.create!(soul: "steffon", tier: "admin", issued_by: "operator_grant")
+        @headers = { "Authorization" => "Bearer #{admin.token}" }
       end
 
       test "start records a release event without usage" do
@@ -22,7 +25,7 @@ module Api
         event = @release.release_events.last
         assert_equal "ship_gate", event.step
         assert_equal "started", event.status
-        assert_equal "avi", event.actor
+        assert_equal "steffon", event.actor, "the actor is the session's soul, never the param"
       end
 
       test "complete requires usage for api-authored events" do
@@ -178,7 +181,7 @@ module Api
         assert_no_difference -> { ReleaseEvent.count } do
           post ship_authorized_path("complete"),
                params: { event: { actor: "alex@mcritchie.studio", source: "web", metadata: { granted_via: "web" } } },
-               headers: @headers, as: :json
+               headers: @shared, as: :json
         end
 
         assert_refused_for_want_of_an_admin_session("the shared token carries no session")
@@ -218,7 +221,7 @@ module Api
       test "[unit] the shared token cannot open or fail a ship_authorized request either" do
         %w[start fail].each do |action|
           assert_no_difference -> { ReleaseEvent.count }, action do
-            post ship_authorized_path(action), params: { event: { actor: "avi" } }, headers: @headers, as: :json
+            post ship_authorized_path(action), params: { event: { actor: "avi" } }, headers: @shared, as: :json
           end
           assert_refused_for_want_of_an_admin_session("the shared token carries no session")
         end
@@ -227,17 +230,30 @@ module Api
 
       test "[unit] the admin gate answers before the release is looked up" do
         post "/api/v1/releases/no-such-release/events/ship_authorized/complete",
-             params: { event: { source: "web" } }, headers: @headers, as: :json
+             params: { event: { source: "web" } }, headers: @shared, as: :json
 
         assert_refused_for_want_of_an_admin_session("the shared token carries no session")
       end
 
-      test "[unit] control: the shared token still records every other release step" do
+      test "[integration] the shared token records no release step: an admin endpoint answers 403 without a session" do
+        %w[start complete fail].each do |action|
+          assert_no_difference -> { ReleaseEvent.count }, action do
+            post "/api/v1/releases/#{@release.slug}/events/ship_gate/#{action}",
+                 params: { event: { actor: "avi", source: "web" } }, headers: @shared, as: :json
+          end
+          assert_response :forbidden, action
+          assert_equal "SESSION_FORBIDDEN", response.parsed_body["error_code"], action
+          assert_match "the shared token carries no session", response.parsed_body["error"], action
+        end
+      end
+
+      test "[unit] control: an admin session records every other release step" do
         assert_difference -> { ReleaseEvent.count }, 1 do
           post "/api/v1/releases/#{@release.slug}/events/ship_gate/start",
                params: { event: { actor: "avi" } }, headers: @headers, as: :json
         end
         assert_response :created
+        assert_equal "steffon", @release.release_events.last.actor, "the actor is the session's soul"
       end
     end
   end

@@ -15,7 +15,12 @@ module Api
         @headers = {
           "Authorization" => "Bearer #{Rails.application.message_verifier("api_auth").generate("test", purpose: :api_auth, expires_in: 1.hour)}"
         }
+        # A release event is an admin-tier write: an admin session, never the shared token.
+        admin = AgentSession.create!(soul: "steffon", tier: "admin", issued_by: "operator_grant")
+        @admin = { "Authorization" => "Bearer #{admin.token}" }
       end
+
+      def headers_for(name) = name == "release" ? @admin : @headers
 
       # Each endpoint's completing post, with `extra` merged into the event.
       def posts(extra = {})
@@ -34,7 +39,7 @@ module Api
         bodies = nil
         assert_no_difference ["ReleaseEvent.count", "TaskEvent.count"] do
           bodies = posts.map do |name, (path, params)|
-            post path, params: params, headers: @headers, as: :json
+            post path, params: params, headers: headers_for(name), as: :json
             assert_response :unprocessable_entity, "#{name}: a completion without usage is refused"
             response.parsed_body
           end
@@ -46,7 +51,7 @@ module Api
 
       test "[integration] the refusal names only the fields still missing" do
         posts(USAGE.except(:cost)).each do |name, (path, params)|
-          post path, params: params, headers: @headers, as: :json
+          post path, params: params, headers: headers_for(name), as: :json
           assert_response :unprocessable_entity, name
           assert_equal "event usage is required for agent completed events: cost", response.parsed_body["error"], name
         end
@@ -56,14 +61,14 @@ module Api
       # the usage rule and not the route or the payload.
       test "[integration] the same posts with usage are recorded" do
         posts(USAGE).each do |name, (path, params)|
-          post path, params: params, headers: @headers, as: :json
+          post path, params: params, headers: headers_for(name), as: :json
           assert_response :created, "#{name}: #{response.body}"
         end
       end
 
       test "[integration] an operator source owes no usage" do
         posts(source: "web").each do |name, (path, params)|
-          post path, params: params, headers: @headers, as: :json
+          post path, params: params, headers: headers_for(name), as: :json
           assert_response :created, "#{name}: #{response.body}"
         end
       end

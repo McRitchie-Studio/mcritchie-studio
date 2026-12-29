@@ -72,6 +72,65 @@ module Api
         assert_equal "steffon", ray_message.reload.events.last.actor, "a session's soul is the recorded actor"
       end
 
+      test "[integration] a session reads only its own soul's messages; an admin session and the shared token read any" do
+        avi_message = agent_message!(soul: "avi")
+        alex_message = agent_message!(soul: "alex")
+        carl = bearer(studio_session("carl"))
+        avi = bearer(studio_session("avi"))
+
+        # show: another soul's message answers 403 and carries no text.
+        get api_v1_agent_message_url(avi_message), headers: carl
+        assert_response :forbidden
+        assert_equal "SESSION_FORBIDDEN", response.parsed_body["error_code"]
+        assert_match(/cannot read avi's messages/, response.parsed_body["error"])
+        assert_nil response.parsed_body["data"]
+
+        get api_v1_agent_message_url(avi_message), headers: avi
+        assert_response :success
+        assert_equal avi_message.id, response.parsed_body.dig("data", "id")
+
+        # index: naming another soul answers 403; naming none lists the session's own.
+        get api_v1_agent_messages_url, params: { soul: "avi" }, headers: carl
+        assert_response :forbidden
+        assert_match(/cannot read avi's messages/, response.parsed_body["error"])
+
+        get api_v1_agent_messages_url, headers: carl
+        assert_response :success
+        assert_empty response.parsed_body["data"], "carl holds no mail, and sees nobody else's"
+
+        get api_v1_agent_messages_url, headers: avi
+        assert_response :success
+        assert_equal [ avi_message.id ], response.parsed_body["data"].map { |m| m["id"] }
+
+        get api_v1_agent_messages_url, params: { soul: "avi" }, headers: avi
+        assert_response :success
+        assert_equal [ avi_message.id ], response.parsed_body["data"].map { |m| m["id"] }
+
+        # The dispatcher's shared token and an admin session still read every soul.
+        admin = bearer(AgentSession.create!(soul: "steffon", tier: "admin", issued_by: "operator_grant"))
+        [ @shared, admin ].each do |headers|
+          get api_v1_agent_messages_url, headers: headers
+          assert_response :success
+          assert_equal [ avi_message.id, alex_message.id ].sort, response.parsed_body["data"].map { |m| m["id"] }.sort
+
+          get api_v1_agent_messages_url, params: { soul: "alex" }, headers: headers
+          assert_equal [ alex_message.id ], response.parsed_body["data"].map { |m| m["id"] }
+
+          get api_v1_agent_message_url(alex_message), headers: headers
+          assert_response :success
+        end
+      end
+
+      test "[integration] a session under a retired slug reads its successor's messages" do
+        retired, current = Task::SOUL_ALIASES.first
+        skip "no soul alias is configured" unless retired
+        message = agent_message!(soul: current)
+
+        get api_v1_agent_message_url(message), headers: bearer(studio_session(retired))
+
+        assert_response :success
+      end
+
       test "a harness key reaches none of the mailbox" do
         key = AgentSession.create!(soul: "pokemon", tier: "harness", issued_by: "operator_grant", label: "test-mac")
         post claim_api_v1_agent_messages_url, params: { soul: "avi", worker: "w" }, headers: bearer(key), as: :json

@@ -116,6 +116,86 @@ class Rack::Attack
     end
   end
 
+  ### Throttle: the JSON API (/api/)
+  # A call that carries a bearer token is counted by that token, so one agent's
+  # burst never spends another agent's allowance, and agents that share an
+  # address (every desk on one machine) do not share a bucket. The key is a
+  # digest: no token is written to the counter store. A call with no token is
+  # counted by address. The per-address ceiling bounds a caller that sends a new
+  # token on every request; it sits far above what one machine's agents send
+  # (about 4 a minute on average, read from the legacy-use census).
+  #
+  # GitHub's webhook is signed, carries no bearer and arrives from a shared
+  # address pool, so it is not counted here.
+  API_TOKEN_LIMIT      = 600
+  API_ANONYMOUS_LIMIT  = 120
+  API_IP_CEILING       = 1800
+  API_PERIOD           = 1.minute
+  API_UNCOUNTED_PATHS  = [ "/api/v1/github/webhook" ].freeze
+
+  def self.api_request?(req)
+    req.path.start_with?("/api/") && !API_UNCOUNTED_PATHS.include?(req.path)
+  end
+
+  # The bearer token's digest, or nil when the request carries none.
+  def self.api_token_key(req)
+    token = req.get_header("HTTP_AUTHORIZATION").to_s[/\ABearer\s+(\S+)/, 1]
+    token && Digest::SHA256.hexdigest(token)
+  end
+
+  throttle("api/token", limit: API_TOKEN_LIMIT, period: API_PERIOD) do |req|
+    api_token_key(req) if api_request?(req)
+  end
+
+  throttle("api/anonymous/ip", limit: API_ANONYMOUS_LIMIT, period: API_PERIOD) do |req|
+    req.ip if api_request?(req) && api_token_key(req).nil?
+  end
+
+  throttle("api/ip", limit: API_IP_CEILING, period: API_PERIOD) do |req|
+    req.ip if api_request?(req)
+  end
+
+  ### Block: the secret exchange (POST /api/v1/auth) after repeated refusals
+  # Only a REFUSED exchange counts (Api::V1::AuthController records it), so the
+  # scripts that exchange the secret correctly are never slowed. The tenth
+  # refusal inside a minute bars the address from the exchange for the next
+  # minute: the eleventh attempt answers 429, whatever secret it carries.
+  API_AUTH_PATH          = "/api/v1/auth"
+  API_AUTH_FAILURE_LIMIT = 10
+  API_AUTH_FINDTIME      = 1.minute
+  API_AUTH_BANTIME       = 1.minute
+  API_AUTH_BLOCK         = "api_auth/refusals"
+
+  def self.api_auth_discriminator(ip) = "api_auth:#{ip}"
+
+  # Count one refused exchange from this address. Never raises: the counter must
+  # not fail the answer it counts.
+  def self.record_api_auth_refusal(ip)
+    return unless enabled
+
+    Fail2Ban.filter(api_auth_discriminator(ip), maxretry: API_AUTH_FAILURE_LIMIT,
+                                                findtime: API_AUTH_FINDTIME.to_i, bantime: API_AUTH_BANTIME.to_i) { true }
+  rescue StandardError => e
+    Rails.logger.warn("[rack-attack] api auth refusal not counted (#{e.class})")
+    nil
+  end
+
+  blocklist(API_AUTH_BLOCK) do |req|
+    req.post? && req.path == API_AUTH_PATH && Fail2Ban.banned?(api_auth_discriminator(req.ip))
+  end
+
+  # The exchange's block answers 429 as a throttle does; any other block keeps
+  # Rack::Attack's 403.
+  self.blocklisted_responder = lambda do |request|
+    if request.env["rack.attack.matched"] == API_AUTH_BLOCK
+      retry_after = API_AUTH_BANTIME.to_i
+      [ 429, { "Content-Type" => "application/json", "Retry-After" => retry_after.to_s },
+        [ { error: "Too many requests. Try again later.", retry_after: retry_after }.to_json ] ]
+    else
+      [ 403, { "Content-Type" => "text/plain" }, [ "Forbidden\n" ] ]
+    end
+  end
+
   ### Response: throttled requests get 429
   self.throttled_responder = lambda do |request|
     match_data = request.env["rack.attack.match_data"] || {}
@@ -136,4 +216,9 @@ end
 ActiveSupport::Notifications.subscribe("throttle.rack_attack") do |_name, _start, _finish, _id, payload|
   req = payload[:request]
   Rails.logger.warn("[rack-attack] throttled match=#{req.env['rack.attack.matched']} ip=#{req.ip} path=#{req.path}")
+end
+
+ActiveSupport::Notifications.subscribe("blocklist.rack_attack") do |_name, _start, _finish, _id, payload|
+  req = payload[:request]
+  Rails.logger.warn("[rack-attack] blocked match=#{req.env['rack.attack.matched']} ip=#{req.ip} path=#{req.path}")
 end
