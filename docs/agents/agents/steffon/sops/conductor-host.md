@@ -24,7 +24,7 @@ or **Script** (`bin/conductor-host-setup`, which the operator runs).
 | The script | `bin/conductor-host-setup` (`bin/lib/conductor_host.rb`) |
 | Check mode | `bin/conductor-host-setup --check`: every item `done` or `MISSING`, exit 1 on a miss |
 | The two services | [`agent-dispatcher`](agent-dispatcher.md) and [`client-build-launcher.md`](../../../system/client-build-launcher.md), both from `config/local_services.yml` |
-| The toolchain | `bin/ecosystem-build` ([`ecosystem-build.md`](../../../system/ecosystem-build.md); manual fallback [`house-burn-down.md`](../../../system/house-burn-down.md)) |
+| The toolchain | `bin/ecosystem-build` ([`ecosystem-build.md`](../../../system/ecosystem-build.md); the whole rebuild: [`burn-down`](burn-down.md)) |
 | The harness key | `bin/harness-key` ([`agent-sessions-design.md`](../../../system/agent-sessions-design.md), section 3) |
 | The hand-off marker | `~/.config/mcritchie/conductor-elsewhere`: while it exists, the services phase of `bin/ecosystem-build` installs neither service on that Mac |
 

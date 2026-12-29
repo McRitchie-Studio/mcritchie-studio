@@ -51,7 +51,7 @@ bin/ecosystem-build
 - Turf Monster at http://localhost:3100
 - Login: magic link to `alex@mcritchie.studio`
 
-See [`docs/agents/system/house-burn-down.md`](docs/agents/system/house-burn-down.md) for the full protocol, the 12 gotchas it encodes, and the per-phase fallback steps when something breaks.
+See [`docs/agents/agents/steffon/sops/burn-down.md`](docs/agents/agents/steffon/sops/burn-down.md) for the full protocol, the 12 gotchas it encodes, and the per-phase fallback steps when something breaks.
 
 ## Parallel agent worktrees
 
@@ -115,7 +115,7 @@ Seeds load 9 agents with avatars, 35 skills, sample tasks, plus 32 NFL + 75 NCAA
 
 ## Prerequisites (single-app path)
 
-- Ruby **3.3.11** (use Homebrew Ruby and match `.ruby-version`; see [house-burn-down.md gotcha 1](docs/agents/system/house-burn-down.md))
+- Ruby **3.3.11** (use Homebrew Ruby and match `.ruby-version`; see [ecosystem-build.md, Gotchas](docs/agents/system/ecosystem-build.md#gotchas-the-script-encodes))
 - PostgreSQL 14+
 - Node.js **22.x** (keeps local dev, CI, and Heroku aligned; `turf-vault` needs at least Node 20.18.0). The pin is `.tool-versions` (`nodejs 22`), read by mise and by CI's `setup-node`; `package.json` `engines` (`22.x`) is what Heroku's Node buildpack reads. `bin/rails studio:node:check` holds both to studio-engine's `versions.json`
 - Bundler 2.4+ (`gem install bundler`)

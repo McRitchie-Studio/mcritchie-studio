@@ -3,7 +3,7 @@
 `mcritchie-studio/bin/ecosystem-build` is the one command that stands up — or
 re-verifies — the entire McRitchie dev environment. It is the **fast path**; the
 phase-by-phase manual fallback lives in
-[house-burn-down.md](house-burn-down.md), which you only drop into when a script
+[burn-down.md](../agents/steffon/sops/burn-down.md), which you only drop into when a script
 phase fails.
 
 Run it from anywhere; the script locates itself relative to the
@@ -58,7 +58,7 @@ On a truly fresh machine you run it **twice**:
    Anchor) and **bails at Phase 4** because the 1Password service token is not
    set yet.
 2. Run `bin/setup-1pass-token` (copy your `ops_...` token to the clipboard
-   first — see [house-burn-down.md](house-burn-down.md) §5a).
+   first — see [burn-down.md](../agents/steffon/sops/burn-down.md) §5a).
 3. **Second pass** picks up at Phase 4 with the token present: writes the
    local env files, clones the sibling repos, replays the env write for the
    freshly cloned satellites, then seeds the DBs and boots the servers.
@@ -71,7 +71,7 @@ goes on and ends with a numbered checklist, "What only you can do", naming each
 one with its exact command. A step that waits on a sign-in ends with
 `bin/ecosystem-build --phase services`, which re-runs only Phase 10 and the
 checklist. The full audit of every first-run step is
-[house-burn-down.md § First-run audit](house-burn-down.md#first-run-audit).
+[burn-down.md § First-run audit](../agents/steffon/sops/burn-down.md).
 
 ## Phases
 
@@ -120,7 +120,7 @@ What it leaves out, it names on the terminal with the source:
 
 | Variable | Why it is not written | Where it comes from |
 |---|---|---|
-| `RAILS_MASTER_KEY` | it is the same key the deployed app holds | the operator places it in `<app>/config/master.key` when a seed reads Rails credentials. Turf's default seed does not: its wallet backfill returns early under web3-only onboarding, the default, and needs the key only with `ENABLE_WEB3_ONLY_ONBOARDING=false` ([`house-burn-down.md`](house-burn-down.md), gotcha 10). `agent.rails_master_key` is listed in `studio-agents`, but the inventory does not say which app's key it holds |
+| `RAILS_MASTER_KEY` | it is the same key the deployed app holds | the operator places it in `<app>/config/master.key` when a seed reads Rails credentials. Turf's default seed does not: its wallet backfill returns early under web3-only onboarding, the default, and needs the key only with `ENABLE_WEB3_ONLY_ONBOARDING=false` ([`burn-down.md`](../agents/steffon/sops/burn-down.md), gotcha 10). `agent.rails_master_key` is listed in `studio-agents`, but the inventory does not say which app's key it holds |
 | `AGENT_API_SECRET` | the board scripts read 1Password `Agent API Secret` themselves (`bin/lib/agent_api.rb`) | nothing to do |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional: the magic link signs in without them | set the id from `google.studio.local`, then `bin/dev-google-client --write` |
 | any feature's API key | not needed to boot | the row naming the variable in [`credential-inventory.md`](../modules/credential-inventory.md) |
@@ -363,7 +363,7 @@ or review weight.
 
 ## Cross-references
 
-- [house-burn-down.md](house-burn-down.md) — the detailed phase-by-phase manual
+- [burn-down.md](../agents/steffon/sops/burn-down.md) — the detailed phase-by-phase manual
   fallback, gotchas (Appendix A), and tooling-version reference (Appendix C)
 - `bin/agent-runtime` — installs and checks the `AGENTS.md` + `CLAUDE.md`
   entrypoints, shared user-global agent skills (`docs/agents/skills/*` →

@@ -67,7 +67,7 @@ only for an on-chain app. The decision and its reasoning:
 
 | If you are… | Read first |
 |-------------|------------|
-| Setting up a fresh Mac | [`bin/ecosystem-build`](../bin/ecosystem-build) and [`docs/agents/system/house-burn-down.md`](agents/system/house-burn-down.md) |
+| Setting up a fresh Mac | [`bin/ecosystem-build`](../bin/ecosystem-build) and [`docs/agents/agents/steffon/sops/burn-down.md`](agents/agents/steffon/sops/burn-down.md) |
 | Starting an agent session | `/Users/alex/projects/AGENTS.md`, then [`docs/agents/start-here.md`](agents/start-here.md) (the full index) |
 | Building a task | [`docs/agents/modules/building-sop.md`](agents/modules/building-sop.md) |
 | Adding an app | [`docs/agents/agents/steffon/sops/app-deploy-standard.md`](agents/agents/steffon/sops/app-deploy-standard.md), `bin/register-app`, `bin/register-satellite --list`, `studio-engine/docs/NEW_APP_SETUP.md` |
@@ -86,4 +86,4 @@ bin/setup-1pass-token     # paste the token to the clipboard first
 bin/ecosystem-build       # phase 4 on: writes local env files (R2 dev pair from 1Password), clones siblings, boots servers
 ```
 
-Full protocol: [`docs/agents/system/house-burn-down.md`](agents/system/house-burn-down.md).
+Full protocol: [`docs/agents/agents/steffon/sops/burn-down.md`](agents/agents/steffon/sops/burn-down.md).
