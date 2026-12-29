@@ -212,7 +212,8 @@ here. The dream routes are in [`dream.md`](dream.md), Acts 3 and 4.)
 ### Release Notes
 
 `POST /api/v1/release_notes` is the canonical way to post production Release
-Notes to Discord. Do not hand-compose the Discord message when this API is
+Notes to Discord. It takes an admin session; the shared token answers 403
+(`bin/release ship` posts the notes itself, through the conductor). Do not hand-compose the Discord message when this API is
 available.
 
 The endpoint:

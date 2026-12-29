@@ -163,9 +163,11 @@ stage 4 under your name (`docs/agents/modules/task-board-api.md`, "Release stage
 timeline"); the stamp is first-write-wins:
 
 ```bash
-# api() helper + TOKEN per task-board-api.md "Worked example"
+# api() helper per task-board-api.md "Worked example"; TOKEN is the admin login's
 api POST /api/v1/releases/current/events/confirming/start '{"event": {"actor": "steffon"}}'
 ```
+
+A release event takes an admin session: the shared token answers 403. Send the admin login's token as the bearer (`bin/agent-activity heartbeat steffon|mason`; [`agent-sessions-design.md`](../../../system/agent-sessions-design.md), section 3).
 
 Then ship, naming the production-authority mode. When Alex McRitchie cleared this release in
 the session (his words in the chat, or a launch prompt that grants the lane), his
