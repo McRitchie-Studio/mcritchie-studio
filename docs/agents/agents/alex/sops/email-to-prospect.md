@@ -44,13 +44,13 @@ warns outside the ranges; neither blocks a save.
   code. The client and the place are already on the project page's meta
   line.
   - Good: **Duplex Pump Skid Spools for Lining**
-  - Bad: **Water Services, Provo UT** (company and place say nothing about
+  - Bad: **Acme Water, Provo UT** (company and place say nothing about
     the work)
 - **Summary: 10-24 words, one sentence.** Say the material, what is made,
   the quantity or scope, and anything unusual (for example, lining prep).
   - Good: **Unlined carbon steel spools, tees and blind flanges for two
     duplex pump skids, ground smooth for later PTFE lining.**
-  - Bad: **Quote request from Water Services for some piping work.** (no
+  - Bad: **Quote request from Acme Water for some piping work.** (no
     material, no scope, nothing unusual)
 
 The long text of the request stays in the project's description (the

@@ -49,6 +49,17 @@ class SopRegistryGeneratedTest < ActiveSupport::TestCase
     assert_includes Rails.root.join(SopRegistry::START_HERE_PATH).read, "`dependency-update`"
   end
 
+  # The email intake's SOP (task email-to-prospect): an agent told
+  # "email-to-prospect" must reach Alex's file by name.
+  test "[unit] email-to-prospect resolves to Alex's SOP" do
+    row = SopRegistry.resolve(SopRegistry.entries(ROOT), "email-to-prospect")
+
+    refute_nil row, "`email-to-prospect` is not in the SOP registry"
+    assert_equal "docs/agents/agents/alex/sops/email-to-prospect.md", row.path
+    assert_match(/alex/i, row.owner.to_s)
+    assert_includes Rails.root.join(SopRegistry::START_HERE_PATH).read, "`email-to-prospect`"
+  end
+
   # LOAD-BEARING. The boot docs no longer carry the table: an agent resolves a name
   # Alex McRitchie says only through bin/sop. So every registered name must resolve to
   # its own entry, and to a file that exists.
