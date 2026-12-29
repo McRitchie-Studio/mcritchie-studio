@@ -1430,8 +1430,10 @@ and every one runs only on the owner's `go`. Anyone else sees no catalog.
 
 - `board_status` (ask): the board counts, the default read.
 - `magic_link_delivery` (ask): the hub's last sign-in email to one address, as
-  queued, sent or failed, from `studio_email_deliveries`. Bounces are not
-  tracked: the hub records no provider webhook.
+  queued, sent, failed or bounced, from `studio_email_deliveries`. A bounce
+  comes from Resend's `email.bounced` webhook: its `email_id` matches the row's
+  `provider_message_id` and stamps `bounced_at`. Rows sent before
+  studio-engine 0.150.0 hold no provider id and never show bounced.
 - `mint_magic_link` (operate): a one-time hub link, EMAILED to the confirming
   owner's own address (`AgentPerson.owner_email?`). The thread hears only the
   masked address and the expiry; no link or token is posted or stored. Only the

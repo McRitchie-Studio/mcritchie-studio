@@ -60,5 +60,15 @@ class AgentProposalsOwnerActionsTest < ActiveSupport::TestCase
     assert_match(/a\*\*\*@example\.com: sent \(/, delivery_text("a@example.com"))
     Studio::EmailDelivery.create!(mailer: "UserMailer", action: "welcome", email_key: "UserMailer#welcome", to: "a@example.com")
     assert_match(/: sent \(/, delivery_text("a@example.com"), "only sign-in emails count")
+    refute_includes delivery_text("a@example.com"), "not tracked", "bounces are tracked now"
+  end
+
+  test "the delivery read reports bounced over sent once Resend reported a bounce" do
+    row = Studio::EmailDelivery.create!(mailer: "UserMailer", action: "magic_link", email_key: "UserMailer#magic_link",
+                                        to: "b@example.com", sent: true, sent_at: 2.minutes.ago, provider_message_id: "re_b")
+    assert_match(/: sent \(/, delivery_text("b@example.com"))
+    row.update!(bounced_at: Time.zone.parse("2026-12-28 19:00 UTC"))
+    assert_equal "mcritchie.studio's last sign-in email to b***@example.com: bounced (2026-12-28 12:00 MST, delivery #{row.id}).",
+                 delivery_text("b@example.com")
   end
 end
