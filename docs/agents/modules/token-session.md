@@ -512,11 +512,7 @@ Do not read a deployer refusal as that case without checking for
 
 ## Background — not needed to execute
 
-Why the shared cache exists: the credential helper once re-derived a session
-from the private key on every git operation, and a day of ordinary work spent the
-account's 1000-read daily quota. Reading the shared session first makes a warm git
-operation cost zero reads. The full history is in
-[`token-session-2026-09-25.md`](../archive/README.md).
+The history of the shared cache: [`token-session-2026-09-25.md`](../archive/README.md).
 
 Deeper reference: `mcritchie-studio/docs/agents/modules/source-control.md`
 (architecture, the three credential stores and how they rank) and
