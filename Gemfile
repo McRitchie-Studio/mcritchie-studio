@@ -222,7 +222,7 @@ gem "sentry-rails"
 # name (task url-guard-remaining-fetchers). On 0.92 to 0.94 the asset zip's
 # sheet fetch raises NoMethodError. The lock was already past it; only the
 # floor moved (task recast-wrap-loose-ends).
-gem "studio-engine", "~> 0.95"
+gem "studio-engine", path: "/Users/alex/projects/studio-engine/.worktrees/ease-out-navbar-collapse"
 
 # The component gallery (Lookbook at /admin/style/components, admins only; the
 # engine's router constraint answers everyone else 404). studio-engine never
