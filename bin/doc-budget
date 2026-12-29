@@ -1,0 +1,47 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/doc-budget — hold docs/agents to its line budget (config/doc_budgets.yml).
+#
+#   bin/doc-budget                    check: exit 1 naming each page over its budget
+#   bin/doc-budget record             lower the recorded sizes after a cut; raises nothing
+#   bin/doc-budget record --baseline  record the tree as it stands (may raise a number:
+#                                     needs Alex McRitchie's ruling)
+#
+# The rule lives in bin/lib/doc_budget.rb.
+
+require "optparse"
+require_relative "lib/doc_budget"
+
+baseline = false
+OptionParser.new do |opts|
+  opts.banner = "usage: bin/doc-budget [record [--baseline]]"
+  opts.on("--baseline", "record the tree as it stands, raising numbers") { baseline = true }
+  opts.on("-h", "--help", "print this help") do
+    puts opts
+    exit 0
+  end
+end.parse!(ARGV)
+command = ARGV.shift || "check"
+unless ARGV.empty? && %w[check record].include?(command) && (command == "record" || !baseline)
+  abort "usage: bin/doc-budget [record [--baseline]]"
+end
+
+root = File.expand_path("..", __dir__)
+config = DocBudget.load(root)
+
+if command == "record"
+  DocBudget.write!(root, baseline ? DocBudget.baseline(root, config) : DocBudget.lowered(root, config))
+  config = DocBudget.load(root)
+  puts "wrote #{DocBudget::CONFIG_PATH}: tree_total #{config.fetch("tree_total")}, " \
+       "#{config.fetch("over_budget").size} pages over their cap"
+end
+
+problems = DocBudget.problems(root, config)
+if problems.empty?
+  puts "doc budget holds: #{DocBudget.pages(root).size} pages, #{DocBudget.sizes(root).values.sum} lines"
+  exit 0
+end
+
+warn problems.join("\n")
+exit 1
