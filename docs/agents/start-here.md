@@ -54,7 +54,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Pokémon builder soul (the general builder every task is built by) | `mcritchie-studio/docs/agents/agents/pokemon/role.md` |
 | Tywin, the Cyvasse admin soul (character, admin charter, playbook and five setups) | `mcritchie-studio/docs/agents/agents/tywin/soul.md` |
 | Modal lifecycle (build in the app, graduate to a gem) | `mcritchie-studio/docs/agents/modules/modal-lifecycle.md` |
-| Workflows (five soul launchers) | `mcritchie-studio/docs/agents/modules/heartbeats.md` |
+| Workflows (eight soul launchers) | `mcritchie-studio/docs/agents/modules/heartbeats.md` |
 | Tyrion soul (Cyvasse's house player: character, game style, five setups, voice) | `mcritchie-studio/docs/agents/agents/tyrion/soul.md` |
 | Tyrion runtime design (isolated runner, bot API, threat model; not built) | `mcritchie-studio/docs/agents/agents/tyrion/runtime.md` |
 | Hank soul (Commercial Welding business agent; badger; not yet launched) | `mcritchie-studio/docs/agents/agents/hank/soul.md` |
