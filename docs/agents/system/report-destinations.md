@@ -34,6 +34,7 @@ reports:
 - A key that is not registered raises `ArgumentError` on `deliver`.
 
 Registered today: `daily_app_report` (Daily application report: morning CTO summary),
+`weekly_cause_clusters` (Mondays, the grader's learnings by cause: `InsightClustersJob`),
 and one per-app CTO report per app with a CTO: `cto_report:mcritchie_studio`,
 `cto_report:turf_monster`, `cto_report:cyvasse`
 ([`daily-app-report.md`](daily-app-report.md#per-app-cto-reports)). Each CTO report
