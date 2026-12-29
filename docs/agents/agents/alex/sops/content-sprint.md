@@ -1,5 +1,6 @@
 # SOP — Content Sprint
 <!-- registry: the weekly test-at-volume loop -->
+<!-- kind: sop -->
 
 **Owner:** Alex (Sales/Marketing) · **Runs:** weekly, per client, once a constraint has been named
 by [`constraint-diagnosis.md`](constraint-diagnosis.md).

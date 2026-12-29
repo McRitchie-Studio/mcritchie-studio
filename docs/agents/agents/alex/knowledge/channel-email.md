@@ -1,4 +1,5 @@
 # Email — the 401k channel, and the campaign that pays for the year
+<!-- kind: reference -->
 
 **Kind:** framework · **Sources:** 10 videos (`pLhQOYMGa88`, `OpeN4O5myIg`,
 `60_7PU9JDIw`, `OQf2Ba-Lp_4`, `HGZOxBfnF-E`, `Mst4hreQYl0`, `JDR-R--4HhM`,

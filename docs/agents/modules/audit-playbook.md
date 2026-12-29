@@ -1,4 +1,5 @@
 # Audit Playbook
+<!-- kind: reference -->
 
 Use this when Alex McRitchie asks for an ecosystem, repo, architecture, docs,
 security, or readiness audit.

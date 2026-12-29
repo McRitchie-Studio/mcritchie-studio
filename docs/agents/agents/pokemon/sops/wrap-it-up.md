@@ -1,7 +1,6 @@
 # Wrap It Up
 <!-- registry: hand a stuck session to a fresh one, then clear its board -->
-
-## Status: Active
+<!-- kind: sop -->
 
 The general Pokémon's `wrap-it-up` SOP. It hands a **stuck session's** work to a
 fresh session and drives that work to a clean board: nothing designed, building,

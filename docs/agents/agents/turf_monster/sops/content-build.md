@@ -1,7 +1,6 @@
 # Content Build
 <!-- registry: drain the idea queue, write the takes -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Turf Monster's `content-build` SOP. It drains the content board's `idea`
 column: for each finished game waiting there, it writes the take, the script and

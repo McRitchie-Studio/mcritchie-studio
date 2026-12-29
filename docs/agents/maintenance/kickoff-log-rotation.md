@@ -1,4 +1,5 @@
 # Kickoff — Self-healing log rotation + archive sweep
+<!-- kind: record -->
 
 > **DELIVERED — do not paste this into a session to build it.** Both tasks
 > shipped. Task 1 is studio-engine `0.33.0` (`initializer "studio.logger"` in

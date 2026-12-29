@@ -1,4 +1,5 @@
 # CDN Rollout — putting the apps behind Cloudflare
+<!-- kind: record -->
 
 **Why this exists.** On 2026-08-09 a distributed scraper swarm took `mcritchie.studio`
 down for minutes at a time. It used **2,258 unique IPs, 2,241 of them making exactly one

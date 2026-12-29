@@ -1,7 +1,6 @@
 # Conductor Host
 <!-- registry: turn a new Mac mini into the always-on conductor: dispatcher, build launcher, harness key, power -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `conductor-host` SOP. It takes a new Mac mini from the box to
 **the board sees it**: the agent dispatcher and the client build launcher running

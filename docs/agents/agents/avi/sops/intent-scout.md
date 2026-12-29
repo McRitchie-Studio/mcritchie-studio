@@ -1,7 +1,6 @@
 # Intent Scout
 <!-- registry: while a builder builds, Avi reads the task's intent and hands over one two-list brief before submit -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Avi's `intent-scout` SOP. While a builder builds, Avi reads the task's
 **intent** (its title and acceptance), not its diff, and finds every surface each

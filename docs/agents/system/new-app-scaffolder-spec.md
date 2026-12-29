@@ -1,4 +1,5 @@
 # `bin/new-app` Scaffolder Spec (Future Layer)
+<!-- kind: design -->
 
 The current supported registry tool is `mcritchie-studio/bin/register-satellite`.
 Start there before building the larger app generator. The 2026-05-17 ecosystem

@@ -1,4 +1,5 @@
 # When his advice does not apply
+<!-- kind: reference -->
 
 **Kind:** synthesis · **Sources:** 35 videos · **Contrarian:** by construction ·
 **Fit:** all three

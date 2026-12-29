@@ -1,6 +1,5 @@
 # Live Score Watch
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Turf Monster's `live-score-watch` SOP. It runs a semi-live NFL scoring
 watch: for the length of a game window, it polls ESPN on a fixed cadence, records

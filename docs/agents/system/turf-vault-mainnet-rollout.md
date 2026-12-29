@@ -1,4 +1,5 @@
 # turf-vault Mainnet Rollout — 3-Phase Checklist
+<!-- kind: record -->
 
 > **When to read this:** You're ready to ship `turf-vault` to mainnet. Don't skip phases. Each gate exists because the previous one's success isn't yet proven.
 

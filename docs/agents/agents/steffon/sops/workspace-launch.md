@@ -1,7 +1,6 @@
 # Workspace Launch
 <!-- registry: new domain to first draft, walks the operator -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `workspace-launch` SOP — the MASTER walk-through for standing
 up a brand-new company workspace, from buying the domain to the first agentic

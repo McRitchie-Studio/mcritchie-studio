@@ -1,5 +1,6 @@
 # Secret cache: expiring credentials, read locally first
 <!-- registry: read, refresh, forget and recover cached expiring credentials; 1Password is the fallback -->
+<!-- kind: sop -->
 
 **Purpose.** Credentials that expire or rotate are read from a local folder first.
 1Password (`op`) is the fallback: it is read only on a miss, after an expiry, or

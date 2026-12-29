@@ -1,6 +1,5 @@
 # Parking Lot
-
-## Status: Active
+<!-- kind: record -->
 
 Work that is **deliberately not on the board** — evaluated, judged worth keeping,
 and parked with its evidence intact.

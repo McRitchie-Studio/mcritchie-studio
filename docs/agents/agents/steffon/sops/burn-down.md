@@ -1,5 +1,6 @@
 # Burn-down: rebuild the Mac from a fresh clone
 <!-- registry: rebuild a new or wiped Mac from a fresh clone of the hub; what "go" runs there -->
+<!-- kind: sop -->
 
 **Purpose.** Bring a blank Mac back to the working McRitchie machine: toolchain, repos, agent runtime, agent state, always-on services.
 **When.** A new Mac, a wiped Mac, or the word "go" in a fresh clone of the hub. No drill is planned; the next run is a real one.

@@ -1,4 +1,5 @@
 # Modal Lifecycle — build in the app, graduate to the gem
+<!-- kind: reference -->
 
 A modal starts life in the app that needs it and, if a second app needs the same
 shape, moves into a gem. This module is the standing rule for both halves: what a

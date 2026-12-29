@@ -1,6 +1,5 @@
 # Music Video Pipeline Plan
-
-## Status: Active
+<!-- kind: design -->
 
 Decided with Alex McRitchie on 2026-09-29. This page is the plan for pipeline 3: turning a
 music video into a cast, looks and clips that pipeline 4 can swap athletes into.

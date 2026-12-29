@@ -1,7 +1,6 @@
 # Arbitrate Block
 <!-- registry: a builder contested a review block; Avi rules -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Avi's `arbitrate-block` SOP. A builder has contested a review block
 with evidence, and Avi rules on it: the block stands, the block is overruled,

@@ -1,5 +1,6 @@
 # SOP — Constraint Diagnosis
 <!-- registry: find the one thing limiting demand -->
+<!-- kind: sop -->
 
 **Owner:** Alex (Sales/Marketing) · **Runs:** at the start of every engagement, and any time someone
 asks "what should we do about marketing?"

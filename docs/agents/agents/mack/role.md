@@ -1,4 +1,5 @@
 # Mack — CFO (Finance/Admin)
+<!-- kind: soul -->
 
 Dream sequence: `bin/dream mack` prints this seat's worked decisions ([index](../../dreams/INDEX.md)); with this page, they are its skills.
 

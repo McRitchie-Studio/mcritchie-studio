@@ -1,4 +1,5 @@
 # Client dossier — Turf Monster
+<!-- kind: reference -->
 
 **Read this before advising, and check the date on every number.** A stale
 number is worse than no number, because it gets acted on.

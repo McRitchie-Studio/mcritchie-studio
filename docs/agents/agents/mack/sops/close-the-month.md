@@ -1,7 +1,6 @@
 # Close the Month: an entity's books, from bank statements to a Sheet and PDF in Drive
 <!-- registry: file last month's bank statements, answer the lines no rule could classify, write the close to Drive -->
-
-## Status: Active
+<!-- kind: sop -->
 
 Alex McRitchie asked for it on 2026-10-27: "a close the month SOP we can run with
 generates fresh artifacts to Google Drive for book keeping." He chose the shape the

@@ -1,6 +1,5 @@
 # Mason Heartbeat
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Mason's heartbeat launcher: the COO acts (Operations). It sets Mason's session
 attribution and routes to independent act SOPs:

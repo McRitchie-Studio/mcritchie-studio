@@ -1,4 +1,5 @@
 # CLAUDE.md — Claude Code adapter for the McRitchie operating model
+<!-- kind: map -->
 
 Claude Code auto-loads this file, not `AGENTS.md`, so this adapter carries the
 gate that must not be missed and then imports the map. Read both before acting.

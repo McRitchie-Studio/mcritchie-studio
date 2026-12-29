@@ -1,6 +1,5 @@
 # G3 Candidate — the release candidate's QA gate
-
-## Status: Active
+<!-- kind: reference -->
 
 G3 Candidate is the third branded testing gate: the **release-grain**
 certification (GateRun key `g3_candidate`, subject = the release slug) that the

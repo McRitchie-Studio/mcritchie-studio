@@ -1,9 +1,8 @@
 # PR Review Primary
 <!-- registry (role SOP): the primary reviewer's own steps -->
+<!-- kind: sop -->
 
 > **Stale GitHub credential?** Run `eval "$(/Users/alex/projects/mcritchie-studio/bin/gh-auth-refresh --export)"` in the same shell command as the retry, read its stderr (eval hides the exit code), and never ask for `gh auth login` ([`token-session.md`](../../../modules/token-session.md)).
-
-## Status: Active
 
 This is the **primary reviewer role SOP**: the deep review **Carl** runs as the
 **standing primary AND owner** of one submitted PR. The review session (a Pokémon

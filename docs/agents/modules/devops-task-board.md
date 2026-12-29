@@ -1,4 +1,5 @@
 # DevOps Task Board
+<!-- kind: reference -->
 
 McRitchie Studio's task board is the durable coordination surface for feature,
 bug, QA, release, and cleanup work. Chat can start work, but task metadata is

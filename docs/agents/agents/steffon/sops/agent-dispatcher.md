@@ -1,7 +1,6 @@
 # Agent Dispatcher
 <!-- registry: the agent mailbox's always-on worker on Alex McRitchie's Mac: install, verify, alerts, unblock -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `agent-dispatcher` SOP. `bin/dispatcher` is the service that
 answers the agent mailbox: every message routed to a soul in Discord is claimed,

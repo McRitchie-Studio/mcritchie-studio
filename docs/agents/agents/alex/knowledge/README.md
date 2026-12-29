@@ -1,4 +1,5 @@
 # Alex's knowledge — what it is and how to trust it
+<!-- kind: reference -->
 
 These cards are Alex's education. Each one was **read out of a transcript**, not
 recalled from a model's prior about a famous person. That distinction is the

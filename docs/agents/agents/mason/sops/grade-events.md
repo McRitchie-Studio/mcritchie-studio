@@ -1,4 +1,5 @@
 # Grade Events
+<!-- kind: sop -->
 
 ## Status: Optional — not a heartbeat act since 2026-09-25
 

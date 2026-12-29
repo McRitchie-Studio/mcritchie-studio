@@ -1,6 +1,5 @@
 # Object Storage — R2 buckets, tokens, and conventions
-
-## Status: Active
+<!-- kind: reference -->
 
 Steffon owns this module. Alex McRitchie approved the S3 rules on 2026-09-01 and the move
 to **Cloudflare R2** on 2026-09-26 (asset-library plan, Wave 1), and handed

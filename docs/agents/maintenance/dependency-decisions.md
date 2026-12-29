@@ -1,4 +1,5 @@
 # Dependency Decisions — the Dependabot backlog, with a verdict per cause
+<!-- kind: record -->
 
 > **Superseded for new work, 2026-11-10.** Scheduled Dependabot version updates
 > are off in every repo (task `ci-runs-reactive-and-once`, Alex McRitchie's ruling

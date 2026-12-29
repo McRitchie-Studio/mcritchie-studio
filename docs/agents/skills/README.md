@@ -1,4 +1,5 @@
 # User-global agent skills (canonical source)
+<!-- kind: reference -->
 
 This directory is the **version-controlled home for shared user-global agent
 skills** — the same idea as the generated root `AGENTS.md`/`CLAUDE.md`:

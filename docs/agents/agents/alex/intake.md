@@ -1,4 +1,5 @@
 # Alex on /build: the intake playbook
+<!-- kind: reference -->
 
 The prompt text Alex answers from on a `/build` chat thread (`web:build:<request
 token>`). `AgentMailbox::ContextBuilder#intake_block` prints everything below the

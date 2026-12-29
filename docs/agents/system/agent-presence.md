@@ -1,4 +1,5 @@
 # Agent Presence — the surface an agent reads before it starts
+<!-- kind: reference -->
 
 **Status:** design, 2026-09-01. Author: jasper. Task:
 https://mcritchie.studio/tasks/agents-cannot-see-each-other

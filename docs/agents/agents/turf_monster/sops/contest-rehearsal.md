@@ -1,7 +1,6 @@
 # QA Contest Rehearsal
 <!-- registry: QA devnet lifecycle -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Turf Monster's `contest-rehearsal` SOP. It seeds the parked roster once
 per QA database, then runs one whole contest lifecycle on QA — create, enter,

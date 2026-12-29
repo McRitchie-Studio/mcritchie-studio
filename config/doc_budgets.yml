@@ -1,0 +1,27 @@
+# The doc budget for docs/agents. Rule and commands: docs/agents/modules/docs-maintenance.md.
+#
+# Sizes are not stored here. bin/lib/doc_budget.rb reads them at the merge base, so a
+# diff cannot raise its own baseline. No number in this file may rise in a pull request.
+
+# Ceiling for the lines of every budgeted page together (kind lines not counted).
+# `bin/doc-budget record` lowers it to the tree.
+tree_total: 67281
+
+# Line cap per page kind. A page names its kind in a `<!-- kind: … -->` line.
+kinds:
+  map: 200
+  sop: 200
+  reference: 300
+  soul: 120
+  design: 300
+  record: 150
+
+# Pages that code reads whole, so they carry no kind line.
+path_kinds:
+  docs/agents/domains/*.md: reference
+
+# Pages another tool budgets or generates: the dream bank (`bin/dream index --check`)
+# and the generated insights page.
+outside_budget:
+  - docs/agents/dreams/**/*.md
+  - docs/agents/shared/insights.md

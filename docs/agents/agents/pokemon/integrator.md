@@ -1,4 +1,5 @@
 # Integrator — the seat the orchestrating session wears
+<!-- kind: soul -->
 
 ## Who sits here
 

@@ -1,6 +1,5 @@
 # Share Insights
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Mason's `share-insights` SOP. It publishes the Insight Bank — the curated
 lessons of `ActionGrade.banked` — into the tracked agent docs.

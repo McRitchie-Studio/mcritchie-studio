@@ -1,4 +1,5 @@
 # Docs Maintenance
+<!-- kind: reference -->
 
 Docs are part of the product surface for agents. When code changes behavior, update the document that a future session would read first.
 
@@ -45,18 +46,8 @@ single app cloned onto a bare machine
 ([`../system/bootstrap.md`](../system/bootstrap.md)) — and the by-hand fallback
 `bin/release ship` prints when its own `sync_agent_docs` step fails.
 
-**Bringup is the scope, and single-app bringup is inside it.** Exemption 1 used
-to read "fresh-machine", which left the one-app case arguing about whether it
-counted; it does. The test is the MACHINE, not the app count: no roots installed
-and no ship to wait for. That is the whole of it — an app cloned onto a machine
-that already has roots is not bringup, and neither is a drift report.
-
-**Exactly those two — the list is closed.** Mason's `share-insights` act used to
-run the installer as a third; it no longer does, and must not again. Its output
-is the tracked lessons doc [`../shared/insights.md`](../shared/insights.md),
-which this installer has never published, and a fresh session reads insights from
-the board (`bin/session-insights` GETs `/api/v1/insights`), not from that file.
-So the step distributed nothing the act produced.
+**Exactly those two — the list is closed.** Mason's `share-insights` act is not a
+third: a fresh session reads insights from the board, not from an installed file.
 
 **What the installer actually writes** — worth stating, because "it only copies
 two docs" is how a hand-run gets talked into. `install` publishes the two entry
@@ -86,23 +77,16 @@ is what keeps it to bringup.
 **A doc guard's population is decided once, in `test/support/stated_prose.rb`.** Do
 not give a new guard a glob of its own.
 
-Two guards shipped on 2026-09-22 each globbing a DIRECTORY, and both carried the same
-hole: a guard that scans `docs/**` structurally cannot see a site making its claim
-OUTSIDE `docs/`. Both holes were live. The preview guard missed a bare invocation
-sitting in the feature's own service; the turf-vault lane guard missed three stale
-lane counts in `config/release_repos.yml` — the file where that lane is DECLARED —
-and another in `bin/fast-check`, the script that runs it. The most authoritative
-place to state a claim is usually not a doc.
+A guard that scans `docs/**` cannot see a claim made outside `docs/`, and the most
+authoritative place to state a claim is usually not a doc.
 
 `StatedProse.sources(Rails.root)` is that population: **markdown anywhere**, plus the
 **comment bodies** of `config/`, `app/`, `lib/` and `bin/`. In a non-markdown file it
 blanks every line that is not a comment, so code is never read as a claim and a cited
 line number still points where a reader can open it.
 
-**Why one population and not two wider globs.** A glob decides what every future
-author is measured against. Two builders answering that question separately produce
-two globs and two exemption conventions — which is how a repo ends up with two
-authorities disagreeing. Any new guard over stated prose reads this population.
+**Why one population.** Two globs become two exemption conventions and two
+authorities that disagree. Any new guard over stated prose reads this population.
 
 **The exemptions are load-bearing, not tidiness:** frozen records (an explicit
 `ARCHIVE-ONLY` banner, never the task stage word `archived`), `/archive/` and
@@ -111,12 +95,8 @@ authorities disagreeing. Any new guard over stated prose reads this population.
 other tasks' drafts), and `test/` (a guard cannot scan its own verbatim fixtures).
 
 **Widening owes a NEGATIVE control.** A guard that reds on correct text is worse than
-a guard with a blind spot, because it trains authors to route around it. Widening
-these two surfaced one immediately: `bin/fast-check` says a cert "died on
-`bin/rubocop` one lane later" — a time idiom, inside a turf-vault paragraph, correct
-as written, and read as a lane count by a pattern that accepted a bare singular. Both
-guards now carry accepted-prose fixtures beside their regression fixtures, and that
-sentence is one of them.
+a guard with a blind spot, because it trains authors to route around it. A widened
+guard carries accepted-prose fixtures beside its regression fixtures.
 
 ## Citing Code From Prose
 
@@ -147,6 +127,31 @@ The rules:
 `path#symbol` against the file it names. It reads no prose, so no rephrasing gets
 past it. Its limit: a seam resolves when the symbol is defined in that file, never
 proving it is the landmark the sentence means.
+
+## The Doc Budget
+
+Every page under `docs/agents` names its kind in a `<!-- kind: … -->` line under
+its H1. A kind has a line cap in `config/doc_budgets.yml`.
+`test/docs/doc_budget_test.rb` fails CI when a page or the tree breaks the budget.
+
+| Kind | It answers |
+|------|------------|
+| `map` | Where is it? |
+| `sop` | What do I run? |
+| `reference` | What is true? |
+| `soul` | Who am I? |
+| `design` | What will we build? |
+| `record` | What happened? |
+| `dream` | A good past answer |
+
+- A page over its cap may only shrink, and so may the tree. The check compares
+  both with the merge base. To add a line, cut a line.
+- A new page fits its cap. A page that a pull request adds or edits names its
+  kind. The kind line is not counted.
+- `bin/doc-budget` prints every break. After a cut, `bin/doc-budget record`
+  lowers `tree_total` in the config. No number there may rise in a pull request.
+- The dream bank and the generated insights page have their own budgets
+  (`outside_budget`). A page that code reads whole takes its kind from `path_kinds`.
 
 ## Drift Review
 

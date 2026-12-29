@@ -1,4 +1,5 @@
 # Secrets Rotation Runbook
+<!-- kind: reference -->
 
 > **When to read this:** A token/key/secret needs to be rotated — scheduled, compromised, or expiring. Each section is a self-contained procedure: where the secret is stored, how to regenerate it at the source, how to push the new value to every consumer, how to verify the rotation succeeded.
 
