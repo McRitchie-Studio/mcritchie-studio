@@ -121,6 +121,17 @@ module Api
         end
       end
 
+      test "[integration] a session cannot open a message that names no soul; the shared token can" do
+        unrouted = agent_message!(soul: nil, status: "unrouted", routed_by: "none")
+
+        get api_v1_agent_message_url(unrouted), headers: bearer(studio_session("carl"))
+        assert_response :forbidden
+        assert_nil response.parsed_body["data"]
+
+        get api_v1_agent_message_url(unrouted), headers: @shared
+        assert_response :success
+      end
+
       test "[integration] a session under a retired slug reads its successor's messages" do
         retired, current = Task::SOUL_ALIASES.first
         assert retired, "Task::SOUL_ALIASES names at least one retired slug"

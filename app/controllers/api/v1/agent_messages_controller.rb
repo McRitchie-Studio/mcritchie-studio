@@ -282,8 +282,9 @@ module Api
       end
 
       # The reads. `show` names its soul by the message; `index` by the `soul`
-      # param, and a session that sends none lists its own soul's messages. The
-      # shared token and an admin session read any soul's, as before.
+      # param, and a session that sends none lists its own soul's messages. A
+      # message that names no soul (unrouted) is no session's own: `show` answers
+      # 403. The shared token and an admin session read any soul's, as before.
       def require_read_scope!
         @read_soul = params[:soul].presence
         session = current_agent_session
@@ -291,10 +292,10 @@ module Api
 
         own = Task.canonical_soul(session.soul)
         asked = @message ? @message.soul_slug.to_s : @read_soul.to_s
-        return @read_soul = own if asked.empty?
+        return @read_soul = own if asked.empty? && @message.nil?
         return if Task.canonical_soul(asked) == own
 
-        render_session_refusal("#{session.soul}'s #{session.tier} session cannot read #{asked}'s messages; " \
+        render_session_refusal("#{session.soul}'s #{session.tier} session cannot read #{asked.presence || "an unrouted soul"}'s messages; " \
                                "a session reads only its own soul's (an admin session any)")
       end
 
