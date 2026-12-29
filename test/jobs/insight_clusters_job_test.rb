@@ -41,8 +41,8 @@ class InsightClustersJobTest < ActiveSupport::TestCase
   end
 
   test "[unit] the report key is registered and the job is scheduled weekly in production" do
-    registry = YAML.safe_load_file(Rails.root.join("config/report_destinations.yml"))
-    schedule = YAML.safe_load_file(Rails.root.join("config/recurring.yml"))
+    registry = YAML.safe_load_file(ReportDestinations::REGISTRY_PATH)
+    schedule = YAML.safe_load_file(Rails.root.join("config", "recurring.yml"))
 
     assert registry["reports"].key?(InsightClustersJob::REPORT_KEY)
     assert_equal "InsightClustersJob", schedule.dig("production", "insight_clusters", "class")
