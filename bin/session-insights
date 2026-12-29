@@ -22,14 +22,17 @@
 # the hook can never block or slow a session start.
 #
 # It also loads the DREAM BANK's platform sequence (bin/lib/dream_bank.rb): the
-# approved dreams with no soul tag, then the helper roster. Dreams are tracked
-# files, read locally, so they load even when the board gives no insights. Dreams
-# print first; insights follow. A soul's own sequence loads through bin/dream.
+# approved dreams with no soul tag, question and answer only, highest measured lift
+# first, up to the session model's preload (#session_model), then
+# the helper roster. Dreams are tracked files, read locally, so they load even when
+# the board gives no insights. Dreams print first; insights follow. A soul's own
+# sequence loads through bin/dream.
 #
 # And it names any SECRET CACHE entry expired or expiring within the hour
 # (bin/lib/secret_cache.rb, docs/agents/modules/secret-cache.md), ahead of both. A
 # few stats and file reads, no process and no network, and silent when nothing is
 # due; the require is optional so a tree without the lib still starts sessions.
+# The same block carries ONE line for the weekly cold-start quiz (bin/saddle-eval).
 #
 # And, first of all, ONE RED LINE when the nightly agent-state backup failed or
 # missed a night (bin/lib/agents_backup.rb#session_line; task
@@ -42,8 +45,8 @@
 require "json"
 require_relative "lib/agent_api"
 require_relative "lib/dream_bank"
-begin
-  require_relative "lib/secret_cache"
+%w[secret_cache saddle_eval].each do |lib|
+  require_relative "lib/#{lib}"
 rescue LoadError
   nil
 end
@@ -59,8 +62,8 @@ class SessionInsights
   # Claude Code caps a hook's additionalContext at 10,000 characters; over it the
   # model gets a file path and a 2,000-character preview, so dreams AND insights
   # would both be lost. Stay under it with a margin. The insights are fetched
-  # first and always kept whole; the dreams take what is left and degrade on
-  # purpose (DreamBank.context) when that is not enough.
+  # first and always kept whole; the dreams take what is left, and the lowest
+  # lift drops first (DreamBank.context) when that is not enough.
   CONTEXT_BUDGET = 9_800
   SEPARATOR = "\n\n"
 
@@ -79,11 +82,12 @@ class SessionInsights
   UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/
 
   # +spawn+ starts the detached key warm: (argv, log path) -> anything. nil (the
-  # default, and every test) starts nothing.
-  def initialize(env: ENV, out: $stdout, dreams_dir: nil, spawn: nil)
+  # default, and every test) starts nothing. +input+ is the hook's stdin.
+  def initialize(env: ENV, out: $stdout, dreams_dir: nil, spawn: nil, input: nil)
     @env = env
     @out = out
     @spawn = spawn
+    @input = input
     @dreams_dir = dreams_dir || env["DREAM_BANK_DIR"] || DreamBank::DEFAULT_DIR
     @api = AgentApi.new(env: env, open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT)
   end
@@ -93,9 +97,8 @@ class SessionInsights
   def run
     @state_brief = read_state_brief
     insights = additional_context(fetch_insights).to_s.strip
-    secrets = secret_cache_context
     backup = agents_backup_context
-    insights = [ secrets, insights ].reject(&:empty?).join(SEPARATOR)
+    insights = [ secret_cache_context, saddle_context, insights ].reject(&:empty?).join(SEPARATOR)
     warm_backup_keys
     # The red line leads the WHOLE context, ahead of the dreams, and takes its
     # room out of their budget: after 7,000 characters of dreams nobody read it.
@@ -157,11 +160,51 @@ class SessionInsights
     ""
   end
 
-  # The platform sequence as a context block; "" when it is empty or unreadable.
-  def dream_context(budget: CONTEXT_BUDGET)
-    DreamBank.platform_context(DreamBank.platform(dir: @dreams_dir), budget: budget)
+  # The weekly cold-start quiz's last result, one line; "" when it never ran.
+  def saddle_context
+    return "" unless defined?(SaddleEval)
+
+    SaddleEval.session_line(env: @env).to_s.strip
   rescue StandardError
     ""
+  end
+
+  # The platform sequence as a context block; "" when it is empty or unreadable.
+  def dream_context(budget: CONTEXT_BUDGET)
+    DreamBank.platform_context(DreamBank.platform(dir: @dreams_dir), budget: budget,
+                               model: session_model, lifts: DreamBank.lifts(dir: @dreams_dir))
+  rescue StandardError
+    ""
+  end
+
+  # The session's model, or nil: the hook's stdin JSON when it names one (Codex
+  # does), else ANTHROPIC_MODEL, else, under Claude Code (whose SessionStart event
+  # and environment name no model; measured on 2.1.358), the `model` its settings
+  # file configures. A `--model` given on the command line is not seen. A hook's
+  # stdin is a pipe that already holds the event; a terminal or an empty pipe is
+  # never waited on.
+  def session_model
+    return @session_model if defined?(@session_model)
+
+    @session_model = [ stdin_model, @env["ANTHROPIC_MODEL"], configured_model ].map { |name| name.to_s.strip }
+                                                                             .find { |name| !name.empty? }
+  end
+
+  def stdin_model
+    io = @input
+    ready = io && !(io.respond_to?(:tty?) && io.tty?) && (io.is_a?(StringIO) || IO.select([ io ], nil, nil, 0.2))
+    ready ? JSON.parse(io.is_a?(StringIO) ? io.read : io.read_nonblock(65_536))["model"] : nil
+  rescue StandardError
+    nil
+  end
+
+  def configured_model
+    return nil if @env["CLAUDECODE"].to_s.empty?
+
+    home = @env["CLAUDE_CONFIG_DIR"].to_s.empty? ? File.join(@env["HOME"] || Dir.home, ".claude") : @env["CLAUDE_CONFIG_DIR"]
+    JSON.parse(File.read(File.join(home, "settings.json")))["model"]
+  rescue StandardError
+    nil
   end
 
   # What the dreams may take once the state brief and the insights have their
@@ -299,6 +342,6 @@ if $PROGRAM_NAME == __FILE__
                         out: [ log, "a", 0o600 ], err: [ :child, :out ])
     Process.detach(pid)
   end
-  SessionInsights.new(spawn: detached).run
+  SessionInsights.new(spawn: detached, input: $stdin).run
   exit 0 # ALWAYS succeed — the hook must never block a session start
 end

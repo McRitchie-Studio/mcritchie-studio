@@ -94,7 +94,7 @@ Where each command may run, the author set, and the long form:
 
 ## First Rules
 
-1. **Narrate.** Open a `bin/agent-activity` Explore activity before your first tool call; keep one per unit of work. Detail: `docs/agents/modules/heartbeats.md`.
+1. **Narrate.** Before your first tool call run `bin/agent-activity start --category Explore --reason "<why>"`; move on with `next --outcome "<result>" --category <C> --reason "<why>"`, close with `end --outcome "<result>"`. Detail: `docs/agents/modules/heartbeats.md`.
 2. **Task before code.** Any diff, even a small one, starts with `bin/task begin`; there is no size exemption. begin launches Avi's intent scout itself; read its brief (`bin/task scout-brief <slug>`) before you submit. Detail: `docs/agents/modules/building-sop.md`.
 3. **Desks, not primaries.** Edit only in your task's worktree; primary checkouts are for reading and deploys. Detail: `docs/agents/modules/worktrees.md`.
 4. **GitHub auth is self-service.** On a 401, run `eval "$(/Users/alex/projects/mcritchie-studio/bin/gh-auth-refresh --export)"`; never ask Alex McRitchie for `gh auth login`. Detail: `docs/agents/modules/token-session.md`.
@@ -143,7 +143,7 @@ Desks take ports from managed ranges (hub `3000-3099`): `docs/agents/modules/por
 | **Review**: a PR, from claim to merge | `docs/agents/agents/carl/sops/pr-review.md`; the reviewer's own steps in `docs/agents/agents/carl/sops/pr-review-primary.md` |
 | **Release**: `accepted` → QA → production | `docs/agents/agents/avi/sops/qa-release.md`, `docs/agents/agents/steffon/sops/production-deploy.md`, `docs/agents/modules/gates/` |
 | **Desks and infra** | `docs/agents/modules/worktrees.md` |
-| Tests | `docs/agents/modules/testing.md` |
+| Tests | `docs/agents/modules/testing.md`; the saddle's own (cold-start quiz, dream lift): `docs/agents/modules/saddle-evals.md` |
 | **Credentials** and GitHub auth | `docs/agents/modules/token-session.md` (a broken session), `docs/agents/modules/source-control.md` (how auth works), `docs/agents/modules/credentials.md` (1Password), `docs/agents/modules/secret-cache.md` (expiring tokens, read locally first: `bin/secret status`) |
 | **Business facts**: an entity's name, EIN, address, code, headcount or advisors; a form to fill | Pull from `business-data/FACTS.md` (private `mcritchie-industries` repo) first, and add any durable fact you learn in the same pass: `docs/agents/modules/knowledge-capture.md` (the quick reference rule). Forms: `docs/agents/modules/form-fill.md` |
 | **Communication**: reporting to Alex McRitchie | `docs/agents/modules/communication-style.md` |

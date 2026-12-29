@@ -68,7 +68,7 @@ module Api
 
         assert_response :ok
         layers = response.parsed_body["data"].index_by { |row| row["layer"] }
-        assert_equal 15, layers.dig("platform", "budget")
+        assert_equal 25, layers.dig("platform", "budget")
         assert_equal 20, layers.dig("soul/pokemon", "budget")
         assert layers.dig("soul/pokemon", "candidates").any?
 

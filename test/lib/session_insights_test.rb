@@ -16,6 +16,7 @@ require "rbconfig"
 require "tmpdir"
 require "fileutils"
 require "time"
+require "stringio"
 require_relative "../support/session_env"
 
 load File.expand_path("../../bin/session-insights", __dir__)
@@ -169,6 +170,54 @@ class SessionInsightsTest < Minitest::Test
                  "Shorten a dream, retire one or tag it for a soul (docs/agents/modules/dream.md, The ceiling)."
     refute_includes dreams, "did not fit this block"
     assert_includes dreams, "### Helper agents", "the helper roster rides the platform sequence"
+  end
+
+  # ── [unit] the preload follows the session model and the lift file ─────────
+
+  def test_unit_the_session_model_comes_from_stdin_then_the_env_then_claudes_settings
+    Dir.mktmpdir do |config|
+      File.write(File.join(config, "settings.json"), '{"model":"fable"}')
+      read = ->(text, env = {}) { SessionInsights.new(env: env, input: text && StringIO.new(text)).session_model }
+      claude = { "CLAUDECODE" => "1", "CLAUDE_CONFIG_DIR" => config }
+
+      assert_equal "gpt-5.6-luna", read.('{"hook_event_name":"SessionStart","model":"gpt-5.6-luna"}', claude)
+      assert_equal "claude-opus-5-6", read.('{"source":"startup"}', claude.merge("ANTHROPIC_MODEL" => "claude-opus-5-6"))
+      assert_equal "fable", read.('{"source":"startup"}', claude), "Claude Code's event names no model"
+      assert_nil read.('{"source":"startup"}', "CLAUDE_CONFIG_DIR" => config), "another runtime never reads Claude's settings"
+      [ nil, "", "not json" ].each { |text| assert_nil read.(text), text.inspect }
+      assert_nil read.(nil, claude.merge("CLAUDE_CONFIG_DIR" => "/nonexistent"))
+    end
+  end
+
+  def test_unit_dreams_load_question_and_answer_only_highest_lift_first
+    Dir.mktmpdir do |dir|
+      %w[alpha beta].each do |slug|
+        File.write(File.join(dir, "#{slug}.md"),
+                   "---\nquestion: \"#{slug}?\"\nanswer: \"Yes.\"\nwhy: \"Because.\"\nstatus: approved\n---\n")
+      end
+      File.write(File.join(dir, "lift.yml"), "dreams:\n  alpha: { m: { lift: 0.0 } }\n  beta: { m: { lift: 1.0 } }\n")
+
+      dreams = SessionInsights.new(env: {}, dreams_dir: dir).dream_context
+
+      assert_operator dreams.index("(`beta`)"), :<, dreams.index("(`alpha`)")
+      refute_includes dreams, "Why:"
+    end
+  end
+
+  def test_unit_the_saddle_quiz_line_rides_the_block_and_is_absent_before_a_first_run
+    Dir.mktmpdir do |root|
+      env = { "SADDLE_EVAL_ROOT" => root }
+      assert_equal "", SessionInsights.new(env: env).saddle_context
+
+      File.write(File.join(root, "quiz.json"), JSON.generate(
+        "ran_at" => Time.now.utc.iso8601,
+        "runtimes" => { "claude" => { "started" => true, "passed" => 13, "total" => 13, "missed" => [] },
+                        "codex" => { "started" => false, "error" => "model not supported" } }
+      ))
+      line = SessionInsights.new(env: env).saddle_context
+
+      assert_match(/\ASaddle quiz \d{4}-\d\d-\d\d: Claude 13\/13 · Codex RED, did not start \(model not supported\)\.\z/, line)
+    end
   end
 
   def test_unit_a_souls_dreams_stay_out_of_the_session_start_block

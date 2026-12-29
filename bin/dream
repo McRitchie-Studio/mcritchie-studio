@@ -9,7 +9,7 @@
 #   bin/dream platform                 the sequence every session start loads
 #   bin/dream index [--write|--check]  print, write or verify docs/agents/dreams/INDEX.md;
 #                                      --check also refuses a layer over its budget
-#                                      (platform 15, a soul 20, an SOP step 5 approved dreams)
+#                                      (platform 25, a soul 20, an SOP step 5 approved dreams)
 #   bin/dream propose --materialize <finding>
 #                                      write the proposed dream a dream-proposal-<task> triage finding
 #                                      holds into this desk, as docs/agents/dreams/<soul>/<task>.md

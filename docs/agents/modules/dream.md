@@ -40,7 +40,7 @@ approves them.
 
 | Layer | Cap |
 |---|---|
-| Platform | 15 |
+| Platform | 25 |
 | Each soul | 20 (a dream tagged for several souls counts against each) |
 | Each SOP step | 5 |
 
@@ -68,7 +68,7 @@ command's exit status. A step with no approved dream prints nothing.
 
 | `sop` | `step` | Printed by | Where in the output |
 |---|---|---|---|
-| `building-sop` | `begin` | `bin/task begin` | stderr, after the soul's dream sequence and before the scout lines (they stay last) |
+| `building-sop` | `begin` | `bin/task begin` | stderr, after the soul's dream sequence; the scout lines and the desk path end the output |
 | `building-sop` | `submit` | `bin/submit-wait` on every outcome; `bin/submit` when it reaches the seam | stderr, after the verdict; `bin/submit` prints none on a refusal, so the log's last line stays the reason |
 | `pr-review` | `claim` | `bin/task review-claim acquire`, `bin/task claim-next-review` | stderr, after the claim line; stdout stays the claim's |
 | `qa-release` | `prepare` | `bin/release prepare` | stderr, after prepare's output, on a return or an abort |
@@ -137,31 +137,28 @@ commands and the heartbeat.
 Only `status: approved` dreams load. A dream never overrides a First Rule or an
 SOP: where they disagree, the rule wins and the dream is wrong.
 
-### The ceiling: the hook holds about 25 platform dreams
+### The ceiling: the preload follows the lift
 
-Claude Code caps a hook's context at **10,000 characters**. Over that, the model
-gets a file path and a 2,000-character preview, and nearly everything is lost
-without a word. Dreams and insights share that one string, so the loader budgets
-it (`SessionInsights::CONTEXT_BUDGET`, 9,800):
+Alex McRitchie's ruling of 2026-12-28: preload by lift, question and answer only,
+up to 25 on Fable and Opus. The dream-lift test ([`saddle-evals.md`](saddle-evals.md))
+found no loss there up to 120 dreams, and a loss on a small model past 15. So the
+loader (`DreamBank.platform_context`):
 
-1. The insights are fetched first and kept whole. They are never trimmed for a dream.
-2. The platform dreams take what is left, and degrade on purpose:
-   - every dream with its Why, while that fits (about 16 dreams beside a full feed);
-   - then every dream as question and answer only (about 25);
-   - then as many as fit, with a closing line that says how many were left out
-     and tells the session to read `docs/agents/dreams/`.
-3. The helper roster is added only when it fits after the dreams. It never costs
-   a dream or a Why line.
+1. ranks the approved platform dreams by measured lift on the session's model
+   (`docs/agents/dreams/lift.yml`), highest first; an unmeasured dream ranks first;
+2. takes 25 on a Fable or Opus session and 15 on any other (`DreamBank::PRELOAD`);
+   the model is the hook event's, else `ANTHROPIC_MODEL`, else Claude Code's setting;
+3. prints question and answer only; the Why stays in the file.
+
+Claude Code caps a hook's context at **10,000 characters**; over that the model
+gets a file path and a 2,000-character preview. Dreams and insights share that
+string (`SessionInsights::CONTEXT_BUDGET`, 9,800). The insights and the quiz line
+stay whole; the dreams take the rest, lowest lift left out first, and a closing
+line says how many. The helper roster is added only when it fits.
 
 `test/lib/session_insights_test.rb` pins the real platform sequence beside a full
-insight feed under the cap, with every dream and the roster present. The dream
-that tips it over fails CI; it does not truncate in production. When that test
-goes red, shorten a dream, retire one, or tag it for the soul it belongs to.
-
-The hook could carry about 25; the platform budget (above) holds it to 15, so
-every platform dream keeps its Why beside a full insight feed. The bank grows in
-the souls' sequences, which load by relevance, and in the step dreams, which load
-at their step. Codex's hook limit has not been measured.
+insight feed under the cap, with every dream and the roster. When it goes red,
+shorten a dream, retire one, or re-tag it. Codex's hook limit has not been measured.
 
 ### A claim loads the dreams that match its task
 
@@ -282,6 +279,7 @@ Rules for a dream:
   key is shared, what leaked). Say that one was found.
 - **Short.** Question, answer and why together stay under about 400 characters;
   every character is spent out of the ceiling above or a claim's 6,000.
+- **Testable.** Approval needs a scenario and a recorded lift ([`saddle-evals.md`](saddle-evals.md)).
 - **New dreams are `proposed`.** Never write `approved` yourself.
 
 ### The grader proposes one at ship
@@ -579,11 +577,11 @@ the data calls for.
 
 | Piece | Path |
 |---|---|
-| The bank | `docs/agents/dreams/platform/`, `docs/agents/dreams/<soul>/` |
+| The bank, its scenarios and measured lift | `docs/agents/dreams/platform/`, `docs/agents/dreams/<soul>/`; `scenarios.yml`, `lift.yml` |
 | Generated index | `docs/agents/dreams/INDEX.md` (`bin/dream index --write`) |
 | Parser, sequences and formatter | `bin/lib/dream_bank.rb` |
 | Selector | `bin/lib/dream_selector.rb` |
-| Budgets and moment cards | `bin/lib/dream_bank.rb` (`BUDGETS`, `MOMENTS`, `moment`, `after_moment`) |
+| Budgets, preload and moment cards | `bin/lib/dream_bank.rb` (`BUDGETS`, `PRELOAD`, `MOMENTS`, `moment`, `after_moment`) |
 | Session-start loader | `bin/session-insights` |
 | Soul loader, list, materialize, approvals, fired, grade, swap, cards, chat rulings | `bin/dream` |
 | One-click approvals | `app/models/dream_approval.rb`, `DreamsController#approve`, `app/controllers/api/v1/dream_approvals_controller.rb` |

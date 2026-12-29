@@ -467,11 +467,11 @@ class DreamCliTest < Minitest::Test
 
   def test_unit_apply_approvals_warns_when_a_layer_goes_over_budget
     root, bank = desk
-    (1..16).each { |n| File.write(File.join(bank, "platform/p#{n}.md"), dream("Platform #{n}?")) }
+    (1..26).each { |n| File.write(File.join(bank, "platform/p#{n}.md"), dream("Platform #{n}?")) }
     _out, err, code = approvals_cli("apply-approvals", rows: [], cwd: root)
 
     assert_equal 0, code
-    assert_includes err, "dream: over budget: layer platform holds 17 approved dreams; its budget is 15."
+    assert_includes err, "dream: over budget: layer platform holds 27 approved dreams; its budget is 25."
   end
 
   def test_unit_apply_approvals_with_nothing_pending_writes_nothing
