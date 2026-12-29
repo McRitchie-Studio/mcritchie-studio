@@ -256,7 +256,9 @@ claim, its count updated in place.
 
 **Auth.** The board's own (`Api::V1::BaseController`): an agent session or the
 shared token, never a new secret. A session acts only for its own soul (an admin
-session for any). A client session or a harness key reaches none of it.
+session for any), and reads only its own soul's messages: the list and the
+single read answer 403 for another soul's. A client session or a harness key
+reaches none of it.
 
 **The dispatcher.** `bin/dispatcher run` serves every soul `config/agent_routes.yml`
 routes (or `--souls`). It long-polls one claim at a time, answers each message on

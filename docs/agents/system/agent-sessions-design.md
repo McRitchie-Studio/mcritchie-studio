@@ -24,7 +24,7 @@ built; the capability endpoints of section 4 are mostly not.
 
 | Surface | What it does | Where |
 |---|---|---|
-| Hub API login | Two bearers. An agent session's token names one row, read on every call: a login, a machine's harness key or a client runtime key (section 2). The shared `AGENT_API_SECRET` still exchanges for a 24-hour token whose payload carries no soul, no task and no scope; it passes every gate except the session-only ones, and each use is logged and counted as legacy. `bin/task`, `bin/dor-check` and `bin/agent-activity` carry it wherever neither a session nor the machine's harness key applies | `app/controllers/api/v1/base_controller.rb#authenticate_api!`, `app/controllers/api/v1/auth_controller.rb#create`, `bin/lib/agent_api.rb#token` |
+| Hub API login | Two bearers. An agent session's token names one row, read on every call: a login, a machine's harness key or a client runtime key (section 2). The shared `AGENT_API_SECRET` still exchanges for a 24-hour token whose payload carries no soul, no task and no scope; it passes the task gate, and the admin gate only at the machine doors (section 5); every other admin endpoint and the session-only ones refuse it. Each use is logged and counted as legacy. `bin/task`, `bin/dor-check` and `bin/agent-activity` carry it wherever neither a session nor the machine's harness key applies | `app/controllers/api/v1/base_controller.rb#authenticate_api!`, `app/controllers/api/v1/auth_controller.rb#create`, `bin/lib/agent_api.rb#token` |
 | Legacy-use census | Every request the shared token authenticates, and every exchange of the secret, adds one to a counter kept per day, endpoint and caller. The caller is the script the request names in `X-Agent-Caller`, or `unlabelled`. The table holds no token. `bin/rails agent_auth:legacy_census` prints it | `app/models/legacy_auth_use.rb`, `lib/tasks/agent_auth.rake` |
 | Actor on board writes | The session's soul when a session is present; the `actor` or `by` param is ignored. Under the shared token the param is recorded as sent | `app/controllers/concerns/api/agent_session_gate.rb#session_actor` |
 | Session-only endpoints | The facts API takes an agent session and answers the shared token 401. The TikTok draft create and the `ship_authorized` step of the release events API each take an admin session and answer anything else 403 | `app/controllers/api/v1/facts_controller.rb#require_agent_session!`, `app/controllers/concerns/api/agent_session_gate.rb#require_admin_session_only!` |
@@ -40,7 +40,8 @@ What the shape means: the shared token proves a caller holds the secret, never
 who the caller is, and it sits in every agent shell's env and in Turf's production
 config. A session names its soul and its task, and the server ends it. While both
 bearers are accepted, a session narrows the caller that presents it, and the
-shared token still passes every gate that is not session-only. The census is how
+shared token still passes the task gate and the admin gate's machine doors
+(section 5). The census is how
 the operator sees when nothing presents it any more.
 
 ## 2. The session record and its token
@@ -200,9 +201,37 @@ the actor is the session's soul. A session that has ended answers 401
 left `building` and `submitted`, or a reviewer's session whose claim is not live.
 A tier, scope or transition refusal answers 403 `SESSION_FORBIDDEN` with the
 reason (`Api::AgentSessionGate`). A call under the shared token carries no
-session and passes these gates. A harness key carries no session either, and
-reaches only its doors (section 2): it passes these gates as the shared token
-does, on the reads, narration, a task's create and its claim alone.
+session and passes the task gate. A harness key carries no session either, and
+reaches only its doors (section 2): the reads, narration, a task's create and
+its claim alone, none of which sits behind the admin gate.
+
+**The admin gate takes an admin session and nothing else.** A request with no
+session answers 403 on an admin endpoint: an agent update, a release event, a
+release's gate run, release notes and a slug rename. The shared token still
+passes the admin gate at the doors a machine process works, because those
+processes hold no login yet. The list is
+`Api::AgentSessionGate::SHARED_TOKEN_ADMIN_DOORS`, pinned by
+`test/controllers/concerns/api/agent_session_gate_test.rb`; a controller outside
+it cannot declare the door.
+
+| Door | Who presents the shared token there |
+|---|---|
+| `agent_domain_sessions` | `bin/dispatcher`; every holder verb also needs the lease key |
+| `client_builds`, `change_builds` | `bin/client-build-launcher` |
+| `devops_shifts` (acquire, renew, release) | `bin/devops-shift` |
+| `release_conductor_claims` (acquire, renew, release, reassign) | A `bin/release` run's claim; reassign also needs the operator secret |
+
+Each row closes when its caller presents a login (Stage B1, section 8). A step
+that posts a release event or a release gate through the API needs the admin
+login (`bin/agent-activity heartbeat steffon|mason`); `bin/release` writes both
+through the conductor, not the API.
+
+**The API is rate-limited** (`config/initializers/rack_attack.rb`). A call is
+counted by its bearer token (600 a minute), a call with no token by its address
+(120 a minute), and one address by a ceiling of 1,800 a minute. Ten refused
+exchanges of the secret from one address inside a minute bar that address from
+`POST /api/v1/auth` for the next minute; a correct exchange is never counted. A
+limited call answers 429 with `Retry-After`.
 
 | Transition | Who may make it under a session | Checked |
 |---|---|---|
