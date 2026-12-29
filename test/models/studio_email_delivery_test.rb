@@ -45,6 +45,14 @@ class StudioEmailDeliveryTest < ActiveSupport::TestCase
     assert_equal [@user.email], ActionMailer::Base.deliveries.last.to
   end
 
+  test "the hub's send records carry the provider id and bounce columns" do
+    assert Studio::EmailDelivery.provider_message_id?, "the engine stores Resend's id only where the column exists"
+    assert Studio::EmailDelivery.column_names.include?("bounced_at")
+    delivery = Studio::EmailDelivery.deliver(UserMailer, :magic_link, @user.email, "tok", to: @user.email, user: @user)
+    delivery.deliver_now!
+    assert_nil delivery.reload.provider_message_id, "a :test send has no provider id, so no webhook can match it"
+  end
+
   test "resend_unsent re-enqueues unsent rows" do
     Studio::EmailDelivery.deliver(UserMailer, :magic_link, @user.email, "sent", to: @user.email).update!(sent: true)
     Studio::EmailDelivery.deliver(UserMailer, :magic_link, @user.email, "unsent", to: @user.email)
