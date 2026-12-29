@@ -225,6 +225,100 @@ class SessionInsightsTest < Minitest::Test
     end
   end
 
+  # ── the nightly backup's red line (task backup-restores-whole-state) ────────
+
+  def backup_receipt(dir, receipt)
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "last-run.json"), JSON.generate(receipt))
+  end
+
+  FAILED_NIGHT = { "stamp" => Time.now.utc.strftime("%Y%m%dT%H%M%SZ"), "ok" => false, "sources" => {},
+                   "reason" => "could not read access-key-id from r2.mcritchie-agents-backup",
+                   "last_good" => (Time.now.utc - (60 * 3600)).strftime("%Y%m%dT%H%M%SZ") }.freeze
+
+  def test_unit_a_failed_backup_night_is_one_red_line
+    Dir.mktmpdir do |dir|
+      backup_receipt(dir, FAILED_NIGHT)
+      line = tool("AGENTS_BACKUP_RECEIPT_DIR" => dir).agents_backup_context
+      assert_match(/\ARED agents-backup: the last run FAILED .*could not read access-key-id.*last good run .*60 h ago/, line)
+      assert_equal 1, line.lines.size
+      assert_operator line.size, :<=, 300
+    end
+  end
+
+  def test_unit_a_good_night_and_a_mac_with_no_backup_say_nothing
+    Dir.mktmpdir do |dir|
+      assert_equal "", tool("AGENTS_BACKUP_RECEIPT_DIR" => dir).agents_backup_context
+      now = Time.now.utc.strftime("%Y%m%dT%H%M%SZ")
+      backup_receipt(dir, "stamp" => now, "ok" => true, "last_good" => now)
+      assert_equal "", tool("AGENTS_BACKUP_RECEIPT_DIR" => dir).agents_backup_context
+    end
+  end
+
+  # A test process never reads the operator's real receipt, and never starts a warm.
+  def test_unit_a_sandboxed_run_reads_no_receipt_and_starts_no_warm
+    Dir.mktmpdir do |home|
+      backup_receipt(File.join(home, ".agent-state-backup"), FAILED_NIGHT)
+      started = []
+      armed = SessionInsights.new(env: { "HOME" => home, "TASK_USAGE_SANDBOX" => "1" }, spawn: ->(*a) { started << a })
+      assert_nil armed.agents_backup_dir
+      assert_equal "", armed.agents_backup_context
+      armed.warm_backup_keys
+      assert_empty started
+
+      live = SessionInsights.new(env: { "HOME" => home }, spawn: ->(*a) { started << a })
+      assert_match(/RED agents-backup/, live.agents_backup_context)
+    end
+  end
+
+  def test_unit_the_hook_starts_a_warm_only_when_one_is_due
+    Dir.mktmpdir do |dir|
+      day = Time.new(2026, 12, 28, 13, 0, 0)
+      started = []
+      hook = SessionInsights.new(env: { "AGENTS_BACKUP_RECEIPT_DIR" => dir }, spawn: ->(argv, log) { started << [ argv, log ] })
+      File.write(File.join(dir, "warm.json"), JSON.generate("at" => (day - 86_400).utc.iso8601, "ok" => true,
+                                                            "keys_expire_at" => (day + (140 * 3600)).utc.iso8601))
+      hook.warm_backup_keys(now: day)
+      assert_empty started, "140 hours of life left: no warm"
+
+      File.write(File.join(dir, "warm.json"), JSON.generate("at" => (day - 86_400).utc.iso8601, "ok" => true,
+                                                            "keys_expire_at" => (day + (40 * 3600)).utc.iso8601))
+      hook.warm_backup_keys(now: Time.new(2026, 12, 28, 3, 41, 0))
+      assert_empty started, "not at night"
+      hook.warm_backup_keys(now: day)
+      assert_equal [ [ [ File.expand_path("../../bin/agents-backup", __dir__), "warm" ], File.join(dir, "warm.log") ] ], started
+
+      off = SessionInsights.new(env: { "AGENTS_BACKUP_RECEIPT_DIR" => dir, "AGENTS_BACKUP_WARM_SPAWN" => "0" },
+                                spawn: ->(*a) { started << a })
+      off.warm_backup_keys(now: day)
+      assert_equal 1, started.size, "AGENTS_BACKUP_WARM_SPAWN=0 turns the warm off"
+    end
+  end
+
+  # [integration] The acceptance: a failed night shows red at the next session
+  # start, ahead of everything else, and the whole context stays under the cap.
+  def test_integration_a_failed_backup_night_shows_red_at_session_start
+    Dir.mktmpdir do |proj|
+      receipts = File.join(proj, "receipts")
+      backup_receipt(receipts, FAILED_NIGHT)
+      out, _err, status = run_bin(proj: proj, insights: [ { "slug" => "write the failing test first", "disposition" => "good" } ],
+                                  extra_env: { "AGENTS_BACKUP_RECEIPT_DIR" => receipts })
+      assert_equal 0, status.exitstatus
+      context = JSON.parse(out).dig("hookSpecificOutput", "additionalContext")
+      red = context.lines.grep(/RED agents-backup/)
+      assert_equal 1, red.size, "one line"
+      assert_match(/the last run FAILED .*could not read access-key-id/, red.first)
+      assert_operator context.index("RED agents-backup"), :<, context.index("write the failing test first")
+      assert_operator context.size, :<, HOOK_CAP
+      refute File.exist?(File.join(receipts, "warm.log")), "a test run starts no warm"
+
+      File.delete(File.join(receipts, "last-run.json"))
+      out, = run_bin(proj: proj, insights: [ { "slug" => "write the failing test first", "disposition" => "good" } ],
+                     extra_env: { "AGENTS_BACKUP_RECEIPT_DIR" => receipts })
+      refute_includes out, "agents-backup", "no receipt, no line"
+    end
+  end
+
   private
 
   def with_dream_dir
@@ -254,7 +348,7 @@ class SessionInsightsTest < Minitest::Test
   #
   # dreams_dir defaults to the empty tmp project dir, NOT the repo's real bank: the
   # insight tests must not start failing the day a dream is approved.
-  def run_bin(proj:, insights:, dreams_dir: proj)
+  def run_bin(proj:, insights:, dreams_dir: proj, extra_env: {})
     server = TCPServer.new("127.0.0.1", 0)
     port = server.addr[1]
     thread = Thread.new { serve(server, insights) }
@@ -265,7 +359,7 @@ class SessionInsightsTest < Minitest::Test
       "CLAUDE_PROJECTS_DIR" => proj,
       "DREAM_BANK_DIR" => dreams_dir,
       "ATOMIC_CAPTURE_URL" => "http://127.0.0.1:#{port}"
-    )
+    ).merge(extra_env)
     Open3.capture3(env, RbConfig.ruby, BIN)
   ensure
     server&.close

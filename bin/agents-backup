@@ -2,9 +2,11 @@
 # frozen_string_literal: true
 
 # bin/agents-backup — the nightly encrypted backup of /Users/alex/projects/.agents,
-# Claude Code's memory folder and its archive, and the commercial-welding-llc
-# notes folder (where it exists) into the private R2 bucket
-# mcritchie-agents-backup. The nightly launchd job
+# Claude Code's memory folders and archive, the commercial-welding-llc notes
+# folder and the small config files that live only on this Mac (each where it
+# exists) into the private R2 bucket mcritchie-agents-backup. `restore-all`
+# brings the whole of it back into one empty folder; `warm` refreshes the keys
+# by day so the night run never waits on 1Password. The nightly launchd job
 # (config/launchd/studio.mcritchie.agents-backup.plist) calls `run`. Logic,
 # exclusions and the bucket layout: bin/lib/agents_backup.rb. Operator steps:
 # docs/agents/agents/steffon/sops/r2-backup.md § "Agent state backup".
@@ -18,6 +20,9 @@ USAGE = <<~TXT
   usage: bin/agents-backup plan [<source>]
          bin/agents-backup run [--dry-run]
          bin/agents-backup restore <source> <path> --to <dir>
+         bin/agents-backup restore-all [<source> ...] --to <dir> [--verify]
+         bin/agents-backup compare [<source> ...] --to <dir>
+         bin/agents-backup warm
          bin/agents-backup status
 
   plan     list the files a run would copy (local only: no credential, no network).
@@ -28,20 +33,31 @@ USAGE = <<~TXT
            Every real run writes a receipt, a failed one too: ok false, the
            reason, and the last good stamp. A failed credential read exits 1.
   restore  copy one backed-up file into <dir> (never back in place).
+  restore-all
+           copy every source the bucket holds (or the ones named) into
+           <dir>/<source>/. <dir> must be empty or new, and outside every live
+           folder. Reads the bucket only. --verify then runs compare.
+  compare  compare a restore-all folder with the live sources by SHA-256
+           (local only). A live file touched after the last good run cannot
+           match and is counted apart. Exits 1 on any other difference.
+  warm     re-read each key from 1Password when its cached copy has under
+           #{AgentsBackup::WARM_UNDER_HOURS} hours left, keeping the old copy when the read fails. The
+           SessionStart hook starts it by day. Exits 1 when a read failed.
   status   the last run's receipt. Exits 1 when that run failed or the last
            good run is older than #{AgentsBackup::STALE_HOURS} hours, and says why.
 
-  Sources: #{AgentsBackup::SOURCE_NAMES.join(', ')} (#{AgentsBackup::OPTIONAL_SOURCES.join(', ')} only
-  where its folder exists). Credentials: 1Password item
+  Sources: #{AgentsBackup::SOURCE_NAMES.first(5).join(', ')},
+  #{AgentsBackup::SOURCE_NAMES.drop(5).join(', ')} (all but the first three only
+  where they exist). Credentials: 1Password item
   #{AgentsBackup::ITEM} in the agent vault (op on PATH, OP_SERVICE_ACCOUNT_TOKEN set).
 TXT
 
-COMMANDS = %w[plan run restore status].freeze
+COMMANDS = %w[plan run restore restore-all compare warm status].freeze
 args = CliArgGuard.guard!(
   ARGV,
   program: "agents-backup",
   usage: USAGE,
-  bool: %w[--dry-run],
+  bool: %w[--dry-run --verify],
   value: %w[--to],
   allow_positional: true,
   consequence: "NOTHING ran: no copy, no restore, no receipt."
@@ -52,15 +68,23 @@ unless COMMANDS.include?(command)
   exit 2
 end
 
-RECEIPT_DIR = File.join(Dir.home, ".agent-state-backup")
+RECEIPT_DIR = ENV.fetch("AGENTS_BACKUP_RECEIPT_DIR", File.join(Dir.home, ".agent-state-backup"))
 
 # The default roots. READ-ONLY: a run copies from them and never writes them.
+# The last four are wide folders of which only AgentsBackup::ONLY's entries are
+# read: Claude Code's settings and disciplines, the Codex config, the two loose
+# msaa notes, and three dotfiles.
 def default_sources
   projects = ENV.fetch("CLAUDE_PROJECTS_DIR", File.join(Dir.home, "projects"))
   { "agents" => File.join(projects, ".agents"),
     "memory" => File.join(Dir.home, ".claude/projects/-Users-alex/memory"),
     "memory-archive" => File.join(Dir.home, ".claude/projects/-Users-alex/memory-archive"),
-    "commercial-welding-llc" => File.join(projects, "commercial-welding-llc") }
+    "commercial-welding-llc" => File.join(projects, "commercial-welding-llc"),
+    "memory-projects" => File.join(Dir.home, ".claude/projects/-Users-alex-projects/memory"),
+    "claude-config" => File.join(Dir.home, ".claude"),
+    "codex-config" => File.join(Dir.home, ".codex"),
+    "msaa-notes" => File.join(projects, "msaa"),
+    "dotfiles" => Dir.home }
 end
 
 sources = AgentsBackup.sources(default_sources)
@@ -68,12 +92,14 @@ sources = AgentsBackup.sources(default_sources)
 # Raises AgentsBackup::CredentialError (never abort: a run must still write its
 # red receipt). Messages name the item and field, never a value.
 def creds!
-  fields = %w[access-key-id secret-access-key endpoint crypt-password crypt-salt]
-  values = fields.to_h do |field|
+  values = AgentsBackup::KEY_FIELDS.to_h do |field|
     # A shared item (config/shared_secret_items.yml): served from the secret cache
-    # for 7 days, so a nightly run costs 1Password nothing between expiries.
+    # for 7 days, and `warm` renews it by day, so a nightly run costs 1Password
+    # nothing. stale_ok: should a copy lapse anyway and 1Password not answer (the
+    # Mac just woke), the copy on disk is used. 29 of the 33 failed nights to
+    # 2026-12-28 were this read.
     value = begin
-      SecretCache.read_ref(OpVaults.ref(AgentsBackup::ITEM, field), via: "agents-backup", op_bin: "op").to_s
+      SecretCache.read_ref(OpVaults.ref(AgentsBackup::ITEM, field), via: "agents-backup", op_bin: "op", stale_ok: true).to_s
     rescue StandardError => e
       raise AgentsBackup::CredentialError, "could not read #{field} from #{AgentsBackup::ITEM} (#{e.class})"
     end
@@ -94,18 +120,53 @@ def creds!
   AgentsBackup.rclone_env(values)
 end
 
+# The live sources a compare can read, by restored folder name.
+def compare_report(dir, sources, names)
+  since = begin
+    good = AgentsBackup.last_good(JSON.parse(File.read(File.join(RECEIPT_DIR, AgentsBackup::RECEIPT_FILE))))
+    good.to_s.match?(AgentsBackup::STAMP_RE) ? AgentsBackup.parse_stamp(good) : nil
+  rescue Errno::ENOENT, JSON::ParserError
+    nil
+  end
+  puts("agents-backup: compare #{dir} with the live sources; " \
+       "#{since ? "files touched after the last good run #{since.utc.iso8601} are counted apart" : 'no good run on record, so every difference counts'}")
+  ok = true
+  totals = Hash.new(0)
+  names.each do |name|
+    restored = File.join(dir, name)
+    unless File.directory?(restored)
+      puts("  #{name}: not in #{dir}")
+      next
+    end
+    unless sources.key?(name)
+      puts("  #{name}: restored, and no live folder on this Mac to compare with")
+      next
+    end
+    r = AgentsBackup.compare(sources.fetch(name), restored, only: AgentsBackup::ONLY[name], since: since)
+    ok &&= r["ok"]
+    %w[planned match changed_since new_since vanished restored extra].each { |k| totals[k] += r[k] }
+    %w[differ missing].each { |k| totals[k] += r[k].length }
+    puts("  #{name}: #{r['ok'] ? 'ok' : 'MISMATCH'}: #{r['planned']} live, #{r['restored']} restored, #{r['match']} match by SHA-256, " \
+         "#{r['changed_since']} changed and #{r['new_since']} new since the backup, #{r['differ'].length} differ, " \
+         "#{r['missing'].length} missing, #{r['extra']} kept in the backup though gone or changed here")
+    (r["differ"].first(20).map { |f| "    differs: #{f}" } + r["missing"].first(20).map { |f| "    missing: #{f}" }).each { |l| puts(l) }
+  end
+  puts("agents-backup: compare #{ok ? 'ok' : 'FAILED'}: #{JSON.generate(totals)}")
+  ok
+end
+
 case command
 when "plan"
-  abort(USAGE) if rest.length > 1 || args.bool?("--dry-run") || args.first("--to")
+  abort(USAGE) if rest.length > 1 || args.bool?("--dry-run") || args.bool?("--verify") || args.first("--to")
   picked = rest.empty? ? sources : sources.slice(*rest)
   abort("agents-backup: unknown source #{rest.first.inspect}") if picked.empty?
   picked.each do |name, root|
-    files = AgentsBackup.plan(root)
+    files = AgentsBackup.plan(root, only: AgentsBackup::ONLY[name])
     puts("# #{name} #{root}: #{files.length} file(s)")
     files.each { |f| puts("#{name}/#{f}") }
   end
 when "run"
-  abort(USAGE) unless rest.empty? && args.first("--to").nil?
+  abort(USAGE) unless rest.empty? && args.first("--to").nil? && !args.bool?("--verify")
   dry_run = args.bool?("--dry-run")
   receipt = begin
     AgentsBackup::Runner.new(env: creds!, sources: sources).run(dry_run: dry_run)
@@ -129,7 +190,7 @@ when "run"
   exit 1
 when "restore"
   dir = args.first("--to")
-  abort(USAGE) unless rest.length == 2 && dir && !args.bool?("--dry-run")
+  abort(USAGE) unless rest.length == 2 && dir && !args.bool?("--dry-run") && !args.bool?("--verify")
   env = begin
     creds!
   rescue AgentsBackup::CredentialError => e
@@ -138,6 +199,55 @@ when "restore"
   target, rc = AgentsBackup::Runner.new(env: env, sources: sources).restore(rest[0], rest[1], dir)
   abort("agents-backup: restore FAILED (rclone exit #{rc})") unless rc.zero?
   puts("agents-backup: restored #{rest[0]}/#{rest[1]} to #{target}")
+when "restore-all"
+  dir = args.first("--to")
+  abort(USAGE) unless dir && !args.bool?("--dry-run")
+  begin
+    AgentsBackup.check_restore_target!(dir, sources) # before any credential read
+    result = AgentsBackup::Runner.new(env: creds!, sources: sources).restore_all(dir, names: rest.empty? ? nil : rest)
+  rescue ArgumentError => e
+    abort("agents-backup: #{e.message} — NOTHING was restored.")
+  rescue AgentsBackup::CredentialError => e
+    abort("agents-backup: #{e.message} — NOTHING was restored.")
+  end
+  dir = File.expand_path(dir)
+  failed = result.reject { |_, r| r["in_bucket"] && r["rclone_exit"].zero? }
+  result.each do |name, r|
+    puts(if !r["in_bucket"] then "  #{name}: NOT in the bucket (no run has copied it yet)"
+         else "  #{name}: #{r['rclone_exit'].zero? ? 'restored' : "FAILED (rclone exit #{r['rclone_exit']})"} #{r['files']} file(s) " \
+              "to #{File.join(dir, name)}#{" (belongs at #{sources[name]})" if sources[name]}"
+         end)
+  end
+  (sources.keys - result.keys).each { |name| puts("  #{name}: on this Mac, NOT in the bucket yet (the next run copies it)") } if rest.empty?
+  abort("agents-backup: restore-all FAILED for #{failed.keys.join(', ')}") unless failed.empty?
+  puts("agents-backup: restored #{result.length} source(s), #{result.sum { |_, r| r['files'] }} file(s), to #{dir}")
+  exit(compare_report(dir, sources, result.keys) ? 0 : 1) if args.bool?("--verify")
+when "compare"
+  dir = args.first("--to")
+  abort(USAGE) unless dir && File.directory?(dir) && !args.bool?("--dry-run") && !args.bool?("--verify")
+  dir = File.expand_path(dir)
+  names = rest.empty? ? Dir.children(dir).select { |n| File.directory?(File.join(dir, n)) }.sort : rest
+  exit(compare_report(dir, sources, names) ? 0 : 1)
+when "warm"
+  abort(USAGE) unless rest.empty? && args.first("--to").nil? && !args.bool?("--dry-run") && !args.bool?("--verify")
+  under = AgentsBackup::WARM_UNDER_HOURS * 3600
+  record = AgentsBackup.warm(RECEIPT_DIR) do |field|
+    SecretCache.warm_item("#{AgentsBackup::ITEM}.#{field}", under: under, via: "agents-backup-warm", op_bin: "op")
+  rescue StandardError
+    [:failed, nil]
+  end
+  if record.nil?
+    puts("agents-backup: another warm is running; nothing to do")
+    exit 0
+  end
+  summary = record["fields"].map { |field, state| "#{field} #{state}" }.join(", ")
+  if record["ok"]
+    puts("agents-backup: keys warm (#{summary}); the soonest expires #{record['keys_expire_at'] || 'unknown'}")
+    exit 0
+  end
+  warn("agents-backup: warm FAILED (#{summary}); the old copies stay; the soonest expires #{record['keys_expire_at'] || 'unknown'}. " \
+       "1Password did not answer: run `bin/agents-backup warm` again once it does.")
+  exit 1
 when "status"
   path = File.join(RECEIPT_DIR, AgentsBackup::RECEIPT_FILE)
   abort("agents-backup: no run recorded at #{path}") unless File.exist?(path)
