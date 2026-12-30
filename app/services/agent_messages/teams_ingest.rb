@@ -26,7 +26,8 @@ module AgentMessages
   #
   # FILES (AgentMessages::TeamsFiles). A file a person uploads to the bot in a
   # PERSONAL chat is fetched once and attached to every row of the message, when
-  # at least one soul will answer it; a held sender's file is never fetched. A
+  # at least one soul will answer it; a held sender's file is never fetched, and
+  # is recorded as skipped (the link expires before a release could use it). A
   # message that is a file with no text is kept. A file that cannot be read
   # never loses the message: envelope.files_skipped names it and why, as on
   # Slack. Teams hands a bot no file in a channel or a group chat, so one named
@@ -181,7 +182,7 @@ module AgentMessages
       return nil if event["files"].blank?
 
       person = AgentPerson.resolve!(platform: CHANNEL, external_id: event["user"].to_s, display_name: name)
-      return nil unless results.any? { |result| answered?(event, result, person) }
+      return @files.unfetched(event, TeamsFiles::HELD) unless results.any? { |result| answered?(event, result, person) }
 
       @files.call(event)
     end

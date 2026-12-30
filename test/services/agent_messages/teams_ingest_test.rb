@@ -306,7 +306,13 @@ class AgentMessagesTeamsIngestTest < ActiveSupport::TestCase
     assert_nil with_files(calls).call(teams_file_activity(text: " ", id: "911")), "no text and no file is still not stored"
   end
 
-  test "[unit] files: a held sender's file is never fetched" do
+  test "[unit] files: the job keeps the activity, and so the download URL, out of the log" do
+    assert_equal false, TeamsIngestJob.log_arguments
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    assert_equal "[FILTERED]", filter.filter(teams_file).dig("content", "downloadUrl")
+  end
+
+  test "[unit] files: a held sender's file is never fetched, and is recorded" do
     AgentMessages::Answerers.reset!
     AgentMessages::TeamsRoutes.current = teams_routes
     AgentPerson.seed_owner!
@@ -316,6 +322,7 @@ class AgentMessagesTeamsIngestTest < ActiveSupport::TestCase
     assert_equal "held", row.status
     assert_empty calls
     assert_not row.attachments.attached?
+    assert_equal [ { "filename" => "form.xlsx", "reason" => AgentMessages::TeamsFiles::HELD } ], skipped(row)
   ensure
     AgentMessages::TeamsRoutes.reset!
   end

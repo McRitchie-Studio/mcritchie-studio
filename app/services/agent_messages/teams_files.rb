@@ -58,6 +58,7 @@ module AgentMessages
     NEEDS_TOKEN = "Microsoft now wants a file token the bot does not hold".freeze
     NO_ACCESS = "Microsoft would not hand it over; the link may have expired".freeze
     OFF_LIST = "Microsoft sent the download to a host the app does not fetch from".freeze
+    HELD = "not fetched: the sender is not answered here, and the link expires".freeze
 
     class Unreadable < StandardError; end
     # A fault on our side or Microsoft's that triage should see.
@@ -102,6 +103,11 @@ module AgentMessages
         skipped << skip(file, "could not be stored")
       end
       Result.new(blobs: blobs.uniq, skipped: skipped)
+    end
+
+    # Every file of the event, skipped unfetched for one reason.
+    def unfetched(event, reason)
+      Result.new(blobs: [], skipped: Array(event["files"]).select { |file| file.is_a?(Hash) }.map { |file| skip(file, reason) })
     end
 
     private

@@ -118,4 +118,26 @@ class TeamsMessagesLoopTest < ActionDispatch::IntegrationTest
     row.reload
     assert_equal [ "posted", "1761900005009" ], [ row.reply_status, row.reply_external_id ]
   end
+
+  test "[integration] webhook post with a file activity yields one message with one blob" do
+    activity = teams_file_activity(teams_file("vendor form.xlsx"))
+    files = AgentMessages::TeamsFiles.new(fetcher: ->(_uri, io) { io.write(xlsx_bytes) })
+    ingest = AgentMessages::TeamsIngest.new(files: files)
+
+    AgentMessages::TeamsIngest.stub(:new, ->(*, **) { ingest }) do
+      2.times do # the delivery, then the Bot Framework's retry
+        deliver(activity)
+        assert_response :ok
+        perform_enqueued_jobs(only: TeamsIngestJob)
+      end
+    end
+
+    row = AgentMessage.where(channel: "teams").sole
+    assert_equal [ "#{PERSONAL_CHAT}:1761900000900", "", "personal" ], [ row.external_id, row.content, row.envelope["conversation_type"] ]
+    blob = row.attachments.sole.blob
+    assert_equal [ "vendor form.xlsx", "chat_private" ], [ blob.filename.to_s, blob.service_name ]
+    assert_equal 1, ActiveStorage::Blob.where("key LIKE ?", "teams/%").count
+
+    assert_equal "office", AgentMessages::Attachments.kind(blob.content_type, AgentMessages::Attachments::CHAT_FILE_TYPES)
+  end
 end
