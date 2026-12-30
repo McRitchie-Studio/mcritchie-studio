@@ -100,7 +100,7 @@ recipe and `DeskCapture`'s private R2 bucket were proposals too; both have run.
 |---|---|---|
 | 0 | credentials | **done**: `cloudflare.studio.provision` filed and verified |
 | 1 | R2 foundation | **done**: five pairs provisioned and probed (`r2-bucket-provision-lane`); `Studio::S3` speaks R2 (`studio-s3-r2-endpoint`, released in `studio-engine` 0.77); backup SOP [`r2-backup`](../agents/steffon/sops/r2-backup.md), run nightly for `moms-app`, `mcritchie-industries`, `mcritchie-studio`, `turf-monster`, (since 2026-10-10) `mcritchie-studio-desk` and (since 2026-12-27) `commercial-welding` |
-| 2 | per-app S3 → R2 cutover | **done**: `moms-app`, `mcritchie-industries`, `mcritchie-studio` and `turf-monster` serve from R2 alone since 2026-10-03 (moms v25, industries v54, hub v543, turf v305), each backed up nightly, and their code has run R2 only since 2026-10-10; `commercial-welding` had nothing to migrate (no app, empty S3 pair, deleted 2026-10-10); record in [`r2-cutover-record.md`](r2-cutover-record.md) |
+| 2 | per-app S3 → R2 cutover | **done**: `moms-app`, `mcritchie-industries`, `mcritchie-studio` and `turf-monster` serve from R2 alone since 2026-10-03 (moms v25, industries v54, hub v543, turf v305), each backed up nightly, and their code has run R2 only since 2026-10-10; `commercial-welding` had nothing to migrate (empty S3 pair, deleted 2026-10-10) and has served from R2 since 2026-12-27; record in [`r2-cutover-record.md`](r2-cutover-record.md) |
 | 3 | asset catalog | proposal below |
 | 4 | load the collections | after 3 |
 | 5 | business documents | **done for McRitchie Studio** (Shared Drives); Commercial Welding open |
