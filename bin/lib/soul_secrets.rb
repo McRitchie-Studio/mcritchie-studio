@@ -134,7 +134,29 @@ module SoulSecrets
       seconds(entry["lifetime"])
       seconds(entry["refresh_window"]) if entry.key?("refresh_window")
     end
+    validate_root_key!(soul, set["tool_root_key"], env) if set.key?("tool_root_key")
     set
+  end
+
+  # `tool_root_key`: an item and a field, then a lane (as items name one) or, for
+  # another 1Password account, a vault with that account's token variable. The
+  # resolved vault is stored on the block.
+  def validate_root_key!(soul, spec, env = ENV)
+    unless spec.is_a?(Hash) && !spec["item"].to_s.strip.empty? && !spec["field"].to_s.strip.empty?
+      raise ConfigError, "soul secret sets: #{soul}.tool_root_key names no `item` or `field`"
+    end
+    lane = spec["lane"].to_s.strip
+    vault = spec["vault"].to_s.strip
+    raise ConfigError, "soul secret sets: #{soul}.tool_root_key names a `lane` or a `vault`, one of them" if lane.empty? == vault.empty?
+    if lane.empty? && spec["token_env"].to_s.strip.empty?
+      raise ConfigError, "soul secret sets: #{soul}.tool_root_key names a vault outside the lanes, so it needs `token_env`"
+    end
+
+    spec["vault"] = lane_vault(lane, env) unless lane.empty?
+    if lane == "deployer" || SecretCache.admin_vault?(spec["vault"], env)
+      raise ConfigError, "soul secret sets: #{soul}.tool_root_key is in the admin vault; a root key lives in the soul's own silo"
+    end
+    spec
   end
 
   def validate_admin!(tier)
@@ -350,6 +372,91 @@ module SoulSecrets
     raise Unavailable, "#{entry['item']} has none of the fields #{wanted.join(', ')}" if kept.empty?
 
     kept
+  end
+
+  # ── the tooling-session root key ───────────────────────────────────────────
+
+  # Where +soul+'s root key lives (config `tool_root_key`), as the [manifest,
+  # entry] pair #fetch and #file take. A key in another 1Password account names
+  # its own token variable; a lane key reads with the soul's service account.
+  def root_key_location(soul, cfg)
+    set = cfg.fetch("souls", {})[soul.to_s] || {}
+    spec = set["tool_root_key"]
+    raise ConfigError, "soul secret sets: #{soul} names no tool_root_key (config/soul_secret_sets.yml)" unless spec.is_a?(Hash)
+
+    own = !spec["token_env"].to_s.strip.empty?
+    token_env = own ? spec["token_env"].to_s : set.dig("service_account", "token_env").to_s
+    manifest = { "soul" => soul.to_s, "service_account" => { "token_env" => token_env },
+                 "own_account" => own, "profile" => spec["profile"].to_s, "account" => spec["account"].to_s }
+    [manifest, { "item" => spec["item"].to_s, "vault" => spec["vault"].to_s, "fields" => [spec["field"].to_s],
+                 "note" => spec["note"].to_s }]
+  end
+
+  # +env+ with the account's token in it. A key in another account is read with
+  # that account's token and no other: from +env+, else from the one `export`
+  # line of the profile the set names (no shell loads that file). Raises
+  # Unavailable naming the file when neither has it. Never prints the value.
+  def account_env(manifest, env = ENV)
+    return env unless manifest["own_account"]
+
+    name = manifest.dig("service_account", "token_env")
+    return env unless env[name].to_s.strip.empty?
+
+    path = File.expand_path(manifest["profile"].to_s)
+    line = File.file?(path) ? File.foreach(path).grep(/\A\s*export\s+#{Regexp.escape(name)}=/).last : nil
+    value = line.to_s.split("=", 2).last.to_s.strip.sub(/\A(["'])(.*)\1\z/, '\2')
+    raise Unavailable, "#{name} is not set and #{manifest['profile']} does not export it; #{manifest['soul']}'s root key " \
+                       "is in the #{manifest['account']} 1Password account, which only that token reads" if value.empty?
+
+    env.to_h.merge(name => value)
+  end
+
+  # File +value+ in the entry's one field: a new API Credential item (+create+),
+  # or the field of the item that is there. The value reaches `op` on stdin, never
+  # on a command line; an edit pipes the whole item back with one field changed,
+  # as `op item edit --help` describes. Raises Unavailable; returns true.
+  def file(manifest, entry, value, create:, env: ENV)
+    raise ArgumentError, "refusing to file an empty value" if value.to_s.empty?
+
+    field = entry["fields"].first
+    head = [op_bin(env), "item"]
+    place = [entry["item"], "--vault", entry["vault"]]
+    if create
+      doc = { "fields" => [{ "id" => field, "label" => field, "type" => "CONCEALED", "value" => value }] }
+      argv = head + ["create", "--category", "API Credential", "--vault", entry["vault"], "--title", entry["item"], "-"]
+      argv << "notesPlain=#{entry['note']}" unless entry["note"].to_s.empty?
+    else
+      doc = JSON.parse(op_piped(manifest, head + ["get"] + place + ["--format", "json"], nil, env))
+      slot = Array(doc["fields"]).find { |f| f.is_a?(Hash) && [f["label"], f["id"]].include?(field) }
+      raise Unavailable, "#{entry['item']} has no field #{field}" unless slot
+
+      slot["value"] = value
+      argv = head + ["edit"] + place
+    end
+    op_piped(manifest, argv, JSON.generate(doc), env)
+    true
+  rescue JSON::ParserError
+    raise Unavailable, "op answered #{entry['item']} with something that is not JSON"
+  end
+
+  # One bounded `op` call with +input+ on its stdin. Its output is returned, never
+  # printed. Raises Unavailable on a hang, a refusal or a missing CLI.
+  def op_piped(manifest, argv, input, env)
+    child_env, = op_env(manifest, env)
+    reader, writer = IO.pipe
+    writer.write(input.to_s)
+    writer.close
+    out = OpMeter.popen(child_env.merge(OpMeter::CACHE_BYPASS), argv, via: "soul:#{manifest['soul']}:#{argv[2]}",
+                        env: bounded_env(env), announce: false, retry_uncached: false,
+                        err: File::NULL, in: input ? reader : File::NULL)
+    raise Unavailable, "1Password is not answering (op item #{argv[2]})" if OpMeter.last_hung?
+    raise Unavailable, "op item #{argv[2]} was refused in vault #{argv[argv.index('--vault').to_i + 1]}" unless $?.success?
+
+    out
+  rescue SystemCallError
+    raise Unavailable, "the 1Password CLI is not at #{op_bin(env)}"
+  ensure
+    reader&.close
   end
 
   # ── warm ───────────────────────────────────────────────────────────────────

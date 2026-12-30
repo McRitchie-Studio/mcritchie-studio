@@ -1,0 +1,95 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/tool-session: run a tool under a tooling session
+# (SOP: docs/agents/agents/steffon/sops/tool-root-key.md; library: bin/lib/tool_session.rb).
+#
+#   bin/tool-session run <soul> <tool> [--caller NAME] [--fresh] -- <command...>
+#       mint a one-hour session with the soul's root key (or reuse the one kept in
+#       the soul's secret-cache folder until it expires) and run the command with
+#       TOOL_SESSION_TOKEN in ITS environment only
+#   bin/tool-session status <soul> <tool>    the kept session: label, slug, expiry
+#   bin/tool-session forget <soul> <tool>    delete the kept session
+#
+# It never prints a token or a root key. A refusal prints its code and the fix.
+# A Ruby tool that makes its own HTTP calls requires bin/lib/tool_session.rb
+# instead and wraps each call in ToolSession::Client#call, which mints again and
+# retries once when the app says the session ended.
+#
+# Exit codes: the command's own · 1 refused · 3 usage.
+
+require "optparse"
+require_relative "lib/tool_session"
+
+class ToolSessionCli
+  REFUSED = 1
+  USAGE_CODE = 3
+  USAGE = "usage: tool-session run <soul> <tool> [--caller NAME] [--fresh] -- <command...> | status <soul> <tool> | forget <soul> <tool>"
+
+  # +runner+ replaces the process with the command; a test passes its own.
+  def initialize(argv, env: ENV, out: $stdout, err: $stderr, client: nil, runner: nil)
+    @argv = argv.dup
+    @env = env
+    @out = out
+    @err = err
+    @client = client
+    @runner = runner || ->(child_env, command) { exec(child_env, *command) }
+  end
+
+  def run
+    split = @argv.index("--")
+    command = split ? @argv[(split + 1)..] : []
+    flags = {}
+    parser = OptionParser.new do |opts|
+      opts.on("--caller NAME", "who or what is running the tool; the board shows it") { |v| flags[:caller] = v }
+      opts.on("--fresh", "mint a new session even when one is kept") { flags[:fresh] = true }
+    end
+    verb, soul, tool, *extra = parser.parse(split ? @argv[0...split] : @argv)
+    return usage unless %w[run status forget].include?(verb) && soul && tool && extra.empty?
+    return usage if (verb == "run") == command.empty?
+
+    client = @client || ToolSession::Client.new(soul: soul, tool: tool, caller: flags[:caller], env: @env)
+    send("do_#{verb}", client, flags, command)
+  rescue OptionParser::ParseError, ArgumentError => e
+    @err.puts("tool-session: #{e.message}")
+    usage
+  rescue ToolSession::Refused => e
+    @err.puts("tool-session: refused (#{e.code}). #{e.message}")
+    REFUSED
+  rescue SecretCache::Unsafe, SoulSecrets::ConfigError => e
+    @err.puts("tool-session: #{e.message}")
+    REFUSED
+  end
+
+  private
+
+  def usage
+    @err.puts(USAGE)
+    USAGE_CODE
+  end
+
+  def do_run(client, flags, command)
+    reused = !flags[:fresh] && !client.kept.nil?
+    token = client.token(fresh: flags[:fresh])
+    @err.puts("tool-session: #{describe(client.status)} (#{reused ? 'kept' : 'minted'})")
+    @runner.call(@env.to_h.merge(ToolSession::TOKEN_ENV => token), command)
+  end
+
+  def do_status(client, _flags, _command)
+    kept = client.status
+    @out.puts(kept ? describe(kept) : "no session is kept for #{client.soul} · #{client.tool}; `run` mints one")
+    0
+  end
+
+  def do_forget(client, _flags, _command)
+    client.forget
+    @out.puts("forgot the kept session for #{client.soul} · #{client.tool}")
+    0
+  end
+
+  def describe(kept)
+    "#{kept['label']} · #{kept['slug']} · caller #{kept['caller']} · until #{kept['expires_at']}"
+  end
+end
+
+exit(ToolSessionCli.new(ARGV).run.to_i) if $PROGRAM_NAME == __FILE__
