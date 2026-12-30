@@ -55,7 +55,8 @@ class RackAttackCounterStoreTest < ActionDispatch::IntegrationTest
       "sso_continue/ip" => [5, 60], "oauth_callback/ip" => [20, 60],
       "chat/ip" => [10, 60], "chat/user" => [30, 600],
       "voice_takes/ip" => [12, 60], "voice_takes/user" => [40, 600],
-      "api/token" => [600, 60], "api/anonymous/ip" => [120, 60], "api/ip" => [1800, 60]
+      "api/token" => [600, 60], "api/anonymous/ip" => [120, 60], "api/ip" => [1800, 60],
+      "tool_sessions/mint/ip" => [20, 60], "tool_sessions/verify/ip" => [120, 60]
     }
     actual = Rack::Attack.throttles.transform_values { |t| [t.limit, t.period.to_i] }
 
