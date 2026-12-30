@@ -15,8 +15,8 @@ its own. AWS S3 is **retired**: the hub, Turf Monster, Industries and
 their code, in production and QA, has no S3 or mirror stage left
 (`hub-storage-runs-r2-only`, `turf-storage-runs-r2-only`,
 `industries-storage-runs-r2-only`, `moms-app-storage-runs-r2-only`).
-`commercial-welding` has no app and had nothing to move. **The AWS side was
-retired on 2026-10-10**; the little that remains is listed in
+`commercial-welding` had no S3 objects to move; it has served from R2 since
+2026-12-27. **The AWS side was retired on 2026-10-10**; what remains is listed in
 [What remains of AWS](#what-remains-of-aws) at the end of this page. The hub's
 rules are in **The hub runs R2 only** below. The move closed on 2026-10-11.
 Why R2: Alex McRitchie left AWS for a simpler operator experience, not for cost; R2 speaks
@@ -29,7 +29,7 @@ rewrite. The whole plan (tiers, cutover recipe, asset catalog, AWS exit) is
 | Rule | Standard |
 |---|---|
 | Account | McRitchie Studio's Cloudflare account, for every app. The provisioning credential is `cloudflare.studio.provision` |
-| Buckets per app | `<app>-dev` + `<app>-production`, the same names the S3 pairs used; provisioning is opt-in at app creation |
+| Buckets per app | `<app>-dev` + `<app>-production`, the same names the S3 pairs used; provisioning is opt-in at app creation. Every app gets both, and `<app>-dev` is the non-production bucket for QA, local dev and CI (Alex McRitchie, 2026-12-27). A backup bucket is per app, not a standard |
 | Location | location hint `enam` (eastern North America, nearest Heroku's US region). R2's region string is `auto` |
 | Endpoint | `https://<account-id>.r2.cloudflarestorage.com`, stored as the `endpoint` field of each `r2.<app>` item |
 | Write routing | prod app → production bucket; **QA and local → dev bucket** |
@@ -185,8 +185,8 @@ never borrow agent keys; agents never borrow app keys.
 Provisioned and verified by `bucket-provision` on 2026-09-26: every pair passed
 the positive probes and the three negative ones (prod key refused on dev, dev
 key refused a production write and a production delete). All buckets are
-private. They were empty at provisioning. Since 2026-10-03
-every app but `commercial-welding` serves from its production bucket alone.
+private. They were empty at provisioning. Since 2026-10-03 every app serves from
+its production bucket alone; `commercial-welding` joined on 2026-12-27.
 Each enabled `<app>-backup` holds its mirror, drill receipts and archives
 (archives and receipts expire under its lifecycle rules). Rows carry their own
 dates where they changed after the census.
@@ -198,7 +198,7 @@ dates where they changed after the census.
 | agent state (`bin/agents-backup`) | `mcritchie-agents-backup`, one private bucket, no pair (added 2026-11-06) | `r2.mcritchie-agents-backup` | Holds this Mac's `.agents` folder, Claude memory (both folders) and its archive, `commercial-welding-llc` and the Mac-only config files, rclone-crypt encrypted; not an app's store | IS the backup: nightly launchd copy, 30-day archive of overwrites, one file restored 2026-11-06, whole restore drilled 2026-12-28 ([`r2-backup`](../agents/steffon/sops/r2-backup.md) §7) |
 | `turf-monster` | `turf-monster-{dev,production}` | `r2.turf-monster` | R2 alone since 2026-10-03 (Active Storage `r2`, v305; `Studio::S3` on R2 since 2026-09-30); `assets.turfmonster.media` serves production, `assets-dev.turfmonster.media` the dev bucket; QA and local dev on the dev bucket | enabled 2026-10-03, `turf-monster-backup`; drill passed 2026-10-03; nightly via `.github/workflows/r2-backup.yml` |
 | `mcritchie-industries` | `mcritchie-industries-{dev,production}` | `r2.mcritchie-industries` | R2 alone since 2026-10-03 (Active Storage `r2`, v54; knowledge docs on R2 since 2026-09-28); QA on the dev bucket | enabled 2026-09-28, `mcritchie-industries-backup`; drill passed on live data; nightly via `.github/workflows/r2-backup.yml` |
-| `commercial-welding` | `commercial-welding-{dev,production}` | `r2.commercial-welding` | none: no Commercial Welding app exists, so there was nothing to cut over | not enabled |
+| `commercial-welding` | `commercial-welding-{dev,production}` | `r2.commercial-welding` | R2 since 2026-12-27 (`config/durable_storage.rb`): production bucket on the live app (v70); QA (v59) and local dev on the dev bucket | enabled 2026-12-27, `commercial-welding-backup` (token `r2-commercial-welding-backup`, fields in `r2.commercial-welding`, repo secrets `R2_BACKUP_COMMERCIAL_WELDING_*`); isolation probes passed; drill passed 2026-12-27; nightly via `.github/workflows/r2-backup.yml` |
 | `moms-app` | `moms-app-{dev,production}` | `r2.moms-app` | R2 alone since 2026-10-03 (Active Storage `r2`, v25) | enabled 2026-09-26, `moms-app-backup`; drill passed; nightly via `.github/workflows/r2-backup.yml` |
 
 Re-derive before trusting: `GET /accounts/<id>/r2/buckets` with the tier-2

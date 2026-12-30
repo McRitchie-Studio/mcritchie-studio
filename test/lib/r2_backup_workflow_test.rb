@@ -53,8 +53,26 @@ class R2BackupWorkflowTest < Minitest::Test
   end
 
   def test_the_apps_backed_up_nightly
-    assert_equal %w[mcritchie-industries mcritchie-studio mcritchie-studio-desk moms-app turf-monster],
+    assert_equal %w[commercial-welding mcritchie-industries mcritchie-studio mcritchie-studio-desk moms-app turf-monster],
                  matrix.map { |row| row["app"] }.sort
+  end
+
+  # The runner writes to "<app>-backup", so each row's app must yield a legal R2
+  # bucket name (3-63 chars, lower-case letters, digits and inner dashes).
+  def test_every_row_names_a_legal_backup_bucket
+    matrix.each do |row|
+      assert_match(/\A[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\z/, "#{row['app']}-backup", "#{row['app']} yields an illegal bucket name")
+    end
+  end
+
+  # A matrix row and its census row move together (r2-backup SOP §6): the census
+  # in object-storage.md must record each nightly app's backup bucket as enabled.
+  def test_every_row_is_enabled_in_the_census
+    census = File.read(File.expand_path("../../docs/agents/modules/object-storage.md", __dir__))
+    matrix.each do |row|
+      line = census.lines.find { |l| l.include?("enabled") && l.include?("`#{row['app']}-backup`") }
+      refute_nil line, "object-storage.md census does not record #{row['app']}-backup as enabled"
+    end
   end
 
   # DeskCapture's mail bucket is one bucket, not a pair, so its row is only
