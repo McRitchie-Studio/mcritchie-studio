@@ -16,8 +16,7 @@ their code, in production and QA, has no S3 or mirror stage left
 (`hub-storage-runs-r2-only`, `turf-storage-runs-r2-only`,
 `industries-storage-runs-r2-only`, `moms-app-storage-runs-r2-only`).
 `commercial-welding` had no S3 objects to move; it has served from R2 since
-2026-12-27. **The AWS side was
-retired on 2026-10-10**; the little that remains is listed in
+2026-12-27. **The AWS side was retired on 2026-10-10**; what remains is listed in
 [What remains of AWS](#what-remains-of-aws) at the end of this page. The hub's
 rules are in **The hub runs R2 only** below. The move closed on 2026-10-11.
 Why R2: Alex McRitchie left AWS for a simpler operator experience, not for cost; R2 speaks
@@ -186,9 +185,8 @@ never borrow agent keys; agents never borrow app keys.
 Provisioned and verified by `bucket-provision` on 2026-09-26: every pair passed
 the positive probes and the three negative ones (prod key refused on dev, dev
 key refused a production write and a production delete). All buckets are
-private. They were empty at provisioning. Since 2026-10-03
-every app serves from its production bucket alone; `commercial-welding` joined
-on 2026-12-27.
+private. They were empty at provisioning. Since 2026-10-03 every app serves from
+its production bucket alone; `commercial-welding` joined on 2026-12-27.
 Each enabled `<app>-backup` holds its mirror, drill receipts and archives
 (archives and receipts expire under its lifecycle rules). Rows carry their own
 dates where they changed after the census.

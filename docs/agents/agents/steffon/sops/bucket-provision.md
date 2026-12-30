@@ -15,15 +15,8 @@ and `<app>-dev`. `<app>-dev` is the non-production bucket for QA, local dev and
 CI. An app does not serve production from R2 without its dev bucket. A backup
 bucket is per app, not part of this standard.
 
-Run it when a new app opts into storage at onboarding. The five apps that held
-AWS S3 pairs were provisioned on R2 by this act on 2026-09-26; moving each one's
-objects and config across is Wave 2 of the asset-library plan, one app per task,
-not this act.
-
-The AWS S3 procedure this replaced is in git history:
-`git show 64d6f3a8:docs/agents/agents/steffon/sops/bucket-provision.md`.
-The legacy S3 buckets were retired on 2026-10-10, except two kept for sent
-emails' images ([`../../../modules/object-storage.md`](../../../modules/object-storage.md), **What remains of AWS**).
+Run it when a new app opts into storage at onboarding. Moving an app's objects
+and config onto R2 is that app's own cutover task, not this act.
 
 ## What this act is NOT
 
@@ -226,3 +219,4 @@ Rule set, credential tiers, the R2 gaps (no versioning) and the legacy S3
 posture: [`../../../modules/object-storage.md`](../../../modules/object-storage.md).
 Why an admin lane is meant to hold admin credentials:
 [`../../../modules/credentials.md`](../../../modules/credentials.md).
+The AWS S3 procedure this replaced: `git show 64d6f3a8:docs/agents/agents/steffon/sops/bucket-provision.md`.
