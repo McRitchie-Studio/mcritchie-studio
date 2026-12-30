@@ -1,4 +1,5 @@
 # Tyrion — On Discord
+<!-- kind: reference -->
 
 On the isolated NUC Tyrion runs under OpenClaw, and people talk to him in
 Discord. These are the rules for that table; the character is in `soul.md` and

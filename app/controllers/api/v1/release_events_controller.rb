@@ -16,8 +16,8 @@ module Api
                            "tasks page. The Approve button on /deployments is the other door".freeze
 
       # Production authority takes an admin session and nothing else; the gate
-      # answers before the release is looked up. Every other step keeps the
-      # lenient gate, which the shared token passes.
+      # answers before the release is looked up, with the way to get one. Every
+      # other step takes an admin session too; the shared token answers 403.
       require_admin_session_only if: :ship_authorization_step?
       before_action :set_release
       require_admin_session

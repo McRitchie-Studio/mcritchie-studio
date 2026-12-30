@@ -1,4 +1,5 @@
 # Client Build Launcher
+<!-- kind: reference -->
 
 **Status: active (2026-10-19).** Design: `.agents/epics/client-app-zero-to-one.md`.
 Every app made through `/build` gets an automatic first version: a static bundle,
@@ -462,7 +463,7 @@ and `AGENT_API_SECRET` in the hub checkout's `.env` (a launchd job has no
 1Password session, and the agent token it mints its board calls and publish
 sessions from comes from that secret). An unmet one is skipped and put on the
 build's closing checklist
-([`house-burn-down.md`](house-burn-down.md), "Always-on services").
+([`ecosystem-build.md`](ecosystem-build.md#phases), Phase 10).
 
 **The production ship refreshes it.** After every ship, `bin/release.rb#refresh_local_services`
 runs each registered service's `refresh` from the hub primary; the launcher's is

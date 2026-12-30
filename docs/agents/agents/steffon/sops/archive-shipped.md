@@ -1,6 +1,5 @@
 # Archive Shipped
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `archive-shipped` SOP. It closes out shipped work from prior
 release cycles, reclaims completed worktrees, and sweeps the regenerable disk

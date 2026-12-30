@@ -1,4 +1,5 @@
 # Mason — COO (Operations)
+<!-- kind: soul -->
 
 Dream sequence: `bin/dream mason` prints this seat's worked decisions ([index](../../dreams/INDEX.md)); with this page, they are its skills.
 

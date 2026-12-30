@@ -1,4 +1,5 @@
 # Mission
+<!-- kind: reference -->
 
 McRitchie Studio is the hub of the McRitchie agent system: the board the DevOps
 pipeline runs on, the registry of agent souls, the record of what every agent

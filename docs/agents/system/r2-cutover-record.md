@@ -1,4 +1,5 @@
 # R2 Cutover Record — the hub and Turf Monster
+<!-- kind: record -->
 
 ## Status: Completed (2026-10-11)
 

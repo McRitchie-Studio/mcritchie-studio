@@ -1,7 +1,6 @@
 # Dream Swap — put the pending dream decisions to Alex McRitchie
 <!-- registry: print the dream cards (adds, swaps, retires) for Alex McRitchie and record his answer with his words -->
-
-## Status: Active
+<!-- kind: sop -->
 
 **Purpose.** Put every dream decision that waits on Alex McRitchie to him in one message, in
 the card standard, and record his answer. The bank holds the good answers past
@@ -35,7 +34,9 @@ set one) and the board.
 2. **Also check the unmaterialized proposals.** A ship-time proposal is a triage
    finding until a desk writes its file (`bin/triage list --status open`, slugs
    `dream-proposal-*`). Materialize the ones worth a card first ([`dream.md`](../../../modules/dream.md),
-   Act 2); a finding has no card.
+   Act 2); a finding has no card. A proposal nobody materializes in 30 days
+   expires with the rest of the inbox (`bin/rails triage:close_out`); its row stays
+   readable by slug.
 
 3. **Make each call.** For every card, decide approve, change or drop, with a
    one-line reason. First apply the test: **a must-do belongs in a command, not a

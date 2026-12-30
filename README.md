@@ -25,25 +25,25 @@ Use this when standing up a brand new machine, or anytime you want to confirm "e
 - A 1Password service account token with **read** access to the `studio-agents` vault — the agent vault (account `alex@mcritchie.studio`). Generate at https://start.1password.com → Developer Tools → Service Accounts. Ship lanes need a SEPARATE token with read on `studio-agents-admin`, installed with `bin/setup-1pass-token --admin`.
 
 ```bash
-# 1. Clone the flagship — every other repo + script lives downstream of this one.
+# 1. Clone the flagship: every other repo and script is downstream of this one.
 git clone https://github.com/McRitchie-Studio/mcritchie-studio.git ~/projects/mcritchie-studio
 cd ~/projects/mcritchie-studio
 
-# 2. First pass — installs every brew package (incl. 1Password CLI), Rust, Solana,
-#    Anchor, etc. Bails at Phase 4 once it needs your 1Password service token.
-bin/ecosystem-build
+# 2. The preflight: installs nothing, and lists every step only you can take.
+bin/ecosystem-build --preflight
 
-# 3. Copy your 1Password service account token (ops_...) to clipboard, then:
-bin/setup-1pass-token
+# 3. Copy your 1Password service account token (ops_...) to the clipboard, then:
+brew install --cask 1password-cli && bin/setup-1pass-token && source ~/.zprofile
 
-# 4. Second pass — picks up at Phase 4, pulls Heroku key + .env, clones the
-#    sibling repos, installs the projects-level AGENTS.md, re-runs secret
-#    restore for newly-cloned siblings, bundles + DBs + Anchor + Playwright,
-#    and bounces the Rails servers.
+# 4. The build, in one pass: the Brewfile, Rust, Solana, Anchor, local env files,
+#    every repo in config/apps.yml, the projects-level AGENTS.md, bundles, DBs,
+#    the Rails servers and the always-on services. It exits 1 on any red line.
 bin/ecosystem-build
 ```
 
-~25–30 min wall time on a fresh machine. On every later run it's ~30 s — the script just walks ✓ checkmarks and re-bounces the servers, and only one invocation is needed because the siblings are already on disk and have populated `.env` files.
+~25–30 min wall time on a fresh machine. On every later run it's ~30 s — the script just walks ✓ checkmarks and re-bounces the servers.
+
+**With an agent:** open Claude Code or Codex in the fresh clone and say "go". The root [`CLAUDE.md`](CLAUDE.md) and [`AGENTS.md`](AGENTS.md) send it to the [`burn-down`](docs/agents/agents/steffon/sops/burn-down.md) SOP.
 
 **Where it puts things** (override with `PROJECTS_DIR=...`):
 - The ecosystem repos live under `~/projects/`
@@ -51,7 +51,7 @@ bin/ecosystem-build
 - Turf Monster at http://localhost:3100
 - Login: magic link to `alex@mcritchie.studio`
 
-See [`docs/agents/system/house-burn-down.md`](docs/agents/system/house-burn-down.md) for the full protocol, the 12 gotchas it encodes, and the per-phase fallback steps when something breaks.
+See [`docs/agents/agents/steffon/sops/burn-down.md`](docs/agents/agents/steffon/sops/burn-down.md) for the full protocol (owner touches, state restore, what to read when a phase fails) and [`ecosystem-build.md`](docs/agents/system/ecosystem-build.md) for the script and the gotchas it encodes.
 
 ## Parallel agent worktrees
 
@@ -115,7 +115,7 @@ Seeds load 9 agents with avatars, 35 skills, sample tasks, plus 32 NFL + 75 NCAA
 
 ## Prerequisites (single-app path)
 
-- Ruby **3.3.11** (use Homebrew Ruby and match `.ruby-version`; see [house-burn-down.md gotcha 1](docs/agents/system/house-burn-down.md))
+- Ruby **3.3.11** (use Homebrew Ruby and match `.ruby-version`; see [ecosystem-build.md, Gotchas](docs/agents/system/ecosystem-build.md#gotchas-the-script-encodes))
 - PostgreSQL 14+
 - Node.js **22.x** (keeps local dev, CI, and Heroku aligned; `turf-vault` needs at least Node 20.18.0). The pin is `.tool-versions` (`nodejs 22`), read by mise and by CI's `setup-node`; `package.json` `engines` (`22.x`) is what Heroku's Node buildpack reads. `bin/rails studio:node:check` holds both to studio-engine's `versions.json`
 - Bundler 2.4+ (`gem install bundler`)

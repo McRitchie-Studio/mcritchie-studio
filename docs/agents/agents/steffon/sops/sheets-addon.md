@@ -1,7 +1,6 @@
 # Sheets Add-on SOP (Steffon)
 <!-- registry: change, test and redeploy the Studio Google Sheets editor add-on (addons/studio-sheets) -->
-
-## Status: Active
+<!-- kind: sop -->
 
 Studio is our Google Sheets editor add-on. It gives every Sheet in our four
 Workspaces an **Extensions > Studio** menu: the `Used` tick-box, archive, Last

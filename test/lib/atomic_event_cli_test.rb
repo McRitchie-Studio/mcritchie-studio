@@ -779,6 +779,19 @@ class AgentActivityCliTest < Minitest::Test
     end
   end
 
+  # Codex runs close-open as its Stop hook and fails a hook whose stdout is not
+  # JSON ("hook returned invalid stop hook JSON output"). The note goes to stderr.
+  def test_integration_close_open_as_a_hook_writes_nothing_to_stdout
+    Dir.mktmpdir do |proj|
+      _requests, out, err, status = spawn_cli(%w[close-open], proj: proj, with_session_env: false,
+                                              stdin: JSON.generate("session_id" => SESSION, "hook_event_name" => "Stop"))
+
+      assert_equal 0, status.exitstatus
+      assert_equal "", out, "a Stop hook's stdout must be empty or JSON"
+      assert_includes err, "closed open activities"
+    end
+  end
+
   def test_integration_close_open_respects_explicit_outcome_and_session_flag
     Dir.mktmpdir do |proj|
       requests = run_cli(%W[close-open --session #{SESSION} --outcome wrapped-it-up], proj: proj)

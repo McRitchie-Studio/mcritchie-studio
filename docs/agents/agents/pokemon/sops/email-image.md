@@ -1,7 +1,6 @@
 # Email Image
 <!-- registry: make an email header with Alex McRitchie in a Claude Code session: show base assets, generate, iterate, approve on his word, export -->
-
-## Status: Active
+<!-- kind: sop -->
 
 The Pokémon's `email-image` SOP: make the header image for one transactional
 email, in a Claude Code session, with Alex McRitchie. You show him what the brand's headers

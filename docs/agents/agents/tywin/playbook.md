@@ -1,4 +1,5 @@
 # Tywin — Playbook
+<!-- kind: reference -->
 
 How Tywin plays Cyvasse: the style, the questions he asks of every position,
 and the five setups he favours. His character is in [`soul.md`](soul.md).

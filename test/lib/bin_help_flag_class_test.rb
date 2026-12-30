@@ -89,6 +89,9 @@ class BinHelpFlagClassTest < Minitest::Test
     "sop"                    => :optparse,
     # Generates the SOP registry block; --write is the only mutation and --help exits first.
     "sop-registry"           => :optparse,
+    # Checks the doc budget; `record` lowers one number in config/doc_budgets.yml, and
+    # --help exits first wherever it sits.
+    "doc-budget"             => :optparse,
     # Stamps a T0 board note (start) and writes the ledger (record); OptionParser
     # parses every flag, so --help exits and an unknown flag refuses before any read.
     "ship-clock"             => :optparse,
@@ -165,6 +168,9 @@ class BinHelpFlagClassTest < Minitest::Test
     # The weekly CW warm-lead sweep (docs/agents/agents/alex/sops/lead-sweep.md). Every
     # subcommand is guarded before the dispatch; run's token read, GET and POST follow it.
     "lead-sweep"             => :cli_arg_guard,
+    # The saddle evals (docs/agents/modules/saddle-evals.md). Every subcommand is guarded
+    # before the dispatch; the model calls, the state write and install follow it.
+    "saddle-eval"            => :cli_arg_guard,
     # A scoped run's MCP tool server (Scopes::Server), started by `claude -p`.
     # OptionParser with a -h arm; help prints and exits before any tool is served,
     # and a stray positional argument refuses. It writes nothing in any case.
@@ -270,6 +276,9 @@ class BinHelpFlagClassTest < Minitest::Test
     # Read-only (it lists Playwright's suite and counts e2e/): `--help` prints usage
     # and an argument it cannot place aborts before anything runs.
     "e2e-census-check"       => :own_guard,
+    # Read-only (one GET of the board's cluster report): `--help` prints usage and an
+    # argument it cannot place exits 3 before any request. test/lib/insight_clusters_cli_test.rb.
+    "insight-clusters"       => :own_guard,
     # --- OptionParser ---------------------------------------------------------
     "submit"                 => :optparse,
     # submit-wait rescues OptionParser::ParseError to REFUSE with its usage banner and
@@ -558,6 +567,9 @@ class BinHelpFlagClassTest < Minitest::Test
     # install (launchctl, a ~/Library/LaunchAgents write) is the first arm that writes;
     # run's keep-awake hold, token read and POST come after it.
     "lead-sweep"          => "LeadSweep::LaunchAgent.new",
+    # The same shape: install is the first arm that writes; quiz and lift, the arms
+    # that call a model, come after it.
+    "saddle-eval"         => "SaddleEval::LaunchAgent.new",
     # The first 1Password read; every Cloudflare and Heroku write follows it.
     "domain-cutover"      => "DomainCutover::Credentials.cloudflare",
     # The first 1Password read; the domain-check and the registration POST follow it.

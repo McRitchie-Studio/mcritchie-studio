@@ -1,4 +1,5 @@
 # Source Control
+<!-- kind: reference -->
 
 Everything an agent needs to push, open a PR, read CI, and merge, and to fix its
 own credential when that stops working. **The provider is GitHub** (the

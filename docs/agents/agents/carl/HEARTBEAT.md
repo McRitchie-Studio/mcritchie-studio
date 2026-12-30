@@ -1,6 +1,5 @@
 # Carl Heartbeat
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Carl's heartbeat launcher. It sets Carl's session attribution and routes
 to the review acts Carl owns as Lead Architect:

@@ -1,7 +1,6 @@
 # Agent Dispatcher
 <!-- registry: the agent mailbox's always-on worker on Alex McRitchie's Mac: install, verify, alerts, unblock -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `agent-dispatcher` SOP. `bin/dispatcher` is the service that
 answers the agent mailbox: every message routed to a soul in Discord is claimed,
@@ -121,7 +120,7 @@ services phase (Phase 10) that installs it from the hub's primary checkout when
 `claude auth status` reads `claude.ai` and it is not already running. Signed
 out, it skips the install and the build's closing checklist says
 `claude auth login`, then `bin/ecosystem-build --phase services`
-([house-burn-down.md § First-run audit](../../../system/house-burn-down.md#first-run-audit)).
+([`burn-down`, Step 1: owner touches](burn-down.md#step-1-owner-touches)).
 The commands below are for a repair, or for a Mac you are not rebuilding.
 
 **Moving it to another Mac** (the Mac mini conductor) is

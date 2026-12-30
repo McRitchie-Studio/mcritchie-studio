@@ -1,4 +1,5 @@
 # Client pipeline and building lanes
+<!-- kind: reference -->
 
 An app's owner sees that app's work on the board, sanitized, at
 `/applications/:slug/pipeline`; and a client app's tier caps how many of its tasks

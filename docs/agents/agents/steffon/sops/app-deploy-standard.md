@@ -1,7 +1,6 @@
 # App Deploy Standard
 <!-- registry: single-use apps: profile, contract, `bin/register-app` -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `app-deploy-standard` SOP: how a **single-use app** (a family
 site, a showcase rebuild, a client demo) comes to ship through the release

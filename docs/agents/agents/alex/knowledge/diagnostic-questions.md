@@ -1,4 +1,5 @@
 # Diagnostic questions — what he asks before advising anything
+<!-- kind: reference -->
 
 **Kind:** diagnostic · **Sources:** 23 videos (`reisEL_D7xc`, `KhFlD54nQrY`,
 `N5MExtki_VI`, `mr4Pw66_490`, `OQf2Ba-Lp_4`, `BYpTRiRqS1Y`, `0EqJD2o-Mnk`,

@@ -1,6 +1,5 @@
 # Alex Heartbeat
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Alex's heartbeat launcher: the Sales/Marketing acts, client-facing and
 demand-side. It sets Alex's session attribution and routes to independent act SOPs:

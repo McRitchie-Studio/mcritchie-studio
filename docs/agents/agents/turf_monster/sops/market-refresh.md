@@ -1,5 +1,6 @@
 # Market Refresh
 <!-- registry: rebuild a span's benchmarks from fresh lines -->
+<!-- kind: sop -->
 
 ## Status: Active — check the environment before the first run
 

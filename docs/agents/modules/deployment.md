@@ -1,4 +1,5 @@
 # Deployment
+<!-- kind: reference -->
 
 Deployment details remain app-owned, but cross-repo agents should know where to start.
 

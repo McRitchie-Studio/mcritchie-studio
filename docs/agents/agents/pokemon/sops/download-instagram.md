@@ -1,7 +1,6 @@
 # Download Instagram
 <!-- registry: yt-dlp download of an Instagram reel or post; cookie path unmeasured -->
-
-## Status: Active
+<!-- kind: sop -->
 
 The Pokémon's `download-instagram` SOP: the Instagram sub-SOP of
 [`digest-video`](digest-video.md). `bin/digest-video <url>` runs it for

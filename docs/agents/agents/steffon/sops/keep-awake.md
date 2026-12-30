@@ -1,7 +1,6 @@
 # Keep Awake
 <!-- registry: one shared hold that keeps Alex McRitchie's Mac awake while agents work past him: start, renew, stop, status, back off -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `keep-awake` SOP: the one way any agent keeps Alex McRitchie's
 Mac awake while work runs past the time he is at it (an overnight release, a long

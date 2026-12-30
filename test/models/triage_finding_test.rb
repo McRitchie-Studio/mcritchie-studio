@@ -114,4 +114,44 @@ class TriageFindingTest < ActiveSupport::TestCase
     assert_match(/none found/i, context)
     refute_match(/BEFORE assuming/, context)
   end
+  # ── the closing path (task one-context-builder) ─────────────────────────────
+
+  test "[unit] a close records which way the finding went and why" do
+    finding = TriageFinding.create!(title: "A finding to close")
+
+    finding.close!(resolution: "resolved", note: " fixed by the retry change ")
+
+    assert_equal "dismissed", finding.status
+    assert_equal "resolved", finding.resolution
+    assert_equal "fixed by the retry change", finding.resolution_note
+    assert_not_nil finding.resolved_at
+    assert_not_includes TriageFinding.open_findings, finding
+  end
+
+  test "[unit] a close needs a known resolution and a reason" do
+    finding = TriageFinding.create!(title: "A finding nobody explained")
+
+    assert_raises(ActiveRecord::RecordInvalid) { finding.close!(resolution: "expired", note: "  ") }
+    assert_raises(ActiveRecord::RecordInvalid) { finding.reload.close!(resolution: "forgotten", note: "why") }
+    assert_equal "open", finding.reload.status
+  end
+
+  test "[unit] a finding that already left the inbox is never closed again" do
+    finding = TriageFinding.create!(title: "Already dismissed")
+    finding.dismiss!
+
+    error = assert_raises(ArgumentError) { finding.close!(resolution: "expired", note: "too old") }
+    assert_match(/already dismissed/, error.message)
+    assert_nil finding.reload.resolution
+  end
+
+  test "[unit] a finding put back in the inbox carries no close" do
+    finding = TriageFinding.create!(title: "Reopened by its job")
+    finding.close!(resolution: "expired", note: "open 40 days")
+
+    finding.update!(status: "open", resolved_at: nil)
+
+    assert_nil finding.resolution
+    assert_nil finding.resolution_note
+  end
 end

@@ -1,5 +1,6 @@
 # Game Character Models
 <!-- registry: a starting QB as he looked in one game, plus the iced twin -->
+<!-- kind: sop -->
 
 **What it makes.** For each main character of a game (today: the two starting
 quarterbacks), one character sheet of him **as he looked in that game**: the

@@ -1,5 +1,6 @@
 # Secret cache: expiring credentials, read locally first
 <!-- registry: read, refresh, forget and recover cached expiring credentials; 1Password is the fallback -->
+<!-- kind: sop -->
 
 **Purpose.** Credentials that expire or rotate are read from a local folder first.
 1Password (`op`) is the fallback: it is read only on a miss, after an expiry, or
@@ -74,6 +75,8 @@ them: in the 7 days to 2026-11-09, `workspace-credentials` spent 92 reads,
 | From Ruby | `SecretCache.read_ref("op://<vault>/<item>/<field>", via:)`: the cached copy, else one bounded, metered `op read` (one attempt, `OP_CACHE=false`), stored when the config names it. `bin/agents-backup`, `bin/r2-backup --op`, `Workspace::Credentials` and `Gmail::Credentials` read through it. A ref the config does not name is read every time |
 | Lifetimes | the webhooks and R2 keys 7 days |
 | Rotation | the copy is served until it expires, so a rotation drops it: `bin/secret forget --source discord.webhooks` drops every field of the item (the rotation step below) |
+| Warmed by day | `SecretCache.warm_item(name, under:, via:)` re-reads an entry that has less than `under` seconds left and keeps the old copy when 1Password does not answer (`bin/secret refresh` drops the copy first). `bin/agents-backup warm` runs it over the five backup keys at under 72 hours; the SessionStart hook starts that by day ([`r2-backup`](../agents/steffon/sops/r2-backup.md) §7) |
+| Past its date, at night | `read_ref(..., stale_ok: true)`: when the copy is past its refresh date and 1Password does not answer, the copy on disk is served and logged `cache-stale`. Only `bin/agents-backup` asks for it. A rotation's `forget` deletes the copy, so a copy still on disk is the value 1Password last gave |
 | In a test | a run that pins no cache folder under the armed sandbox reads without the cache; the operator's folder is never reached |
 
 ## The one read path: `bin/secret`
@@ -209,9 +212,13 @@ is no loop and no back-off: at most one fresh read and two calls.
 
 - **Session start** (`bin/session-insights`, the SessionStart hook) names every
   entry that has expired or expires within the hour, and any whose last refresh
-  failed. It reads files only, spawns nothing, and says nothing when no entry is
-  due. A GitHub token always expires within the hour, so expect one line saying
-  it refreshes itself on read.
+  failed. It reads files only, waits on nothing, and says nothing when no entry
+  is due. A GitHub token always expires within the hour, so expect one line
+  saying it refreshes itself on read.
+- **The backup keys** are the one thing the hook starts: when they have under
+  72 hours left it launches `bin/agents-backup warm`, detached, by day, at most
+  once in 4 hours, and returns without waiting
+  ([`r2-backup`](../agents/steffon/sops/r2-backup.md) §7).
 - **`bin/release prepare` and `bin/release ship`** run `bin/secret prewarm` first,
   so a GitHub token cannot expire mid-run. The prewarm never fails the run.
 

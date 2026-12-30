@@ -1,7 +1,6 @@
 # Contact Capture — offer a contact from a forwarded email's signature
 <!-- registry: offer Alex McRitchie a create or update of an Apple Contacts card from a forwarded email's signature -->
-
-## Status: Active
+<!-- kind: sop -->
 
 Alex McRitchie keeps his iPhone contacts current by forwarding an email to
 **`team@mcritchie.studio`**. The forward carries everything a card needs:

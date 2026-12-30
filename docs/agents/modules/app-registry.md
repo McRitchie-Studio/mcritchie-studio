@@ -1,4 +1,5 @@
 # App Registry
+<!-- kind: reference -->
 
 `mcritchie-studio/config/apps.yml` is the app catalog: one record per app with
 its slug, name, glyph, status-line color, tier, status, port block, Heroku app,

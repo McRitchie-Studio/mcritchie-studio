@@ -1,4 +1,5 @@
 # Island Background Animator
+<!-- kind: reference -->
 
 The Island Background Animator is an internal McRitchie Studio tool for preparing
 deterministic media jobs. Its Python environment lives under

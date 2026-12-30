@@ -1,7 +1,6 @@
 # Chrome Profiles
 <!-- registry: avatar-menu roster, fresh Mac -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `chrome-profiles` SOP. It restores and maintains the operator's
 Chrome avatar menu — **which Google accounts appear under "Other Chrome
@@ -320,6 +319,6 @@ this section says render rather than trust a table.
 
 ## Background — not needed to execute
 
-- `docs/agents/system/house-burn-down.md` — the wider fresh-machine protocol.
+- `docs/agents/agents/steffon/sops/burn-down.md` — the wider fresh-machine protocol.
 - `bin/lib/chrome_profiles.rb`'s header carries the evidence behind each
   constraint above.

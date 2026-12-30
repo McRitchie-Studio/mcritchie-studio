@@ -1,7 +1,6 @@
 # Wrap It Up
 <!-- registry: hand a stuck session to a fresh one, then clear its board -->
-
-## Status: Active
+<!-- kind: sop -->
 
 The general Pokémon's `wrap-it-up` SOP. It hands a **stuck session's** work to a
 fresh session and drives that work to a clean board: nothing designed, building,
@@ -58,7 +57,9 @@ Alex McRitchie says `wrap-it-up` in the stuck session. Work these steps in order
   (`bin/task review-claim release <slug>`). Check with `bin/task review-claim status <slug>`.
 - **Background work:** stop what you started, or name it with its PID.
 - **Memory:** save each hard-won trap to memory now. The fresh session reads memory;
-  it cannot read this conversation.
+  it cannot read this conversation. A trap that is a rule for every session also
+  goes to the repo page that owns it, and memory keeps the pointer
+  ([`memory-maintenance.md`](../../../modules/memory-maintenance.md#rules-leave-memory-at-wrap)).
 - **Dreams:** grade each dream that fired in this session, naming the decision
   (`bin/dream grade <slug> --score 0|1|2 --decision "..."`; 0 wrong for the case, 1
   helped, 2 decided it). Then propose at most one swap: read
@@ -94,7 +95,7 @@ the fresh session triages.
 4. **Open decisions:** what are you waiting on Alex McRitchie for? Give the options.
 5. **Product truth:** what does the thing you were building actually do today, end
    to end, measured? Where does it stop short of its goal?
-6. **Traps:** what you learned the hard way. Confirm each is in memory.
+6. **Traps:** what you learned the hard way. Confirm each is in memory, and each rule among them on its repo page.
 7. **Keepers:** scratchpad files worth keeping. Copy them next to the note.
 8. **Your own errors:** claims you made and later found false, so the next
    session does not inherit them.

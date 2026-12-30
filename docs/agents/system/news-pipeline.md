@@ -1,4 +1,5 @@
 # News Pipeline
+<!-- kind: reference -->
 
 ## Overview
 

@@ -30,7 +30,7 @@ module Api
     # The checkpoint read is a POST so the key rides in the (filtered) body,
     # never in a URL a router or proxy logs.
     class AgentDomainSessionsController < BaseController
-      require_admin_session
+      require_admin_session shared_token: true
 
       before_action :load_row, except: [ :index, :acquire ]
 

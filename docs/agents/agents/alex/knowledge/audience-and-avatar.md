@@ -1,4 +1,5 @@
 # Audience and avatar — who you are talking to and how he decides
+<!-- kind: reference -->
 
 **Kind:** framework · **Sources:** 16 videos (`3yAiVjcImQ4`, `reisEL_D7xc`,
 `dMZ-n2KSlxE`, `JOfsujnXxCg`, `Jmkq5RLjm0U`, `HVOubeXUcx0`, `BYpTRiRqS1Y`,

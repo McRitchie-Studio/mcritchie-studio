@@ -1,4 +1,5 @@
 # Parallel Agent DevOps
+<!-- kind: reference -->
 
 This is the operating model for many agents working at once without losing
 code. It separates backup, review, integration, and release into different

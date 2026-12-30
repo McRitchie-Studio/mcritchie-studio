@@ -1,4 +1,5 @@
 # Avi — Product Owner
+<!-- kind: soul -->
 
 Dream sequence: `bin/dream avi` prints this seat's worked decisions ([index](../../dreams/INDEX.md)); with this page, they are its skills.
 

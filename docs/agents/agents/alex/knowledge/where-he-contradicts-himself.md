@@ -1,4 +1,5 @@
 # Where he contradicts himself
+<!-- kind: reference -->
 
 **Kind:** synthesis · **Sources:** 6 videos · **Contrarian:** by construction ·
 **Fit:** all three

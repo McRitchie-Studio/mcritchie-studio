@@ -1,7 +1,6 @@
 # Digest Video
 <!-- registry: download, store and record a music video; stage 1 of pipeline 3 -->
-
-## Status: Active
+<!-- kind: sop -->
 
 The Pokémon's `digest-video` SOP: stage 1 of pipeline 3 in the
 [music video pipeline plan](../../../system/music-video-pipeline-plan.md). Alex McRitchie

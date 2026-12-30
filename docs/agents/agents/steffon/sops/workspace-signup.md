@@ -1,7 +1,6 @@
 # Workspace Signup
 <!-- registry: Google Workspace, alex@ + team@ -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `workspace-signup` SOP: create the Google Workspace for a new
 domain, with `alex@` as its super-admin and a `team@` user. Step 2 of

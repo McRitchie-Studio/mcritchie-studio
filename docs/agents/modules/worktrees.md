@@ -1,4 +1,5 @@
 # Worktrees
+<!-- kind: reference -->
 
 Every code or active-doc edit happens in an isolated worktree (a **desk**,
 `/Users/alex/projects/<repo>/.worktrees/<task-slug>`) on an allocated port; primary
@@ -65,7 +66,7 @@ bin/agent-worktree bind-task <app> <task-slug> task-abc123def456
 bin/agent-worktree list | whereami | doctor | snapshot --write | scale status
 bin/agent-worktree cleanup [--write | --reclaim [--yes]]
 bin/agent-worktree remove <app> <task-slug> --yes
-bin/agent-worktree sweep-orphan-dbs          # dry run; --apply (or --yes) drops orphaned desk DBs
+bin/agent-worktree sweep-orphan-dbs          # dry run; --apply drops orphaned desk DBs older than 2 hours
 ```
 
 ### A desk commits as its claiming soul
@@ -270,6 +271,14 @@ cost:** a bound desk stands through the whole release cycle.
   lock, then shrinks the Redis band. Safe to re-run.
 - `remove <app> <task-slug> --yes` is the operator override (warns on a live claim, refuses
   a dirty desk): record first, then stack, Redis DB, Postgres DBs, worktree and branch.
+- **Preserve, then reclaim.** A teardown first puts every commit on the desk's HEAD on an
+  origin ref (`bin/lib/desk_preserve.rb`): the branch when origin has no branch of that
+  name, else the tag `preserved/<desk>`. It never pushes `main`, `accepted` or `release`,
+  never forces, and leaves the desk in place when origin does not confirm the ref.
+  Content that landed (merged, diff-empty, or a merged PR under `--force`) owes nothing.
+- **A finished task's unmerged desk.** `remove` takes a clean desk whose task is `shipped`
+  or `archived` and whose branch has no open PR, merged or not; the preserve step is what
+  makes that safe. The automatic sweep still takes merged desks only.
 - **A spared process is a leak**: `teardown-leak: …`, a **`leaked`** record, exit **3**.
   Check `ps -o pid,etime,comm -p <pid>` and its cwd (`lsof -a -p <pid> -d cwd`); stop it by hand only if it is the desk's.
 
@@ -427,7 +436,7 @@ park stranded work on a pushed `rescue/<slug>-<date>` branch.
   `git ls-remote --heads origin feat/<slug>`, the PR state, `bin/task show <slug>`.
 - **`remove --force` overrides the content guard only for a merged PR** (it needs a
   working `gh`) and never overrides the dirty guard. Rescue dirty work to a pushed
-  `rescue/<slug>-<date>` branch first.
+  `preserved/<slug>-wip` tag first. An archived task's desk needs no `--force`.
 - **On a full band, read why before provisioning:** group the withheld reasons from
   `cleanup --reclaim`. Desks held by the idle clock free themselves within the window
   (a fleet-wide board write resets it everywhere at once). Never reclaim a `_ship`

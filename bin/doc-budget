@@ -1,0 +1,38 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/doc-budget — hold docs/agents to its line budget (config/doc_budgets.yml).
+#
+#   bin/doc-budget           check: exit 1 naming each page over its budget
+#   bin/doc-budget record    lower tree_total to the tree after a cut; raises nothing
+#
+# The rule lives in bin/lib/doc_budget.rb.
+
+require "optparse"
+require_relative "lib/doc_budget"
+
+USAGE = "usage: bin/doc-budget [record]"
+OptionParser.new do |opts|
+  opts.banner = USAGE
+  opts.on("-h", "--help", "print this help") do
+    puts opts
+    exit 0
+  end
+end.parse!(ARGV)
+command = ARGV.shift || "check"
+abort USAGE unless ARGV.empty? && %w[check record].include?(command)
+
+root = File.expand_path("..", __dir__)
+puts "wrote #{DocBudget::CONFIG_PATH}: tree_total #{DocBudget.record!(root)}" if command == "record"
+
+config = DocBudget.load(root)
+problems = DocBudget.problems(root, config)
+if problems.empty?
+  pages = DocBudget.pages(root, config)
+  puts "doc budget holds: #{pages.size} pages, #{DocBudget.total(pages)} lines (tree_total #{config.fetch("tree_total")}); " \
+       "#{DocBudget.over_cap(pages, config).size} pages are over their cap and may only shrink"
+  exit 0
+end
+
+warn problems.join("\n")
+exit 1

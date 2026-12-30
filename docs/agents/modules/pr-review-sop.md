@@ -1,4 +1,5 @@
 # PR Review SOP (modular) — the `review-one` primitive
+<!-- kind: reference -->
 
 This is the **reusable, self-contained PR-review procedure**: the review half of
 the Deploy workflow (`submitted → reviewed`). The release design

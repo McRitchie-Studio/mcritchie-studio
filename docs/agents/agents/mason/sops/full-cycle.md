@@ -1,8 +1,7 @@
 # Full Cycle
+<!-- kind: sop -->
 
 > **Stale GitHub credential?** Run `eval "$(/Users/alex/projects/mcritchie-studio/bin/gh-auth-refresh --export)"` in the same shell command as the retry, read its stderr (eval hides the exit code), and never ask for `gh auth login` ([`token-session.md`](../../../modules/token-session.md)).
-
-## Status: Active
 
 This is Mason's `full-cycle` SOP. It runs review, QA release, production deploy
 and the close-out archive with explicit ship authority.

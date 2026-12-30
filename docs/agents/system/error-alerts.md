@@ -1,4 +1,5 @@
 # Error alerts (every app's errors in Discord, the front door first)
+<!-- kind: reference -->
 
 **What it is.** Every studio-engine app sends each `ErrorLog` row to the hub as
 one signed alert. The hub posts it to Discord with a plain-English headline, a

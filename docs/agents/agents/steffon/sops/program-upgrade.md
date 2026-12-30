@@ -1,7 +1,6 @@
 # Program Upgrade
 <!-- registry: on-chain program upgrade, devnet then mainnet, through Squads -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `program-upgrade` SOP. It upgrades a deployed on-chain program
 (today, turf-vault) to the version its source branch carries: **devnet first,

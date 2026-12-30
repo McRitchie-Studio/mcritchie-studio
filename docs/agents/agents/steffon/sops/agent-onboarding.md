@@ -1,7 +1,6 @@
 # Agent Onboarding SOP (Steffon)
 <!-- registry: open a pending agent's card, verify and install what Alex McRitchie made -->
-
-## Status: Active
+<!-- kind: sop -->
 
 Some setup only Alex McRitchie's hands can do: Discord lets an application and its
 bot token be made only in its Developer Portal, behind his login and 2FA, and

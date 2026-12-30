@@ -1,4 +1,5 @@
 # Codex Thread Title Request
+<!-- kind: reference -->
 
 Use this copy when asking Codex/OpenAI to make live thread-title updates a
 supported hook capability. The goal is to keep McRitchie machines on stock Codex:

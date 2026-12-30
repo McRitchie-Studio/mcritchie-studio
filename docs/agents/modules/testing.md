@@ -1,4 +1,5 @@
 # Testing
+<!-- kind: reference -->
 
 Use the smallest verification that proves the change, then broaden when the
 touched surface has shared behavior or money/security risk. Do not treat

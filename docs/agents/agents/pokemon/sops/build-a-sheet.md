@@ -1,7 +1,6 @@
 # Build a Sheet: one branded Google Sheet from a recipe, in its company's Records folder
 <!-- registry: build or change a branded Google Sheet (a roster, register or tracker) from a recipe with bin/sheet -->
-
-## Status: Active
+<!-- kind: sop -->
 
 Alex McRitchie asked for it on 2026-11-10: a branded working sheet (a card roster,
 a register, a tracker) should take minutes, not an evening. A **recipe** says what

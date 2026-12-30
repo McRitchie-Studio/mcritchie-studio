@@ -1,4 +1,5 @@
 # Daily app report (the morning CTO summary in Discord)
+<!-- kind: reference -->
 
 **What it is.** One hub job, at **07:00 America/Denver**, reads every live
 studio-engine app's health for the day and posts **one** Discord message: a

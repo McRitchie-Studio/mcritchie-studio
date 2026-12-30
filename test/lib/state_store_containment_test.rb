@@ -168,6 +168,9 @@ class StateStoreContainmentTest < Minitest::Test
                                        "enforce!s"],
     "bin/lib/lead_sweep.rb" => [:ruby, "the weekly CW lead sweep's run folders and state.json: store_location is " \
                                        "PRIVATE and out_root, the one seam every run path hangs off, enforce!s"],
+    "bin/lib/saddle_eval.rb" => [:ruby, "the saddle evals' run folders and quiz.json: store_location is PRIVATE; " \
+                                        "out_root, the one seam every path hangs off, enforce!s, and quiz_state " \
+                                        "answers nil to a sandboxed read"],
     "bin/lib/credential_helper_install.rb" => [:ruby, "credential-helper snapshot: it NAMES the op-reads " \
                                                       "log to write that path as a STRING into the " \
                                                       "snapshot's env stamp, because a snapshot's __dir__ " \
@@ -262,6 +265,14 @@ class StateStoreContainmentTest < Minitest::Test
       "store_location" => "BUILDER — private; out_root launders it, and every run path is built from out_root",
       "bin_dir" => "READ — the fixed tooling path (<projects>/.agents/bin) the plist names; install only " \
                    "checks that lead-sweep is executable there and writes nothing under it"
+    },
+    "bin/lib/saddle_eval.rb" => {
+      "store_location" => "BUILDER — private; out_root launders it",
+      "read_refused" => "READ — private; asks TaskUsageSandbox.violation whether a read may proceed and " \
+                    "answers only true or false",
+      "quiz_state" => "READ — asks read_refused first, then reads quiz.json through out_root",
+      "bin_dir" => "READ — the fixed tooling path (<projects>/.agents/bin) the plist names; install only " \
+                   "checks that saddle-eval is executable there and writes nothing under it"
     },
     "bin/lib/op_meter.rb" => {
       "log_path" => "BUILDER — private; append launders it at the write seam",

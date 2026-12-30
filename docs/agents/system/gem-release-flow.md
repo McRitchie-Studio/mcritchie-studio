@@ -1,4 +1,5 @@
 # Gem release flow: publish the final at prepare
+<!-- kind: reference -->
 
 Decided 2026-10-28 (task `qa-tests-final-gem`). `bin/release prepare` now publishes
 the final gem version, consumers lock that final before the pre-QA gate, and

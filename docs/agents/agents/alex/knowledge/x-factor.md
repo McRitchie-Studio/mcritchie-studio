@@ -1,4 +1,5 @@
 # The x-factor — what he does that his imitators don't
+<!-- kind: reference -->
 
 **Kind:** synthesis · **Sources:** 6 videos (`reisEL_D7xc`, `Jmkq5RLjm0U`,
 `Mst4hreQYl0`, `MH-IMJxbUY4`, `OQf2Ba-Lp_4`, `dMZ-n2KSlxE` / `JOfsujnXxCg`) ·
