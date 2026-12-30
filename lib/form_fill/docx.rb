@@ -58,7 +58,7 @@ module FormFill
     # What the document shows at an address now.
     def read(address)
       case address
-      when /\Asdt:(\d+)\z/ then control($1.to_i).at_xpath("w:sdtContent", NS)&.xpath(".//w:t", NS).to_a.map(&:text).join
+      when /\Asdt:(\d+)\z/ then control_text(control($1.to_i))
       when /\Acell:/ then cell_text(cell(address))
       when /\Ablank:/ then own_text(paragraph(blank_ref(address)[0]))
       else raise Unsupported, "not a Word address: #{address}"
@@ -66,6 +66,16 @@ module FormFill
     end
 
     private
+
+    # A ticked checkbox reads as the mark it was given, whatever glyph it shows.
+    def control_text(sdt)
+      box = sdt.at_xpath("w:sdtPr/w14:checkbox", NS)
+      if box
+        ticked = %w[1 true].include?(box.at_xpath("w14:checked", NS)&.attribute_with_ns("val", W14)&.value)
+        return ticked ? GridFields::MARK : ""
+      end
+      sdt.at_xpath("w:sdtContent", NS)&.xpath(".//w:t", NS).to_a.map(&:text).join
+    end
 
     def index(doc)
       @paragraphs = doc.xpath("//w:body//w:p", NS).to_a
