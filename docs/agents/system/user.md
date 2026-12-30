@@ -1,4 +1,5 @@
 # User Guide
+<!-- kind: reference -->
 
 The pages an operator opens on the hub, and what each one needs. Every page
 needs an admin unless `AdminWall::PUBLIC` lists it

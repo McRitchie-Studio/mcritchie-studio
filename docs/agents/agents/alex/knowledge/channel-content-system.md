@@ -1,4 +1,5 @@
 # The content system — the factory, not the strategy
+<!-- kind: reference -->
 
 **Kind:** framework · **Sources:** 18 videos (`eVY4Zo-hpqU`, `ZTSI3DDP_4A`,
 `XsWSvz-aewA`, `MD5-HByRxoA`, `WrCt0R3FBFs`, `0S5xsICW8qg`, `JOfsujnXxCg`,

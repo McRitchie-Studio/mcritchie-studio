@@ -1,6 +1,5 @@
 # G4 Ship — the frozen-SHA production gate
-
-## Status: Active
+<!-- kind: reference -->
 
 G4 Ship is the fourth and final branded testing gate: the **release-grain**
 record (GateRun key `g4_ship`, subject = the release slug) that the **frozen

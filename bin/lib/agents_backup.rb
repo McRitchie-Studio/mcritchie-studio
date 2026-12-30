@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest"
 require "find"
 require "json"
 require "open3"
@@ -38,6 +39,19 @@ require "time"
 # `status` (verdict) is red when the last run failed or the last good run is
 # older than STALE_HOURS. It once reported a stale green for weeks because a
 # failed 1Password read aborted before any receipt was written.
+#
+# Whole state (task backup-restores-whole-state, 2026-12-28: nights failed and
+# nothing read the receipt).
+#   - session_line: the same verdict as ONE red line for the SessionStart hook
+#     (bin/session-insights), so a failed or missed night is seen the next time
+#     anybody starts a session. Silent when green.
+#   - warm (bin/agents-backup warm): the five keys are re-read from 1Password by
+#     day, when it can answer, once they have under WARM_UNDER_HOURS left; the
+#     night run then reads the secret cache only. The hook starts it detached.
+#   - Runner#restore_all: every source the bucket holds, into one empty folder.
+#   - compare: a restored folder against the live source, by SHA-256.
+#   - Four more sources (SOURCE_NAMES), three of them a short list of named
+#     files under a wider folder (ONLY).
 module AgentsBackup
   BUCKET = "mcritchie-agents-backup"
   ITEM = "r2.#{BUCKET}"
@@ -48,10 +62,37 @@ module AgentsBackup
   # The sources. Their default roots live in bin/agents-backup
   # (default_sources), not here: a shared lib may export no path into the
   # agent store (test/lib/state_store_containment_test.rb, LAYER 2a).
-  SOURCE_NAMES = %w[agents memory memory-archive commercial-welding-llc].freeze
+  SOURCE_NAMES = %w[agents memory memory-archive commercial-welding-llc
+                    memory-projects claude-config codex-config dotfiles].freeze
   # Backed up only where the folder exists; a required source with no files
   # fails the run, an absent optional one is simply not a source on this Mac.
-  OPTIONAL_SOURCES = %w[commercial-welding-llc].freeze
+  OPTIONAL_SOURCES = %w[commercial-welding-llc memory-projects claude-config codex-config dotfiles].freeze
+  # A source that is a SHORT LIST of entries under a wider folder: only these
+  # (a file, or a folder walked whole) are planned, never their siblings.
+  # ~/.claude holds 1.7 GB of transcripts, ~/.codex a login file and its
+  # sessions, the home folder everything else; none of that is named here.
+  ONLY = {
+    "claude-config" => %w[settings.json disciplines],
+    "codex-config" => %w[config.toml],
+    "dotfiles" => %w[.gitconfig .zshrc .config/mcritchie/app-ids.json]
+  }.freeze
+  SOURCE_NAME_RE = /\A[a-z0-9][a-z0-9-]*\z/
+
+  # The 1Password fields a run reads, each a shared item in the secret cache
+  # (config/shared_secret_items.yml) under the entry name "<ITEM>.<field>".
+  KEY_FIELDS = %w[access-key-id secret-access-key endpoint crypt-password crypt-salt].freeze
+  # `warm` re-reads a key with less than this left. The cache serves a key for
+  # 7 days, so a Mac used once in any four days never reads 1Password at night.
+  WARM_UNDER_HOURS = 72
+  # The hook starts a warm at most this often, and only in these local hours.
+  WARM_RETRY_HOURS = 4
+  WARM_DAY_HOURS = (7..21)
+  WARM_FILE = "warm.json"
+  WARM_LOCK = "warm.lock"
+  # The session line says so when a warm failed and the keys have under this left.
+  WARM_RED_HOURS = 48
+  SESSION_LINE_MAX = 300
+  UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/
 
   RECEIPT_FILE = "last-run.json"
   # A nightly job: a good run older than this means at least one night missed.
@@ -96,37 +137,115 @@ module AgentsBackup
 
   # +defaults+ is source name => root; AGENTS_BACKUP_<NAME>_DIR overrides a root
   # (dashes become underscores: AGENTS_BACKUP_MEMORY_ARCHIVE_DIR). An optional
-  # source whose root is not a folder is dropped.
+  # source whose root is not a folder is dropped, and so is one whose ONLY list
+  # names nothing that exists there.
   def sources(defaults, env = ENV)
     SOURCE_NAMES.to_h { |name| [name, env.fetch("AGENTS_BACKUP_#{name.upcase.tr('-', '_')}_DIR", defaults.fetch(name))] }
-                .reject { |name, root| OPTIONAL_SOURCES.include?(name) && !File.directory?(root) }
+                .reject { |name, root| OPTIONAL_SOURCES.include?(name) && !present?(name, root) }
+  end
+
+  def present?(name, root)
+    return false unless File.directory?(root)
+
+    ONLY[name].nil? || ONLY[name].any? { |rel| File.exist?(File.join(root, rel)) }
   end
 
   # The relative paths under +root+ a run copies, sorted. Symlinks (to files or
   # folders) are skipped, not followed: .agents/github-tokens.json is a symlink
-  # into .secret-cache.
-  def plan(root)
+  # into .secret-cache. With +only+ (ONLY[source]) the walk starts at those
+  # entries and never sees a sibling.
+  def plan(root, only: nil)
     return [] unless File.directory?(root)
 
+    starts = only ? only.map { |rel| File.join(root, rel) }.select { |p| File.exist?(p) } : [root]
     files = []
-    Find.find(root) do |path|
-      next if path == root
+    starts.each do |start|
+      Find.find(start) do |path|
+        next if path == root
 
-      name = File.basename(path)
-      if File.symlink?(path)
-        Find.prune if File.directory?(path)
-        next
-      end
-      if File.directory?(path)
-        Find.prune if excluded_dir?(name)
-        next
-      end
-      next unless File.file?(path)
-      next if excluded_file?(name)
+        name = File.basename(path)
+        if File.symlink?(path)
+          Find.prune if File.directory?(path)
+          next
+        end
+        if File.directory?(path)
+          Find.prune if excluded_dir?(name)
+          next
+        end
+        next unless File.file?(path)
+        next if excluded_file?(name)
 
-      files << path.delete_prefix("#{root}/")
+        files << path.delete_prefix("#{root}/")
+      end
     end
     files.sort
+  end
+
+  # The paths a backup reads on this Mac: a walked root, or each ONLY entry.
+  def protected_paths(sources)
+    sources.flat_map do |name, root|
+      ONLY[name] ? ONLY[name].map { |rel| File.join(root, rel) } : [root]
+    end.map { |p| File.expand_path(p) }
+  end
+
+  # A restore-all target must be an empty (or new) folder that is not, is not
+  # inside, and does not hold a folder a backup reads: a restore never lands in
+  # place. Returns the expanded path; raises ArgumentError saying why.
+  def check_restore_target!(dir, sources)
+    target = File.expand_path(dir)
+    raise ArgumentError, "#{target} is a file" if File.exist?(target) && !File.directory?(target)
+    raise ArgumentError, "#{target} is not empty; restore-all writes only into an empty folder" if File.directory?(target) && !Dir.empty?(target)
+
+    real = real_path(target)
+    protected_paths(sources).each do |path|
+      live = real_path(path)
+      next unless real == live || real.start_with?("#{live}/") || live.start_with?("#{real}/")
+
+      raise ArgumentError, "#{target} overlaps the live folder #{path}; restore-all never restores in place"
+    end
+    target
+  end
+
+  # +path+ with its existing part resolved (symlinks, and letter case on a
+  # case-insensitive volume), so a live folder reached by another spelling is
+  # still that folder.
+  def real_path(path)
+    tail = []
+    path, tail = File.dirname(path), [File.basename(path), *tail] until File.exist?(path) || path == File.dirname(path)
+    File.join(File.realpath(path), *tail)
+  end
+
+  def sha256(path) = Digest::SHA256.file(path).hexdigest
+
+  # Compare a restored copy of one source (+restored+) with the live +root+, by
+  # SHA-256 over the planned files. A live file touched after +since+ (the
+  # backup's stamp) cannot match a backup taken before it, so it counts as
+  # changed_since or new_since and is not a failure; one that is older and
+  # differs or is absent is. "extra" counts restored files the live plan no
+  # longer holds: current/ keeps every file ever copied.
+  def compare(root, restored, only: nil, since: nil)
+    planned = plan(root, only: only)
+    result = { "planned" => planned.length, "match" => 0, "changed_since" => 0, "new_since" => 0,
+               "vanished" => 0, "differ" => [], "missing" => [] }
+    planned.each do |rel|
+      live = File.join(root, rel)
+      got = File.join(restored, rel)
+      begin
+        stat = File.stat(live)
+        newer = since && [stat.mtime, stat.ctime].max > since
+        if !File.file?(got) then newer ? result["new_since"] += 1 : result["missing"] << rel
+        elsif sha256(live) == sha256(got) then result["match"] += 1
+        elsif newer then result["changed_since"] += 1
+        else result["differ"] << rel
+        end
+      rescue Errno::ENOENT # the live file went away mid-compare
+        result["vanished"] += 1
+      end
+    end
+    restored_files = File.directory?(restored) ? Dir.glob("**/*", File::FNM_DOTMATCH, base: restored).count { |rel| File.file?(File.join(restored, rel)) } : 0
+    kept = result["match"] + result["changed_since"] + result["differ"].length
+    result.merge("restored" => restored_files, "extra" => restored_files - kept,
+                 "ok" => result["differ"].empty? && result["missing"].empty?)
   end
 
   def stamp(now = Time.now.utc) = now.utc.strftime(STAMP_FORMAT)
@@ -188,6 +307,117 @@ module AgentsBackup
     [ok, lines]
   end
 
+  def one_line(value, limit)
+    text = value.to_s.gsub(UNPRINTABLE, " ").squeeze(" ").strip
+    text.length > limit ? "#{text[0, limit - 1]}…" : text
+  end
+
+  def read_json(path)
+    JSON.parse(File.read(path))
+  rescue Errno::ENOENT
+    nil
+  rescue JSON::ParserError, SystemCallError
+    :unreadable
+  end
+
+  # The ONE line the SessionStart hook prints, or "" when there is nothing to
+  # say: the last run failed, a night was missed (the last good run is older
+  # than STALE_HOURS), the receipt is unreadable or absent, or a day warm failed
+  # with the keys close to expiry. No receipt at all is red too: a job that was
+  # never installed writes nothing, and a Mac that starts agent sessions holds
+  # state worth a backup. Never a secret: the reason names an item and a field
+  # at most. Capped at SESSION_LINE_MAX characters.
+  def session_line(dir, now: Time.now.utc)
+    receipt = read_json(File.join(dir, RECEIPT_FILE))
+    problems = []
+    if receipt.nil?
+      problems << "no backup has ever run on this Mac (no receipt in #{dir}; install the nightly job: bin/sop r2-backup, section 7)"
+    elsif receipt == :unreadable || !receipt.is_a?(Hash)
+      problems << "the receipt #{File.join(dir, RECEIPT_FILE)} is unreadable"
+    else
+      green, = verdict(receipt, now: now)
+      unless green
+        good = last_good(receipt)
+        ago = good.to_s.match?(STAMP_RE) ? "last good run #{good}, #{((now - parse_stamp(good)) / 3600.0).round} h ago" : "no good run on record"
+        problems << if receipt["ok"]
+                      "no run since #{receipt['stamp']} (a night was missed; #{ago})"
+                    else
+                      "the last run FAILED (#{receipt['stamp']}: #{one_line(receipt['reason'] || 'no reason recorded', 110)}); #{ago}"
+                    end
+      end
+    end
+    warm = warm_problem(dir, now: now)
+    problems << warm if warm
+    return "" if problems.empty?
+
+    one_line("RED agents-backup: #{problems.join('; ')}. Check: bin/agents-backup status", SESSION_LINE_MAX)
+  rescue StandardError
+    ""
+  end
+
+  # A failed day warm with the keys under WARM_RED_HOURS from expiry, as words.
+  def warm_problem(dir, now: Time.now.utc)
+    warm = read_json(File.join(dir, WARM_FILE))
+    return nil unless warm.is_a?(Hash) && warm["ok"] == false
+
+    left = warm_left(warm, now)
+    return nil if left && left > WARM_RED_HOURS * 3600
+
+    "the keys #{left && left.positive? ? "expire in #{(left / 3600.0).round} h" : 'are past their refresh date'} " \
+      "and the day refresh failed (run bin/agents-backup warm)"
+  end
+
+  def warm_left(warm, now)
+    expires = Time.iso8601(warm["keys_expire_at"].to_s)
+    expires - now
+  rescue ArgumentError
+    nil
+  end
+
+  # Should the SessionStart hook start a warm now? Only where the backup has run
+  # (a receipt folder exists), in the day hours, when the keys have under
+  # WARM_UNDER_HOURS left (or no warm is on record), and not within
+  # WARM_RETRY_HOURS of the last attempt. Reads one small file; no process.
+  def warm_due?(dir, now: Time.now)
+    return false unless File.directory?(dir)
+    return false unless WARM_DAY_HOURS.cover?(now.getlocal.hour)
+
+    warm = read_json(File.join(dir, WARM_FILE))
+    return true unless warm.is_a?(Hash)
+
+    at = begin
+      Time.iso8601(warm["at"].to_s)
+    rescue ArgumentError
+      nil
+    end
+    return false if at && now - at < WARM_RETRY_HOURS * 3600
+
+    left = warm_left(warm, now)
+    left.nil? || left < WARM_UNDER_HOURS * 3600
+  rescue StandardError
+    false
+  end
+
+  # Re-read every key that has under WARM_UNDER_HOURS left. +refresh+ is
+  # (field) -> [state, expires_at]: :fresh (enough life, no read), :refreshed
+  # (read and stored) or :failed (1Password did not answer; the old copy
+  # stays). Writes <dir>/warm.json and returns it. One warm at a time: a second
+  # caller returns nil without a read.
+  def warm(dir, now: Time.now.utc, &refresh)
+    FileUtils.mkdir_p(dir, mode: 0o700)
+    File.open(File.join(dir, WARM_LOCK), File::RDWR | File::CREAT, 0o600) do |lock|
+      return nil unless lock.flock(File::LOCK_EX | File::LOCK_NB)
+
+      results = KEY_FIELDS.to_h { |field| [field, refresh.call(field)] }
+      expiries = results.values.map(&:last)
+      record = { "at" => now.utc.iso8601, "ok" => results.values.none? { |state, _| state == :failed },
+                 "fields" => results.transform_values { |state, _| state.to_s },
+                 "keys_expire_at" => expiries.all? ? expiries.min.utc.iso8601 : nil }
+      File.write(File.join(dir, WARM_FILE), JSON.pretty_generate(record))
+      record
+    end
+  end
+
   # Why a runner receipt is not ok, from its sources; nil when it is ok.
   def sources_reason(sources)
     bad = sources.filter_map do |name, s|
@@ -244,7 +474,7 @@ module AgentsBackup
       stamp = AgentsBackup.stamp(now)
       receipt = { "stamp" => stamp, "bucket" => BUCKET, "dry_run" => dry_run, "sources" => {}, "collected" => [] }
       @sources.each do |name, root|
-        files = AgentsBackup.plan(root)
+        files = AgentsBackup.plan(root, only: ONLY[name])
         rc = files.empty? ? 0 : copy(root, name, files, stamp, dry_run: dry_run)
         receipt["sources"][name] = { "root" => root, "files" => files.length, "rclone_exit" => rc }
       end
@@ -264,6 +494,37 @@ module AgentsBackup
       target = File.join(dest_dir, File.basename(rel))
       _, rc = rclone("copyto", "ab_crypt:current/#{source}/#{rel}", target)
       [target, rc]
+    end
+
+    # The source folders the bucket holds under current/: [names, rclone exit].
+    def backed_up_sources
+      out, rc = rclone("lsf", "--dirs-only", "ab_crypt:current/")
+      [out.lines.map { |l| l.strip.delete_suffix("/") }.grep(SOURCE_NAME_RE).sort, rc]
+    end
+
+    # Restore every source the bucket holds (or only +names+) into
+    # +dest_dir+/<source>/. READ-ONLY against the bucket: one listing and one
+    # `copy` per source, remote to local. +dest_dir+ must pass
+    # check_restore_target!. Returns source => { "in_bucket", "rclone_exit",
+    # "files" }; raises ArgumentError on a bad target, a bad name, or a listing
+    # that failed.
+    def restore_all(dest_dir, names: nil)
+      target = AgentsBackup.check_restore_target!(dest_dir, @sources)
+      bad = Array(names).grep_v(SOURCE_NAME_RE)
+      raise ArgumentError, "not a source name: #{bad.join(', ')}" unless bad.empty?
+
+      held, rc = backed_up_sources
+      raise ArgumentError, "could not list the bucket (rclone exit #{rc})" unless rc.zero?
+
+      FileUtils.mkdir_p(target)
+      (names || held).to_h do |name|
+        next [name, { "in_bucket" => false, "rclone_exit" => nil, "files" => 0 }] unless held.include?(name)
+
+        into = File.join(target, name)
+        _, copy_rc = rclone("copy", "ab_crypt:current/#{name}", into, "--transfers", "8", "-q")
+        files = File.directory?(into) ? Dir.glob("**/*", File::FNM_DOTMATCH, base: into).count { |rel| File.file?(File.join(into, rel)) } : 0
+        [name, { "in_bucket" => true, "rclone_exit" => copy_rc, "files" => files }]
+      end
     end
 
     def collect(now:, dry_run:)

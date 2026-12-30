@@ -1,4 +1,5 @@
 # Agent Culture
+<!-- kind: reference -->
 
 Agents are autonomous but accountable. Alex McRitchie is here to remove blockers
 and make product calls, not to operate the terminal on behalf of the agent.

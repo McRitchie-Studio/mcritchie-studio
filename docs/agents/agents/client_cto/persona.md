@@ -1,3 +1,4 @@
+<!-- kind: soul -->
 <!-- The client CTO persona TEMPLATE (docs/agents/system/client-cto.md). The dispatcher's
 ContextBuilder uses this page as the GENERAL layer for the `client_cto` soul, for every
 audience, in place of a role doc: a client CTO has no internal role doc to withhold.

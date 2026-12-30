@@ -279,7 +279,7 @@ class InstallAgentDocsHelpGuardTest < Minitest::Test
   # when there are no positional parameters, and the script runs under `set -e`, so
   # `bin/agent-runtime` with no arguments exited 1 having installed nothing and said
   # nothing. It went unnoticed because every documented caller (bin/ecosystem-build,
-  # README, house-burn-down) passes an explicit subcommand.
+  # README, burn-down) passes an explicit subcommand.
   def test_integration_bare_runtime_still_means_install
     _out, err, status = run_runtime
 

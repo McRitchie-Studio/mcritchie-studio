@@ -60,7 +60,7 @@ module CiGuardLanes
       triggers: [ANY_CHANGE],
       tests: %w[test/lib/test_health_ratchet_test.rb test/lib/bin_help_flag_class_test.rb
                 test/lib/fast_cert_subject_test.rb test/docs/citation_resolution_guard_test.rb
-                test/lib/op_direct_callers_ratchet_test.rb],
+                test/lib/op_direct_callers_ratchet_test.rb test/docs/doc_budget_test.rb],
       scripts: []
     ),
     Guard.new(

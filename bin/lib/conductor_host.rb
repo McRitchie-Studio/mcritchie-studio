@@ -256,7 +256,7 @@ module ConductorHost
       ok = File.file?(File.join(@layout.projects, "AGENTS.md")) && File.file?(File.join(@layout.projects, "CLAUDE.md"))
       item(:ecosystem_build, "bin/ecosystem-build finished", ok,
            ok ? "AGENTS.md and CLAUDE.md installed in #{@layout.projects}" : "no installed AGENTS.md/CLAUDE.md",
-           "cd #{@layout.hub} && bin/ecosystem-build   # twice on a fresh box: the token step sits between")
+           "cd #{@layout.hub} && bin/ecosystem-build   # on a fresh box: --skip-preflight first, then again once the token is installed")
     end
 
     def agent_secret

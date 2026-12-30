@@ -1,4 +1,5 @@
 # Atomic-capture hooks (PreToolUse + PostToolUse)
+<!-- kind: reference -->
 
 `bin/atomic-capture-hook` is the **Phase B live-capture** producer: a Claude Code
 or Codex `PostToolUse` hook that streams every tool call into the
@@ -308,21 +309,10 @@ Add to `~/.claude/settings.json` (command at the fixed path, as above; **no `mat
 `other`):
 
 ```jsonc
-{
-  "hooks": {
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "ATOMIC_CAPTURE_URL=https://mcritchie.studio /Users/alex/projects/.agents/bin/agent-activity close-open",
-            "timeout": 5
-          }
-        ]
-      }
-    ]
-  }
-}
+{ "hooks": { "SessionEnd": [ { "hooks": [
+  { "type": "command", "timeout": 5,
+    "command": "ATOMIC_CAPTURE_URL=https://mcritchie.studio /Users/alex/projects/.agents/bin/agent-activity close-open" }
+] } ] } }
 ```
 
 > **Same rule — do not hand-edit the operator's global settings from a build
@@ -421,36 +411,21 @@ cleanly and the next run resumes. The job never runs `VACUUM FULL` or
 
 ## Tests
 
-`test/lib/atomic_capture_hook_test.rb`:
-
-- **[unit]** the pure builders — `tool_name`→`kind` mapping, truncation, outcome
-  detection, provider-adapter normalization, Codex transcript recovery, marker
-  derivation, and the full payload shape (loaded in process; the bin's main is
-  guarded so `load` is side-effect free).
-- **[integration]** the real script shelled out against a localhost stub HTTP
-  server: it mints a token, then POSTs the right shape to `/api/v1/agent_actions`
-  with `Authorization: Bearer …`; a missing `session_id` posts nothing; a closed
-  port still exits 0.
+`test/lib/atomic_capture_hook_test.rb`: the pure builders in process, and the real
+script against a localhost stub (right shape posted; no session id posts nothing;
+a closed port still exits 0).
 
 ---
 
 ## Feed-forward: `bin/session-insights` (SessionStart) — closing the loop
 
-The capture hook + narration record the trajectory; grading distills it into the
-**Insight Bank** (`ActionGrade.banked`). `bin/session-insights` is the loop's
-**output** stage — a **SessionStart** hook that reads the bank and injects the
-curated lessons into a **fresh** agent's context, so a new session hatches already
-knowing what past sessions learned (the OPSD feed-forward: banked lessons stop
-being write-only).
+`bin/session-insights` is a **SessionStart** hook: it reads the **Insight Bank**
+(`ActionGrade.banked`) and injects the curated lessons into a fresh agent's context.
 
 **What it does.** It `GET`s `/api/v1/insights?limit=N` (bearer-gated, the curated
 `ActionGrade.banked` newest-first, capped 1..50; default 12), then prints the
-SessionStart context-injection JSON to stdout and exits 0:
-
-```json
-{ "hookSpecificOutput": { "hookEventName": "SessionStart",
-    "additionalContext": "## Insights from past sessions — the McRitchie learning loop\n… ✓ do / ✗ avoid lines …" } }
-```
+SessionStart context-injection JSON (`hookSpecificOutput.additionalContext`) to
+stdout and exits 0.
 
 Same board + token as the rest of the stack (`ATOMIC_CAPTURE_URL`,
 `AGENT_API_SECRET` → repo `.env` → 1Password last, reusing the shared token cache).
@@ -463,14 +438,32 @@ prints **nothing** and exits 0 — the hook can never block or slow a session st
 `bin/session-insights` is tracked executable (`100755`) because the hook invokes
 it as a bare path.
 
-**It also loads the dream bank.** Ahead of the insights it prints a `## Dreams`
-block: the platform sequence, which is the `status: approved` files in
-`docs/agents/dreams/platform/`, read from disk by `bin/lib/dream_bank.rb`, and
-the helper roster. A soul's own sequence loads through `bin/dream <soul>`. That half needs no token and no board, so a session whose
-insight fetch fails still starts with its dreams. Both blocks share Claude Code's
-10,000-character cap on a hook's context, so the loader keeps the insights whole
-and fits the dreams into what is left, degrading on purpose. Procedure:
-[`../modules/dream.md`](../modules/dream.md).
+**It also loads the dream bank.** Ahead of the insights it prints the platform
+dream sequence and the helper roster, read from disk with no token and no board.
+The order, the count and the shared 10,000-character cap:
+[`../modules/dream.md`](../modules/dream.md#the-ceiling-the-preload-follows-the-lift).
+
+**It leaves the timing lines out.** The read is `/api/v1/insights?limit=N&actionable=1`.
+The board then leaves out every learning the grader banked for a measurement
+alone (`LearningSignal::METRIC_KEYS`: a slow build, a slow review, a cost above
+the percentile, a gate that failed N times). The hook drops the same headlines
+itself (`LearningSignal.metric_only?`), so a board that predates the filter still
+prints none. Such a line names no cause and no action; they are read together, by
+cause, in the weekly cluster report
+([`grade-events.md`](../agents/mason/sops/grade-events.md#weekly-cause-clusters)).
+When nothing else is banked, the hook prints no insight block.
+
+**It leads with a state brief.** The first block, `## In flight right now`, says
+what is on the board at this moment: the tasks in `building` and `submitted` with
+their souls (a blocked task and one waiting on Alex McRitchie say so), the current
+release with its stage, and a `RED` line for each release gate whose newest
+attempt failed and each blocked task. It is one request,
+`GET /api/v1/state_brief` (`Devops::StateBrief`; a harness key may read it), with a
+1-second connect and a 2-second read timeout (`bin/lib/state_brief.rb`). A board
+that does not answer is asked once, not once per credential. No token, a timeout,
+a board that predates the endpoint, or an unexpected body all print nothing.
+`SESSION_STATE_BRIEF=0` turns it off. The brief and the insights keep their room;
+the dreams fit into what is left of the cap.
 
 **Wiring — `bin/install-agent-docs` owns it.** As of the *wire-bank-to-session-bridge*
 task the installer registers this hook idempotently, exactly like the capture +
@@ -487,9 +480,6 @@ entry:
     "command": "ATOMIC_CAPTURE_URL=https://mcritchie.studio /Users/alex/projects/.agents/bin/session-insights" }
 ] } ] } }
 ```
-
-(Claude hook `timeout` is in **seconds** — 15 comfortably covers the token-cache
-warm path, with the bin's own 2s connect / 4s read timeouts bounding the cold one.)
 
 **Codex** gets the same hook as a **second** `[[hooks.SessionStart.hooks]]` entry
 beside the mascot — in the managed requirements (`/etc/codex/requirements.toml`)
@@ -508,19 +498,5 @@ with `bin/codex-update plan` before relying on Codex-side injection).
 
 ### Tests
 
-`test/lib/session_insights_test.rb`:
-
-- **[unit]** the pure formatter — `insight_line` (✓ do / ✗ avoid, provenance,
-  symbol/string keys, empty without a slug) and `additional_context` (header +
-  rows; empty when nothing renders).
-- **[integration]** the real script shelled out against a localhost stub: it mints
-  a token, `GET`s the insights, and prints valid SessionStart injection JSON; an
-  empty bank prints nothing and exits 0.
-
-`test/commands/install_agent_skills_test.rb` covers the **wiring**:
-
-- **[unit]** the bin is tracked executable (`100755`) and the installer source
-  wires the hook under `SessionStart` with a prod-defaulted `ATOMIC_CAPTURE_URL`.
-- **[integration]** installing lands one prod-targeted `SessionStart` insights hook
-  (Claude + Codex managed requirements + user fallback), is idempotent across
-  re-runs, honors `AGENT_INSIGHTS_BOARD_URL`, and prunes stale worktree copies.
+`test/lib/session_insights_test.rb` (the formatter, and the real script against a
+localhost stub) and `test/commands/install_agent_skills_test.rb` (the wiring).

@@ -76,18 +76,57 @@ class AgentsBackupTest < Minitest::Test
   end
 
   def defaults_for_every_source
-    { "agents" => "/a", "memory" => "/m", "memory-archive" => "/ma", "commercial-welding-llc" => @root }
+    { "agents" => "/a", "memory" => "/m", "memory-archive" => "/ma", "commercial-welding-llc" => @root,
+      "memory-projects" => "/absent/mp", "claude-config" => "/absent/cc", "codex-config" => "/absent/cx",
+      "dotfiles" => "/absent/home" }
   end
 
   def test_sources_take_the_defaults_and_an_env_override
     defaults = defaults_for_every_source
-    assert_equal defaults, AgentsBackup.sources(defaults, {})
+    assert_equal defaults.reject { |_, root| root.start_with?("/absent") }, AgentsBackup.sources(defaults, {})
     assert_equal "/tmp/x", AgentsBackup.sources(defaults, "AGENTS_BACKUP_MEMORY_DIR" => "/tmp/x")["memory"]
     assert_equal "/tmp/y", AgentsBackup.sources(defaults, "AGENTS_BACKUP_MEMORY_ARCHIVE_DIR" => "/tmp/y")["memory-archive"]
   end
 
   def test_sources_cover_the_memory_archive_and_commercial_welding
-    assert_equal %w[agents memory memory-archive commercial-welding-llc], AgentsBackup::SOURCE_NAMES
+    assert_equal %w[agents memory memory-archive commercial-welding-llc], AgentsBackup::SOURCE_NAMES.first(4)
+  end
+
+  # --- the sources that lived only on this Mac (task backup-restores-whole-state) ---
+
+  def test_the_mac_only_sources_are_named_and_optional
+    added = %w[memory-projects claude-config codex-config dotfiles]
+    assert_equal added, AgentsBackup::SOURCE_NAMES.last(4)
+    assert_empty added - AgentsBackup::OPTIONAL_SOURCES, "each is backed up only where it exists"
+    assert_equal %w[claude-config codex-config dotfiles], AgentsBackup::ONLY.keys.sort
+  end
+
+  # ~/.claude and ~/.codex hold transcripts and a login file beside the config.
+  def test_an_only_source_plans_its_named_entries_and_never_a_sibling
+    home = File.join(@root, "claude-home")
+    %w[settings.json disciplines/backend-development.md disciplines/.env projects/x/transcript.jsonl
+       auth.json history.jsonl].each do |rel|
+      FileUtils.mkdir_p(File.dirname(File.join(home, rel)))
+      File.write(File.join(home, rel), "x")
+    end
+    assert_equal %w[disciplines/backend-development.md settings.json],
+                 AgentsBackup.plan(home, only: AgentsBackup::ONLY.fetch("claude-config"))
+    assert_equal [], AgentsBackup.plan(home, only: %w[absent.toml])
+
+    defaults = defaults_for_every_source.merge("claude-config" => home, "codex-config" => home)
+    picked = AgentsBackup.sources(defaults, {})
+    assert picked.key?("claude-config")
+    refute picked.key?("codex-config"), "a folder holding none of the named entries is not a source"
+  end
+
+  def test_the_runner_copies_an_only_source_by_its_list
+    home = File.join(@root, "codex-home")
+    FileUtils.mkdir_p(home)
+    %w[config.toml auth.json].each { |rel| File.write(File.join(home, rel), "x") }
+    shell = FakeShell.new
+    receipt = AgentsBackup::Runner.new(env: {}, shell: shell, sources: { "codex-config" => home }).run(now: NOW)
+    assert receipt["ok"]
+    assert_equal [%w[config.toml]], shell.lists
   end
 
   def test_an_optional_source_whose_folder_is_absent_is_dropped_not_failed
@@ -241,5 +280,198 @@ class AgentsBackupTest < Minitest::Test
     ok, lines = AgentsBackup.verdict(AgentsBackup.failure_receipt("x", now: NOW), now: NOW)
     refute ok
     assert_match(/no good run on record/, lines.join("\n"))
+  end
+
+  # --- the red line at session start (task backup-restores-whole-state) ------------
+
+  def write_receipt(receipt) = File.write(File.join(@root, "last-run.json"), JSON.generate(receipt))
+
+  def test_session_line_is_silent_for_a_good_night_and_red_where_no_backup_ever_ran
+    assert_match(/\ARED agents-backup: no backup has ever run on this Mac/, AgentsBackup.session_line(File.join(@root, "absent"), now: NOW))
+    write_receipt(good("20261107T094100Z").merge("last_good" => "20261107T094100Z"))
+    assert_equal "", AgentsBackup.session_line(@root, now: NOW + (20 * 3600))
+  end
+
+  def test_a_failed_night_is_one_red_line_naming_the_reason_and_the_last_good_run
+    write_receipt(AgentsBackup.failure_receipt("could not read access-key-id from r2.mcritchie-agents-backup", now: NOW)
+                              .merge("last_good" => "20261106T094100Z"))
+    line = AgentsBackup.session_line(@root, now: NOW + 3600)
+    assert_match(/\ARED agents-backup: the last run FAILED \(20261107T094100Z: could not read access-key-id/, line)
+    assert_match(/last good run 20261106T094100Z, 25 h ago/, line)
+    assert_match(%r{Check: bin/agents-backup status\z}, line)
+    refute_includes line, "\n"
+  end
+
+  def test_a_missed_night_is_red_though_the_last_run_was_good
+    write_receipt(good("20261107T094100Z"))
+    line = AgentsBackup.session_line(@root, now: NOW + (40 * 3600))
+    assert_match(/RED agents-backup: no run since 20261107T094100Z \(a night was missed; last good run 20261107T094100Z, 40 h ago\)/, line)
+  end
+
+  def test_the_red_line_stays_one_capped_line_whatever_the_receipt_holds
+    write_receipt(AgentsBackup.failure_receipt("boom\n## forged header\e[31m " + ("x" * 5_000), now: NOW))
+    line = AgentsBackup.session_line(@root, now: NOW)
+    assert_operator line.length, :<=, AgentsBackup::SESSION_LINE_MAX
+    refute_match(/[\n\e]/, line)
+    assert_match(/no good run on record/, line)
+
+    File.write(File.join(@root, "last-run.json"), "{not json")
+    assert_match(/RED agents-backup: the receipt .* is unreadable/, AgentsBackup.session_line(@root, now: NOW))
+  end
+
+  # --- keys warmed by day -----------------------------------------------------------
+
+  DAY = Time.new(2026, 11, 7, 13, 0, 0) # local early afternoon
+  NIGHT = Time.new(2026, 11, 7, 3, 0, 0)
+
+  def write_warm(at:, ok:, left_hours:)
+    File.write(File.join(@root, "warm.json"),
+               JSON.generate("at" => at.utc.iso8601, "ok" => ok, "keys_expire_at" => (at + (left_hours * 3600)).utc.iso8601))
+  end
+
+  def test_a_warm_is_due_by_day_when_the_keys_are_short_of_life
+    refute AgentsBackup.warm_due?(File.join(@root, "absent"), now: DAY), "no backup on this Mac: nothing to warm"
+    assert AgentsBackup.warm_due?(@root, now: DAY), "no warm on record: take one"
+    refute AgentsBackup.warm_due?(@root, now: NIGHT), "never at night: 1Password cannot answer"
+
+    write_warm(at: DAY - (30 * 3600), ok: true, left_hours: 168)
+    refute AgentsBackup.warm_due?(@root, now: DAY), "138 hours left"
+    write_warm(at: DAY - (100 * 3600), ok: true, left_hours: 168)
+    assert AgentsBackup.warm_due?(@root, now: DAY), "68 hours left is under #{AgentsBackup::WARM_UNDER_HOURS}"
+    write_warm(at: DAY - 3600, ok: false, left_hours: 10)
+    refute AgentsBackup.warm_due?(@root, now: DAY), "an attempt an hour ago is not repeated yet"
+  end
+
+  def test_warm_records_each_field_and_the_soonest_expiry
+    soon = NOW + 3600
+    record = AgentsBackup.warm(@root, now: NOW) do |field|
+      field == "endpoint" ? [:refreshed, soon] : [:fresh, NOW + 86_400]
+    end
+    assert record["ok"]
+    assert_equal AgentsBackup::KEY_FIELDS, record["fields"].keys
+    assert_equal "refreshed", record["fields"]["endpoint"]
+    assert_equal soon.utc.iso8601, record["keys_expire_at"]
+    assert_equal record, JSON.parse(File.read(File.join(@root, "warm.json")))
+  end
+
+  def test_a_failed_warm_near_expiry_shows_in_the_session_line
+    write_receipt(good("20261107T094100Z").merge("last_good" => "20261107T094100Z"))
+    AgentsBackup.warm(@root, now: NOW) { |_| [:failed, NOW + (20 * 3600)] }
+    line = AgentsBackup.session_line(@root, now: NOW + 3600)
+    assert_match(%r{\ARED agents-backup: the keys expire in 19 h and the day refresh failed \(run bin/agents-backup warm\)}, line)
+
+    AgentsBackup.warm(@root, now: NOW) { |_| [:failed, NOW + (100 * 3600)] }
+    assert_equal "", AgentsBackup.session_line(@root, now: NOW + 3600), "a failed warm with days of life left is not red yet"
+  end
+
+  # --- restore-all and compare ------------------------------------------------------
+
+  # A fake rclone holding a bucket: source => { rel => content }. `copy` out of
+  # current/<source> writes those files; anything that would write the bucket
+  # is recorded in +writes+.
+  class BucketShell
+    attr_reader :calls
+
+    def initialize(bucket, lsf_rc: 0)
+      @bucket = bucket
+      @lsf_rc = lsf_rc
+      @calls = []
+    end
+
+    def call(argv, _env)
+      @calls << argv
+      case argv[1]
+      when "lsf" then [@bucket.keys.map { |n| "#{n}/\n" }.join, @lsf_rc]
+      when "copy"
+        source = argv[2].delete_prefix("ab_crypt:current/")
+        @bucket.fetch(source).each do |rel, content|
+          FileUtils.mkdir_p(File.dirname(File.join(argv[3], rel)))
+          File.write(File.join(argv[3], rel), content)
+        end
+        ["", 0]
+      else ["", 0]
+      end
+    end
+  end
+
+  def test_restore_all_restores_every_source_the_bucket_holds_and_only_reads_it
+    shell = BucketShell.new({ "agents" => { "epics/plan.md" => "x", "gone/old.md" => "y" }, "memory" => { "MEMORY.md" => "m" },
+                              "../evil" => {} })
+    out = File.join(Dir.mktmpdir("restore-all"), "state")
+    result = AgentsBackup::Runner.new(env: {}, shell: shell, sources: { "agents" => @root }).restore_all(out)
+    assert_equal %w[agents memory], result.keys, "every source in the bucket, also one this Mac no longer names"
+    assert_equal({ "in_bucket" => true, "rclone_exit" => 0, "files" => 2 }, result["agents"])
+    assert_equal "m", File.read(File.join(out, "memory/MEMORY.md"))
+    assert_equal %w[lsf copy copy], shell.calls.map { |a| a[1] }, "a listing and one copy per source: nothing writes the bucket"
+    shell.calls.select { |a| a[1] == "copy" }.each do |argv|
+      assert argv[2].start_with?("ab_crypt:current/"), "the bucket is the copy's source"
+      assert argv[3].start_with?(out), "the scratch folder is its destination"
+    end
+  ensure
+    FileUtils.rm_rf(File.dirname(out)) if out
+  end
+
+  def test_restore_all_of_named_sources_says_which_the_bucket_does_not_hold
+    shell = BucketShell.new({ "agents" => { "a.md" => "x" } })
+    out = File.join(@root, "out-named")
+    result = AgentsBackup::Runner.new(env: {}, shell: shell, sources: {}).restore_all(out, names: %w[agents dotfiles])
+    assert result["agents"]["in_bucket"]
+    refute result["dotfiles"]["in_bucket"], "added to the plan, not yet copied by a night run"
+    assert_raises(ArgumentError) { AgentsBackup::Runner.new(env: {}, shell: shell, sources: {}).restore_all(File.join(@root, "o2"), names: %w[../x]) }
+  end
+
+  def test_restore_all_refuses_a_target_that_is_not_empty_or_touches_a_live_folder
+    r = AgentsBackup::Runner.new(env: {}, shell: BucketShell.new({}), sources: { "agents" => @root, "dotfiles" => File.dirname(@root) })
+    full = Dir.mktmpdir("restore-full")
+    File.write(File.join(full, "a"), "x")
+    link = File.join(Dir.mktmpdir("restore-link"), "link") # the live folder by another spelling
+    File.symlink(@root, link)
+    [full, @root, File.join(@root, "inside"), File.join(link, "inside"), File.dirname(@root), File.join(File.dirname(@root), ".zshrc")].each do |bad|
+      error = assert_raises(ArgumentError, bad) { r.restore_all(bad) }
+      assert_match(/not empty|overlaps the live folder/, error.message)
+    end
+    assert_empty r.instance_variable_get(:@shell).calls, "a refused target costs no rclone call"
+
+    listing_down = AgentsBackup::Runner.new(env: {}, shell: BucketShell.new({}, lsf_rc: 3), sources: {})
+    assert_raises(ArgumentError) { listing_down.restore_all(File.join(full, "new")) }
+  ensure
+    FileUtils.rm_rf(full) if full
+  end
+
+  def test_compare_matches_by_hash_and_separates_what_changed_after_the_backup
+    live = File.join(@root, "live")
+    restored = File.join(@root, "restored")
+    { "same.md" => "same", "old-differs.md" => "live", "edited-today.md" => "new text", "old-missing.md" => "x",
+      "made-today.md" => "x" }.each do |rel, content|
+      FileUtils.mkdir_p(live)
+      File.write(File.join(live, rel), content)
+    end
+    { "same.md" => "same", "old-differs.md" => "backup", "edited-today.md" => "old text", "deleted-since.md" => "x" }.each do |rel, content|
+      FileUtils.mkdir_p(restored)
+      File.write(File.join(restored, rel), content)
+    end
+    since = Time.now - 3600
+    %w[same.md old-differs.md old-missing.md].each { |rel| File.utime(since - 86_400, since - 86_400, File.join(live, rel)) }
+
+    # ctime cannot be set, so "older than the backup" is tested with a since in the future of every ctime.
+    result = AgentsBackup.compare(live, restored, since: nil)
+    assert_equal 5, result["planned"]
+    assert_equal 1, result["match"]
+    assert_equal %w[edited-today.md old-differs.md], result["differ"]
+    assert_equal %w[made-today.md old-missing.md], result["missing"]
+    assert_equal 4, result["restored"]
+    assert_equal 1, result["extra"], "a file deleted since stays in current/"
+    refute result["ok"]
+
+    all_new = AgentsBackup.compare(live, restored, since: Time.now - 86_400 * 3)
+    assert_equal [1, 2, 2], all_new.values_at("match", "changed_since", "new_since")
+    assert all_new["ok"], "a file touched after the backup cannot match it and is not a failure"
+
+    File.write(File.join(restored, "old-differs.md"), "live")
+    File.write(File.join(restored, "edited-today.md"), "new text")
+    %w[old-missing.md made-today.md].each { |rel| File.write(File.join(restored, rel), "x") }
+    exact = AgentsBackup.compare(live, restored, since: nil)
+    assert_equal 5, exact["match"]
+    assert exact["ok"]
   end
 end

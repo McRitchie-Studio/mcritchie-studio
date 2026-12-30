@@ -1,6 +1,5 @@
 # G2 Review — the two-lane senior review gate
-
-## Status: Active
+<!-- kind: reference -->
 
 G2 Review is the second branded testing gate: the **2-senior review** of a
 submitted PR, recorded as **two task-grain lanes** — **G2a Primary** (GateRun

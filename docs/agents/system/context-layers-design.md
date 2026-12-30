@@ -1,4 +1,5 @@
 # Context layers — design
+<!-- kind: design -->
 
 **Status: situational layer built.** Written with `scout-launches-itself`
 (2026-10-13), which built the split between mechanical must-dos and judgment
@@ -37,7 +38,7 @@ detached, and prints what it did last, after the dream bank.
 
 | Layer | Answers | Holds | Loads | Size |
 |-------|---------|-------|-------|------|
-| **General** | Who am I? | First Rules, the pipeline, the SOP registry, the platform dreams | At session start (`CLAUDE.md` → `AGENTS.md`, the session-start dream sequence) | Small, by budget; every line costs every session |
+| **General** | Who am I? | First Rules, the pipeline, the SOP registry, the platform dreams | At session start (`CLAUDE.md` → `AGENTS.md`, the session-start dream sequence; an answer to the owner on Slack, the web or email reads the same dream sequence) | Small, by budget; every line costs every session |
 | **Situational** | Where am I? | The current SOP step: its must-dos, its traps, its exit seam | On the first real request, and on entering each SOP step | One step's worth |
 | **Specific** | What am I working on? | The task (title, acceptance, context), Avi's brief, the dreams matched to the task's tags | On the first real request that names a task; re-read before submit | One task's worth |
 
@@ -109,7 +110,7 @@ What was decided in the build:
 - **A step dream is its own layer.** It names one registered SOP and one step and
   carries no `soul`; it lives under `docs/agents/dreams/sops/<sop>/`, never loads
   at session start or at a claim, and the selector does not match on it.
-- **Budgets per layer.** Platform 15, each soul 20, each SOP step 5 approved
+- **Budgets per layer.** Platform 25 (15 until 2026-12-28), each soul 20, each SOP step 5 approved
   dreams; proposed dreams do not count. `bin/dream index --check` and a test on
   the real bank fail over a cap. A full layer means a swap, not an add.
 - **`/dreams`** shows each step dream under its SOP and step.

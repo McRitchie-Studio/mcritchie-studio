@@ -65,8 +65,8 @@ class DreamCardsTest < Minitest::Test
   end
 
   def test_unit_without_a_board_report_the_local_count_decides
-    full = DreamCards.build(proposed: [ dream("in-one", souls: []) ], approved: approved(15, souls: []))
-    assert_equal [ "SWAP", "platform", 15, 15 ], full.first.to_h.values_at(:kind, :layer, :used, :cap)
+    full = DreamCards.build(proposed: [ dream("in-one", souls: []) ], approved: approved(25, souls: []))
+    assert_equal [ "SWAP", "platform", 25, 25 ], full.first.to_h.values_at(:kind, :layer, :used, :cap)
   end
 
   def test_unit_retire_cards_come_only_from_grades_that_say_the_dream_misleads

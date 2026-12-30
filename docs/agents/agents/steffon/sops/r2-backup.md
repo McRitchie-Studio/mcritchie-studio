@@ -1,7 +1,6 @@
 # R2 Backup
 <!-- registry: backup bucket, nightly run, garbage collection, restore -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `r2-backup` SOP. Cloudflare R2 has **no object versioning**,
 so an overwrite or delete on a production bucket is gone from that bucket the
@@ -381,13 +380,27 @@ Code's memory folder (`~/.claude/projects/-Users-alex/memory`) live in no git
 repository, so this Mac was their only copy until 2026-11-06 (task
 `safety-floor-settings`; 11-02 system audit, finding 8).
 
-- **Sources.** `agents` (`.agents`), `memory` (the memory folder),
-  `memory-archive` (`~/.claude/projects/-Users-alex/memory-archive`, the notes
-  moved out of memory on 2026-11-06), and `commercial-welding-llc`
-  (`/Users/alex/projects/commercial-welding-llc`, also in no git repository).
-  The last is optional: a Mac without that folder skips it. Every other source
-  must plan at least one file, or the run fails. The last two were added on
-  2026-12-20 (task `agent-backup-fails-loud`).
+- **Sources.** Eight, each a folder under `current/` in the bucket:
+
+  | Source | What it reads | Since |
+  |--------|---------------|-------|
+  | `agents` | `/Users/alex/projects/.agents` | 2026-11-06 |
+  | `memory` | `~/.claude/projects/-Users-alex/memory` | 2026-11-06 |
+  | `memory-archive` | `~/.claude/projects/-Users-alex/memory-archive` | 2026-12-20 |
+  | `commercial-welding-llc` | `/Users/alex/projects/commercial-welding-llc` | 2026-12-20 |
+  | `memory-projects` | `~/.claude/projects/-Users-alex-projects/memory` | 2026-12-28 |
+  | `claude-config` | `~/.claude/settings.json` and `~/.claude/disciplines/` | 2026-12-28 |
+  | `codex-config` | `~/.codex/config.toml` | 2026-12-28 |
+  | `dotfiles` | `~/.gitconfig`, `~/.zshrc`, `~/.config/mcritchie/app-ids.json` | 2026-12-28 |
+
+  The first three must plan at least one file, or the run fails. The others
+  are optional: a Mac without them skips them. The last three read only the
+  entries named (`AgentsBackup::ONLY`), never a sibling: `~/.claude` also
+  holds the transcripts, and `~/.codex` a login file.
+- **Not backed up, on purpose or not yet.** `~/.claude.json` and
+  `~/.codex/auth.json` (they hold logins); the session transcripts and
+  `/Users/alex/projects/.corpus` (about 1 GB each; Alex McRitchie has not
+  ruled on them); git stashes and desks (they belong to their repos).
 
 - **Bucket** `mcritchie-agents-backup`, private, `enam`. **Token**
   `r2-mcritchie-agents-backup`: Bucket Item Write on that bucket alone; it is
@@ -430,14 +443,56 @@ repository, so this Mac was their only copy until 2026-11-06 (task
   the `op` read: `bin/secret status`), then run
   `/Users/alex/projects/.agents/bin/agents-backup run` once and confirm
   `status` exits 0.
-- **Restore** one file into a folder, never in place:
+- **Red at session start.** The SessionStart hook (`bin/session-insights`)
+  reads the receipt and prints ONE line, first in the context, when the last
+  run failed, when the last good run is older than 36 hours (a night was
+  missed), or when the receipt is unreadable or absent (the job was never
+  installed on this Mac):
+  `RED agents-backup: the last run FAILED (<stamp>: <reason>); last good run
+  <stamp>, <n> h ago. Check: bin/agents-backup status`. It is silent on a good
+  night. The line is capped at 300
+  characters (`AgentsBackup.session_line`).
+- **Keys warmed by day.** The five keys are served from the secret cache for 7
+  days. `bin/agents-backup warm` re-reads from 1Password each key that has
+  under 72 hours left, and keeps the old copy when the read fails. The
+  SessionStart hook starts it, detached, between 07:00 and 22:00, at most once
+  in 4 hours, when the keys are that short; it records
+  `~/.agent-state-backup/warm.json` and logs to `warm.log` beside it. So the
+  03:41 run reads the cache and never waits on 1Password. Two backstops: a
+  failed warm with under 48 hours left joins the red line, and a night run
+  that finds a copy past its date with 1Password silent uses the copy on disk.
+  Before this, most failed nights were that one read.
+  `AGENTS_BACKUP_WARM_SPAWN=0` turns the hook's warm off.
+- **Restore one file** into a folder, never in place:
   `bin/agents-backup restore memory MEMORY.md --to /tmp/restore`. Copy it back
   by hand after you read it.
+- **Restore everything** into one empty folder:
+  `bin/agents-backup restore-all --to <dir> --verify`. It lists the sources
+  the bucket holds and copies each to `<dir>/<source>/`; name sources to
+  restore only those. It reads the bucket and writes nothing there. `<dir>`
+  must be empty or new, and may not be, hold, or sit inside a live source: a
+  restore never lands in place. The report names where each source belongs;
+  move it there by hand. On a new Mac this is the step that brings `.agents`
+  and memory back.
+- **Compare.** `--verify`, or `bin/agents-backup compare --to <dir>` later,
+  checks the restored folder against the live sources by SHA-256. A live file
+  touched after the last good run cannot match a backup taken before it, so
+  it is counted apart ("changed" or "new since the backup") and is not a
+  failure. An older file that differs or is missing is, and the command exits 1. Files
+  the backup holds that are gone here are counted too: `current/` keeps
+  every file ever copied.
 - **Proven 2026-11-06.** First run: 2,796 + 502 files, 0 failures; a raw listing
   showed 0 plaintext names and objects that begin `RCLONE`; the token was refused
   (403) on `mcritchie-studio-production`. Restore of `memory/MEMORY.md` and
   `agents/character-sheet-recipe.md` into a scratch folder matched the originals
   by SHA-256. A second run archived the 2 files it overwrote.
+- **Whole restore drilled 2026-12-28** (task `backup-restores-whole-state`).
+  `restore-all --verify` into an empty scratch folder: 4 sources, 4,470 files,
+  3 minutes 51 seconds, 5 cache reads and no 1Password read. Against 4,346
+  live files: 3,596 matched by SHA-256, 11 had changed and 739 were new since
+  that morning's run, 0 differed, 0 were missing; 863 restored files were
+  gone or moved here. The four sources added that day were not yet in the
+  bucket. Repeat the drill after their first night.
 
 ## Background — not needed to execute
 

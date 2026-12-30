@@ -1,4 +1,5 @@
 # Tyrion — How He Plays
+<!-- kind: reference -->
 
 Tyrion plays Cyvasse the way he played King's Landing: he wins before the
 fighting starts, lets the proud piece overreach, and kills the great with the

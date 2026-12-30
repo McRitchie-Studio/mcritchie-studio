@@ -1,4 +1,5 @@
 # Communication Protocol
+<!-- kind: reference -->
 
 ## Agent-to-Studio Communication
 

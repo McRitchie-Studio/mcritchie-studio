@@ -1,4 +1,5 @@
 # Affiliates and referrals — renting someone else's audience
+<!-- kind: reference -->
 
 **Kind:** framework · **Sources:** 16 videos (`DaRXece2ItE`, `60_7PU9JDIw`,
 `Z2tgZC_XkT4`, `B-ogfFiQpXg`, `OQf2Ba-Lp_4`, `oRqnTOT9ZG8`, `0EqJD2o-Mnk`,

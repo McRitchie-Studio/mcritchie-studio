@@ -1,4 +1,5 @@
 # Client dossier — the operator brand
+<!-- kind: reference -->
 
 **Read this before advising, and check the date on every number.**
 

@@ -1,7 +1,6 @@
 # Flatten Document
 <!-- registry: burn annotations and masks into a PDF or image so the content under them cannot be read, and prove it -->
-
-## Status: Active
+<!-- kind: sop -->
 
 The Pokémon's `flatten-document` SOP. It turns a marked-up file into page images,
 so a box drawn over a number really hides the number. Run it when Alex McRitchie

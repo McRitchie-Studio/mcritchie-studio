@@ -1,6 +1,5 @@
 # DoR — the Definition-of-Ready gate (builder + review gate-zero)
-
-## Status: Active
+<!-- kind: reference -->
 
 DoR is the branded testing gate for the **Definition-of-Ready verdict**: the
 deterministic `bin/dor-check` pass that decides whether a task is ready to

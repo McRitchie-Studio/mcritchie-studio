@@ -1,4 +1,5 @@
 # Asset Library Plan — files, documents and assets across the fleet
+<!-- kind: design -->
 
 ## Status: Completed (2026-10-11)
 

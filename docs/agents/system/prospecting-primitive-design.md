@@ -1,3 +1,4 @@
+<!-- kind: design -->
 <!-- Task prospecting-primitive-design (2026-12-05). Drafted by a Plan agent; the hub and engine cites were spot-checked (daily_app_report fetcher, recurring.yml, HealthReportsController). Line numbers are left out on purpose: they shift. -->
 
 # Prospecting primitive: engine CRM, hub news worker, Commercial Welding migration

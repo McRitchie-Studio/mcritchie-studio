@@ -1,7 +1,6 @@
 # Domain Purchase
 <!-- registry: buy on Cloudflare by API or on Squarespace, prove ownership -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Steffon's `domain-purchase` SOP: buy a new domain for **one of our own
 entities** and prove it is ours. Step 1 of

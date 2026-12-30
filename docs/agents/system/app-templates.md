@@ -1,4 +1,5 @@
 # App Templates — the base app and the web3 bolt-on
+<!-- kind: reference -->
 
 Every McRitchie app is built from one template; a Solana app adds a second on
 top. Decided by Alex McRitchie (fullest statement:

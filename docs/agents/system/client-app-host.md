@@ -1,4 +1,5 @@
 # The shared client-app host
+<!-- kind: reference -->
 
 Every app built through `/build` gets its first version as a **static bundle**. One
 shared host serves all of them at `<sub>.<preview domain>`, which is `mcritchie.app` in

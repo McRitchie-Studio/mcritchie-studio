@@ -123,4 +123,52 @@ class OrphanDbSweepTest < ActiveSupport::TestCase
                  "an unreadable cluster must abort; an empty list would read as 'no orphans' and " \
                  "a later --yes run would drop nothing while reporting success")
   end
+  # ---- the age floor --------------------------------------------------------
+  #
+  # `task begin` creates a desk's databases before the desk is on disk for the keep
+  # set to see. On 2026-12-28 a sweep that ran in that window named a live desk's new
+  # test database as an orphan. A young database is not an orphan yet.
+
+  test "a database younger than the floor is kept, and an old one is still dropped" do
+    old, young = script.orphan_age_partition(%w[app_development_old app_test_new],
+                                             { "app_development_old" => 9_000, "app_test_new" => 120 }, 7_200)
+
+    assert_equal %w[app_development_old], old
+    assert_equal %w[app_test_new], young, "a database two minutes old belongs to a desk still being cut"
+  end
+
+  test "a database exactly at the floor is old enough" do
+    old, young = script.orphan_age_partition(%w[a_development_b], { "a_development_b" => 7_200 }, 7_200)
+
+    assert_equal %w[a_development_b], old
+    assert_empty young
+  end
+
+  # An unknown never reads as permission to delete: no age for a name, or no ages at
+  # all (the cluster could not say), keeps the database.
+  test "a database of unknown age is kept" do
+    names = %w[a_development_b a_development_c]
+
+    assert_equal [[], names], script.orphan_age_partition(names, { "a_development_b" => nil }, 7_200)
+    assert_equal [[], names], script.orphan_age_partition(names, nil, 7_200)
+  end
+
+  test "the floor defaults to two hours and reads its override from the environment" do
+    assert_equal 7_200, script.orphan_db_min_age
+    ENV["ORPHAN_DB_MIN_AGE_SECONDS"] = "60"
+    assert_equal 60, script.orphan_db_min_age
+  ensure
+    ENV.delete("ORPHAN_DB_MIN_AGE_SECONDS")
+  end
+
+  test "the sweep applies the floor before it lists or drops anything" do
+    src = File.read(Rails.root.join("bin/agent-worktree"))
+    body = src[/when "sweep-orphan-dbs"(.*?)when "/m, 1]
+
+    refute_nil body, "the sweep-orphan-dbs dispatch moved — re-point this test"
+    floor = body.index("orphan_age_partition(orphans, database_ages, min_age)")
+    refute_nil floor, "the dispatch no longer applies the age floor"
+    assert_operator floor, :<, body.index("DROP DATABASE"), "the floor must run before any drop"
+  end
+
 end

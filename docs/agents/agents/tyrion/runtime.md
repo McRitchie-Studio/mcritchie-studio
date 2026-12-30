@@ -1,4 +1,5 @@
 # Tyrion — Runtime
+<!-- kind: reference -->
 
 How Tyrion plays real people and talks to them: on an isolated NUC of Alex McRitchie's,
 OpenClaw carries his Discord conversation, and his runner (`cyvasse`

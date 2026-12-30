@@ -1,4 +1,5 @@
 # The knowledge layer — design
+<!-- kind: design -->
 
 **Status: proposed, awaiting Alex McRitchie's review.** The final act of the
 `platform-audit-refactors` epic. Google Workspace is the knowledge shelf; Egnyte

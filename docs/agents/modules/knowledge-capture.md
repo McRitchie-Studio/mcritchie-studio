@@ -1,7 +1,6 @@
 # Knowledge Capture — one front door, every source
 <!-- registry: team@, intake protocol, sweep -->
-
-## Status: Active
+<!-- kind: sop -->
 
 The standing procedure for getting knowledge INTO the McRitchie knowledge
 layer: documents, transcripts, spreadsheets, brain-dumps — from any source,

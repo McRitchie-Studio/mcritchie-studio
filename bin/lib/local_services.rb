@@ -17,7 +17,7 @@ require_relative "bounded_command"
 # (config/claude_allow_rules.json) and a claude.ai sign-in. Whatever only the
 # operator can do lands on the build's closing checklist (Checklist), so after a
 # fresh-Mac rebuild he has to remember nothing
-# (docs/agents/system/house-burn-down.md, "First-run audit").
+# (docs/agents/agents/steffon/sops/burn-down.md, "Owner touches").
 #
 # Every command goes through a runner seam and every path is an argument, so the
 # tests drive it with a throwaway HOME, a fake launchctl and a fake claude

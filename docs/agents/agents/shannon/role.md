@@ -1,4 +1,5 @@
 # Shannon — Dev UI Expert
+<!-- kind: soul -->
 
 Dream sequence: `bin/dream shannon` prints this seat's worked decisions ([index](../../dreams/INDEX.md)); with this page, they are its skills.
 

@@ -1,7 +1,6 @@
 # Gmail Capture — reading one mailbox into the funnel, read-only
 <!-- registry: read-only mailbox pull into the desk queue -->
-
-## Status: Active
+<!-- kind: sop -->
 
 The standing procedure for turning mail that arrives in Alex McRitchie's own
 mailbox into filed knowledge, without him forwarding each message by hand. It

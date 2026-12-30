@@ -1,5 +1,6 @@
 # SOP — CW Warm-Lead Sweep
 <!-- registry: weekly warm-lead research for Commercial Welding, posted to the CW Outreach bench -->
+<!-- kind: sop -->
 
 **Owner:** Alex (Sales/Marketing) · **Runs:** every Sunday at 18:00 on Alex McRitchie's Mac
 (`bin/lead-sweep run`, launchd job `studio.mcritchie.lead-sweep`), or by hand.

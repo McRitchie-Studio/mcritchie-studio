@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_27_060000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -2659,8 +2659,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_060000) do
     t.string "to"
     t.datetime "updated_at", null: false
     t.bigint "user_id"
+    t.string "provider_message_id"
+    t.datetime "bounced_at"
     t.index ["created_at"], name: "index_studio_email_deliveries_on_created_at"
     t.index ["email_key"], name: "index_studio_email_deliveries_on_email_key"
+    t.index ["provider_message_id"], name: "index_studio_email_deliveries_on_provider_message_id"
     t.index ["sent"], name: "index_studio_email_deliveries_on_sent"
     t.index ["user_id"], name: "index_studio_email_deliveries_on_user_id"
   end
@@ -3094,6 +3097,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_060000) do
     t.string "status", default: "open", null: false
     t.string "title", null: false
     t.datetime "updated_at", null: false
+    t.string "resolution"
+    t.text "resolution_note"
     t.index ["slug"], name: "index_triage_findings_on_slug", unique: true
     t.index ["status"], name: "index_triage_findings_on_status"
     t.check_constraint "prior_art::text = ANY (ARRAY['unknown'::character varying::text, 'none'::character varying::text, 'found'::character varying::text])", name: "triage_findings_prior_art_known"

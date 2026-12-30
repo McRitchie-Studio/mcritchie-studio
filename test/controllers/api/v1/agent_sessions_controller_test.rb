@@ -89,25 +89,33 @@ module Api
         assert_match(/needs an admin session; pokemon holds a studio session/, error)
       end
 
-      # Carl's gap on phase one: the refusal above must not catch the shared token. A
-      # legacy bearer carries no session, so an admin-only release endpoint still
-      # serves it for the one release it stays accepted.
-      test "the shared token still reaches an admin-only release endpoint" do
+      # The shared token carries no session, so an admin-only endpoint refuses it
+      # as it refuses a studio session. It still passes the admin gate of a door a
+      # machine process works (Api::AgentSessionGate::SHARED_TOKEN_ADMIN_DOORS).
+      test "[integration] the shared token is refused on an admin-only release endpoint" do
         release = Release.open!
         path = "/api/v1/releases/#{release.slug}/events/ship_gate/start"
 
-        assert_difference -> { ReleaseEvent.count }, 1 do
+        assert_no_difference -> { ReleaseEvent.count } do
           post path, params: { event: { actor: "avi" } }, headers: @legacy, as: :json
         end
-        assert_response :created
-        assert_equal "avi", release.release_events.last.actor
+        assert_response :forbidden
+        assert_equal "SESSION_FORBIDDEN", response.parsed_body["error_code"]
+        assert_match(/needs an admin session; the shared token carries no session/, response.parsed_body["error"])
 
-        # The control: the same call with a studio session is refused.
         session = AgentSession.issue_studio!(soul: "pokemon", task: @task, issued_by: "task_claim")
         assert_no_difference -> { ReleaseEvent.count } do
           post path, params: { event: { actor: "avi" } }, headers: bearer(session), as: :json
         end
         assert_response :forbidden
+
+        # The control: an admin session records the step, under its own soul.
+        admin = AgentSession.create!(soul: "steffon", tier: "admin", issued_by: "operator_grant")
+        assert_difference -> { ReleaseEvent.count }, 1 do
+          post path, params: { event: { actor: "avi" } }, headers: bearer(admin), as: :json
+        end
+        assert_response :created
+        assert_equal "steffon", release.release_events.last.actor
       end
 
       # A desk that dropped its session falls back to the shared token and names the

@@ -16,6 +16,7 @@ require "rbconfig"
 require "tmpdir"
 require "fileutils"
 require "time"
+require "stringio"
 require_relative "../support/session_env"
 
 load File.expand_path("../../bin/session-insights", __dir__)
@@ -171,6 +172,54 @@ class SessionInsightsTest < Minitest::Test
     assert_includes dreams, "### Helper agents", "the helper roster rides the platform sequence"
   end
 
+  # ── [unit] the preload follows the session model and the lift file ─────────
+
+  def test_unit_the_session_model_comes_from_stdin_then_the_env_then_claudes_settings
+    Dir.mktmpdir do |config|
+      File.write(File.join(config, "settings.json"), '{"model":"fable"}')
+      read = ->(text, env = {}) { SessionInsights.new(env: env, input: text && StringIO.new(text)).session_model }
+      claude = { "CLAUDECODE" => "1", "CLAUDE_CONFIG_DIR" => config }
+
+      assert_equal "gpt-5.6-luna", read.('{"hook_event_name":"SessionStart","model":"gpt-5.6-luna"}', claude)
+      assert_equal "claude-opus-5-6", read.('{"source":"startup"}', claude.merge("ANTHROPIC_MODEL" => "claude-opus-5-6"))
+      assert_equal "fable", read.('{"source":"startup"}', claude), "Claude Code's event names no model"
+      assert_nil read.('{"source":"startup"}', "CLAUDE_CONFIG_DIR" => config), "another runtime never reads Claude's settings"
+      [ nil, "", "not json" ].each { |text| assert_nil read.(text), text.inspect }
+      assert_nil read.(nil, claude.merge("CLAUDE_CONFIG_DIR" => "/nonexistent"))
+    end
+  end
+
+  def test_unit_dreams_load_question_and_answer_only_highest_lift_first
+    Dir.mktmpdir do |dir|
+      %w[alpha beta].each do |slug|
+        File.write(File.join(dir, "#{slug}.md"),
+                   "---\nquestion: \"#{slug}?\"\nanswer: \"Yes.\"\nwhy: \"Because.\"\nstatus: approved\n---\n")
+      end
+      File.write(File.join(dir, "lift.yml"), "dreams:\n  alpha: { m: { lift: 0.0 } }\n  beta: { m: { lift: 1.0 } }\n")
+
+      dreams = SessionInsights.new(env: {}, dreams_dir: dir).dream_context
+
+      assert_operator dreams.index("(`beta`)"), :<, dreams.index("(`alpha`)")
+      refute_includes dreams, "Why:"
+    end
+  end
+
+  def test_unit_the_saddle_quiz_line_rides_the_block_and_is_absent_before_a_first_run
+    Dir.mktmpdir do |root|
+      env = { "SADDLE_EVAL_ROOT" => root }
+      assert_equal "", SessionInsights.new(env: env).saddle_context
+
+      File.write(File.join(root, "quiz.json"), JSON.generate(
+        "ran_at" => Time.now.utc.iso8601,
+        "runtimes" => { "claude" => { "started" => true, "passed" => 13, "total" => 13, "missed" => [] },
+                        "codex" => { "started" => false, "error" => "model not supported" } }
+      ))
+      line = SessionInsights.new(env: env).saddle_context
+
+      assert_match(/\ASaddle quiz \d{4}-\d\d-\d\d: Claude 13\/13 · Codex RED, did not start \(model not supported\)\.\z/, line)
+    end
+  end
+
   def test_unit_a_souls_dreams_stay_out_of_the_session_start_block
     soul_only = DreamBank.approved.reject(&:platform?)
     dreams = SessionInsights.new(env: {}, dreams_dir: DreamBank::DEFAULT_DIR).dream_context
@@ -225,6 +274,107 @@ class SessionInsightsTest < Minitest::Test
     end
   end
 
+  # ── the nightly backup's red line (task backup-restores-whole-state) ────────
+
+  def backup_receipt(dir, receipt)
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "last-run.json"), JSON.generate(receipt))
+  end
+
+  FAILED_NIGHT = { "stamp" => Time.now.utc.strftime("%Y%m%dT%H%M%SZ"), "ok" => false, "sources" => {},
+                   "reason" => "could not read access-key-id from r2.mcritchie-agents-backup",
+                   "last_good" => (Time.now.utc - (60 * 3600)).strftime("%Y%m%dT%H%M%SZ") }.freeze
+
+  def test_unit_a_failed_backup_night_is_one_red_line
+    Dir.mktmpdir do |dir|
+      backup_receipt(dir, FAILED_NIGHT)
+      line = tool("AGENTS_BACKUP_RECEIPT_DIR" => dir).agents_backup_context
+      assert_match(/\ARED agents-backup: the last run FAILED .*could not read access-key-id.*last good run .*60 h ago/, line)
+      assert_equal 1, line.lines.size
+      assert_operator line.size, :<=, 300
+    end
+  end
+
+  def test_unit_a_good_night_says_nothing_and_a_mac_with_no_receipt_is_red
+    Dir.mktmpdir do |dir|
+      assert_match(/RED agents-backup: no backup has ever run/, tool("AGENTS_BACKUP_RECEIPT_DIR" => dir).agents_backup_context)
+      now = Time.now.utc.strftime("%Y%m%dT%H%M%SZ")
+      backup_receipt(dir, "stamp" => now, "ok" => true, "last_good" => now)
+      assert_equal "", tool("AGENTS_BACKUP_RECEIPT_DIR" => dir).agents_backup_context
+    end
+  end
+
+  # A test process never reads the operator's real receipt, and never starts a warm.
+  def test_unit_a_sandboxed_run_reads_no_receipt_and_starts_no_warm
+    Dir.mktmpdir do |home|
+      backup_receipt(File.join(home, ".agent-state-backup"), FAILED_NIGHT)
+      started = []
+      armed = SessionInsights.new(env: { "HOME" => home, "TASK_USAGE_SANDBOX" => "1" }, spawn: ->(*a) { started << a })
+      assert_nil armed.agents_backup_dir
+      assert_equal "", armed.agents_backup_context
+      armed.warm_backup_keys
+      assert_empty started
+
+      live = SessionInsights.new(env: { "HOME" => home }, spawn: ->(*a) { started << a })
+      assert_match(/RED agents-backup/, live.agents_backup_context)
+    end
+  end
+
+  def test_unit_the_hook_starts_a_warm_only_when_one_is_due
+    Dir.mktmpdir do |dir|
+      day = Time.new(2026, 12, 28, 13, 0, 0)
+      started = []
+      hook = SessionInsights.new(env: { "AGENTS_BACKUP_RECEIPT_DIR" => dir }, spawn: ->(argv, log) { started << [ argv, log ] })
+      File.write(File.join(dir, "warm.json"), JSON.generate("at" => (day - 86_400).utc.iso8601, "ok" => true,
+                                                            "keys_expire_at" => (day + (140 * 3600)).utc.iso8601))
+      hook.warm_backup_keys(now: day)
+      assert_empty started, "140 hours of life left: no warm"
+
+      File.write(File.join(dir, "warm.json"), JSON.generate("at" => (day - 86_400).utc.iso8601, "ok" => true,
+                                                            "keys_expire_at" => (day + (40 * 3600)).utc.iso8601))
+      hook.warm_backup_keys(now: Time.new(2026, 12, 28, 3, 41, 0))
+      assert_empty started, "not at night"
+      hook.warm_backup_keys(now: day)
+      assert_equal [ [ [ File.expand_path("../../bin/agents-backup", __dir__), "warm" ], File.join(dir, "warm.log") ] ], started
+
+      off = SessionInsights.new(env: { "AGENTS_BACKUP_RECEIPT_DIR" => dir, "AGENTS_BACKUP_WARM_SPAWN" => "0" },
+                                spawn: ->(*a) { started << a })
+      off.warm_backup_keys(now: day)
+      assert_equal 1, started.size, "AGENTS_BACKUP_WARM_SPAWN=0 turns the warm off"
+    end
+  end
+
+  # [integration] The acceptance: a failed night shows red at the next session
+  # start, ahead of everything else, and the whole context stays under the cap.
+  def test_integration_a_failed_backup_night_shows_red_at_session_start
+    Dir.mktmpdir do |proj|
+      receipts = File.join(proj, "receipts")
+      backup_receipt(receipts, FAILED_NIGHT)
+      out, _err, status = run_bin(proj: proj, insights: [ { "slug" => "write the failing test first", "disposition" => "good" } ],
+                                  extra_env: { "AGENTS_BACKUP_RECEIPT_DIR" => receipts })
+      assert_equal 0, status.exitstatus
+      context = JSON.parse(out).dig("hookSpecificOutput", "additionalContext")
+      red = context.lines.grep(/RED agents-backup/)
+      assert_equal 1, red.size, "one line"
+      assert_match(/the last run FAILED .*could not read access-key-id/, red.first)
+      assert_operator context.index("RED agents-backup"), :<, context.index("write the failing test first")
+      assert context.start_with?("RED agents-backup"), "the red line leads the whole context, dreams included"
+      assert_operator context.size, :<, HOOK_CAP
+      refute File.exist?(File.join(receipts, "warm.log")), "a test run starts no warm"
+
+      File.delete(File.join(receipts, "last-run.json"))
+      out, = run_bin(proj: proj, insights: [ { "slug" => "write the failing test first", "disposition" => "good" } ],
+                     extra_env: { "AGENTS_BACKUP_RECEIPT_DIR" => receipts })
+      assert_match(/RED agents-backup: no backup has ever run on this Mac/, out, "a night that never ran writes nothing: still red")
+      with_dream_dir do |dreams|
+        out, = run_bin(proj: proj, dreams_dir: dreams, insights: [], extra_env: { "AGENTS_BACKUP_RECEIPT_DIR" => receipts })
+        context = JSON.parse(out).dig("hookSpecificOutput", "additionalContext")
+        assert_includes context, "## Dreams"
+        assert context.start_with?("RED agents-backup"), "the red line leads the dreams too"
+      end
+    end
+  end
+
   private
 
   def with_dream_dir
@@ -254,7 +404,7 @@ class SessionInsightsTest < Minitest::Test
   #
   # dreams_dir defaults to the empty tmp project dir, NOT the repo's real bank: the
   # insight tests must not start failing the day a dream is approved.
-  def run_bin(proj:, insights:, dreams_dir: proj)
+  def run_bin(proj:, insights:, dreams_dir: proj, extra_env: {})
     server = TCPServer.new("127.0.0.1", 0)
     port = server.addr[1]
     thread = Thread.new { serve(server, insights) }
@@ -265,7 +415,7 @@ class SessionInsightsTest < Minitest::Test
       "CLAUDE_PROJECTS_DIR" => proj,
       "DREAM_BANK_DIR" => dreams_dir,
       "ATOMIC_CAPTURE_URL" => "http://127.0.0.1:#{port}"
-    )
+    ).merge(extra_env)
     Open3.capture3(env, RbConfig.ruby, BIN)
   ensure
     server&.close

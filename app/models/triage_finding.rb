@@ -24,7 +24,19 @@ class TriageFinding < ApplicationRecord
   # reader to supply "none", and the reader will.
   PRIOR_ART_STATES = %w[unknown none found].freeze
 
+  # HOW A FINDING LEAVES THE INBOX without becoming a task. A close always says
+  # which way, and why (`resolution_note`); the status it lands on is `dismissed`,
+  # so every reader of the three statuses reads it as before.
+  #
+  #   resolved — the thing the finding named is fixed, or no longer true.
+  #   folded   — one of several findings with one cause; the note names the
+  #              finding or the cluster that carries it.
+  #   expired  — it sat open past the window with no promote; the note says how long.
+  RESOLUTIONS = %w[resolved folded expired].freeze
+
   validates :title, presence: true
+  validates :resolution, inclusion: { in: RESOLUTIONS }, allow_nil: true
+  validates :resolution_note, presence: true, if: -> { resolution.present? }
   validates :status, inclusion: { in: STATUSES }
   validates :prior_art, inclusion: { in: PRIOR_ART_STATES }
   validates :slug, presence: true, uniqueness: true
@@ -32,6 +44,9 @@ class TriageFinding < ApplicationRecord
   attr_readonly :slug
 
   before_validation :generate_slug, on: :create
+  # A finding put back in the inbox (StateCheckConstraints#record_signal reopens
+  # its own) carries no close.
+  before_validation { self.resolution = self.resolution_note = nil if status == "open" }
 
   scope :recent, -> { order(created_at: :desc) }
   scope :open_findings, -> { where(status: "open").recent }
@@ -46,6 +61,15 @@ class TriageFinding < ApplicationRecord
 
   def dismiss!
     update!(status: "dismissed", resolved_at: Time.current)
+  end
+
+  # Close an OPEN finding one of the RESOLUTIONS ways, with its reason. A finding
+  # that already left the inbox is refused: a close never rewrites a promote or
+  # an earlier close.
+  def close!(resolution:, note:, now: Time.current)
+    raise ArgumentError, "#{slug} is already #{status}" unless status == "open"
+
+    update!(status: "dismissed", resolution: resolution.to_s, resolution_note: note.to_s.strip, resolved_at: now)
   end
 
   def prior_art_investigated?

@@ -1,4 +1,5 @@
 # Credentials
+<!-- kind: reference -->
 
 Credential docs are split into two layers:
 
@@ -238,9 +239,10 @@ bin/harness-key status                  # the slug, the machine and the key's le
 ```
 
 The key is kept in the [secret cache](secret-cache.md),
-`<projects>/.secret-cache/harness-key.json`, owner-only, and no command prints it
-(the old `<projects>/.agents/harness-key.json` is a symlink to it until every
-reader has switched). It has no expiry: `bin/rails agent_sessions:keys` lists every
+`<projects>/.secret-cache/harness-key.json`, owner-only, and no command prints it.
+A key granted before 2026-10-27 stays a regular file at the old path,
+`<projects>/.agents/harness-key.json`, and is read from there; its next write
+moves it into the cache and leaves a symlink (`bin/lib/harness_key.rb`). It has no expiry: `bin/rails agent_sessions:keys` lists every
 key without a value, and `bin/rails agent_sessions:revoke SLUG=<sess-…>` ends one
 at once. A machine with no key, or whose key was revoked, presents the shared
 token and says so.
@@ -397,8 +399,8 @@ vault field by digest, and production had no stored fact when they were set
   name, `heroku config --json --app <app> | jq '(.ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY // "") != ""'`
   answers `true` only when the name is present and non-empty; the same
   expression on an absent name answers `false`, which is the control
-  ([`house-burn-down.md`](../system/house-burn-down.md), the hub `.env` block,
-  where the idiom comes from).
+  ([`ecosystem-build.md`](../system/ecosystem-build.md#gotchas-the-script-encodes),
+  where the idiom is kept).
 - Losing the primary key or the salt from both the app's config and its item
   makes every stored fact value unreadable, and nothing recovers one. The
   stored TikTok connection becomes unreadable too; that one recovers by signing
@@ -755,9 +757,23 @@ the dotted-JWT redaction pattern, and the revoke-and-re-mint procedure are in
 On a wiped machine:
 
 1. Clone `mcritchie-studio`.
-2. Run `bin/ecosystem-build` until it stops at the 1Password token step.
-3. Copy the service account token to the clipboard.
-4. Run `bin/setup-1pass-token`.
-5. Re-run `bin/ecosystem-build`.
+2. Run `bin/ecosystem-build --preflight`. It installs nothing and names the token step.
+3. Create the AGENT service account (Developer Tools, Service Accounts; read on
+   `studio-agents`) and copy its token to the clipboard.
+4. Run `brew install --cask 1password-cli && bin/setup-1pass-token`, then `source ~/.zprofile`.
+5. Run `bin/ecosystem-build`.
+6. Before a production deploy: a SECOND, separate service account with read on
+   `studio-agents-admin` only, then `bin/setup-1pass-token --admin`. Do not add the
+   admin vault to the agent's account: one token that sees both vaults ends the isolation.
 
-The full recovery path lives in [`../system/house-burn-down.md`](../system/house-burn-down.md).
+Verify both lanes; a missing admin token is silent until a deploy. Run the second
+line in a shell that has sourced `~/.zprofile.admin`:
+
+```bash
+eval "$(bin/gh-auth-refresh --export)" && gh api rate_limit --jq .rate.remaining   # agent
+bin/gh-token --identity deployer >/dev/null && echo "deployer OK"                  # admin
+```
+
+To rotate either token, copy the new one and run the same command again: each
+replaces only its own line. The full recovery path is the
+[`burn-down`](../agents/steffon/sops/burn-down.md) SOP.

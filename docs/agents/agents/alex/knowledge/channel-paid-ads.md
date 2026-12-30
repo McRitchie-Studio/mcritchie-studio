@@ -1,4 +1,5 @@
 # Paid ads — creative is the spend ceiling, and the ratio is the permission
+<!-- kind: reference -->
 
 **Kind:** framework · **Sources:** 15 videos (`reisEL_D7xc`, `fSbqaTlWaYI`,
 `i7bLRKwKSms`, `j2TZMFkj71Q`, `OQf2Ba-Lp_4`, `N5MExtki_VI`, `9Dc2UQbQNTo`,

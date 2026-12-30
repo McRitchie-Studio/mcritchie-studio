@@ -1,7 +1,6 @@
 # Sleeper Auction Watch
 <!-- registry: live draft valuation -->
-
-## Status: Active
+<!-- kind: sop -->
 
 This is Turf Monster's `sleeper-auction-watch` SOP. It sits beside Alex McRitchie
 during a live Sleeper **auction** draft: it builds a dollar valuation for every

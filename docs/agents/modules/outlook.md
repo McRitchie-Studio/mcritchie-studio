@@ -1,5 +1,6 @@
 # Outlook — read Commercial Welding's Microsoft 365 mail
 <!-- registry: read amcritchie@ and accounting@commercialweldingusa.com with bin/outlook; the Entra app, consent, rotation and the mailbox scope -->
+<!-- kind: sop -->
 
 ## Status: Active (2026-11-28)
 

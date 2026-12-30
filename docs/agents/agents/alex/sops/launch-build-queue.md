@@ -1,7 +1,6 @@
 # Launch Build Queue SOP
 <!-- registry: work /build app requests: claim, build, point the subdomain, mark live -->
-
-## Status: Active
+<!-- kind: sop -->
 
 `/build` is McRitchie Studio's app funnel. A visitor describes an app, creates a
 free account, and claims `<name>.mcritchie.app`. Each request is **queued**

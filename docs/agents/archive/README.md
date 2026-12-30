@@ -1,4 +1,5 @@
 # Frozen docs archive
+<!-- kind: map -->
 
 The frozen history that lived here was removed on 2026-11-01, on Alex McRitchie's
 ruling. Git keeps every file. Read one at the commit that last held it:

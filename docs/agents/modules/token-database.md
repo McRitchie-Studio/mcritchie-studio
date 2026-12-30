@@ -1,4 +1,5 @@
 # The Token Database
+<!-- kind: reference -->
 
 **Purpose.** Give a new app that stores nothing yet a real, empty database, so
 the shared tooling works on it from the first desk. Move it to Postgres the day

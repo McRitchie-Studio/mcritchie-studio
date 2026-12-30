@@ -1,5 +1,6 @@
 # Plain Technical English — STE-80, the reply primitive
 <!-- registry: STE-80: write every agent reply in plain technical English, about 80% of ASD-STE100 -->
+<!-- kind: sop -->
 
 **Invocation:** `plain-technical-english` · **Owner:** Shared · **Read this file, then write that way.**
 

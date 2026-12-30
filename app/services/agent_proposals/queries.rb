@@ -41,9 +41,12 @@ module AgentProposals
     end
 
     # The newest hub sign-in email to one address (Studio::EmailDelivery, the
-    # engine's send record) and its state: queued (not sent, no error), sent,
-    # or failed (an error recorded). Bounces are not tracked: the hub records
-    # no provider webhook. The address is masked in the answer.
+    # engine's send record) and its state: bounced (Resend's email.bounced
+    # webhook named the row's provider_message_id; Webhooks::ResendEventsController
+    # stamps bounced_at), sent, failed (an error recorded) or queued (not sent,
+    # no error), in that precedence. A row sent before studio-engine 0.150.0
+    # stored no provider id, so it can never show bounced. The address is masked
+    # in the answer.
     def magic_link_delivery(params)
       host = params.fetch("app_host", Operations::MINT_HOSTS.first).to_s
       raise Unavailable, "only #{Operations::MINT_HOSTS.join(', ')} send records are readable from here." unless Operations::MINT_HOSTS.include?(host)
@@ -54,12 +57,13 @@ module AgentProposals
       row = Studio::EmailDelivery.where(email_key: "UserMailer#magic_link").where("LOWER(\"to\") = ?", email).recent.first
       return "#{host} has sent no sign-in email to #{who}." if row.nil?
 
-      state, at = if row.sent? then [ "sent", row.sent_at || row.updated_at ]
+      state, at = if row.has_attribute?(:bounced_at) && row.bounced_at.present? then [ "bounced", row.bounced_at ]
+                  elsif row.sent? then [ "sent", row.sent_at || row.updated_at ]
                   elsif row.error.present? then [ "failed", row.updated_at ]
                   else [ "queued", row.created_at ]
                   end
       stamp = at.in_time_zone("America/Denver").strftime("%Y-%m-%d %H:%M %Z")
-      "#{host}'s last sign-in email to #{who}: #{state} (#{stamp}, delivery #{row.id}). Bounces are not tracked yet."
+      "#{host}'s last sign-in email to #{who}: #{state} (#{stamp}, delivery #{row.id})."
     end
 
     # Turf Monster's recent contests with their state, entry and paid-entry

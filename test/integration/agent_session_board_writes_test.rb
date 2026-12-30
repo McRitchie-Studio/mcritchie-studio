@@ -61,7 +61,7 @@ class AgentSessionBoardWritesTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
-  test "a studio session cannot update an agent; an admin session and the shared token can" do
+  test "[integration] a studio session and the shared token cannot update an agent; an admin session can" do
     agent = agents(:alex_agent)
 
     patch api_v1_agent_path(agent.slug), params: { config: { "model" => "forged" } },
@@ -77,8 +77,9 @@ class AgentSessionBoardWritesTest < ActionDispatch::IntegrationTest
 
     patch api_v1_agent_path(agent.slug), params: { config: { "model" => "by-legacy" } },
                                          headers: @legacy, as: :json
-    assert_response :ok
-    assert_equal "by-legacy", agent.reload.config["model"]
+    assert_response :forbidden
+    assert_match(/needs an admin session; the shared token carries no session/, body["error"])
+    assert_equal "by-admin", agent.reload.config["model"]
   end
 
   test "a studio session still reads an agent" do

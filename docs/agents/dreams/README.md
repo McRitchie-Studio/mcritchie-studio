@@ -19,7 +19,7 @@ Alex McRitchie approves with one click on `/dreams`. `bin/dream apply-approvals`
 writes his recorded clicks into the files in one batch task; it carries out his
 approval and is never an agent's own.
 
-Each layer has a budget of approved dreams (platform 15, a soul 20, an SOP step 5);
+Each layer has a budget of approved dreams (platform 25, a soul 20, an SOP step 5);
 a full layer means a swap, not an add. The budgets and the steps that print a
 moment card are in [`../modules/dream.md`](../modules/dream.md).
 

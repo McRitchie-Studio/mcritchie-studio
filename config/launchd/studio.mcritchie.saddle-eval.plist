@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  TEMPLATE for bin/saddle-eval's weekly launchd job: the cold-start quiz on
+  Claude and Codex (docs/agents/modules/saddle-evals.md). Never copy this file by
+  hand: `bin/saddle-eval install` fills the double-braced placeholders
+  (SaddleEval::LaunchAgent#render) and loads the result from
+  ~/Library/LaunchAgents. Alex McRitchie runs the install himself:
+
+    /Users/alex/projects/.agents/bin/saddle-eval install
+
+  It runs Mondays at 07:10 local time. A Mac asleep then runs it at wake. The
+  login shell (zsh -l) loads ~/.zprofile for Homebrew's PATH (claude, codex). The
+  script is the fixed-path tooling copy, which every production ship refreshes.
+  LANG and LC_ALL: launchd passes no locale, and Ruby then reads UTF-8 as
+  US-ASCII. The result is one line at every session start; this job's own stdout
+  and stderr go to the log named below.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{LABEL}}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>-lc</string>
+    <string>exec {{BIN}}/saddle-eval quiz</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>{{PROJECTS}}</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>{{HOME}}</string>
+    <key>LANG</key>
+    <string>en_US.UTF-8</string>
+    <key>LC_ALL</key>
+    <string>en_US.UTF-8</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Weekday</key>
+    <integer>1</integer>
+    <key>Hour</key>
+    <integer>7</integer>
+    <key>Minute</key>
+    <integer>10</integer>
+  </dict>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>{{LOG}}</string>
+  <key>StandardErrorPath</key>
+  <string>{{LOG}}</string>
+</dict>
+</plist>
