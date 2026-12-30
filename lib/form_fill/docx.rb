@@ -31,7 +31,10 @@ module FormFill
       fields = control_fields + cell_fields + blank_fields
       fields.sort_by! { |f| f[:at] }
       Classify.mark_signature_dates(fields) { |a, b| (a[:at][0] - b[:at][0]).abs <= 2 || (a[:row] && a[:row] == b[:row]) }
-      fields.each { |f| f.delete(:at) || true and f.delete(:row) }
+      fields.each do |field|
+        field.delete(:at)
+        field.delete(:row)
+      end
     end
 
     def text_map(limit: 600)
