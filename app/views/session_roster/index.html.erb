@@ -132,4 +132,68 @@
       No session matches this filter in the last 60 days.
     </p>
   <% end %>
+
+  <%# Tooling sessions: what a soul's root key minted for one tool (config/tools.yml),
+      and the checks the tool's app made at the hub. Never a token or a key. %>
+  <% tool_pill = { "live" => ["Live", :primary], "expired" => ["Expired", :muted], "revoked" => ["Revoked", :danger] } %>
+  <% stamp = ->(time) { time && l(time.in_time_zone(ApplicationHelper::RELEASE_LANDING_ZONE), format: "%b %-d %-l:%M%P") } %>
+  <section class="space-y-3" aria-labelledby="tool-sessions-heading" data-test="tool-sessions">
+    <div>
+      <h2 id="tool-sessions-heading" class="text-lg font-semibold text-heading">Tooling sessions</h2>
+      <p class="mt-1 text-sm text-muted max-w-3xl">
+        A tool holds no standing secret. Its soul's root key mints a session of one hour for one tool
+        and one scope, and the app the tool calls checks it here on every call. Times are Mountain Time.
+      </p>
+    </div>
+    <% if @tool_sessions.any? %>
+      <div class="overflow-x-auto rounded-lg border border-subtle bg-surface">
+        <table class="w-full min-w-[60rem] text-sm" data-test="tool-sessions-table">
+          <thead class="bg-surface-alt text-left text-xs uppercase tracking-wide text-muted">
+            <tr>
+              <th class="px-4 py-3 font-semibold">Session</th>
+              <th class="px-4 py-3 font-semibold">Caller</th>
+              <th class="px-4 py-3 font-semibold">Minted</th>
+              <th class="px-4 py-3 font-semibold">Expires</th>
+              <th class="px-4 py-3 font-semibold text-right">Calls</th>
+              <th class="px-4 py-3 font-semibold">Last used</th>
+              <th class="px-4 py-3 font-semibold">State</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-subtle">
+            <% @tool_sessions.each do |row| %>
+              <% state = row.state(@roster.now) %>
+              <tr class="hover:bg-surface-alt/70" data-test="tool-session-row" data-session="<%= row.slug %>" data-state="<%= state %>">
+                <td class="px-4 py-3 align-top">
+                  <div class="font-semibold text-heading" data-test="tool-session-label"><%= row.label %></div>
+                  <div class="font-mono text-2xs text-muted"><%= row.slug %></div>
+                </td>
+                <td class="px-4 py-3 align-top text-body" data-test="tool-session-caller"><%= row.caller %></td>
+                <td class="px-4 py-3 align-top whitespace-nowrap tabular-nums text-muted">
+                  <time datetime="<%= row.minted_at.iso8601 %>"><%= stamp.call(row.minted_at) %></time>
+                </td>
+                <td class="px-4 py-3 align-top whitespace-nowrap tabular-nums text-muted">
+                  <time datetime="<%= row.expires_at.iso8601 %>"><%= stamp.call(row.expires_at) %></time>
+                </td>
+                <td class="px-4 py-3 align-top text-right tabular-nums" data-test="tool-session-calls"><%= row.calls %></td>
+                <td class="px-4 py-3 align-top whitespace-nowrap tabular-nums" data-test="tool-session-last-used">
+                  <% if row.last_used_at %>
+                    <time datetime="<%= row.last_used_at.iso8601 %>"><%= stamp.call(row.last_used_at) %></time>
+                  <% else %>
+                    <span class="text-xs text-muted">Never</span>
+                  <% end %>
+                </td>
+                <td class="px-4 py-3 align-top" data-test="tool-session-state">
+                  <%= render Studio::BadgeComponent.new(text: tool_pill[state][0], tone: tool_pill[state][1]) %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <p class="rounded-xl border border-dashed border-subtle p-6 text-sm text-muted" data-test="tool-sessions-empty">
+        No tooling session was minted in the last 60 days.
+      </p>
+    <% end %>
+  </section>
 </section>

@@ -1980,3 +1980,12 @@ Task.create!(title: "Roster chase demo", slug: "e2e-roster-chase-demo", stage: "
              agent_slug: "mack", session_id: "e2e-roster-chase",
              metadata: { "devops" => { "kind" => "feature", "repositories" => ["mcritchie-studio"] } })
 puts "Seeded: session roster (one wrapped, one to chase)"
+
+# --- Tooling sessions on the roster (/devops/sessions) ------------------------
+# One root key for hank (the digest only, of a value nothing else holds) and two
+# sessions it minted: one live and checked twice, one revoked and never used.
+tool_key = ToolRootKey.register!(soul: "hank", digest: Digest::SHA256.hexdigest("e2e-tool-root-key"))
+tool_live = AgentSession.mint_tool!(root_key: tool_key, tool: "email-to-prospect", caller: "e2e intake run")
+2.times { ToolSessionUse.create!(agent_session: tool_live, app: "commercial-welding", endpoint: "POST /_studio/prospects", outcome: "active") }
+AgentSession.mint_tool!(root_key: tool_key, tool: "lead-validation-sweep", caller: "e2e sweep run").revoke!(by: "e2e")
+puts "Seeded: tooling sessions (one live with two checks, one revoked)"

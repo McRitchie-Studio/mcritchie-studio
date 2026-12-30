@@ -11,6 +11,9 @@
 #
 # No prompt text reaches this page: the goal column is the session's own
 # narration (its first and latest activity reason).
+#
+# Tooling sessions (#tool_sessions) share the page: they are rows of AgentSession,
+# not of the three tables above, and have no ending to chase.
 class SessionRoster
   WINDOW = 60.days
   WRAP_OUTCOME = "session wrapped".freeze
@@ -75,6 +78,20 @@ class SessionRoster
     end
   end
 
+  # A tooling session (AgentSession, tier `tool`): what a soul's root key minted
+  # for one tool, with the checks the tool's app made against it.
+  TOOL_LIMIT = 200
+  ToolRow = Struct.new(:slug, :label, :caller, :minted_at, :expires_at, :revoked_at, :calls, :last_used_at,
+                       keyword_init: true) do
+    # live, expired or revoked.
+    def state(now = Time.current)
+      return "revoked" if revoked_at
+      return "expired" if expires_at <= now
+
+      "live"
+    end
+  end
+
   attr_reader :since, :now
 
   def initialize(now: Time.current, window: WINDOW)
@@ -89,6 +106,22 @@ class SessionRoster
   end
 
   def interactive_rows = rows.reject(&:background)
+
+  # The tooling sessions minted in the window, newest first, each with its count
+  # of checks and the last one: two queries, and never a token.
+  def tool_sessions
+    @tool_sessions ||= begin
+      sessions = AgentSession.where(tier: "tool", issued_at: since..).order(issued_at: :desc).limit(TOOL_LIMIT).to_a
+      uses = ToolSessionUse.where(agent_session_slug: sessions.map(&:slug)).group(:agent_session_slug)
+                           .pluck(:agent_session_slug, Arel.sql("COUNT(*)"), Arel.sql("MAX(created_at)"))
+                           .to_h { |slug, count, last| [ slug, [ count.to_i, last ] ] }
+      sessions.map do |session|
+        calls, last = uses[session.slug] || [ 0, nil ]
+        ToolRow.new(slug: session.slug, label: session.label, caller: session.tool_caller, minted_at: session.issued_at,
+                    expires_at: session.expires_at, revoked_at: session.revoked_at, calls: calls, last_used_at: last)
+      end
+    end
+  end
 
   # The rows one ending filter keeps ("all" or nil keeps every interactive row).
   # not_wrapped includes chase: both are sessions that never wrapped.

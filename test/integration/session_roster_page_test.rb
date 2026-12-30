@@ -1,10 +1,13 @@
 require "test_helper"
+require_relative "../support/tool_session_helpers"
 
 # [integration] /devops/sessions is admin-only and draws one row per session with
 # its ending pill, open-task count and the not-wrapped filter.
 # [component] the roster table renders the ending pill, the open-task flag and the
 # filter chips as plain ?ending= links.
 class SessionRosterPageTest < ActionDispatch::IntegrationTest
+  include ToolSessionHelpers
+
   setup do
     AgentActivity.create!(session_id: "page-wrapped", category: "Explore", reason_slug: "wrapped work",
                           opened_at: 3.days.ago, closed_at: 3.days.ago + 1.hour, outcome_slug: "session wrapped",
@@ -83,5 +86,45 @@ class SessionRosterPageTest < ActionDispatch::IntegrationTest
     log_in_as(users(:alex))
     get session_roster_path(ending: "live")
     assert_select "[data-test='session-roster-empty']"
+  end
+
+  test "[component] tooling sessions sit beside agent sessions: label, caller, calls, last used, state" do
+    used = tool_session(caller: "weekly sweep")
+    2.times { ToolSessionUse.create!(agent_session: used, app: "commercial-welding", endpoint: "POST /x", outcome: "active") }
+    revoked = tool_session(tool: "lead-validation-sweep", caller: "alex at the desk")
+    revoked.revoke!(by: "test")
+    expired = tool_session(caller: "old run")
+    expired.update_columns(expires_at: 5.minutes.ago)
+
+    log_in_as(users(:alex))
+    get session_roster_path
+    assert_response :success
+
+    assert_select "[data-test='tool-sessions'] h2", text: "Tooling sessions"
+    assert_select "[data-test='tool-session-row'][data-session='#{used.slug}'][data-state='live']" do
+      assert_select "[data-test='tool-session-label']", text: "hank · email-to-prospect · cw:prospect_intake · 1 hour"
+      assert_select "[data-test='tool-session-caller']", text: "weekly sweep"
+      assert_select "[data-test='tool-session-calls']", text: "2"
+      assert_select "[data-test='tool-session-last-used'] time"
+      assert_select "[data-test='tool-session-state']", text: /Live/
+      assert_select "time", count: 3
+    end
+    assert_select "[data-test='tool-session-row'][data-session='#{revoked.slug}'][data-state='revoked']" do
+      assert_select "[data-test='tool-session-label']", text: /lead-validation-sweep · cw:prospecting/
+      assert_select "[data-test='tool-session-calls']", text: "0"
+      assert_select "[data-test='tool-session-last-used']", text: /Never/
+      assert_select "[data-test='tool-session-state']", text: /Revoked/
+    end
+    assert_select "[data-test='tool-session-row'][data-session='#{expired.slug}'][data-state='expired']"
+    assert_select "[data-test='session-roster-row']", minimum: 2
+    [ used, revoked, expired ].each { |session| refute_includes response.body, session.token }
+  end
+
+  test "[component] with no tooling session the section says so" do
+    log_in_as(users(:alex))
+    get session_roster_path
+
+    assert_select "[data-test='tool-sessions-empty']", text: /No tooling session was minted/
+    assert_select "[data-test='tool-sessions-table']", count: 0
   end
 end

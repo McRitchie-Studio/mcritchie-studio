@@ -36,3 +36,29 @@ test("a session row offers its resume command to copy", async ({ page }) => {
   await expect(copy).not.toHaveAttribute("aria-label", /.*/);
   await expect(copy).toHaveAttribute("title", "Copy resume command for session e2e-rost");
 });
+
+// [e2e] TOOLING SESSIONS SIT BESIDE AGENT SESSIONS. The same page lists what a
+// soul's root key minted for one tool: its label, who ran it, the checks the
+// tool's app made, and its state. Read-only against the e2e seed's two sessions.
+test("tooling sessions show their label, caller, calls and state", async ({ page }) => {
+  await page.goto("/devops/sessions");
+  const section = page.locator("[data-test='tool-sessions']");
+  await expect(section.getByRole("heading", { name: "Tooling sessions" })).toBeVisible();
+
+  const live = section.locator("[data-test='tool-session-row'][data-state='live']");
+  await expect(live).toHaveCount(1);
+  await expect(live.locator("[data-test='tool-session-label']")).toHaveText("hank · email-to-prospect · cw:prospect_intake · 1 hour");
+  await expect(live.locator("[data-test='tool-session-caller']")).toHaveText("e2e intake run");
+  await expect(live.locator("[data-test='tool-session-calls']")).toHaveText("2");
+  await expect(live.locator("[data-test='tool-session-last-used'] time")).toBeVisible();
+  await expect(live.locator("[data-test='tool-session-state']")).toContainText("Live");
+
+  const revoked = section.locator("[data-test='tool-session-row'][data-state='revoked']");
+  await expect(revoked.locator("[data-test='tool-session-label']")).toContainText("lead-validation-sweep · cw:prospecting");
+  await expect(revoked.locator("[data-test='tool-session-calls']")).toHaveText("0");
+  await expect(revoked.locator("[data-test='tool-session-last-used']")).toContainText("Never");
+  await expect(revoked.locator("[data-test='tool-session-state']")).toContainText("Revoked");
+
+  // The agent sessions are still on the page above them.
+  await expect(page.locator("[data-test='session-roster-row'][data-session='e2e-roster-wrapped']")).toBeVisible();
+});
