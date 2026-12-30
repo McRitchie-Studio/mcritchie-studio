@@ -849,6 +849,13 @@ Rails.application.routes.draw do
       post   "agent_sessions", to: "agent_sessions#create"
       get    "agent_sessions/current", to: "agent_sessions#show"
       delete "agent_sessions/current", to: "agent_sessions#destroy"
+      # Tooling sessions: a root key mints, the tool's app checks, an admin records
+      # the key's digest (docs/agents/agents/steffon/sops/tool-root-key.md).
+      post "tool_sessions", to: "tool_sessions#create"
+      post "tool_sessions/verify", to: "tool_sessions#verify"
+      post "tool_root_keys", to: "tool_root_keys#create"
+      post "tool_root_keys/rotate", to: "tool_root_keys#rotate"
+      get  "tool_root_keys/:soul", to: "tool_root_keys#show"
       post   "agent_login_requests", to: "agent_login_requests#create"
       post   "agent_login_requests/:slug/code", to: "agent_login_requests#code"
       post   "agent_login_requests/:slug/collect", to: "agent_login_requests#collect"

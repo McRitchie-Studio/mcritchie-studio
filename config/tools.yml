@@ -1,0 +1,40 @@
+# THE TOOL REGISTRY: every tool that may hold a tooling session, under the soul
+# that owns it. Read by lib/tool_registry.rb (the hub's mint and bin/tool-session).
+# Doc: docs/agents/agents/steffon/sops/tool-root-key.md.
+#
+# Alex McRitchie's ruling of 2026-12-30: no app holds a static tool secret. A
+# soul's root key (1Password; the hub keeps only its digest) mints a short session
+# for ONE tool here, and the app the tool calls checks that session at the hub.
+# A tool absent from this file cannot get a session.
+#
+# FIELDS
+#   tools.<name>   the tool's name, as `bin/tool-session run <soul> <name>` says it
+#   soul           the owning soul, a slug from config/souls.yml (a test holds it)
+#   scope          the one scope its sessions carry; the app checks it
+#   app            the one app that accepts its sessions (the app's own slug)
+#   endpoints      the app endpoints the tool calls (the use log names them)
+#   ttl            a session's lifetime: 1h at most (5m, 30m, 1h)
+tools:
+  email-to-prospect:
+    soul: hank
+    scope: "cw:prospect_intake"
+    app: commercial-welding
+    endpoints:
+      - "GET /_studio/prospects/match"
+      - "POST /_studio/prospects"
+    ttl: 1h
+  lead-validation-sweep:
+    soul: hank
+    scope: "cw:prospecting"
+    app: commercial-welding
+    endpoints:
+      - "GET /_studio/lead_validation"
+      - "POST /_studio/lead_validation"
+    ttl: 1h
+
+# PLANNED (the owner map of 2026-12-30). Not registered: no session can be minted
+# for one until its row moves above with an app that checks it.
+#   hank   CW QuickBooks reads        scope cw:qbo_read
+#   hank   Egnyte and Drive writes    scope cw:files_write
+#   mack   books                      scopes books:read and books:close (one row each)
+#   alex   marketing drafts           scope marketing:drafts

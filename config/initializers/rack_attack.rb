@@ -158,6 +158,27 @@ class Rack::Attack
     req.ip if api_request?(req)
   end
 
+  ### Throttle: tooling sessions (POST /api/v1/tool_sessions and …/verify)
+  # Both doors are also counted by the /api/ throttles above. These two count by
+  # address whatever header a call carries. The check takes no bearer, so a caller
+  # could otherwise send a new one on every request and be counted only by the
+  # 1,800 ceiling. One app's server checks a session on each tool call, a few a
+  # second at most in a sweep. A tool mints once an hour; a loop on the mint is a
+  # caller guessing root keys.
+  TOOL_SESSION_MINT_PATH    = "/api/v1/tool_sessions"
+  TOOL_SESSION_VERIFY_PATH  = "/api/v1/tool_sessions/verify"
+  TOOL_SESSION_MINT_LIMIT   = 20
+  TOOL_SESSION_VERIFY_LIMIT = 240
+  TOOL_SESSION_PERIOD       = 1.minute
+
+  throttle("tool_sessions/mint/ip", limit: TOOL_SESSION_MINT_LIMIT, period: TOOL_SESSION_PERIOD) do |req|
+    req.ip if req.post? && req.path == TOOL_SESSION_MINT_PATH
+  end
+
+  throttle("tool_sessions/verify/ip", limit: TOOL_SESSION_VERIFY_LIMIT, period: TOOL_SESSION_PERIOD) do |req|
+    req.ip if req.post? && req.path == TOOL_SESSION_VERIFY_PATH
+  end
+
   ### Block: the secret exchange (POST /api/v1/auth) after repeated refusals
   # Only a REFUSED exchange counts (Api::V1::AuthController records it), so the
   # scripts that exchange the secret correctly are never slowed. The tenth

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -404,9 +404,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
     t.string "tier", null: false
     t.datetime "updated_at", null: false
     t.string "label"
+    t.string "tool"
+    t.string "tool_scope"
+    t.string "tool_app"
+    t.string "tool_caller"
+    t.bigint "tool_root_key_id"
     t.index ["slug"], name: "index_agent_sessions_on_slug", unique: true
     t.index ["soul", "tier"], name: "index_agent_sessions_on_soul_and_tier"
     t.index ["task_slug", "revoked_at"], name: "index_agent_sessions_on_task_slug_and_revoked_at"
+    t.index ["tool_root_key_id"], name: "index_agent_sessions_on_tool_root_key_id"
   end
 
   create_table "agent_setup_steps", force: :cascade do |t|
@@ -3059,6 +3065,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
     t.check_constraint "state::text = ANY (ARRAY['queued'::character varying::text, 'uploading'::character varying::text, 'processing'::character varying::text, 'unknown'::character varying::text, 'delivered'::character varying::text, 'failed'::character varying::text])", name: "tiktok_drafts_state_known"
   end
 
+  create_table "tool_root_keys", force: :cascade do |t|
+    t.string "soul", null: false
+    t.string "key_digest", null: false
+    t.datetime "rotated_at"
+    t.datetime "revoked_at"
+    t.string "revoked_by"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key_digest"], name: "index_tool_root_keys_on_key_digest", unique: true
+    t.index ["soul", "revoked_at"], name: "index_tool_root_keys_on_soul_and_revoked_at"
+  end
+
+  create_table "tool_session_uses", force: :cascade do |t|
+    t.string "agent_session_slug"
+    t.string "app"
+    t.string "endpoint"
+    t.string "outcome", null: false
+    t.datetime "created_at", null: false
+    t.index ["agent_session_slug", "created_at"], name: "index_tool_session_uses_on_agent_session_slug_and_created_at"
+  end
+
   create_table "tracked_github_builder_repos", force: :cascade do |t|
     t.boolean "active", default: true, null: false
     t.datetime "created_at", null: false
@@ -3323,6 +3350,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
   add_foreign_key "agent_proposals", "agent_messages", column: "source_message_id", on_delete: :nullify
   add_foreign_key "agent_proposals", "agent_people", column: "person_id", on_delete: :nullify
   add_foreign_key "agent_sessions", "tasks", column: "task_slug", primary_key: "slug", on_update: :cascade, on_delete: :nullify
+  add_foreign_key "agent_sessions", "tool_root_keys", on_delete: :nullify
   add_foreign_key "agent_setup_steps", "agent_setups", on_delete: :cascade
   add_foreign_key "agent_setups", "agents", column: "agent_slug", primary_key: "slug", on_update: :cascade
   add_foreign_key "alt_video_clip_versions", "alt_video_clips"
@@ -3434,6 +3462,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_060000) do
   add_foreign_key "team_rankings", "teams", column: "team_slug", primary_key: "slug", on_update: :cascade
   add_foreign_key "teams", "arenas", column: "home_arena_slug", primary_key: "slug", on_update: :cascade, on_delete: :nullify
   add_foreign_key "tiktok_drafts", "alt_video_clips", column: "clip_slug", primary_key: "slug", on_update: :cascade
+  add_foreign_key "tool_session_uses", "agent_sessions", column: "agent_session_slug", primary_key: "slug", on_update: :cascade, on_delete: :cascade
   add_foreign_key "tracked_github_builder_repos", "tracked_github_builders"
   add_foreign_key "triage_findings", "tasks", column: "promoted_task_slug", primary_key: "slug", on_update: :cascade, on_delete: :nullify
   add_foreign_key "usages", "agents", column: "agent_slug", primary_key: "slug", on_update: :cascade
