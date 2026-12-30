@@ -419,19 +419,18 @@ module SoulSecrets
     raise ArgumentError, "refusing to file an empty value" if value.to_s.empty?
 
     field = entry["fields"].first
-    head = [op_bin(env), "item"]
     place = [entry["item"], "--vault", entry["vault"]]
     if create
       doc = { "fields" => [{ "id" => field, "label" => field, "type" => "CONCEALED", "value" => value }] }
-      argv = head + ["create", "--category", "API Credential", "--vault", entry["vault"], "--title", entry["item"], "-"]
+      argv = ["create", "--category", "API Credential", "--vault", entry["vault"], "--title", entry["item"], "-"]
       argv << "notesPlain=#{entry['note']}" unless entry["note"].to_s.empty?
     else
-      doc = JSON.parse(op_piped(manifest, head + ["get"] + place + ["--format", "json"], nil, env))
+      doc = JSON.parse(op_piped(manifest, ["get"] + place + ["--format", "json"], nil, env))
       slot = Array(doc["fields"]).find { |f| f.is_a?(Hash) && [f["label"], f["id"]].include?(field) }
       raise Unavailable, "#{entry['item']} has no field #{field}" unless slot
 
       slot["value"] = value
-      argv = head + ["edit"] + place
+      argv = ["edit"] + place
     end
     op_piped(manifest, argv, JSON.generate(doc), env)
     true
@@ -439,18 +438,18 @@ module SoulSecrets
     raise Unavailable, "op answered #{entry['item']} with something that is not JSON"
   end
 
-  # One bounded `op` call with +input+ on its stdin. Its output is returned, never
+  # One bounded `op item <argv>` call with +input+ on its stdin. Its output is returned, never
   # printed. Raises Unavailable on a hang, a refusal or a missing CLI.
   def op_piped(manifest, argv, input, env)
     child_env, = op_env(manifest, env)
     reader, writer = IO.pipe
     writer.write(input.to_s)
     writer.close
-    out = OpMeter.popen(child_env.merge(OpMeter::CACHE_BYPASS), argv, via: "soul:#{manifest['soul']}:#{argv[2]}",
+    out = OpMeter.popen(child_env.merge(OpMeter::CACHE_BYPASS), [op_bin(env), "item", *argv], via: "soul:#{manifest['soul']}:#{argv[0]}",
                         env: bounded_env(env), announce: false, retry_uncached: false,
                         err: File::NULL, in: input ? reader : File::NULL)
-    raise Unavailable, "1Password is not answering (op item #{argv[2]})" if OpMeter.last_hung?
-    raise Unavailable, "op item #{argv[2]} was refused in vault #{argv[argv.index('--vault').to_i + 1]}" unless $?.success?
+    raise Unavailable, "1Password is not answering (item #{argv[0]})" if OpMeter.last_hung?
+    raise Unavailable, "1Password refused the item #{argv[0]} in vault #{argv[argv.index('--vault').to_i + 1]}" unless $?.success?
 
     out
   rescue SystemCallError

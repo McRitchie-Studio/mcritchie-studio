@@ -177,7 +177,7 @@ class ToolRootKeyCliTest < Minitest::Test
     code, _, err = run_cli("create", "hank", YES, op: stub_op(:refusing))
 
     assert_equal 1, code
-    assert_includes err, "was refused"
+    assert_includes err, "1Password refused"
     assert_empty @hub_calls.select { |call| call[0] == "POST" }
     assert_no_secret(err)
   end
