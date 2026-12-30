@@ -74,6 +74,8 @@ module FormFill
       pos = 0
       while pos + 4 <= stream.bytesize
         id, len = stream.byteslice(pos, 4).unpack("vv")
+        break if id.zero? && stream.byteslice(pos..).count("^\0").zero? # zero padding after the last sheet
+
         raise Unsupported, "a workbook record runs past the end of the stream" if pos + 4 + len > stream.bytesize
 
         out << Record.new(id, stream.byteslice(pos + 4, len))
