@@ -22,7 +22,7 @@ class ToolRegistryTest < ActiveSupport::TestCase
   test "every registered soul is in the soul roster" do
     refute_empty ToolRegistry.all
     ToolRegistry.all.each_value do |tool|
-      assert Task::SOUL_ROSTER.include?(tool.soul), "#{tool.name} names #{tool.soul}, which config/souls.yml does not hold"
+      assert Task::SOUL_ROSTER.include?(tool.soul), "#{tool.name} names #{tool.soul}, which the soul roster does not hold"
     end
   end
 

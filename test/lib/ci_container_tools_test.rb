@@ -1,18 +1,10 @@
 # frozen_string_literal: true
 
-# Guard: A STEP IN A CONTAINER JOB CALLS ONLY A CLI THE IMAGE HAS.
-#
-# A hosted runner's VM carries dozens of CLIs (gh, az, aws, docker, yq, ...). A job
-# that runs in the lane image (.github/ci-image/Dockerfile) has only what the
-# image installs. ui-budget.yml moved into the image on 2026-11-06 and its two
-# alert steps kept calling `gh`: every night after that died on `gh: not found`
-# (exit 127), and the alert issue it was meant to feed went silent for eight weeks.
-#
-# THE IMAGE'S TOOL LIST is the Dockerfile's own self-check, the `for bin in ...`
-# line the weekly build runs on itself: a name there is a binary the image is
-# proven to hold. A step that calls a hosted-runner CLI (HOSTED_RUNNER_CLIS) not
-# on that line fails here. What a setup action installs in the job (Ruby, Node)
-# is not a hosted-runner CLI and is not judged.
+# Guard: a step in a container job calls only a CLI the image has. A hosted
+# runner's VM carries gh, az, aws and more; a job in the lane image has only what
+# .github/ci-image/Dockerfile installs (ui-budget.yml died nightly on `gh: not
+# found` from 2026-11-06). The image's tool list is the Dockerfile's own
+# self-check line, `for bin in ...`. What a setup action installs is not judged.
 require "minitest/autorun"
 require "yaml"
 
