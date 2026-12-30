@@ -22,7 +22,7 @@ module FormFillFixtures
       sheet.add_row [ "Do you require a 1099?", nil, nil, "Yes", nil, "No" ], style: [ nil, nil, box, nil, box, nil ]
       sheet.add_row []
       sheet.add_row [ "Email:", nil, nil, nil, nil ], style: [ nil, nil, line, line, line ]
-      sheet.add_row [ "Total:", "=1+1" ]
+      sheet.add_row [ "Total:", "=1+1" ], escape_formulas: false
       sheet.add_row []
       sheet.add_row [ "Certified by (signature):", nil ], style: [ nil, line ]
       %w[A1:B1 C1:E1 A4:B4 C4:E4].each { |range| sheet.merge_cells(range) }

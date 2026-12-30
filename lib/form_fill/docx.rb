@@ -91,15 +91,17 @@ module FormFill
       node.xpath(".//w:t", NS).reject { |t| t.ancestors.take_while { |a| a != node }.any? { |a| a.name == "sdt" } }
     end
 
+    def up(node, name) = node.ancestors.find { |a| a.name == name }
+
     def own_text(node) = own_nodes(node).map(&:text).join
     def cell_text(node) = node.xpath(".//w:t", NS).map(&:text).join
 
     def position(node)
-      para = node.name == "p" ? node : (node.at_xpath(".//w:p", NS) || node.ancestors("p").first)
+      para = node.name == "p" ? node : (node.at_xpath(".//w:p", NS) || up(node, "p"))
       @para_at[para&.pointer_id] || 0
     end
 
-    def table_row(node) = node.ancestors("tr").first&.pointer_id
+    def table_row(node) = up(node, "tr")&.pointer_id
 
     def previous_text(node)
       at = position(node)
@@ -159,13 +161,13 @@ module FormFill
     end
 
     def words_before(sdt)
-      para = sdt.ancestors("p").first
+      para = up(sdt, "p")
       if para
         before = tokens(para).slice_when { |a, _| a.first == :sdt }.find { |run| run.last == [ :sdt, sdt ] }
         text = words(before || [])
         return text unless text.empty?
       end
-      cell = sdt.ancestors("tc").first || (sdt.name == "sdt" && sdt.at_xpath("w:sdtContent/w:tc", NS) ? sdt : nil)
+      cell = up(sdt, "tc") || (sdt.name == "sdt" && sdt.at_xpath("w:sdtContent/w:tc", NS) ? sdt : nil)
       left = cell&.xpath("preceding-sibling::w:tc[1]", NS)&.first
       left ? cell_text(left).strip : previous_text(sdt).strip
     end
