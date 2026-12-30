@@ -1,0 +1,234 @@
+# frozen_string_literal: true
+
+module FormFill
+  # Finds the answer fields of a spreadsheet form (.xls or .xlsx, read into
+  # FormFill::Grid sheets). A spreadsheet has no field objects, so the fields
+  # are read from how the form's author drew it:
+  #
+  #   a blank cell with a line under it          a place to write (text)
+  #   a blank boxed cell left of a short label   a checkbox option; mark it "X"
+  #   a blank unlocked cell on a protected sheet a place to write
+  #   "Label:" with nothing to its right         a place to write, on a form drawn with no lines
+  #
+  # A merged range is ONE cell, addressed by its top-left: a value written into
+  # any other cell of the range does not show. So "Email:" in J47:K47 is
+  # answered in L47, the anchor of the range beside it, not in K47.
+  #
+  # The label of a place to write is the text to its left in the row; when a
+  # blank comes first in its row, the caption above it; failing both, the
+  # caption below. A blank with no label that touches another blank is the same
+  # line carried on, and is not a field. A blank with no label at all is dropped.
+  module GridFields
+    MARK = "X"
+    ABOVE_REACH = 2
+    HEADING_REACH = 60
+    CHAIN = 8
+
+    Slot = Struct.new(:row, :col, :last_row, :last_col, :checkbox)
+
+    module_function
+
+    def call(sheets)
+      sheets.flat_map { |sheet| Finder.new(sheet).fields }
+    end
+
+    # Every cell that shows text, for the model to read the form's layout.
+    def text_map(sheets, limit: 600)
+      sheets.flat_map do |sheet|
+        sheet.cells.sort.filter_map do |(row, col), cell|
+          next if cell.blank?
+
+          { "address" => Grid.address(sheet.name, row, col), "text" => Classify.clip(cell.text) }
+        end
+      end.first(limit)
+    end
+
+    class Finder
+      def initialize(sheet)
+        @sheet = sheet
+        @slots = find_slots
+        @at = {}
+        @slots.each { |slot| each_cell(slot) { |r, c| @at[[ r, c ]] = slot } }
+      end
+
+      def fields
+        boxes, blanks = @slots.partition(&:checkbox)
+        fields = checkbox_fields(boxes) + text_fields(blanks)
+        fields.sort_by! { |f| f.delete(:order) }
+        Classify.mark_signature_dates(fields) { |a, b| (row_of(a) - row_of(b)).abs <= 2 }
+        fields
+      end
+
+      private
+
+      def row_of(field) = Grid.parse(field["address"])[1]
+
+      def each_cell(slot)
+        (slot.row..slot.last_row).each { |r| (slot.col..slot.last_col).each { |c| yield r, c } }
+      end
+
+      def unit(row, col)
+        @sheet.merge_at(row, col) || [ row, col, row, col ]
+      end
+
+      def text(row, col)
+        value = @sheet.text(*@sheet.anchor(row, col))
+        value unless value.nil? || value.strip.empty?
+      end
+
+      def find_slots
+        slots = lined_slots
+        slots.empty? ? colon_slots : slots
+      end
+
+      def lined_slots
+        @sheet.cells.keys.sort.filter_map do |row, col|
+          r1, c1, r2, c2 = unit(row, col)
+          next unless [ r1, c1 ] == [ row, col ]
+
+          cells = (r1..r2).flat_map { |r| (c1..c2).map { |c| @sheet[r, c] } }.compact
+          next unless cells.all?(&:blank?)
+
+          single = r1 == r2 && c1 == c2
+          box = single && cells.first.boxed && !text(row, col + 1).nil?
+          writable = cells.any?(&:bottom) || (@sheet.protected && cells.first.unlocked)
+          Slot.new(r1, c1, r2, c2, box) if box || writable
+        end
+      end
+
+      # A form drawn with no lines at all: "Label:" and an empty cell beside it.
+      def colon_slots
+        @sheet.cells.keys.sort.filter_map do |row, col|
+          r1, c1, r2, c2 = unit(row, col)
+          next unless [ r1, c1 ] == [ row, col ] && text(row, col).to_s.strip.end_with?(":")
+          next unless text(row, c2 + 1).nil?
+
+          a1, b1, a2, b2 = unit(row, c2 + 1)
+          Slot.new(a1, b1, a2, b2, false) if r1 == a1 && r2 >= a2
+        end
+      end
+
+      # The nearest text to the left in the row, unless another blank comes first.
+      def left_text(row, col)
+        c = col - 1
+        while c >= 0
+          return nil if @at[[ row, c ]]
+
+          found = text(row, c)
+          return found if found
+
+          c = unit(row, c)[1] - 1
+        end
+        nil
+      end
+
+      # The caption just above a blank: the first text over any of its columns.
+      def caption_above(slot)
+        (1..ABOVE_REACH).each do |step|
+          row = slot.row - step
+          break if row.negative?
+
+          found = (slot.col..slot.last_col).filter_map { |c| text(row, c) unless @at[[ row, c ]] }.first
+          return found if found
+        end
+        nil
+      end
+
+      # The texts over a blank's first column, nearest first, each once. Other
+      # blanks are stepped over, so the list climbs from the caption to the
+      # heading of the block ("Remittance (Billing) Address").
+      def headings(slot)
+        out = []
+        (slot.row - 1).downto([ slot.row - HEADING_REACH, 0 ].max) do |row|
+          found = text(row, slot.col) unless @at[[ row, slot.col ]]
+          out << found if found && !out.include?(found)
+          break if out.size >= CHAIN
+        end
+        out
+      end
+
+      def below_text(slot)
+        (slot.col..slot.last_col).filter_map { |c| text(slot.last_row + 1, c) unless @at[[ slot.last_row + 1, c ]] }.first
+      end
+
+      def row_text(row)
+        seen = {}
+        (0..@sheet.max_col).filter_map do |c|
+          anchor = @sheet.anchor(row, c)
+          next if seen[anchor]
+
+          seen[anchor] = true
+          text(row, c)
+        end.join(" | ")
+      end
+
+      def text_fields(blanks)
+        blanks.filter_map do |slot|
+          left = left_text(slot.row, slot.col)
+          label = left || caption_above(slot) || below_text(slot)
+          next if label.nil? # the same line carried on, or a blank no words point at
+
+          field(slot, Classify.clip(label), Classify.kind(label) || "text",
+                "left" => left, "above" => headings(slot), "below" => below_text(slot))
+        end
+      end
+
+      def checkbox_fields(boxes)
+        groups(boxes).map do |group|
+          first = group.first
+          question = left_text(first.row, first.col) || caption_above(first)
+          question = carried_line(first, question)
+          options = group.map do |box|
+            { "label" => Classify.clip(text(box.row, box.col + 1), 80), "address" => Grid.address(@sheet.name, box.row, box.col) }
+          end
+          field(first, Classify.clip(question.to_s, 300), "checkbox", { "above" => headings(first) }, options)
+        end
+      end
+
+      # The boxes of one question. A row may hold two questions, each with its
+      # own Yes and No: words between one option's label and the next box start
+      # a new question.
+      def groups(boxes)
+        boxes.group_by(&:row).values.flat_map do |row|
+          row.sort_by(&:col).slice_when { |a, b| words_between?(a, b) }.to_a
+        end
+      end
+
+      def words_between?(left, right)
+        c = unit(left.row, left.col + 1)[3] + 1
+        while c < right.col
+          return true if text(left.row, c)
+
+          c = unit(left.row, c)[3] + 1
+        end
+        false
+      end
+
+      # A question that wraps: when the row above holds only words, in the same
+      # column, and does not end its sentence, it is the question's first line.
+      def carried_line(slot, question)
+        return question if question.nil? || slot.row.zero?
+
+        row = slot.row - 1
+        return question if @slots.any? { |s| row.between?(s.row, s.last_row) }
+
+        col = (0..slot.col).find { |c| text(slot.row, c) == question }
+        above = col && text(row, col)
+        return question if above.nil? || above.strip.match?(/[.:?!]\z/)
+
+        "#{above.strip} #{question.strip}"
+      end
+
+      def field(slot, label, kind, context, options = nil)
+        context = context.transform_values { |v| v.is_a?(Array) ? v.first(CHAIN).map { |t| Classify.clip(t) } : (Classify.clip(v) if v) }
+        context["row"] = Classify.clip(row_text(slot.row), 300)
+        out = { order: [ slot.row, slot.col ], "address" => Grid.address(@sheet.name, slot.row, slot.col),
+                "label" => label, "kind" => kind, "context" => context.compact }
+        out["options"] = options if options
+        reason = kind == "signature" ? Classify::REASONS[:signature] : Classify.owner_only(label)
+        out["owner_only"] = reason if reason
+        out
+      end
+    end
+  end
+end

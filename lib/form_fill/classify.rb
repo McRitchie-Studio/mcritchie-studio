@@ -1,0 +1,61 @@
+# frozen_string_literal: true
+
+module FormFill
+  # What kind of answer a field wants, and whether only the owner may give it,
+  # read from the words printed beside it. docs/agents/modules/form-fill.md §5,
+  # "Never fill": signatures, initials, dates beside a signature, attestations.
+  # The engine adds ownership statements (the epic's ruling of 2026-12-30).
+  #
+  # These patterns are the CODE's floor. The model may list more fields as
+  # owner-only; it can never list fewer (FormFill::Plan::Validator).
+  module Classify
+    SIGNATURE = /\bsignatures?\b|\bsigned\b|\bsign here\b|\binitials?\b|\bautograph\b/i
+    DATE = /\bdated?\b/i
+    SWORN = /\bcertify\b|\bcertifies\b|\bhereby\b|\battest|\bsworn\b|\bswear\b|\bperjury\b|\baffirm|\bdeclare/i
+    OWNERSHIP = Regexp.union(
+      /\b(?:woman|women|minority|veteran|indigenous|disabled|family)[- ]owned\b/i, /\bowned by\b/i, /\bownership\b/i,
+      /\b[WMD]BE\b/, /business enterprise/i, /\brelated to an?\b/i, /\bbusiness interest\b/i, /\bconflict of interest\b/i
+    )
+
+    REASONS = {
+      signature: "signature or initials",
+      signature_date: "date beside a signature",
+      sworn: "sworn or certified statement",
+      ownership: "ownership statement"
+    }.freeze
+
+    module_function
+
+    # "signature", "date" or nil (the caller's own default: text, checkbox, choice).
+    def kind(label)
+      return "signature" if SIGNATURE.match?(label.to_s)
+
+      "date" if DATE.match?(label.to_s)
+    end
+
+    # The owner-only reason the words give, or nil. `text` is the label plus the
+    # question it continues.
+    def owner_only(text)
+      return REASONS[:signature] if SIGNATURE.match?(text.to_s)
+      return REASONS[:sworn] if SWORN.match?(text.to_s)
+
+      REASONS[:ownership] if OWNERSHIP.match?(text.to_s)
+    end
+
+    # Marks every date field that sits beside a signature. `near` answers
+    # whether two fields are neighbours; each format has its own geometry.
+    def mark_signature_dates(fields)
+      signatures = fields.select { |f| f["kind"] == "signature" }
+      fields.each do |field|
+        next unless field["kind"] == "date" && field["owner_only"].nil?
+
+        field["owner_only"] = REASONS[:signature_date] if signatures.any? { |s| yield(field, s) }
+      end
+    end
+
+    def clip(text, max = 200)
+      clean = text.to_s.gsub(/[[:cntrl:]]+/, " ").gsub(/\s+/, " ").strip
+      clean.length > max ? "#{clean[0, max]}…" : clean
+    end
+  end
+end
