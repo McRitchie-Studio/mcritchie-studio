@@ -168,4 +168,209 @@ class AgentMessagesTeamsIngestTest < ActiveSupport::TestCase
     member = teams_install_activity.merge("membersAdded" => [ { "id" => "29:a-person" } ])
     assert_nil ingest.call(member), "a person joining stores nothing"
   end
+
+  # FILES (AgentMessages::TeamsFiles): a personal chat upload, fetched once with
+  # no token from a SharePoint host, typed from its bytes, stored on the private
+  # service; everything else is skipped with a recorded reason.
+
+  def with_files(calls = [], routes: teams_routes, &fetch)
+    fetch ||= ->(_uri, io) { io.write(xlsx_bytes) }
+    files = AgentMessages::TeamsFiles.new(fetcher: lambda { |uri, io|
+      calls << uri.to_s
+      fetch.call(uri, io)
+    })
+    AgentMessages::TeamsIngest.new(routes: routes, answerers: AgentMessages::Answerers.current, files: files)
+  end
+
+  def skipped(row) = row.envelope["files_skipped"]
+
+  test "[unit] files: TeamsIngest attaches a file.download.info attachment to the message, and a file with no text is kept" do
+    calls = []
+    row = with_files(calls).call(teams_file_activity(teams_file("vendor form.xlsx")))
+
+    assert_equal [ "", "alex", "mention", "received" ], [ row.content, row.soul_slug, row.routed_by, row.status ]
+    blob = row.attachments.sole.blob
+    assert_equal [ "vendor form.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "chat_private" ],
+                 [ blob.filename.to_s, blob.content_type, blob.service_name ]
+    assert_equal [ TENANT, PERSONAL_CHAT, "1761900000900", "1150D938-8870-4044-9F2C-5BBDEBA70C8C" ],
+                 blob.metadata["teams"].values_at("tenant", "conversation", "activity", "file")
+    assert blob.key.start_with?("teams/"), blob.key
+    assert_nil skipped(row)
+    assert_equal 1, calls.size
+  end
+
+  test "[unit] files: a retried delivery finds the row, and a retry after a lost row reuses the stored blob: one download" do
+    calls = []
+    activity = teams_file_activity(teams_file, text: "please fill this in")
+    first = with_files(calls).call(activity)
+    assert_equal first, with_files(calls).call(activity)
+    first.destroy!
+    again = with_files(calls).call(activity)
+
+    assert_equal 1, calls.size
+    assert_equal "form.xlsx", again.attachments.sole.blob.filename.to_s
+    assert_equal 1, ActiveStorage::Blob.where("key LIKE ?", "teams/%").count
+  end
+
+  test "[unit] files: Office files (.xls .xlsx .doc .docx), a PDF and an image are accepted, each typed from its bytes" do
+    kinds = { "a.xls" => [ xls_bytes, "application/vnd.ms-excel" ], "b.doc" => [ doc_bytes, "application/msword" ],
+              "c.xlsx" => [ xlsx_bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ],
+              "d.docx" => [ docx_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ],
+              "e.pdf" => [ PDF_BYTES, "application/pdf" ], "f.png" => [ PNG_BYTES, "image/png" ] }
+    files = kinds.keys.each_with_index.map { |name, n| teams_file(name, id: "ID-#{n}", url: "https://#{DOWNLOAD_HOST}/dl/#{name}?tempauth=t") }
+    row = with_files { |uri, io| io.write(kinds.fetch(File.basename(uri.path)).first) }.call(teams_file_activity(*files, text: "six"))
+
+    assert_nil skipped(row)
+    assert_equal kinds.transform_values(&:last), row.attachments.to_h { |a| [ a.blob.filename.to_s, a.blob.content_type ] }
+  end
+
+  test "[unit] files: a download URL on a foreign host is refused and recorded, and nothing is fetched" do
+    calls = []
+    [ "https://evil.example/x.xlsx?tempauth=t", "http://#{DOWNLOAD_HOST}/x.xlsx?tempauth=t",
+      "https://#{DOWNLOAD_HOST}.evil.example/x.xlsx?tempauth=t", "https://sharepoint.com/x.xlsx?tempauth=t",
+      "https://evilsharepoint.com/x.xlsx?tempauth=t", "https://#{DOWNLOAD_HOST}:8443/x.xlsx?tempauth=t",
+      "https://user:pw@#{DOWNLOAD_HOST}/x.xlsx?tempauth=t", "https://graph.microsoft.com/x?tempauth=t", "not a url", nil
+    ].each_with_index do |url, n|
+      file = teams_file("x.xlsx")
+      file["content"]["downloadUrl"] = url
+      row = with_files(calls).call(teams_file_activity(file, text: "look", id: "77#{n}"))
+
+      assert_equal "received", row.status, url
+      assert_not row.attachments.attached?, url
+      assert_equal [ { "filename" => "x.xlsx", "reason" => AgentMessages::TeamsFiles::BAD_LINK } ], skipped(row), url
+    end
+    assert_empty calls
+  end
+
+  test "[unit] files: a URL with no tempauth is not fetched (Microsoft wants a file token from 2027-03-01) and is recorded" do
+    calls = []
+    row = with_files(calls).call(teams_file_activity(teams_file(url: "https://#{DOWNLOAD_HOST}/dl/form.xlsx?UniqueId=1")))
+
+    assert_empty calls
+    assert_equal [ { "filename" => "form.xlsx", "reason" => AgentMessages::TeamsFiles::NEEDS_TOKEN } ], skipped(row)
+    assert_equal "", row.content, "the message is kept"
+  end
+
+  test "[unit] files: oversize and disallowed types are skipped with files_skipped" do
+    calls = []
+    big = AgentMessages::Attachments::MAX_BYTES.fetch("office") + 1
+    bytes = { "big.xlsx" => xlsx_bytes.ljust(big, "\0".b), "macro.xlsx" => ooxml_bytes("[Content_Types].xml", "xl/workbook.xml", "xl/vbaProject.bin"),
+              "plain.xlsx" => ooxml_bytes("readme.txt"), "holds.docx" => ooxml_bytes("inner/[Content_Types].xml", "inner/word/document.xml"),
+              "page.pdf" => "<html>sign in</html>".b, "empty.doc" => "".b }
+    files = [ teams_file("run.exe", id: "E1"), teams_file("deck.pptx", id: "E2"), teams_file("noext", id: "E3", fileType: "") ] +
+            bytes.keys.each_with_index.map { |name, n| teams_file(name, id: "B#{n}", url: "https://#{DOWNLOAD_HOST}/dl/#{name}?tempauth=t") }
+    row = with_files(calls) { |uri, io| io.write(bytes.fetch(File.basename(uri.path))) }.call(teams_file_activity(*files, text: "these"))
+
+    assert_not row.attachments.attached?
+    reasons = skipped(row).to_h { |f| [ f["filename"], f["reason"] ] }
+    assert_equal (%w[run.exe deck.pptx noext] + bytes.keys).sort, reasons.keys.sort
+    assert_equal bytes.size, calls.size, "a type the name rules out is never fetched"
+    %w[run.exe deck.pptx noext macro.xlsx plain.xlsx holds.docx page.pdf].each { |name| assert_match(/is not an image, a PDF or an Office file/, reasons[name], name) }
+    assert_match(/over 20 MB/, reasons["big.xlsx"])
+    assert_match(/empty/, reasons["empty.doc"])
+  end
+
+  test "[unit] files: the eleventh file is skipped unfetched, and a failed store never loses the message" do
+    calls = []
+    files = (1..11).map { |n| teams_file("f#{n}.xlsx", id: "N#{n}") }
+    row = with_files(calls).call(teams_file_activity(*files, id: "880"))
+    assert_equal [ 10, 10, [ "f11.xlsx" ] ], [ row.attachments.count, calls.size, skipped(row).map { |f| f["filename"] } ]
+
+    boom = with_files { |*_args| raise "boom" }.call(teams_file_activity(teams_file(id: "X1"), id: "881"))
+    assert_equal [ "received", [ { "filename" => "form.xlsx", "reason" => "could not be stored" } ] ], [ boom.status, skipped(boom) ]
+  end
+
+  test "[unit] files: channel and group chat files are skipped with a recorded reason and never fetched" do
+    calls = []
+    reference = { "contentType" => "reference", "contentUrl" => "https://contoso.sharepoint.com/sites/x/form.xlsx", "name" => "form.xlsx" }
+    channel = with_files(calls).call(teams_activity(text: "Avi, fill this", id: "901", attachments: [ reference ]))
+    group = with_files(calls).call(teams_activity(text: "Avi, and this", id: "902", channel: "19:group@unq.gbl.spaces",
+                                                  conversation_type: "groupChat", attachments: [ teams_file("g.xlsx") ]))
+
+    assert_empty calls
+    [ [ channel, "form.xlsx" ], [ group, "g.xlsx" ] ].each do |row, name|
+      assert_not row.attachments.attached?
+      assert_equal [ { "filename" => name, "reason" => AgentMessages::TeamsFiles::NOT_PERSONAL } ], skipped(row)
+    end
+  end
+
+  test "[unit] files: a pasted picture is recorded as not read; the text/html copy of a message is not a file" do
+    calls = []
+    image = { "contentType" => "image/*", "contentUrl" => "#{SERVICE_URL}v3/attachments/0-x/views/original" }
+    row = with_files(calls).call(teams_file_activity(image, text: "see this"))
+    plain = with_files(calls).call(teams_file_activity(text: "just words", id: "910"))
+
+    assert_empty calls
+    assert_equal [ { "filename" => "file", "reason" => AgentMessages::TeamsFiles::INLINE_IMAGE } ], skipped(row)
+    assert_nil skipped(plain)
+    assert_nil with_files(calls).call(teams_file_activity(text: " ", id: "911")), "no text and no file is still not stored"
+  end
+
+  test "[unit] files: a held sender's file is never fetched" do
+    AgentMessages::Answerers.reset!
+    AgentMessages::TeamsRoutes.current = teams_routes
+    AgentPerson.seed_owner!
+    calls = []
+    row = with_files(calls).call(teams_file_activity(teams_file, text: "fill this"))
+
+    assert_equal "held", row.status
+    assert_empty calls
+    assert_not row.attachments.attached?
+  ensure
+    AgentMessages::TeamsRoutes.reset!
+  end
+
+  # The real fetch, Net::HTTP stubbed: `answers` maps a host to [response class, code, headers, body].
+  def with_http(answers, seen)
+    start = lambda do |host, _port, **_opts, &block|
+      http = Object.new
+      http.define_singleton_method(:request) do |request, &inner|
+        seen << [ host, request.to_hash ]
+        klass, code, headers, body = answers.fetch(host)
+        response = klass.new("1.1", code, "")
+        headers.each { |k, v| response[k] = v }
+        response.define_singleton_method(:read_body) { |&chunks| chunks.call(body) }
+        inner.call(response)
+      end
+      block.call(http)
+    end
+    Net::HTTP.stub(:start, start) { yield }
+  end
+
+  def real_ingest = AgentMessages::TeamsIngest.new(routes: teams_routes, answerers: AgentMessages::Answerers.current)
+
+  test "[unit] files: the download sends no Authorization header, and follows a redirect only to a SharePoint host" do
+    seen = []
+    answers = { DOWNLOAD_HOST => [ Net::HTTPFound, "302", { "location" => "https://contoso.sharepoint.com/blob/1" }, "" ],
+                "contoso.sharepoint.com" => [ Net::HTTPOK, "200", {}, xlsx_bytes ] }
+    row = with_http(answers, seen) { real_ingest.call(teams_file_activity(teams_file, id: "920")) }
+
+    assert row.attachments.attached?, skipped(row).inspect
+    assert_equal [ DOWNLOAD_HOST, "contoso.sharepoint.com" ], seen.map(&:first)
+    assert(seen.none? { |_host, headers| headers.key?("authorization") })
+
+    seen.clear
+    away = { DOWNLOAD_HOST => [ Net::HTTPFound, "302", { "location" => "https://storage.example/blob/1" }, "" ] }
+    row = with_http(away, seen) { real_ingest.call(teams_file_activity(teams_file(id: "R2"), id: "921")) }
+    assert_equal [ DOWNLOAD_HOST ], seen.map(&:first), "the redirect is not followed"
+    assert_equal [ { "filename" => "form.xlsx", "reason" => AgentMessages::TeamsFiles::OFF_LIST } ], skipped(row)
+
+    loop_back = { DOWNLOAD_HOST => [ Net::HTTPFound, "302", { "location" => "https://#{DOWNLOAD_HOST}/again?tempauth=t" }, "" ] }
+    seen.clear
+    row = with_http(loop_back, seen) { real_ingest.call(teams_file_activity(teams_file(id: "R3"), id: "922")) }
+    assert_equal AgentMessages::TeamsFiles::MAX_REDIRECTS + 1, seen.size
+    assert_not row.attachments.attached?
+  end
+
+  test "[unit] files: a refused or failed download is recorded, and a body past the size cap stops the read" do
+    refused = with_http({ DOWNLOAD_HOST => [ Net::HTTPUnauthorized, "401", {}, "" ] }, []) { real_ingest.call(teams_file_activity(teams_file(id: "D1"), id: "930")) }
+    assert_equal AgentMessages::TeamsFiles::NO_ACCESS, skipped(refused).first["reason"]
+
+    failed = with_http({ DOWNLOAD_HOST => [ Net::HTTPNotFound, "404", {}, "" ] }, []) { real_ingest.call(teams_file_activity(teams_file(id: "D2"), id: "931")) }
+    assert_equal "could not be downloaded", skipped(failed).first["reason"]
+
+    huge = "\0".b * (AgentMessages::TeamsFiles::MAX_BYTES + 1)
+    over = with_http({ DOWNLOAD_HOST => [ Net::HTTPOK, "200", {}, huge ] }, []) { real_ingest.call(teams_file_activity(teams_file(id: "D3"), id: "932")) }
+    assert_equal "it is over the size limit", skipped(over).first["reason"]
+  end
 end

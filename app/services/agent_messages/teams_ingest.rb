@@ -21,7 +21,16 @@ module AgentMessages
   # nothing is read); anything a bot wrote (from.id 28:…, from.role bot, or our
   # own bot: Teams delivers no bot's messages even under RSC, and this checks
   # anyway); every activity but `message` (edits, deletes and reactions are
-  # other types); a message with no text; a muted channel; an unaddressed one.
+  # other types); a message with no text and no file; a muted channel; an
+  # unaddressed one.
+  #
+  # FILES (AgentMessages::TeamsFiles). A file a person uploads to the bot in a
+  # PERSONAL chat is fetched once and attached to every row of the message, when
+  # at least one soul will answer it; a held sender's file is never fetched. A
+  # message that is a file with no text is kept. A file that cannot be read
+  # never loses the message: envelope.files_skipped names it and why, as on
+  # Slack. Teams hands a bot no file in a channel or a group chat, so one named
+  # there is recorded as skipped and nothing is fetched.
   #
   # ROUTING, CLEARANCE, THE OWNER-ONLY GUARD and FAN-OUT are Slack's, shared
   # (AgentMessages::ChatIngest, AgentMessages::ChannelRoutes, the `teams:`
@@ -43,9 +52,10 @@ module AgentMessages
 
     include ChatIngest
 
-    def initialize(routes: TeamsRoutes.current, answerers: Answerers.current, logger: Rails.logger)
+    def initialize(routes: TeamsRoutes.current, answerers: Answerers.current, logger: Rails.logger, files: TeamsFiles.new)
       @routes = routes
       @answerers = answerers
+      @files = files
       @logger = logger
     end
 
@@ -59,7 +69,7 @@ module AgentMessages
       return nil unless inbound?(activity)
 
       event = normalize(activity)
-      return nil if event["text"].blank? || @routes.ignored?(event["channel"])
+      return nil if (event["text"].blank? && event["files"].empty?) || @routes.ignored?(event["channel"])
 
       remember!(activity, event["channel"], status: "installed")
       external_id = "#{event['channel']}:#{event['ts']}"
@@ -78,7 +88,8 @@ module AgentMessages
     # The activity in ChatIngest's normalized shape (its comment): the channel's
     # base id, the activity id, the thread root, the cleaned text, the author's
     # Entra object id; plus what this class reads back ("user_name",
-    # "mentioned_bot", "conversation_type").
+    # "mentioned_bot", "conversation_type") and what TeamsFiles reads ("files",
+    # the attachments that are a person's files, and "tenant_id").
     def normalize(activity)
       conversation = activity["conversation"] || {}
       base, root = conversation["id"].to_s.split(";messageid=", 2)
@@ -86,7 +97,8 @@ module AgentMessages
         "channel" => base.to_s, "ts" => activity["id"].to_s, "thread_ts" => root.presence,
         "text" => clean_text(activity), "user" => activity.dig("from", "aadObjectId").to_s,
         "user_name" => activity.dig("from", "name").to_s,
-        "mentioned_bot" => bot_mentioned?(activity), "conversation_type" => conversation["conversationType"].to_s
+        "mentioned_bot" => bot_mentioned?(activity), "conversation_type" => conversation["conversationType"].to_s,
+        "files" => TeamsFiles.files(activity), "tenant_id" => tenant_of(activity).to_s
       }
     end
 
@@ -159,9 +171,19 @@ module AgentMessages
           "conversation_id" => activity.dig("conversation", "id").to_s, "activity_id" => activity["id"].to_s,
           "from_id" => activity.dig("from", "id").presence, "tenant_id" => tenant_of(activity).presence,
           "team_id" => activity.dig("channelData", "team", "id").presence, "thread_root" => event["thread_ts"],
-          AgentMessage::FAN_KEY => ctx[:fan]
+          AgentMessage::FAN_KEY => ctx[:fan], "files_skipped" => ctx[:files]&.skipped.presence
         }.compact
       }
+    end
+
+    # ChatIngest's hook: the message's files, stored, when a soul will answer it.
+    def files_for(event, results, name)
+      return nil if event["files"].blank?
+
+      person = AgentPerson.resolve!(platform: CHANNEL, external_id: event["user"].to_s, display_name: name)
+      return nil unless results.any? { |result| answered?(event, result, person) }
+
+      @files.call(event)
     end
 
     def sent_at(activity)
