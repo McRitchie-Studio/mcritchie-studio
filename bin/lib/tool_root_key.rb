@@ -24,8 +24,8 @@ require_relative "../../lib/tool_registry"
 # what they will do and stop unless `--yes-alex-approved` is passed. The flag is
 # how the operator's yes in chat is written down; it is not the yes.
 #
-# `rotate` heals a half-done run: it files a new key and has the hub revoke
-# whatever key and sessions it held, whichever side the earlier run reached.
+# `rotate` heals a half-done `create` or `rotate`: it replaces the filed value and
+# has the hub revoke whatever key and sessions it held, or record its first.
 class ToolRootKeyCli
   OK = 0
   FAILED = 1
@@ -102,10 +102,15 @@ class ToolRootKeyCli
       raise Stop, "the hub already holds a live root key for #{@soul}; nothing was written. Use `rotate`." if live
     end
 
+    if verb == "rotate" && held.nil?
+      raise Stop, "#{@entry['item'].inspect} could not be read from 1Password; nothing was written. " \
+                  "`rotate` replaces the value of an item that is there; a first key is `create`."
+    end
+
     key = @key.call
-    SoulSecrets.file(@manifest, @entry, key, create: held.nil?, env: env)
-    @out.puts("filed in 1Password (#{held ? 'value replaced' : 'new item'})")
-    status, data = hub(verb == "create" ? "POST" : "POST", "/api/v1/tool_root_keys#{'/rotate' if verb == 'rotate'}",
+    SoulSecrets.file(@manifest, @entry, key, create: verb == "create", env: env)
+    @out.puts("filed in 1Password (#{verb == 'create' ? 'new item' : 'value replaced'})")
+    status, data = hub("POST", "/api/v1/tool_root_keys#{'/rotate' if verb == 'rotate'}",
                        { "soul" => @soul, "digest" => Digest::SHA256.hexdigest(key) }, token)
     unless [200, 201].include?(status)
       raise Stop, "the hub refused the digest (HTTP #{status}: #{data['error']}). 1Password now holds a key the hub does not know; " \
