@@ -56,8 +56,11 @@ RUN curl -fsSL --retry 5 "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_
  && rm -rf /root/.npm /var/lib/apt/lists/*
 
 # The check the weekly build runs on itself: every binary a lane calls, and the
-# libraries ruby-vips and the pg gem load, are present.
-RUN for bin in convert ffmpeg ffprobe git node npm npx pg_dump psql rsvg-convert python3 redis-cli ruby sqlite3; do \
+# libraries ruby-vips and the pg gem load, are present. This `for bin in` line is
+# also THE IMAGE'S TOOL LIST: test/lib/ci_container_tools_test.rb fails a step in a
+# container job that calls a hosted-runner CLI not named here (`gh` is not in the
+# image; ui-budget.yml called it for eight weeks). Add the package, then the name.
+RUN for bin in convert curl ffmpeg ffprobe git jq node npm npx pg_dump psql rsvg-convert python3 redis-cli ruby sqlite3 sudo unzip; do \
       command -v "$bin" >/dev/null || { echo "missing: $bin" >&2; exit 1; }; \
     done \
  && for lib in libvips.so.42 libpq.so.5 libjemalloc.so.2; do \
