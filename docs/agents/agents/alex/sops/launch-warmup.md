@@ -13,8 +13,7 @@ first thousand sends decide what they think of it. This SOP warms it up in
 gated steps. An agent can read every gate from data, so the ramp advances on
 numbers, not on someone remembering to look.
 
-Run it start to finish from this file. The worked example is the Cyvasse
-relaunch (2026-09-29/30), in the table at the end.
+Run it start to finish from this file.
 
 ---
 
@@ -205,24 +204,6 @@ not the list. Hand it to
 weekly [`content-sprint`](content-sprint.md).
 
 ---
-
-## Worked example — Cyvasse, 2026-09-29/30
-
-| What | Number |
-|---|---|
-| List | 18,745 legacy players imported, tagged `cyvasse-legacy` |
-| First unverified batch | recorded at `app/models/broadcast.rb#VERIFIED_AUDIENCES` |
-| Verification of 10,000 | 81% kept (valid, catch-all or unknown), 16% invalid, 1.5% abuse, 1.3% do-not-mail, 1 spam trap |
-| Verified batches | 100 → 1,000 → 2,000, then larger, to 8,239 sends by 2026-09-30; bounce 0.8–2.4%, oldest addresses highest |
-| Complaints | 0 across 8,239 sends |
-| Clicks | 52 Play Now, 34 on the P.S. (40% of clicks) |
-| Funnel | 52 clicks → 12 arrivals → 9 plays, all as guests; 1 human-versus-human game |
-| Domain | `cyvasse.xyz` bought and made canonical the same day. A sign-in email linking it went to Gmail spam despite SPF, DKIM and DMARC passing. Fix: email links use `cyvasse.mcritchie.studio`, which 301s |
-| DNS | DNSSEC on Squarespace blocked the apex ALIAS; a stale DS record broke resolution for hours |
-
-What this SOP would have changed: Phase 1 before the first 101, Phase 0's
-seven-day rule before the sign-in email, and Phase 2's event before the first
-batch.
 
 ## The OWNER steps that remain
 

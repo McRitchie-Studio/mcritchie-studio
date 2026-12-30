@@ -216,8 +216,8 @@ It reds on four distinct faults:
 - a name in `checks` that matches no widget on the form — a typo, or the
   parent/kid shape when a fill loop never reached it.
 
-The three checkbox faults are the new ones, and the Background section below
-reproduces each on a fixture you can rebuild.
+The three checkbox faults are the new ones. The fixture that reproduces each is
+in git history (see Background).
 
 **The read-back is the gate; the render is not.** Render the pages as well, but
 know what each check can see. Measured: a box wrongly set to `/Yes` when its
@@ -276,99 +276,9 @@ File the signed copy through `knowledge-capture` when he sends it.
 
 ## Background — not needed to execute
 
-### The checkbox fixture, and what it proved
-
-§5 reads each checkbox's on-state instead of assuming `/Yes` because assuming it
-was wrong on two of the three shapes. This rebuilds the three-shape form those
-claims were measured on, so any later change to §5 can be re-checked rather
-than trusted. Run it in a scratch directory; it writes `form-fill-fixture.pdf`.
-
-```python
-import pypdf
-from pypdf.generic import (ArrayObject, DecodedStreamObject, DictionaryObject,
-                           FloatObject, NameObject, NumberObject, TextStringObject)
-w = pypdf.PdfWriter(); page = w.add_blank_page(300, 200)
-
-def ap(on):                                    # a drawable on/off appearance
-    s = DecodedStreamObject(); s.set_data(b"q 0 0 0 rg 2 2 14 14 re f Q" if on else b"q Q")
-    s[NameObject("/Type")] = NameObject("/XObject"); s[NameObject("/Subtype")] = NameObject("/Form")
-    s[NameObject("/BBox")] = ArrayObject([NumberObject(0), NumberObject(0),
-                                          NumberObject(18), NumberObject(18)])
-    s[NameObject("/Resources")] = DictionaryObject(); return w._add_object(s)
-
-def box(y, on_state, named):
-    a = DictionaryObject()
-    a[NameObject("/Type")] = NameObject("/Annot"); a[NameObject("/Subtype")] = NameObject("/Widget")
-    a[NameObject("/Rect")] = ArrayObject([FloatObject(40), FloatObject(y),
-                                          FloatObject(58), FloatObject(y + 18)])
-    a[NameObject("/F")] = NumberObject(4); a[NameObject("/P")] = page.indirect_reference
-    a[NameObject("/AS")] = NameObject("/Off"); a[NameObject("/DA")] = TextStringObject("/ZaDb 0 Tf 0 g")
-    mk = DictionaryObject(); mk[NameObject("/CA")] = TextStringObject("4"); a[NameObject("/MK")] = mk
-    n = DictionaryObject(); n[NameObject(on_state)] = ap(True); n[NameObject("/Off")] = ap(False)
-    d = DictionaryObject(); d[NameObject("/N")] = n; a[NameObject("/AP")] = d
-    if named:                                  # shapes 1-2: field and widget are one object
-        a[NameObject("/FT")] = NameObject("/Btn"); a[NameObject("/T")] = TextStringObject(named)
-        a[NameObject("/V")] = NameObject("/Off")
-        r = w._add_object(a); return r, r
-    return None, a                             # shape 3: the caller supplies the parent
-
-fields, annots = [], []
-for y, st, nm in ((150, "/Yes", "box_yes"), (120, "/On", "box_on")):
-    f, _ = box(y, st, nm); fields.append(f); annots.append(f)
-
-parent = DictionaryObject()                    # shape 3: the name on the parent...
-parent[NameObject("/FT")] = NameObject("/Btn")
-parent[NameObject("/T")] = TextStringObject("box_kid")
-parent[NameObject("/V")] = NameObject("/Off"); pref = w._add_object(parent)
-_, kid = box(90, "/Yes", None)                 # ...the appearance on an unnamed kid
-kid[NameObject("/Parent")] = pref; kref = w._add_object(kid)
-parent[NameObject("/Kids")] = ArrayObject([kref]); fields.append(pref); annots.append(kref)
-
-page[NameObject("/Annots")] = ArrayObject(annots)
-fonts = DictionaryObject()
-for tag, base in (("/Helv", "/Helvetica"), ("/ZaDb", "/ZapfDingbats")):
-    fo = DictionaryObject(); fo[NameObject("/Type")] = NameObject("/Font")
-    fo[NameObject("/Subtype")] = NameObject("/Type1"); fo[NameObject("/BaseFont")] = NameObject(base)
-    fonts[NameObject(tag)] = w._add_object(fo)
-dr = DictionaryObject(); dr[NameObject("/Font")] = fonts
-acro = DictionaryObject(); acro[NameObject("/Fields")] = ArrayObject(fields)
-acro[NameObject("/DR")] = dr; acro[NameObject("/DA")] = TextStringObject("/Helv 10 Tf 0 g")
-w._root_object[NameObject("/AcroForm")] = w._add_object(acro)
-with open("form-fill-fixture.pdf", "wb") as fh:
-    w.write(fh)
-```
-
-Point §5's script at it with `checks = ["box_yes", "box_on", "box_kid"]` and
-empty `text` and `radios` maps — the fixture carries checkboxes only, so it
-exercises the three checkbox faults and not the text/radio one. Measured on
-pypdf 6.14.2:
-
-| Field | On-state | Assuming `/Yes` | Reading `/AP /N` |
-|---|---|---|---|
-| `box_yes` | `/Yes` | `/V` `/AS` = `/Yes` — **correct** | `/V` `/AS` = `/Yes` — correct |
-| `box_on` | `/On` | `/V` `/AS` = `/Yes` — not a legal state | `/V` `/AS` = `/On` — correct |
-| `box_kid` | `/Yes` (on a kid) | never matched; stayed `/Off` | `/V` on parent, `/AS` on kid — correct |
-
-`box_yes` is the **control**: it fills correctly under both, which is what shows
-the fixture is sound and locates the fault in the assumption rather than in the
-form. A fixture where everything fails proves only that the fixture is broken.
-
-The old verification — comparing `{**text, **radios}` against `get_fields()` —
-printed `mismatched: []` on that corrupt file, because it never looked at a
-checkbox. §5's verification reds on it, naming both faults:
-
-```text
-FORM FILL FAILED:
-  box_on: value '/Yes' is not an on-state of this field ['/On']
-  box_kid: value '/Off' is not an on-state of this field ['/Yes']
-```
-
-Its other two branches were exercised the same way, by mutating a correct file:
-forcing a kid widget's `/AS` back to `/Off` reds with `value '/Yes' but widget
-draws '/Off' - renders OFF`, and adding an unknown name to `checks` reds with
-`no widget carries this name - nothing was set`.
+The three-shape checkbox fixture and its measurements (pypdf 6.14.2) are in git
+history: `git show 4b7085eb3:docs/agents/modules/form-fill.md`.
 
 One trap worth keeping: `get_fields()` reports no `/_States_` for the parent/kid
 shape, so the legal on-states cannot be read from it. That is why both the fill
 loop and the verification walk `/Annots` and read `/AP /N` off the widget.
-
