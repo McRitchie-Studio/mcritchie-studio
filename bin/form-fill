@@ -16,13 +16,15 @@
 # fill     writes the values into COPY and reads them back. FILE stays as it was.
 # file     uploads COPY to a Drive folder (shared drives included); prints the link.
 #
-# The library is lib/form_fill/. The procedure is docs/agents/modules/form-fill-engine.md. A facts pack, a plan and a filled copy hold real company facts:
+# The library is lib/form_fill/. The procedure is lib/form_fill/README.md. A facts pack, a plan and a filled copy hold real company facts:
 # keep them out of this repository, the task board and a PR.
 #
 # Exit: 0 ok · 1 the step failed or was refused · 2 usage.
 
 root = File.expand_path("..", __dir__)
-if ARGV.first == "file"
+# OptionParser reads the WHOLE line before any verb runs: --help prints and exits
+# wherever it sits, and an unknown flag or a stray argument refuses (exit 2).
+if ARGV.first == "file" && (ARGV & %w[-h --help]).empty?
   # Drive needs the app (Workspace::DriveClient and its credentials).
   require File.join(root, "config/environment")
 else
@@ -32,4 +34,9 @@ else
   Dir[File.join(root, "lib/form_fill/*.rb")].sort.each { |file| require file }
 end
 
-exit FormFill::Cli.run(ARGV)
+begin
+  exit FormFill::Cli.run(ARGV)
+rescue OptionParser::ParseError => e
+  warn "bin/form-fill: #{e.message}"
+  exit 2
+end

@@ -1,7 +1,6 @@
 # Form-fill engine: `bin/form-fill`
-<!-- kind: reference -->
 
-The engine does the mechanical part of the [`form-fill`](form-fill.md) SOP for a
+The engine does the mechanical part of the [`form-fill`](../../docs/agents/modules/form-fill.md) SOP for a
 spreadsheet or a Word form. It fills a **copy** from a facts pack, lists the
 questions the facts cannot answer, and leaves the owner's items blank. The SOP's
 rules stand: pin the applicant first, cite every value, never fill a signature.
@@ -25,7 +24,7 @@ bin/form-fill file "FORM - FILLED.xls" --drive-folder <folder id> --subject <wor
 | `fill` | Writes the plan's values into the copy and reads each one back. The original is never opened for writing | `FormFill::Fill.call(source:, plan:, out:)` |
 | `file` | Uploads the copy as a new file to a Drive folder (shared drives included) and prints the link | `FormFill::Filer.call(path:, folder_id:, subject:)` |
 
-The library is `lib/form_fill/`. Only `file` boots the app. A chat flow drives
+The library is this folder. Only `file` boots the app. A chat flow drives
 the same services turn by turn: a person's answer is added to the pack as one
 more fact, with that person as its source, and `plan` runs again.
 
@@ -37,7 +36,7 @@ more fact, with that person as its source, and `plan` runs again.
 | `.xlsx`, `.xlsm` | Read and written. A value is an inline string that keeps the cell's style |
 | `.docx` | Read and written: content controls, empty table cells, underscore blanks |
 | `.doc` | **Not read.** Save it as `.docx` in Word first |
-| PDF | **Not read.** Fill it by [`form-fill` §5](form-fill.md#5-fill-it--rebuild-from-the-original-every-time) |
+| PDF | **Not read.** Fill it by [`form-fill` §5](../../docs/agents/modules/form-fill.md) |
 
 A value is always written as text. A formula cell is never overwritten.
 

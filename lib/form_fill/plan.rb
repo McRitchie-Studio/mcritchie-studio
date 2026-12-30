@@ -1,22 +1,20 @@
 # frozen_string_literal: true
 
 require "json"
-require "open3"
-require "timeout"
+require "tmpdir"
 
 module FormFill
   # Step 2: fields + a facts pack -> ONE model run -> a checked plan.
   #
   # THE MODEL HAS NO TOOLS. The form is untrusted content from outside the
-  # company and the person who sent it is not the owner, so the run is
-  # `claude -p --safe-mode --tools ""` (the command AgentMailbox::Responder
-  # answers a chat with): it reads the prompt and writes text, nothing else.
+  # company and the person who sent it is not the owner, so the run is the
+  # command AgentMailbox::Responder answers a chat with, `claude -p --safe-mode
+  # --tools ""`: it reads the prompt and writes text, nothing else.
   # What it writes is a PROPOSAL. Validator decides what stands, and Fill
   # checks the plan again against the file before it writes.
   class Plan
-    CLAUDE_CMD = [ "claude", "-p", "--safe-mode", "--tools", "", "--output-format", "json" ].freeze
     TIMEOUT = 300
-    ENV_KEPT = %w[HOME PATH USER LOGNAME SHELL TMPDIR LANG LC_ALL CLAUDE_CONFIG_DIR].freeze
+    MAILBOX = File.expand_path("../../bin/lib/agent_mailbox", __dir__)
 
     class RunFailed < Error; end
 
@@ -77,26 +75,25 @@ module FormFill
       raise Refused, "the model's reply is not valid JSON: #{e.message[0, 120]}"
     end
 
-    # Runs the no-tools command with the prompt on stdin and returns the text of
-    # its answer. The envelope's status fields are the CLI's, not the model's.
-    def self.run_claude(prompt, cmd: CLAUDE_CMD, timeout: TIMEOUT, env: ENV)
-      kept = ENV_KEPT.each_with_object({}) { |name, out| out[name] = env[name] if env[name] }
-      stdout, stderr, status = Timeout.timeout(timeout) do
-        Open3.capture3(kept, *cmd, stdin_data: prompt, unsetenv_others: true)
-      end
-      envelope = begin
-        JSON.parse(stdout)
-      rescue JSON::ParserError
-        nil
-      end
-      ok = status.success? && envelope.is_a?(Hash) && envelope["type"] == "result" && envelope["is_error"] != true
-      raise RunFailed, "the model run failed (exit #{status.exitstatus}): #{(stderr.to_s + stdout.to_s)[0, 300]}" unless ok
+    # The Responder's own command: `claude -p --safe-mode --tools "" --output-format json`.
+    # One definition, so the chat's no-tools rule and this one cannot drift apart.
+    def self.claude_cmd
+      require MAILBOX
+      AgentMailbox::Responder::DEFAULT_CLAUDE_CMD
+    end
 
-      envelope["result"].to_s
-    rescue Timeout::Error
-      raise RunFailed, "the model run took longer than #{timeout} seconds"
-    rescue SystemCallError => e
-      raise RunFailed, "could not run #{cmd.first}: #{e.message}"
+    # Runs the no-tools command the way the Responder does (clean environment,
+    # timeout, its own process group) with the prompt on stdin, and returns the
+    # answer's text. The envelope's status fields are the CLI's, not the model's.
+    def self.run_claude(prompt, cmd: claude_cmd, timeout: TIMEOUT)
+      require MAILBOX
+      stdout, status, stderr = AgentMailbox.run_command(cmd, stdin: prompt, timeout: timeout, chdir: Dir.tmpdir)
+      raise RunFailed, "the model run took longer than #{timeout} seconds" if status.nil?
+
+      parsed = AgentMailbox::ClaudeRun.parse(stdout, status, stderr)
+      raise RunFailed, "the model run failed (exit #{status}): #{parsed.error_text.to_s[0, 300]}" if parsed.reply.nil?
+
+      parsed.reply
     end
 
     # Decides what of the model's proposal stands. Nothing here trusts the

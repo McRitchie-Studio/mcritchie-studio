@@ -89,6 +89,10 @@ class FormFillRoundTripTest < ActiveSupport::TestCase
 
   test "[integration] each verb refuses bad input with exit 1 or 2 and says why" do
     assert_equal 2, run_cli("extract").first
+    assert_raises(OptionParser::InvalidOption) { run_cli("fill", @form, path("plan.json"), "--out", path("x.xls"), "--force") }
+    assert_equal 2, run_cli("fill", @form, path("plan.json"), "stray", "--out", path("x.xls")).first
+    status, out, = run_cli("file", @form, "--drive-folder", "0AExampleFolder123", "--subject", "team@example.test", "--help", drive_client: Object.new)
+    assert_equal [ 0, true ], [ status, out.start_with?("usage: bin/form-fill extract") ], "--help after a verb runs nothing"
     assert_equal 2, run_cli("shred", @form).first
     assert_equal 2, run_cli("file", @form, "--subject", "team@example.test").first
     status, _, err = run_cli("extract", path("facts.yml"))
@@ -97,12 +101,20 @@ class FormFillRoundTripTest < ActiveSupport::TestCase
     status, _, err = run_cli("file", @form, "--drive-folder", "bad id", "--subject", "team@example.test", drive_client: Object.new)
     assert_equal 1, status
     assert_match(/Drive folder id/, err)
+    failing = Object.new.tap { |c| c.define_singleton_method(:files_create) { |**| raise IOError, "socket closed" } }
+    status, _, err = run_cli("file", @form, "--drive-folder", "0AExampleFolder123", "--subject", "team@example.test", drive_client: failing)
+    assert_equal 1, status
+    assert_match(/may have landed: look in the folder/, err)
   end
 
-  test "[integration] the bin script itself runs extract" do
+  test "[integration] the bin script itself runs extract and refuses an unknown flag" do
     out, err, status = Open3.capture3(Rails.root.join("bin/form-fill").to_s, "extract", @form)
 
     assert status.success?, err
     assert_equal 15, JSON.parse(out)["fields"].size, err
+
+    _, err, status = Open3.capture3(Rails.root.join("bin/form-fill").to_s, "fill", @form, "plan.json", "--out", path("x.xls"), "--force")
+    assert_equal [ 2, false ], [ status.exitstatus, File.exist?(path("x.xls")) ], "an unknown flag refuses before anything is written"
+    assert_match(/invalid option: --force/, err)
   end
 end

@@ -12,6 +12,7 @@ module FormFill
              bin/form-fill plan FIELDS.json --facts PACK [--audience NAME] [--out PLAN.json]
              bin/form-fill fill FILE PLAN.json --out COPY
              bin/form-fill file COPY --drive-folder ID --subject ADDRESS [--name NAME]
+             bin/form-fill [VERB] --help
 
       extract  list the form's answer fields (.xls, .xlsx, .docx). Code only.
       plan     ONE no-tools model run maps the fields to the facts pack; code checks its JSON.
@@ -25,21 +26,20 @@ module FormFill
 
     module_function
 
+    # The whole line is parsed before any verb runs. An unknown flag raises
+    # OptionParser::ParseError, which bin/form-fill turns into exit 2.
     def run(argv, out: $stdout, err: $stderr, plan_runner: nil, drive_client: nil)
       argv = argv.dup
       verb = argv.shift
-      return usage(out, 0) if %w[-h --help help].include?(verb)
+      opts = parse(argv)
+      return usage(out, 0) if opts[:help] || %w[-h --help help].include?(verb)
       return usage(err, 2) unless %w[extract plan fill file].include?(verb)
 
-      opts = parse(argv)
       result = send(verb, argv, opts, plan_runner: plan_runner, drive_client: drive_client)
       return usage(err, 2) if result.nil?
 
       emit(result, opts[:out_json], out)
       0
-    rescue OptionParser::ParseError => e
-      err.puts "bin/form-fill: #{e.message}"
-      2
     rescue Error, Errno::ENOENT, Errno::EACCES, JSON::ParserError => e
       err.puts "bin/form-fill #{verb}: #{e.message}"
       1
@@ -59,6 +59,7 @@ module FormFill
         o.on("--drive-folder ID") { |v| opts[:folder] = v }
         o.on("--subject ADDRESS") { |v| opts[:subject] = v }
         o.on("--name NAME") { |v| opts[:name] = v }
+        o.on("-h", "--help") { opts[:help] = true }
       end.parse!(argv)
       opts
     end

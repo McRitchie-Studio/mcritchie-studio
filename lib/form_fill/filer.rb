@@ -29,9 +29,18 @@ module FormFill
 
       type = TYPES[File.extname(path).downcase] or raise Unsupported, "the engine files .xls, .xlsx, .docx and .pdf"
       client ||= Workspace::DriveClient.new(subject: subject)
-      file = client.files_create(name: name || File.basename(path), parents: [ folder_id ],
-                                 body: FormFill.read_file(path), content_type: type)
+      file = upload(client, name || File.basename(path), folder_id, FormFill.read_file(path), type)
       { "id" => file.id, "name" => file.name, "link" => file.web_view_link }
+    end
+
+    # A create is not retried, because it may have landed. So a failure is
+    # reported as uncertain: look in the folder before running `file` again.
+    def upload(client, name, folder_id, body, type)
+      client.files_create(name: name, parents: [ folder_id ], body: body, content_type: type)
+    rescue StandardError => e
+      raise if e.is_a?(Error)
+
+      raise Error, "the upload did not confirm (#{e.class}). It may have landed: look in the folder before you run file again"
     end
   end
 end

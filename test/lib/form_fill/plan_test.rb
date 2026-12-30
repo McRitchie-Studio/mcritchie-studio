@@ -21,11 +21,12 @@ class FormFillPlanTest < ActiveSupport::TestCase
   def reasons(plan) = plan["refused"].to_h { |r| [ r["address"], r["reason"] ] }
 
   test "[unit] the model command switches every tool off" do
-    cmd = FormFill::Plan::CLAUDE_CMD
+    cmd = FormFill::Plan.claude_cmd
 
     assert_equal "", cmd[cmd.index("--tools") + 1], "--tools \"\" is the whole point"
     assert_includes cmd, "--safe-mode"
     assert_equal %w[claude -p], cmd.first(2)
+    assert_same AgentMailbox::Responder::DEFAULT_CLAUDE_CMD, cmd, "the chat's own no-tools command, not a copy"
   end
 
   test "[unit] the real runner sends the prompt on stdin and reads only the envelope's result" do
@@ -33,7 +34,7 @@ class FormFillPlanTest < ActiveSupport::TestCase
       script = File.join(dir, "fake-claude")
       File.write(script, "#!/bin/sh\ncat > #{dir}/stdin\nprintf '%s ' \"$@\" > #{dir}/argv\necho '{\"type\":\"result\",\"is_error\":false,\"result\":\"{}\"}'\n")
       File.chmod(0o755, script)
-      cmd = [ script ] + FormFill::Plan::CLAUDE_CMD.drop(1)
+      cmd = [ script ] + FormFill::Plan.claude_cmd.drop(1)
 
       assert_equal "{}", FormFill::Plan.run_claude("the prompt", cmd: cmd)
       assert_equal "the prompt", File.read(File.join(dir, "stdin"))
