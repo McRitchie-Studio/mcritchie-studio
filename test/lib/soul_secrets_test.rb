@@ -146,7 +146,17 @@ class SoulSecretsTest < Minitest::Test
     assert_equal "studio-agents", cfg["souls"]["avi"]["items"][0]["vault"]
     moved = env(answering_op, "MCR_OP_VAULT_AGENT" => "renamed-agents")
     assert_equal "renamed-agents", SoulSecrets.manifest("avi", cfg(moved))["items"][0]["vault"]
-    refute_match(/^\s*vault:/, File.read(REAL_CONFIG), "the real config names lanes, not vault literals")
+    # No ITEM names a vault. The one place a vault is written is a `tool_root_key`
+    # in another 1Password account, which no OpVaults lane reaches: it must then
+    # name that account's own token variable (task hub-tooling-sessions).
+    YAML.safe_load_file(REAL_CONFIG).fetch("souls").each do |soul, set|
+      set.fetch("items").each { |item| refute item.key?("vault"), "#{soul}: #{item['item']} names a vault literal, not a lane" }
+      key = set["tool_root_key"] or next
+      next unless key.key?("vault")
+
+      refute key.key?("lane"), "#{soul}: tool_root_key names a lane and a vault"
+      refute_empty key["token_env"].to_s, "#{soul}: a tool_root_key vault outside the lanes needs its account's token_env"
+    end
 
     bad = Marshal.load(Marshal.dump(CONFIG))
     bad["souls"]["avi"]["items"][0]["lane"] = "nope"
