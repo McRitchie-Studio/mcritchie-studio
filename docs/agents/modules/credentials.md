@@ -247,6 +247,11 @@ key without a value, and `bin/rails agent_sessions:revoke SLUG=<sess-…>` ends 
 at once. A machine with no key, or whose key was revoked, presents the shared
 token and says so.
 
+### Tooling sessions
+
+A tool holds no static secret: its soul's root key mints a one-hour session for one registered tool
+and scope, and the tool's app checks it at the hub ([`tool-root-key`](../agents/steffon/sops/tool-root-key.md)).
+
 ### Turf Monster's runtime key
 
 Turf Monster's two hub calls (`GET /api/v1/athletes`, `POST /api/v1/game_recaps`)
@@ -468,9 +473,8 @@ lane in `op_vaults.rb` yet; see the CW section of
 Install the admin one with `bin/setup-1pass-token --admin`; ship lanes then
 `source ~/.zprofile.admin`. It is deliberately NOT auto-loaded, so an ordinary
 agent shell cannot read the admin vault (`bin/lib/op_vaults.rb#LANES`). Not
-caching a deployer token is a separate mechanism
-(`bin/gh-token#CACHEABLE_IDENTITIES`). A
-machine whose vaults are named differently sets `MCR_OP_VAULT_AGENT` /
+caching a deployer token is a separate mechanism (`bin/gh-token#CACHEABLE_IDENTITIES`).
+A machine whose vaults are named differently sets `MCR_OP_VAULT_AGENT` /
 `MCR_OP_VAULT_ADMIN` rather than editing any script.
 
 A `bin/gh-token --identity deployer` that fails naming
@@ -512,21 +516,13 @@ profiles kept the revoked value, and `bin/heroku-secret-set` 401'd on it.
 
 ### An admin lane is MEANT to hold admin credentials
 
-Everything above says what an ordinary agent shell **cannot** do. It never says
-what the admin lanes **can**, and that omission has a cost: a lane entitled to
-admin access reads its own credential failure as a locked door and escalates,
-rather than fixing a machine it is entitled to fix.
-
-So state the other half. **`production-deploy` is an admin act**, and the agent
-running it holds the `deployer` lane — the admin token and the
-`github.mcritchie-admin` identity — exactly as a build lane holds the agent
-one. Admin credentials are withheld from **ordinary shells**, not from the admin
-lanes.
-
-That makes the decision rule one line: **on an admin lane, an admin credential
-that is absent or refused is a SETUP gap on this machine — not a sign that the
-lane is closed to you.** WHICH gap decides who closes it, and
-`OpVaults#diagnose` already prints the right one rather than guessing:
+Admin credentials are withheld from **ordinary shells**, not from the admin lanes.
+**`production-deploy` is an admin act**, and the agent running it holds the
+`deployer` lane (the admin token and the `github.mcritchie-admin` identity)
+exactly as a build lane holds the agent one. So the rule is one line: **on an
+admin lane, an admin credential that is absent or refused is a SETUP gap on this
+machine — not a sign that the lane is closed to you.** WHICH gap decides who
+closes it, and `OpVaults#diagnose` prints the right one:
 
 | State of the machine | Remedy | Whose |
 |---|---|---|
@@ -534,9 +530,8 @@ lane is closed to you.** WHICH gap decides who closes it, and
 | no `~/.zprofile.admin` at all — never provisioned | `bin/setup-1pass-token --admin`, once | **Alex McRitchie's** — the install reads the token off his clipboard |
 
 The second row is the **only** credential step on either lane that is his
-([`token-session.md`](token-session.md) → *The one honest escalation*). Never
-reach for it without testing the first: handing a deploy back to him because a
-credential failed is the operator toil `AGENTS.md` forbids.
+([`token-session.md`](token-session.md) → *The one honest escalation*). Never reach for
+it without testing the first: that is the operator toil `AGENTS.md` forbids.
 
 #### Two ways the CHECK lies
 
@@ -565,12 +560,9 @@ $ op item get github.mcritchie-admin --vault studio-agents-admin --fields label=
 [ERROR] "studio-agents-admin" isn't a vault in this account.
 ```
 
-That answer is about the token in hand — not about the vault, and not about your
-grant. It is also indistinguishable by text from the same error raised by a
-genuinely wrong vault name, which the 2026-09-02 entity-first rename left behind
-in code still asking for a bare `agents`. The `bin/` stack never hits this
-because `OpVaults.op_env` swaps the lane's token in for the child `op`; do the
-same by hand for a direct read:
+That answer is about the token in hand, not the vault or your grant, and it reads the
+same as the error a genuinely wrong vault name raises. The `bin/` stack never hits it
+(`OpVaults.op_env` swaps the lane's token in for the child `op`); do the same by hand:
 
 ```bash
 OP_SERVICE_ACCOUNT_TOKEN="$OP_ADMIN_SERVICE_ACCOUNT_TOKEN" \
@@ -582,10 +574,9 @@ OP_SERVICE_ACCOUNT_TOKEN="$OP_ADMIN_SERVICE_ACCOUNT_TOKEN" \
 
 Diagnose with [`credential-access`](credential-access.md) § Diagnosing a spend first.
 
-The daily read cap is **1,000, account-wide** — shared by every service account
-and every lane — so one careless loop stops the whole ecosystem. Every `op`
-invocation the `bin/` stack makes is therefore recorded, and the question is a
-query rather than an investigation:
+The daily read cap is **1,000, account-wide**, shared by every service account and
+lane, so one careless loop stops the whole ecosystem. Every `op` call the `bin/`
+stack makes is recorded, so the question is a query:
 
 ```bash
 bin/op-reads                 # by calling command, last 24h
@@ -600,11 +591,9 @@ bin/op-reads --tail 40       # the raw rows
 | `<projects>/.agents/op-reads.log` | the append-only log: timestamp, calling command, action, outcome, seam, pid, context |
 | `bin/op-reads` | the read-only query |
 
-**New `op` call sites go through the wrapper.** That is the whole contract — a
-bare `op` is invisible to the log, and an unattributed read is the defect this
-closes. Metering is best-effort in both halves: it never raises, never changes
-the child's exit status, and never costs a read of its own, so a consumer's
-fallback for an absent or rate-limited `op` is untouched.
+**New `op` call sites go through the wrapper**: a bare `op` is invisible to the
+log. Metering is best-effort in both halves: it never raises, never changes the
+child's exit status and never costs a read, so a consumer's fallback is untouched.
 
 **Every `op` read is bounded.** Each attempt through either half of the wrapper
 gets 14 seconds (`MCR_OP_DEADLINE` overrides it), then the child's whole process
@@ -634,32 +623,23 @@ hang no longer reads as an auth fault. `bin/release cycle|prepare|ship
 bounded probe read hangs, it tries a read every two minutes and re-runs the step once
 1Password answers (each resumes on a re-run; `cycle` passes the flag to its prepare
 and ship children), or gives up at the deadline with exit 75.
-Why: 1Password hung three times on 2026-10-27/28 and each release surfaced it as a
-401 or an exit 9 after a silent wait. Why: from 2026-10-21
-to 2026-10-24 the daemon never became ready after a reboot, every read waited about
-fifteen minutes, and GitHub work stopped for three days.
+Why: 1Password hung three times on 2026-10-27/28, each surfacing as a 401 or an exit 9
+after a silent wait; and from 2026-10-21 to 2026-10-24 the daemon never became ready
+after a reboot, every read waited about fifteen minutes, and GitHub work stopped.
 
 **`OP_CACHE=false` is the bypass.** Prefix any `op` call with it when reads hang:
-`OP_CACHE=false op whoami`. It costs a few hundred milliseconds per call and no
-quota, which counts reads, not cache misses. When only the uncached call answers,
-the daemon is stuck: quit and reopen the 1Password app. The dispatcher's
-`harness_degraded` alert names the same check
-([`agent-dispatcher`](../agents/steffon/sops/agent-dispatcher.md)).
+`OP_CACHE=false op whoami`. It costs a few hundred milliseconds per call and no quota,
+which counts reads, not cache misses. When only the uncached call answers, the daemon
+is stuck: quit and reopen the 1Password app. The dispatcher's `harness_degraded` alert
+names the same check ([`agent-dispatcher`](../agents/steffon/sops/agent-dispatcher.md)).
 
-⚠️ Do not poll `op service-account ratelimit`. An earlier note here said it costs a
-read; measured 2026-10-24, two calls of it and three of `op whoami` moved neither
-the token's read counter nor the account's read_write counter, while one `op read`
-moved each by one. The dispatcher's minute probe uses `op whoami` for that reason.
-There is deliberately **no budget threshold**; once spend is attributable it is
-findable.
+⚠️ Do not poll `op service-account ratelimit`. Measured 2026-10-24, two calls of it
+and three of `op whoami` moved neither the token's read counter nor the account's
+read_write counter, while one `op read` moved each by one; the dispatcher's minute
+probe uses `op whoami`. There is deliberately **no budget threshold**: spend that is
+attributable is findable.
 
-Verify:
-
-```bash
-/opt/homebrew/bin/op whoami
-```
-
-Expected user type: `SERVICE_ACCOUNT`.
+Verify with `/opt/homebrew/bin/op whoami`: the user type is `SERVICE_ACCOUNT`.
 
 Default access is the AGENT vault (`studio-agents`). The ADMIN vault (`studio-agents-admin`) is granted to a SEPARATE service account, never added to this one — that separation is what stops a build lane MINTING an admin credential; the 1Password read is the step it blocks, which is narrower than the claim that a build lane can never hold one (see above). Additional vaults should be granted deliberately for a role or task, such as a DevOps-specific vault for AWS credentials.
 

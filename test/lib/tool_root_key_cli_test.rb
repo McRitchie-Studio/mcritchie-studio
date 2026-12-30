@@ -189,6 +189,10 @@ class ToolRootKeyCliTest < Minitest::Test
     assert_includes err, "names no tool_root_key"
     assert_equal 3, run_cli("create")[0]
     assert_equal 3, run_cli("delete", "hank")[0]
+    assert_equal 3, run_cli("create", "hank", YES, "--bogus")[0], "an argument it does not know is refused"
+    assert_equal 3, run_cli("rotate", "hank", "--help", YES)[0]
+    assert_empty op_calls
+    assert_nil filed_key
   end
 
   # ---- check -------------------------------------------------------------------

@@ -53,12 +53,12 @@ A session is one row the server owns (`AgentSession`):
 |---|---|
 | `slug` | Server-issued, `sess-…`; the only thing the token carries |
 | `soul` | A slug from `Task::SOUL_ROSTER`; `pokemon` for a builder |
-| `tier` | `admin`, `studio`, `client` or `harness`. The soul caps it, and nothing changes a row's tier, soul or scope after create |
+| `tier` | `admin`, `studio`, `client`, `harness` or `tool`. The soul caps it, and nothing changes a row's tier, soul or scope after create |
 | `task_slug` | The scope. Required for studio: one task. Always null for admin, because the tier is the scope |
-| `issued_by` | How the login was granted, one of `AgentSession::ISSUERS`: `task_claim`, `review_claim`, `operator_grant`, `launch_phrase`, `runtime_key` |
+| `issued_by` | How the login was granted, one of `AgentSession::ISSUERS`: `task_claim`, `review_claim`, `operator_grant`, `launch_phrase`, `runtime_key`, and `root_key` for a tool session |
 | `harness_session_id` | The Claude or Codex session that asked. Asserted by the caller, so it proves nothing by itself |
 | `label` | On a key only: the machine a harness key belongs to, or the runtime a client key belongs to |
-| `issued_at`, `expires_at` | Expiry from `AgentSession::TTL`: studio 24 hours, admin 8 hours, client 24 hours. A key (a harness key, a client runtime key) carries an expiry a century out, which is none in effect: the operator revokes it |
+| `issued_at`, `expires_at` | Expiry from `AgentSession::TTL`: studio 24 hours, admin 8 hours, client 24 hours, tool one hour. A key (a harness key, a client runtime key) carries an expiry a century out, which is none in effect: the operator revokes it |
 | `revoked_at`, `revoked_by` | Revocation is immediate: the server reads the row on every call |
 
 The token is a signed message carrying only the session's slug, under its own
@@ -72,11 +72,11 @@ mint a session: every login is presented with the machine key (section 3).
 | **Studio** | Every other soul that is not a client: Carl, Jasper, Avi, Shannon, Mack, Alex and the Pokémon builders | Board writes for the one task held, and ordinary facts |
 | **Client** | Turf Monster, Tyrion (`AgentSession::CLIENT_SOULS`) | A runtime key reaches the endpoints `AgentSession::CLIENT_ENDPOINTS` lists for its soul and answers 403 everywhere else, naming them. Turf Monster: `GET /api/v1/athletes` and `POST /api/v1/game_recaps`. Tyrion: none |
 | **Harness** | None: a harness key belongs to a machine and is held as `pokemon` | The doors `accepts_harness_key` names: those that mint a login (the studio login, a review claim, a login request) and `GET /api/v1/agent_sessions/current`; the board's reads (tasks, task activities, gate runs, review claims and pending actions, conductor claims, shifts, desk records, agents, insights, the state brief, activity windows and the grading queue); narration (agent activities and actions); a task's create, in `designed`; and its claim, a move to `building` of a `designed` or `building` task that carries only the stage, the event, the devops and the size estimate. Every other endpoint answers 403, so it writes no task but the claim. It never becomes the session a request acts as, so it names no soul: a call under it declares its lane or actor as a call under the shared token does, and is never counted as a legacy use |
+| **Tool** | The soul that owns the tool in `config/tools.yml` | No hub endpoint (403). A soul's root key (`ToolRootKey`; the hub holds its digest) mints it at `POST /api/v1/tool_sessions` for one tool, scope and app; that app checks it at `POST /api/v1/tool_sessions/verify`, and each check is logged (`ToolSessionUse`). SOP: [`tool-root-key`](../agents/steffon/sops/tool-root-key.md) |
 
-A caller with no session is **the Pokémon**: it reads the board and the docs, it
-narrates as its mascot, and it creates and claims a task, presenting the machine's
-harness key for each. Under the shared token it can still write; the decided end
-state is that every board write needs a login (section 8).
+A caller with no session is **the Pokémon**: it reads the board and the docs, narrates
+as its mascot, and creates and claims a task, presenting the machine's harness key for
+each. Under the shared token it can still write; every board write is to need a login (section 8).
 
 ## 3. How a login is granted
 

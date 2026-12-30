@@ -18,4 +18,12 @@
 
 require_relative "lib/tool_root_key"
 
+# `--help` prints the usage and does nothing. Any other argument the verbs do not
+# take is refused by ToolRootKeyCli#run before anything is read or written.
+if ARGV.empty? || ARGV.include?("--help") || ARGV.include?("-h")
+  puts ToolRootKeyCli::USAGE
+  puts "create and rotate print their plan and stop unless #{ToolRootKeyCli::APPROVAL} is passed. SOP: bin/sop tool-root-key"
+  exit 0
+end
+
 exit(ToolRootKeyCli.new(ARGV).run.to_i)

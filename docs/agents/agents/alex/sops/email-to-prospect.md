@@ -44,8 +44,7 @@ The long text of the request stays in the project's description (**Full notes**)
 1. **Find the thread.** Alex McRitchie gives a Gmail link, a message id or a
    subject. A link's tail (`#inbox/<id>`) is the id. With only a subject, ask
    for the link; do not search the mailbox wider than he asked.
-2. **Draft (read-only)**, with `PROSPECT_INTAKE_TOKEN` in the environment
-   (Credentials):
+2. **Draft (read-only)**, under the intake credential (Credentials):
 
    ```bash
    cd /Users/alex/projects/commercial-welding
@@ -82,18 +81,31 @@ The long text of the request stays in the project's description (**Full notes**)
 - **Google:** the platform service account's key (`GOOGLE_SERVICE_ACCOUNT_JSON`,
   else 1Password `op://industries-agents/google.industries.agents/credential`).
   `bin/email-to-prospect doctor` checks the grants and makes nothing.
-- **The intake token:** `PROSPECT_INTAKE_TOKEN`, the app's own (not the lead
-  sweep's). Until it is set on the production app, the endpoint answers a bare
-  404 and `create` cannot run. Setting it is Alex McRitchie's call; an operator
-  then stores it in 1Password and on the app. Read it into the environment by
-  its 1Password reference; never type it into a command, print it or save it.
+- **The intake session:** when task `cw-intake-on-sessions` ships, the app takes
+  a tooling session and no static token. Run each command under one:
+  `/Users/alex/projects/.agents/bin/tool-session run hank email-to-prospect --caller "<who>" -- bin/email-to-prospect …`.
+  It lasts one hour, carries the scope `cw:prospect_intake`, and shows on the
+  board's sessions page ([`tool-root-key`](../../steffon/sops/tool-root-key.md)).
+- **Until that ship:** the app reads `PROSPECT_INTAKE_TOKEN`, and answers a bare
+  404 while it is unset. Read it into the environment by its 1Password
+  reference; never type it into a command, print it or save it.
+
+## Production gotchas (a repair script on the production app)
+
+- **Jobs run inside the web dyno.** Work enqueued from a one-off `heroku run` dyno
+  can die with that dyno. Run it inline, or enqueue it through the app.
+- **A base64 runner script decodes as binary.** Add `.force_encoding("UTF-8")`.
+- **Stop at a refused external write** (Gmail, Drive, Egnyte) BEFORE you touch
+  the app record, so the record never claims a write that did not happen.
+- **No `$` and no backtick in a `heroku run … -- <cmd>` string.** The dyno's
+  shell expands them. Pipe the script to `bin/rails runner -` on stdin.
 
 ## When it goes wrong
 
 | Symptom | What to do |
 |---|---|
 | `... is not granted to the service account` | The delegation lacks that scope. For `gmail.readonly`, stop and tell Alex McRitchie. For `gmail.compose`, the create still works; say the reply draft was skipped |
-| `the app answered 404`, or `refused the prospect (404)` | `PROSPECT_INTAKE_TOKEN` is not set on the app. Stop; ask Alex McRitchie |
-| `401` | The token is wrong. Read it again from 1Password; do not print it |
+| `the app answered 404`, or `refused the prospect (404)` | Before the ship: `PROSPECT_INTAKE_TOKEN` is not set on the app. Stop; ask Alex McRitchie |
+| `401` | With a session: read the refusal `code` and do what [`tool-root-key`](../../steffon/sops/tool-root-key.md) says for it. Before the ship: the token is wrong; read it again from 1Password |
 | `the app refused the prospect (422)` | Read the error; fix the draft (an unknown `client_slug`, a link that is not https) and run `create` again |
 | A file `NOT stored` | The project is made; name the file to Alex McRitchie and attach it by hand |
