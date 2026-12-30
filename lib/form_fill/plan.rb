@@ -29,7 +29,7 @@ module FormFill
       3. Fill a field only when a fact under FACTS answers it. Put that fact's key in "source". Copy the value from the fact. You may reformat it to fit the field (one part of an address, a phone layout), but never invent, guess or compute a value.
       4. A field that carries "owner_only" is not yours to fill: list it under "owner_only". List there too any field that asks for an ownership statement, a sworn or certified statement, a signature, initials, or a date beside a signature.
       5. For kind "checkbox" or "choice", "value" is the label of exactly one of the field's options.
-      6. Ask the office admin only what the facts cannot answer and a person in the office could know. One short question per missing answer, answerable in a few words. Give the addresses the answer would fill. Do not ask about a field that is owner-only, or one that plainly does not apply.
+      6. Ask the office admin only what the facts cannot answer and a person in the office could know. Keep each question short, answerable in a few words, and give the addresses its answer would fill. Group the fields one answer covers into one question: a contact's name, title, phones and email are one question. Do not ask about a field that is owner-only, or one that plainly does not apply.
       7. Use "address" exactly as the field gives it.
 
       REPLY SHAPE

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# The form-fill engine (docs/agents/modules/form-fill.md, "The engine"): a form
+# The form-fill engine (docs/agents/modules/form-fill-engine.md): a form
 # file goes in, a filled COPY comes out, and the model never touches the file.
 #
 #   FormFill::Extract  a form file      -> its answer fields (code only)

@@ -16,8 +16,7 @@
 # fill     writes the values into COPY and reads them back. FILE stays as it was.
 # file     uploads COPY to a Drive folder (shared drives included); prints the link.
 #
-# The library is lib/form_fill/. The procedure is docs/agents/modules/form-fill.md,
-# "The engine". A facts pack, a plan and a filled copy hold real company facts:
+# The library is lib/form_fill/. The procedure is docs/agents/modules/form-fill-engine.md. A facts pack, a plan and a filled copy hold real company facts:
 # keep them out of this repository, the task board and a PR.
 #
 # Exit: 0 ok · 1 the step failed or was refused · 2 usage.

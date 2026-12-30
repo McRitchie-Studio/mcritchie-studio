@@ -57,6 +57,9 @@ gem "jwt", "~> 3.1"
 # the month-close workbook that Drive converts into a native Sheet.
 gem "pdf-reader", "~> 2.15"
 gem "caxlsx", "~> 4.2"
+# Form-fill engine (lib/form_fill/package.rb) reads and rewrites .xlsx and .docx,
+# which are zips. Already locked as caxlsx's dependency.
+gem "rubyzip", ">= 2.4", "< 4"
 gem "omniauth-rails_csrf_protection"
 
 # Rate limiting (prelaunch audit H6 — SSO hub brute-force prevention)
