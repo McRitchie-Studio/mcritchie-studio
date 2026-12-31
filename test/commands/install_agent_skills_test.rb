@@ -335,7 +335,7 @@ class InstallAgentSkillsTest < Minitest::Test
   # matcher, the fixed-path command, a bounded timeout, and exactly one copy after a
   # second install. A stale copy at another path is pruned; the user's own hook stays.
   def test_integration_install_wires_the_session_guard_hook
-    skip "jq required" unless jq_available?
+    assert jq_available?, "jq is required for settings hook install; CI and every desk have it"
 
     _out, err, status = run_installer("install")
     assert status.success?, "install failed: #{err}"

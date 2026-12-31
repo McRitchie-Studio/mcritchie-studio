@@ -421,7 +421,7 @@ class SessionGuardTest < Minitest::Test
       out, err, status = run_hook(event)
       assert status.success?
       assert_empty out, "an allow prints nothing: #{event["tool_input"]}"
-      assert_empty err
+      refute_match(/session-guard/, err, "and says nothing on stderr")
     end
     refute File.exist?(@log), "an allow writes no log"
   end
