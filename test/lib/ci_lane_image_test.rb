@@ -120,6 +120,17 @@ class CiLaneImageTest < Minitest::Test
     assert_equal({ "contents" => "read", "packages" => "read" }, lane["permissions"], "the lane pulls the image with the run's token")
   end
 
+  # The tag is one name every repo's lanes pull. A push that only edits the mirror workflow on a feature branch
+  # rebuilt it for the whole fleet until the job carried its own condition (task audit-follow-up-sweep).
+  def test_the_lane_image_moves_only_from_the_default_branch
+    lane = jobs(MIRROR).fetch("lane-image")
+    assert_equal "github.ref_name == github.event.repository.default_branch", lane["if"].to_s.strip,
+                 "the lane-image job must run only on the default branch"
+    assert_nil jobs(MIRROR).fetch("mirror")["if"], "the mirror copy still runs on every branch, before the CI that pulls it"
+    triggers = load(MIRROR).fetch(true) # YAML reads the bare key `on` as true
+    assert_nil triggers.fetch("push")["branches"], "the push trigger stays unfiltered: the job's own condition is the guard"
+  end
+
   def test_the_image_builds_on_the_mirrored_base
     base = File.read(DOCKERFILE)[/^ARG BASE=(\S+)/, 1]
     mirrored = jobs(MIRROR).fetch("mirror").dig("env", "IMAGES").split.map { |i| "ghcr.io/mcritchie-studio/#{i}" }

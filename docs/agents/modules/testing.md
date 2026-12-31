@@ -75,7 +75,7 @@ RubyGems await is the exception: an app without its own copy runs the hub's.
 | `postgres-image` | `ghcr.io/mcritchie-studio/postgres:17` | The app's production major, on the same mirror (`.github/workflows/mirror-ci-images.yml` copies `postgres:17`, `postgres:18` and `redis:8`; the packages are public, so any app's run token pulls them) |
 | `gem-audit-command` | empty (the hub scans its own gems in a separate step, `bin/bundler-audit check --update`, which skips in every other repo) | `bin/bundler-audit check --update`, as one more static check |
 | `importmap-audit-command` | `bin/importmap-audit-ci` | `bin/importmap audit` |
-| `lane-image` | `ghcr.io/mcritchie-studio/ci-rails:24.04` | Rarely changed. The image the `island_animator`, `playwright`, `rails` and `system` lanes run inside, every package pre-installed (`.github/ci-image/Dockerfile`, built weekly by `mirror-ci-images.yml`). Those lanes run no apt |
+| `lane-image` | `ghcr.io/mcritchie-studio/ci-rails:24.04` | Rarely changed. The image the `island_animator`, `playwright`, `rails` and `system` lanes run inside, every package pre-installed (`.github/ci-image/Dockerfile`, built weekly by `mirror-ci-images.yml`, and only from the default branch: a Dockerfile change reaches the lanes after it ships). Those lanes run no apt |
 | `system-packages` | the hub's apt list | Deprecated and unused: the `system` lane runs in the lane image with no apt step (task ci-system-lane-in-image). Drop it from callers |
 | `system-setup-command` | empty | An asset build before the suite (`bin/rails tailwindcss:build`) |
 | `system-command` | `bin/rails db:test:prepare test:system` | The app's whole suite when it is one command |
