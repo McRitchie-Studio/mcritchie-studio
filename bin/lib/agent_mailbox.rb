@@ -235,9 +235,11 @@ module AgentMailbox
   # `on_line`: called with each stdout line as it arrives (a web-chat answer's
   # stream-json, ClaudeStream::Phase); the output returned is the same either
   # way. A callback that raises is ignored: it can never cut the read short.
-  def self.run_command(argv, stdin:, timeout:, chdir:, kill_grace: KILL_GRACE, on_line: nil)
+  # `on_pid`: called once with the child's pid, for a caller that may stop it early.
+  def self.run_command(argv, stdin:, timeout:, chdir:, kill_grace: KILL_GRACE, on_line: nil, on_pid: nil)
     Open3.popen3(child_env, *argv, chdir: chdir, unsetenv_others: true, pgroup: true) do |i, o, e, wait|
       Children.add(wait.pid)
+      on_pid&.call(wait.pid)
       begin
         begin
           i.write(stdin) if stdin

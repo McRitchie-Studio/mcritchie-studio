@@ -36,6 +36,7 @@ class AdminGateSharedTokenTest < ActionDispatch::IntegrationTest
       [ :get, api_v1_agent_domain_sessions_path, {} ],
       [ :get, api_v1_client_builds_path, {} ],
       [ :get, api_v1_change_builds_path, {} ],
+      [ :get, api_v1_work_items_path, {} ],
       [ :post, "/api/v1/devops_shifts/acquire", { lane: "avi", session: "sess-a", nonce: "n1", label: "t" } ],
       [ :post, "/api/v1/releases/#{@release.slug}/conductor_claim", { role: "assembler", session: "sess-a", nonce: "n1" } ]
     ]

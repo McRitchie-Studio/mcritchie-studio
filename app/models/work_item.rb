@@ -156,7 +156,7 @@ class WorkItem < ApplicationRecord
     def start_time(value, now)
       return now if value.blank?
 
-      time = value.is_a?(String) ? Time.iso8601(value) : value
+      time = value.acts_like?(:time) ? value : Time.iso8601(value.to_s)
       refuse!("BAD_RUN_AFTER", "run_after is more than #{MAX_DELAY.inspect} away") if time > now + MAX_DELAY
       time
     rescue ArgumentError

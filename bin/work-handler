@@ -1,0 +1,41 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/work-handler <handler>
+#
+# Runs one job of the shared work queue: bin/dispatcher starts it, once per job,
+# with the item as JSON on stdin (id, kind, app, pointer, unique_key, attempts,
+# tools). It loads bin/lib/work_handlers/<handler>.rb, calls it, and prints one
+# JSON object: {"outcome": "done", "result": {…}}, or the outcome that gives the
+# job back. A handler is a module with `call(item)`; docs/agents/system/work-queue.md
+# has the contract.
+#
+# Stdout is the answer alone: whatever a handler prints goes to stderr, which the
+# dispatcher drops. An error is reported by its class, never its message, because
+# a message can quote a record.
+#
+# Exit: 0 answered · 2 no such handler, or the item is not JSON.
+
+require_relative "lib/process_encoding"
+ProcessEncoding.force_utf8!
+
+require "json"
+require_relative "lib/work_handler"
+
+name = ARGV.first.to_s
+unless ARGV.size == 1 && WorkHandler.known?(name)
+  warn "Usage: bin/work-handler <handler>   (known: #{WorkHandler.names.join(', ')}; the item is JSON on stdin)"
+  exit 2
+end
+
+answer = $stdout.dup
+$stdout.reopen($stderr)
+
+begin
+  item = JSON.parse($stdin.read)
+rescue JSON::ParserError
+  warn "bin/work-handler: the item on stdin is not JSON"
+  exit 2
+end
+answer.puts JSON.generate(WorkHandler.run(name, item))
+answer.flush

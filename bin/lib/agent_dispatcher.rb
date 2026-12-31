@@ -43,7 +43,8 @@ module AgentMailbox
   # config/agent_routes.yml, whose souls are read only at startup, and
   # config/agent_domains.yml, whose warm_session flags are too (so turning a
   # domain warm reaches a running dispatcher), and config/agent_scopes.yml,
-  # whose scopes are read once at startup too (Scopes::Config). The file LIST
+  # whose scopes are read once at startup too (Scopes::Config), and
+  # config/work_queue.yml, the kinds of job the work lane runs. The file LIST
   # is fixed when the fingerprint is taken; each #call re-reads those files, so
   # an edit, a checkout or a deletion changes the digest and an unrelated
   # release (one that touches none of them) does not. A missing file digests as
@@ -58,6 +59,7 @@ module AgentMailbox
                                                                                   .map { |r| File.join(r, "") }
       required = loaded.select { |path| roots.any? { |root| path.start_with?(root) } }
       new([ File.expand_path(entry), *required, File.join(repo_root, "config/agent_routes.yml"),
+            File.join(repo_root, "config/work_queue.yml"),
             File.join(repo_root, "config/agent_domains.yml"), File.join(repo_root, Scopes::PATH) ])
     end
 
@@ -109,8 +111,13 @@ module AgentMailbox
   # and the row), never only logged here. Leases renew on the ping beat; a
   # handback request (a primary asking a standby) is honoured only between
   # turns. Giving a lease up removes the transcripts this process held for it.
-  # A STANDBY (the board's role for this host) claims nothing while a primary is
-  # live.
+  # A STANDBY (the board's role for this host) claims no message while a primary
+  # is live.
+  #
+  # THE WORK LANE (WorkLane; docs/agents/system/work-queue.md). Jobs from the
+  # hub's shared queue, worked by every dispatcher, primary or standby. The ping's
+  # answer says whether one waits, so an idle lane makes no request of its own.
+  # Its board calls run on its own thread, the exception to the rule above.
   class Dispatcher
     CAP = 5
     RENEW_EVERY = 180
@@ -119,6 +126,12 @@ module AgentMailbox
     # a finished run is completed within seconds, not after a 20-second poll.
     IDLE_WAIT = 20
     BUSY_WAIT = 2
+    # The wait while only jobs are in flight: a finished job is reported within
+    # this long. A chat ends the wait at once, whatever its length.
+    WORK_WAIT = 5
+    # New code waits this long for the jobs in flight, while chat goes on, before
+    # they are stopped and given back.
+    WORK_HOLD = 15 * 60
     # A board error (unreachable, 5xx, auth) backs the claim loop off this long.
     ERROR_BACKOFF = 15
     # On SIGTERM, runs get this long to finish before their Claude is stopped and
@@ -177,7 +190,7 @@ module AgentMailbox
                    runner: nil, out: $stdout, clock: -> { Time.now }, sleeper: ->(s) { sleep(s) },
                    repo_root: REPO_ROOT, idle_wait: IDLE_WAIT, busy_wait: BUSY_WAIT, version: nil, fingerprint: nil,
                    registry: nil, mailbox_home: nil, claude_home: File.join(Dir.home, ".claude"), host: nil, media: nil,
-                   harness_probe: nil, threader: ->(&work) { Thread.new(&work) }, scopes: nil)
+                   harness_probe: nil, threader: ->(&work) { Thread.new(&work) }, scopes: nil, work_lane: nil)
       raise ArgumentError, "no souls to serve" if souls.empty?
 
       # The files a message carries are fetched and converted on the run's
@@ -243,6 +256,10 @@ module AgentMailbox
       @threader = threader
       @probe_thread = nil
       @harness = nil
+      # nil: no jobs, only chat (the loop tests, or a lane that could not start).
+      @work = work_lane
+      @work&.attach(worker: @worker, clock: clock, log: ->(line) { log(line) })
+      @work_hold_since = nil
     end
 
     def self.git_version(root)
@@ -300,6 +317,8 @@ module AgentMailbox
       check_code(now) if @fingerprint && !@stopping && now - @last_code_check >= CODE_CHECK_EVERY
       return if @stopping
 
+      work_beat(now)
+
       if paused?(now)
         @sleeper.call([ @paused_until - now, 5 ].min)
         return
@@ -309,12 +328,12 @@ module AgentMailbox
         @paused_until = nil
         @pause_reason = nil
       end
-      if @runs.size + @chores.size >= @cap
+      if chat_slots + work_slots >= @cap
         @sleeper.call(1)
         return
       end
       if standing_by?
-        @sleeper.call([ @idle_wait, 1 ].max)
+        @sleeper.call([ chat_wait, 1 ].max)
         return
       end
 
@@ -341,6 +360,7 @@ module AgentMailbox
         renew_due(now)
         type_due(now)
         ping(now, state: "stopping") if @last_ping.nil? || now - @last_ping >= PING_EVERY
+        work_beat(now)
         @sleeper.call(1) unless @runs.empty? && @chores.empty?
       end
       unless @runs.empty? && @chores.empty?
@@ -353,6 +373,9 @@ module AgentMailbox
         @chores.each { |chore| chore.thread.join(5) }
         @chores.clear
       end
+      # After the chats, and bounded: a job never lengthens the stop by more than
+      # WorkLane::SHUTDOWN_WAIT.
+      guard_work { @work&.shutdown }
       # Every warm lease goes back, so a restart (a new worker id) or the
       # standby takes the session at once instead of after the lease lapses.
       @leases.each_value { |lease| lease.busy = false }
@@ -376,7 +399,11 @@ module AgentMailbox
       current = @fingerprint.call
       if current == @code_digest
         @pending_digest = nil
+        @work_hold_since = nil
+        guard_work { @work&.resume }
       elsif current == @pending_digest
+        return if hold_for_work?(now)
+
         log "code changed (#{@code_digest.to_s[0, 12]} -> #{current[0, 12]}); restarting on the new code: " \
             "no new claims, #{@runs.size} run(s) drain, then exit 0 for launchd to start it"
         restart_for_new_code!
@@ -387,10 +414,52 @@ module AgentMailbox
       log "code check failed (#{e.class}); keeping the running code"
     end
 
+    # Jobs in flight when new code lands finish first, up to WORK_HOLD: no new job
+    # is claimed, and chat goes on being answered by the running code.
+    def hold_for_work?(now)
+      guard_work { @work&.hold }
+      return false if work_slots.zero?
+
+      log "code changed; waiting up to #{WORK_HOLD}s for #{work_slots} job(s), chat goes on" if @work_hold_since.nil?
+      @work_hold_since ||= now
+      now - @work_hold_since < WORK_HOLD
+    end
+
+    # One look at the work lane. A job is claimed only while a slot is left for the
+    # next chat, and never while chat is paused (Claude is failing or out of usage).
+    def work_beat(now)
+      room = !@stopping && !paused?(now) && chat_slots + work_slots + 1 < @cap
+      guard_work { @work&.beat(room: room) }
+    end
+
+    def chat_slots = @runs.size + @chores.size
+    def work_slots = guard_work { @work&.slots } || 0
+
+    # Nothing the lane raises reaches the loop. A lane that does is switched off.
+    def guard_work
+      yield
+    rescue StandardError => e
+      @work = nil
+      log "work lane off after #{e.class}; chat goes on"
+      nil
+    end
+
+    def chat_wait
+      return @busy_wait unless @runs.empty?
+
+      work_slots.zero? ? @idle_wait : [ @idle_wait, WORK_WAIT ].min
+    end
+
     def claim_one
-      wait = @runs.empty? ? @idle_wait : @busy_wait
-      message = @client.claim(souls: @souls, worker: @worker, channel: @channel, wait: wait)["data"]
-      return unless message
+      wait = chat_wait
+      answer = @client.claim(souls: @souls, worker: @worker, channel: @channel, wait: wait)
+      message = answer["data"]
+      unless message
+        # The board answers a standby it has nothing for at once, however long the
+        # wait asked for. Wait here, or an idle standby would ask in a tight loop.
+        @sleeper.call([ wait, 1 ].max) if answer.dig("meta", "reason").to_s.start_with?("standby_")
+        return
+      end
 
       if @stopping
         give_back(message["id"], "dispatcher stopping")
@@ -937,6 +1006,7 @@ module AgentMailbox
       payload.merge!(@harness.to_ping) if @harness
       answer = @client.ping(payload)
       read_role(answer)
+      guard_work { @work&.hear(answer.is_a?(Hash) && answer.dig("meta", "work_waiting")) }
       renew_leases unless @leases.empty?
     rescue ApiError => e
       log "ping failed: #{e.message}"
