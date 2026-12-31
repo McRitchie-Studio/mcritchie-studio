@@ -1,4 +1,4 @@
-// [e2e] The /logos table's columns (task logos-table-columns-tidy): the colour strip scrolls inside its own cell, so a
+// [e2e] The /branding_kits table's columns (task logos-table-columns-tidy): the colour strip scrolls inside its own cell, so a
 // brand with any number of colours keeps its row's height, and the page body never scrolls sideways at 375 px. The
 // shipped palettes fit (eight at most), so the spec adds swatches in the browser to make one overflow.
 const { test, expect } = require("@playwright/test");
@@ -7,7 +7,7 @@ const { loginWithMagicLink } = require("./helpers");
 async function open(page, width) {
   await page.setViewportSize({ width, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos");
+  await page.goto("/branding_kits");
 }
 
 // Clones the brand's first swatch until its strip holds `count`, and reports the strip and its row.

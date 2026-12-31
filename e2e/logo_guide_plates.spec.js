@@ -1,4 +1,4 @@
-// [e2e] /logos/:brand?guides=1 — a guide drawing fits its plate on a desktop and
+// [e2e] /branding_kits/:brand?guides=1 — a guide drawing fits its plate on a desktop and
 // scrolls inside it on a phone, and the plate is a keyboard stop only while it
 // scrolls (app/javascript/scroll_tab_stop.js). The page body never scrolls sideways.
 const { test, expect } = require("@playwright/test");
@@ -19,7 +19,7 @@ async function settle(page) {
 async function fitsAtDesktop(page, brand) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto(`/logos/${brand}?guides=1`);
+  await page.goto(`/branding_kits/${brand}?guides=1`);
   await settle(page);
 
   const count = await plates(page).count();
@@ -37,7 +37,7 @@ async function fitsAtDesktop(page, brand) {
 async function scrollsOnPhone(page, brand) {
   await page.setViewportSize({ width: 375, height: 800 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto(`/logos/${brand}?guides=1`);
+  await page.goto(`/branding_kits/${brand}?guides=1`);
   await settle(page);
 
   const plate = plates(page).first();

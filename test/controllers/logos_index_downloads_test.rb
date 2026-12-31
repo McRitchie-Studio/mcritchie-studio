@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# [component] /logos downloads (task logos-index-download-formats): each row's Download Navbar, Stacked and Icon links
+# [component] /branding_kits downloads (task logos-index-download-formats): each row's Download Navbar, Stacked and Icon links
 # sit in the brand column; the page header's Download format toggle (PNG, SVG, JPEG; PNG unless ?download_format=)
 # sets every row's links; every link's href is the logo's SVG download, so the page downloads SVG with JavaScript off.
 # And the regression for Commercial Welding v2: a saved Navbar or Stacked choice is drawn on the index exactly as its
@@ -72,7 +72,7 @@ class LogosIndexDownloadsTest < ActionDispatch::IntegrationTest
     # ...and the brand page's links back to the table keep it.
     get logo_brand_path("industries", download_format: "jpeg")
     assert_response :success
-    assert(css_select("a[href^='/logos?'], a[href='/logos']").any? { |a| query(a["href"])["download_format"] == "jpeg" }, "a link back to /logos keeps the format")
+    assert(css_select("a[href^='/branding_kits?'], a[href='/branding_kits']").any? { |a| query(a["href"])["download_format"] == "jpeg" }, "a link back to /branding_kits keeps the format")
 
     get logos_path(download_format: "gif")
     assert_response :unprocessable_content

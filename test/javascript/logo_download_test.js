@@ -90,10 +90,10 @@ function fakeDeps(svgText, { ok = true, type = "image/svg+xml" } = {}) {
 
 test("rasterise draws the sized SVG onto a canvas of exactly the asked pixels, on its background", async () => {
   const deps = fakeDeps('<svg viewBox="0 0 2 1" width="2" height="1"></svg>');
-  const blob = await rasterise("/logos/studio/navbar?tone=light", { size: { width: 800, height: 400, fit: "fill" }, naturalWidth: 2, naturalHeight: 1, background: "#FFFFFF" }, deps);
+  const blob = await rasterise("/branding_kits/studio/navbar?tone=light", { size: { width: 800, height: 400, fit: "fill" }, naturalWidth: 2, naturalHeight: 1, background: "#FFFFFF" }, deps);
   assert.deepEqual(blob, { type: "image/png" });
   assert.deepEqual(deps.log, [
-    ["fetch", "/logos/studio/navbar?tone=light"], ["createObjectURL"], ["decode"], ["canvas", 800, 400],
+    ["fetch", "/branding_kits/studio/navbar?tone=light"], ["createObjectURL"], ["decode"], ["canvas", 800, 400],
     ["fillStyle", "#FFFFFF"], ["fillRect", 0, 0, 800, 400], ["drawImage", "blob:svg", 0, 0, 800, 400], ["toBlob", "image/png"], ["revoke", "blob:svg"],
   ]);
   assert.match(await deps.blobs[0].text(), /width="800" height="400"/);
@@ -107,7 +107,7 @@ test("rasterise leaves a transparent PNG unpainted, and refuses an answer that i
 });
 
 
-// [unit] The /logos table's one-click downloads (task logos-index-download-formats): the format comes from the table,
+// [unit] The /branding_kits table's one-click downloads (task logos-index-download-formats): the format comes from the table,
 // the size is the type's default preset read against the SVG's own viewBox, a JPEG is filled with the tone's
 // background and a PNG left transparent, and the SVG format leaves the link to download the file itself.
 
@@ -129,7 +129,7 @@ test("a raster file is named after the SVG with its size and extension", () => {
   assert.equal(rasterFilename("welding_v2-stacked-tagline-first-dark-custom.svg", 800, 640, "jpg"), "welding_v2-stacked-tagline-first-dark-custom-800x640.jpg");
 });
 
-const LINK = { svg: "/logos/studio/navbar?tone=dark", filename: "studio-navbar-rule4-second-dark.svg", background: "#000000", rasterSize: "width:800", label: "Studio" };
+const LINK = { svg: "/branding_kits/studio/navbar?tone=dark", filename: "studio-navbar-rule4-second-dark.svg", background: "#000000", rasterSize: "width:800", label: "Studio" };
 
 test("a JPEG is filled with the tone's background; a PNG stays transparent", () => {
   const svg = '<svg viewBox="0 0 2 1"></svg>';

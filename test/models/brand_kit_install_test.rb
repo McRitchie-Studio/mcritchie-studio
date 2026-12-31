@@ -4,7 +4,7 @@ require "test_helper"
 require "rake"
 
 # [unit] BrandKitInstall and `logos:install` (task studio-adopts-its-kit): a brand's saved kit written into an app's
-# public/brand/, each file byte-equal to what /logos/:brand/kit/<file> serves, and a second install a no-op.
+# public/brand/, each file byte-equal to what /branding_kits/:brand/kit/<file> serves, and a second install a no-op.
 class BrandKitInstallTest < ActiveSupport::TestCase
   # The studio kit Alex McRitchie saved on production, 2026-10-14 05:25Z: the hub's own branding is drawn from it.
   STUDIO_NAVBAR = { "rule" => 4, "text" => "second", "edits" => { "first_weight" => "800", "ending_colour" => "8E82FE" }, "colouring" => "alt" }.freeze
@@ -56,7 +56,7 @@ class BrandKitInstallTest < ActiveSupport::TestCase
     bad = JSON.parse(json).merge("motion" => { "preset" => "spin", "logo" => "stacked" }).to_json
     assert_match(/unknown motion preset/, assert_raises(ArgumentError) { BrandKitInstall.kit_from_manifest(bad, brand: "studio") }.message)
     readme = BrandKitExport.new(kit, base_url: "https://hub.test").readme
-    assert_includes readme, "Motion: Weight flick (I17) on the Stacked Logo, played on the brand page's Motion tab: https://hub.test/logos/studio?type=motion"
+    assert_includes readme, "Motion: Weight flick (I17) on the Stacked Logo, played on the brand page's Motion tab: https://hub.test/branding_kits/studio?type=motion"
     kit.update!(motion_choice: nil)
     refute_includes BrandKitExport.new(kit, base_url: "").readme, "Motion:"
 

@@ -34,7 +34,7 @@ async function everyPlateFits(page) {
 
 // Written as literal tests, not a loop: bin/e2e-executed-set-check counts `test(` calls in the source.
 test("industries rule of 6 guides: the Rule control offers 3, 4 and 6, and every plate fits at 1280", async ({ page }) => {
-  await open(page, "/logos/industries?rule=6&guides=1", 1280);
+  await open(page, "/branding_kits/industries?rule=6&guides=1", 1280);
   await expect(page.locator("a[data-test='rule-option']")).toHaveText(["Rule of 3", "Rule of 4", "Rule of 6"]);
   await expect(page.locator("a[data-test='rule-option'][aria-current='true']")).toHaveText("Rule of 6");
   await expect(page.locator("img[data-test='logo-image']").first()).toHaveAttribute("alt", /McRitchie Industries navbar logo, rule of 6, .*construction guides/);
@@ -42,18 +42,18 @@ test("industries rule of 6 guides: the Rule control offers 3, 4 and 6, and every
 });
 
 test("industries tagline guides: every plate fits its tracked ruler at 1280", async ({ page }) => {
-  await open(page, "/logos/industries?type=stacked&form=tagline&guides=1", 1280);
+  await open(page, "/branding_kits/industries?type=stacked&form=tagline&guides=1", 1280);
   await expect(page.locator("a[data-test='form-option'][aria-current='true']")).toHaveText("With tagline");
   await everyPlateFits(page);
 });
 
 test("studio tagline guides: every plate fits at 1280", async ({ page }) => {
-  await open(page, "/logos/studio?type=stacked&form=tagline&guides=1", 1280);
+  await open(page, "/branding_kits/studio?type=stacked&form=tagline&guides=1", 1280);
   await everyPlateFits(page);
 });
 
 test("industries rule of 6 guides: at 375 the page body does not scroll sideways", async ({ page }) => {
-  await open(page, "/logos/industries?rule=6&guides=1", 375);
+  await open(page, "/branding_kits/industries?rule=6&guides=1", 375);
   const bodyFits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(bodyFits, "the page body does not scroll sideways at 375").toBe(true);
   const plate = plates(page).first();

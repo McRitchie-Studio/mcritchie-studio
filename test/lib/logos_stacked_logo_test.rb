@@ -68,7 +68,7 @@ class LogosStackedLogoTest < Minitest::Test
     ["industries", :homogeneous] => 1.3290, ["industries", :first] => 1.3235, ["industries", :second] => 1.3236,
     ["welding", :homogeneous] => 1.3284, ["welding", :first] => 1.3284, ["welding", :second] => 1.3284   # 1.2867 before LLC
   }.freeze
-  TAGLINES = { "studio" => "BUILD SMARTER", "industries" => "BUILD BETTER", "welding" => "BUILDING STRONG CONNECTIONS", "turf" => nil,
+  TAGLINES = { "studio" => "BUILD SMARTER", "industries" => "BUILD BETTER", "east49" => "BUILD BETTER", "welding" => "BUILDING STRONG CONNECTIONS", "turf" => nil,
                "welding_v2" => "BUILDING STRONG CONNECTIONS", "cooling" => "COOLING SYSTEMS" }.freeze
 
   def stacked(brand) = (@stacked ||= {})[brand] ||= Stacked.new(brand)
@@ -179,7 +179,7 @@ class LogosStackedLogoTest < Minitest::Test
     Navbar.brands.product(Navbar::TONES).each do |brand, tone|
       box = stacked(brand).layout(text: :first, tone:)
       key = { %w[welding dark] => "welding_original", %w[welding watermark] => "welding_mono", %w[turf watermark] => "turf_mono", %w[turf light] => "turf_mono", %w[turf dark] => "turf_mono",
-              %w[welding_v2 dark] => "welding_v2_original", %w[welding_v2 watermark] => "welding_v2_mono" }.fetch([brand, tone.to_s], brand)
+              %w[welding_v2 dark] => "welding_v2_original", %w[welding_v2 watermark] => "welding_v2_mono" }.fetch([brand, tone.to_s], brand == "east49" ? "industries" : brand)
       icon = Navbar.icons.fetch(key)
       icon_width = icon["w"] * box.icon_height / icon["h"]
       assert_in_delta (box.width - icon_width) / 2, box.icon_left, 1e-9, "#{brand} #{tone}"
@@ -312,7 +312,7 @@ class LogosStackedLogoTest < Minitest::Test
 
   def icon_box(brand, tone, box)
     key = { %w[welding dark] => "welding_original", %w[welding watermark] => "welding_mono", %w[turf watermark] => "turf_mono", %w[turf light] => "turf_mono", %w[turf dark] => "turf_mono",
-              %w[welding_v2 dark] => "welding_v2_original", %w[welding_v2 watermark] => "welding_v2_mono" }.fetch([brand, tone.to_s], brand)
+              %w[welding_v2 dark] => "welding_v2_original", %w[welding_v2 watermark] => "welding_v2_mono" }.fetch([brand, tone.to_s], brand == "east49" ? "industries" : brand)
     icon = Navbar.icons.fetch(key)
     [box.icon_left, 0, box.icon_left + icon["w"] * box.icon_height / icon["h"], box.icon_height]
   end
@@ -705,7 +705,7 @@ class LogosStackedLogoTest < Minitest::Test
   end
 
   def test_every_shipped_brand_stacks_in_the_form_its_style_names
-    assert_equal({ "studio" => :two_line, "industries" => :two_line, "turf" => :one_line, "welding" => :two_line,
+    assert_equal({ "studio" => :two_line, "industries" => :two_line, "east49" => :two_line, "turf" => :one_line, "welding" => :two_line,
                    "welding_v2" => :two_line, "cooling" => :three_line },
                  Navbar.brands.to_h { |brand| [brand, stacked(brand).form] })
   end
@@ -844,7 +844,7 @@ class LogosStackedLogoTest < Minitest::Test
     assert_equal "brand turf: no stacked form :tagline (it has no tagline)", refusal { stacked("turf").svg(form: :tagline) }
     assert_equal "brand studio: no stacked form :one_line (it draws two_line and tagline)", refusal { stacked("studio").layout(form: :one_line) }
     assert_equal "brand studio: no stacked form \"tagline\" (it draws two_line and tagline)", refusal { stacked("studio").svg(form: "tagline") }
-    assert_equal({ "studio" => %i[two_line tagline], "industries" => %i[two_line tagline], "turf" => %i[one_line two_line], "welding" => %i[two_line tagline],
+    assert_equal({ "studio" => %i[two_line tagline], "industries" => %i[two_line tagline], "east49" => %i[two_line tagline], "turf" => %i[one_line two_line], "welding" => %i[two_line tagline],
                    "welding_v2" => %i[two_line tagline], "cooling" => %i[three_line] },
                  Navbar.brands.to_h { |brand| [brand, stacked(brand).forms] })
     assert_equal stacked("studio").svg, stacked("studio").svg(form: :two_line), "a brand's own form is the default"

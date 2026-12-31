@@ -7,7 +7,7 @@
 #   bin/rails logos:install BRAND=studio                                  this app's public/brand/
 #   bin/rails logos:install BRAND=turf DEST=../turf-monster/public/brand  another app's
 #
-# Each file is BrandKitExport#svg, byte for byte: the same bytes /logos/:brand/kit/<file> serves for the kit record in
+# Each file is BrandKitExport#svg, byte for byte: the same bytes /branding_kits/:brand/kit/<file> serves for the kit record in
 # THIS database. A file whose bytes are already right is not rewritten, so a second install changes nothing.
 # Beside the files, kit.json records what they were drawn from (the brand and its three choices, null for a default),
 # the motion its logo plays (`motion`: {"preset", "logo"}, null for none; task logo-motion-presets) and the kit's

@@ -1,6 +1,6 @@
 // [e2e] The hub's branding is its saved Studio kit (task studio-adopts-its-kit).
 // `bin/rails logos:install BRAND=studio` wrote public/brand/ from the kit saved
-// at /logos/studio; the favicon and the app icon are rasterized from it. The
+// at /branding_kits/studio; the favicon and the app icon are rasterized from it. The
 // navbar and the sign-in card draw icon-light.svg, and a dark page swaps in
 // icon-dark.svg by CSS (application.css, KIT ICON BY THEME). Once the engine
 // draws Studio.navbar_wordmark the navbar shows the kit's lockup instead, and

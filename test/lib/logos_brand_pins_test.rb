@@ -49,6 +49,8 @@ class LogosBrandPinsTest < Minitest::Test
     # Added by task cooling-brand-kit: Colorado Commercial Cooling (the range traced by script/trace_cooling_icon.rb;
     # COLORADO / COMMERCIAL / COOLING SYSTEMS stacked; the snowflake's lower half under it). No other brand
     # moved for it; its in-task re-takes are in PR 2541's history.
+    # Added by task east-49th-branding-kit: East 49th Industrial, on McRitchie Industries' set square. No other brand moved.
+    "east49" => "8aab62c1b8a846467538d8a0aacaff101ac7ee9a1d213d3c703547e8cab6e5e4",
     "cooling" => "00e86310dec25de8f21afe2c8be8d56957e8a958257e8e8d8abcdea8686ac1a3"
   }.freeze
 
@@ -99,6 +101,8 @@ class LogosBrandPinsTest < Minitest::Test
     # Added by task cooling-brand-kit: Colorado Commercial Cooling (the range traced by script/trace_cooling_icon.rb;
     # COLORADO / COMMERCIAL / COOLING SYSTEMS stacked; the snowflake's lower half under it). No other brand
     # moved for it; its in-task re-takes are in PR 2541's history.
+    # Added by task east-49th-branding-kit: East 49th Industrial. No other brand moved.
+    "east49" => "f08eff5e9250f6fd66eb09c225ddb5abce0ba66fd8b730eb80988f305eebf75d",
     "cooling" => "48fc50a2a6d665723f5e6a5f080dd27dbadfe371669dc39364fe0be1fe822d16"
   }.freeze
 

@@ -99,7 +99,7 @@ Studio.configure do |config|
   config.configure_sso_user = ->(user) { user.role = "viewer" }
   # ---- Brand: the saved Studio kit (task studio-adopts-its-kit) ----
   # Every logo below is a file `bin/rails logos:install BRAND=studio` wrote into
-  # public/brand/ from the kit saved at /logos/studio; favicon.png and icon.png
+  # public/brand/ from the kit saved at /branding_kits/studio; favicon.png and icon.png
   # are rasterized from public/brand/icon-dark.svg by script/brand_png.cjs, and
   # og.png from stacked-dark.svg (command in docs/topics/logos.md). Never
   # hand-edit a copy: change the kit, reinstall, and commit the files.
@@ -317,7 +317,7 @@ Studio.configure do |config|
   # The type scale (task hub-adopts-type-scale): the base sizes and weights the
   # theme tag hands every text-* class (app/assets/tailwind/type_scale.css), read
   # from the studio kit that `logos:install` writes, so saving the kit on
-  # /logos/studio and reinstalling it moves the app with no edit here.
+  # /branding_kits/studio and reinstalling it moves the app with no edit here.
   type_scale = JSON.parse(Rails.root.join("public/brand/kit.json").read).fetch("type_scale")
   %w[type_base type_dense_base type_display_weight type_text_weight].each do |name|
     config.public_send("#{name}=", type_scale.fetch(name))

@@ -13,7 +13,7 @@
 #           (left) and apps pending launch (right); 404 for a viewer who owns none
 #   show    the Overview tab: a lazy health frame, the CTO card, and the
 #           brand kits it takes with their status (BrandKitApp; Applied, Kit
-#           changed or Not applied), the brand linked to /logos for an admin
+#           changed or Not applied), the brand linked to /branding_kits for an admin
 #   health  the frame: the app's health for the last morning window, cached;
 #           `?compact=1` is the one-badge cell the index lazy-loads per live app
 #   usage   JSON: this month's CTO usage meter and today's totals (AgentUsage,

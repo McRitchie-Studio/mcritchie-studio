@@ -13,14 +13,14 @@ async function open(page, path, width = 1280) {
 
 // Written as literal tests, not a loop: bin/e2e-executed-set-check counts `test(` calls in the source.
 test("the edit panel's Reset is at least 40 px tall at 375 px", async ({ page }) => {
-  await open(page, "/logos/studio?first_colour=635BB2", 375);
+  await open(page, "/branding_kits/studio?first_colour=635BB2", 375);
   const box = await page.locator("[data-test='edit-reset']").boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(40);
   expect(box.width).toBeGreaterThanOrEqual(40);
 });
 
 test("deleting a kit original asks first: Delete opens the question, Cancel closes it, and the named button deletes", async ({ page }) => {
-  await open(page, "/logos/turf?type=icon");
+  await open(page, "/branding_kits/turf?type=icon");
   const card = page.locator("[data-test='kit-originals']");
   await card.locator("input[type='file']").setInputFiles([
     { name: "turf-polish.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>') }
@@ -48,7 +48,7 @@ test("deleting a kit original asks first: Delete opens the question, Cancel clos
 });
 
 test("saving and clearing a kit choice return to the same tab, scrolled to the Kit choice card", async ({ page }) => {
-  await open(page, "/logos/studio?type=stacked&form=tagline");
+  await open(page, "/branding_kits/studio?type=stacked&form=tagline");
   // Scrolled to the card, and the card's heading clear of the sticky navbar.
   const inView = () => page.evaluate(() => {
     const top = document.querySelector("[data-test='kit-choice']").getBoundingClientRect().top;
@@ -58,22 +58,22 @@ test("saving and clearing a kit choice return to the same tab, scrolled to the K
 
   await page.locator("[data-test='kit-save']").click();
   // The saved choice is the tab's default (task logo-original-and-alt), so saving returns to the bare tab.
-  await page.waitForURL(/\/logos\/studio\?type=stacked#kit-choice$/);
+  await page.waitForURL(/\/branding_kits\/studio\?type=stacked#kit-choice$/);
   await expect(page.getByText(/Saved the Stacked Logo kit choice/)).toBeAttached();
   await expect.poll(inView).toBe(true);
 
   await page.locator("[data-test='kit-clear']").click();
-  await page.waitForURL(/\/logos\/studio\?(?=.*type=stacked)(?=.*form=tagline).*#kit-choice$/);
+  await page.waitForURL(/\/branding_kits\/studio\?(?=.*type=stacked)(?=.*form=tagline).*#kit-choice$/);
   await expect(page.getByText("Cleared the Stacked Logo kit choice. The brand shows its default again.")).toBeAttached();
   await expect.poll(inView).toBe(true);
 });
 
 test("at 1280 a saved kit leaves no brand's logo tiles wrapped", async ({ page }) => {
-  await open(page, "/logos/industries?type=stacked");
+  await open(page, "/branding_kits/industries?type=stacked");
   await page.locator("[data-test='kit-save']").click();
   await page.waitForURL(/#kit-choice$/);
   try {
-    await page.goto("/logos");
+    await page.goto("/branding_kits");
     // Task brand-kit-applied-status: the brand column no longer prints a "Kit: saved … by" line; it lists each app the
     // kit feeds (component-tested in test/controllers/brand_kit_app_status_test.rb).
     await expect(page.locator("[data-test='logo-kit-status']")).toHaveCount(0);
@@ -83,14 +83,14 @@ test("at 1280 a saved kit leaves no brand's logo tiles wrapped", async ({ page }
     }));
     for (const row of rows) expect(row, row.brand).toEqual({ brand: row.brand, sameLine: true });
   } finally {
-    await page.goto("/logos/industries?type=stacked");
+    await page.goto("/branding_kits/industries?type=stacked");
     await page.locator("[data-test='kit-clear']").click();
     await page.waitForURL(/#kit-choice$/);
   }
 });
 
 test("at 1280 the Kit card's button rows line up", async ({ page }) => {
-  await open(page, "/logos/welding_v2?type=stacked");
+  await open(page, "/branding_kits/welding_v2?type=stacked");
   const rows = page.locator("[data-test='kit-card'] [data-test='kit-pick-actions']");
   // Three picks since task kit-icon-atomic-unit: the Icon, the Navbar and the Stacked Logo.
   await expect(rows).toHaveCount(3);
@@ -102,10 +102,10 @@ test("at 1280 the Kit card's button rows line up", async ({ page }) => {
 test("Copy SVG fetches the logo from its own URL on click, puts it on the clipboard and says Copied", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   // The brand page's Copy SVG went with task brand-page-split-layout; Compare keeps one per logo.
-  await open(page, "/logos/compare?left=turf&right=studio");
+  await open(page, "/branding_kits/compare?left=turf&right=studio");
   const copy = page.locator("[data-test='logo-copy']:visible").first();
   const url = await copy.getAttribute("data-copy-svg");
-  expect(url).toMatch(/^\/logos\/turf\/navbar\?/);
+  expect(url).toMatch(/^\/branding_kits\/turf\/navbar\?/);
   expect(url).not.toContain("download");
   expect(await copy.getAttribute("data-clip")).toBeNull();
 
@@ -122,8 +122,8 @@ test("Copy SVG fetches the logo from its own URL on click, puts it on the clipbo
 
 test("Copy SVG says Copy failed when the logo cannot be fetched", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await open(page, "/logos/compare?left=studio&right=turf");
-  await page.route(/\/logos\/studio\/navbar\?/, (route) => (route.request().resourceType() === "fetch" ? route.fulfill({ status: 500, body: "no" }) : route.continue()));
+  await open(page, "/branding_kits/compare?left=studio&right=turf");
+  await page.route(/\/branding_kits\/studio\/navbar\?/, (route) => (route.request().resourceType() === "fetch" ? route.fulfill({ status: 500, body: "no" }) : route.continue()));
   const copy = page.locator("[data-test='logo-copy']:visible").first();
   await copy.click();
   await expect(copy).toHaveText("Copy failed");
@@ -142,19 +142,19 @@ async function firstFrameDark(page, path) {
 }
 
 test("a shared ?context=light link paints light from the first frame, over a stored dark theme", async ({ page }) => {
-  await open(page, "/logos");
+  await open(page, "/branding_kits");
   await page.evaluate(() => localStorage.setItem("theme", "dark"));
-  expect(await firstFrameDark(page, "/logos/studio?context=light")).toBe(false);
+  expect(await firstFrameDark(page, "/branding_kits/studio?context=light")).toBe(false);
   expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("light");
   await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
 });
 
 test("a shared ?context=dark or watermark link paints dark from the first frame, over a stored light theme", async ({ page }) => {
-  await open(page, "/logos");
+  await open(page, "/branding_kits");
   await page.evaluate(() => localStorage.setItem("theme", "light"));
-  expect(await firstFrameDark(page, "/logos?context=dark")).toBe(true);
+  expect(await firstFrameDark(page, "/branding_kits?context=dark")).toBe(true);
   expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("dark");
   await page.evaluate(() => localStorage.setItem("theme", "light"));
-  expect(await firstFrameDark(page, "/logos/turf?context=watermark")).toBe(true);
+  expect(await firstFrameDark(page, "/branding_kits/turf?context=watermark")).toBe(true);
   await expect(page.locator("[data-test='logo-example'][data-tones='watermark']").first()).toBeVisible();
 });

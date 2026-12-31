@@ -19,7 +19,7 @@
 class BrandKitApp < ApplicationRecord
   # The links every database starts with (db/seeds/05_brand_kit_apps.rb; deployed ones by the CreateBrandKitApps
   # migration, which keeps its own copy): brand key → app slug.
-  SEED_LINKS = [%w[studio mcritchie-studio], %w[industries mcritchie-industries], %w[turf turf-monster],
+  SEED_LINKS = [%w[studio mcritchie-studio], %w[east49 mcritchie-industries], %w[turf turf-monster],
                 %w[welding commercial-welding], %w[welding_v2 commercial-welding]].freeze
   STATUSES = { applied: "Applied", changed: "Kit changed", not_applied: "Not applied" }.freeze
 
@@ -30,7 +30,7 @@ class BrandKitApp < ApplicationRecord
   validates :used_by, length: { maximum: 200 }
   validate :brand_has_a_style
 
-  # Every link for these brands, by brand, apps loaded: the /logos table reads them all in one query.
+  # Every link for these brands, by brand, apps loaded: the /branding_kits table reads them all in one query.
   def self.by_brand(brands) = where(brand: brands).includes(:app).order(:app_slug).group_by(&:brand)
 
   # Records that `brand`'s kit was applied to `app_slug`: at `at` (now unless given), by `by`, carrying `saved_at`

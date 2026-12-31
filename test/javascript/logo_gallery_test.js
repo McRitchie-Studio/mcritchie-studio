@@ -87,9 +87,9 @@ class FakeItem {
 }
 
 test("fetchSvg answers a 2xx SVG's text, and refuses an error or a page in its place", async () => {
-  assert.equal(await fetchSvg("/logos/turf/navbar", answer()), SVG);
-  await assert.rejects(fetchSvg("/logos/turf/navbar", answer(404)));
-  await assert.rejects(fetchSvg("/logos/turf/navbar", answer(200, "text/html; charset=utf-8", "<html>")), /no SVG/);
+  assert.equal(await fetchSvg("/branding_kits/turf/navbar", answer()), SVG);
+  await assert.rejects(fetchSvg("/branding_kits/turf/navbar", answer(404)));
+  await assert.rejects(fetchSvg("/branding_kits/turf/navbar", answer(200, "text/html; charset=utf-8", "<html>")), /no SVG/);
 });
 
 test("copySvg writes at once, inside the click, with a promise of the fetched text where ClipboardItem is there", async () => {
@@ -98,7 +98,7 @@ test("copySvg writes at once, inside the click, with a promise of the fetched te
     write: (items) => { calls.push("write"); return items[0].items["text/plain"].then((blob) => blob.text()).then((text) => { calls.push(text); }); },
     writeText: () => { calls.push("writeText"); return Promise.resolve(); },
   };
-  const pending = copySvg("/logos/turf/navbar", { clipboard, fetchFn: answer(), ClipboardItemCtor: FakeItem });
+  const pending = copySvg("/branding_kits/turf/navbar", { clipboard, fetchFn: answer(), ClipboardItemCtor: FakeItem });
   assert.deepEqual(calls, ["write"], "the write starts before anything is awaited");
   assert.equal(await pending, true);
   assert.deepEqual(calls, ["write", SVG]);

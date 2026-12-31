@@ -4,7 +4,7 @@ require "test_helper"
 
 # [component] THE KIT'S ICON through the routes (task kit-icon-atomic-unit): the Icon tab saves it with Save as default
 # and clears it; the Navbar and Stacked tabs then draw it (their Colouring sets the words), their Edit panel's Icon row
-# defers to the Icon tab, and the URL may still explore another icon; the /logos table draws one icon per row.
+# defers to the Icon tab, and the URL may still explore another icon; the /branding_kits table draws one icon per row.
 class LogosKitIconTest < ActionDispatch::IntegrationTest
   setup { log_in_as(users(:alex)) }
 
@@ -118,7 +118,7 @@ class LogosKitIconTest < ActionDispatch::IntegrationTest
 
   # Without a kit icon a saved choice keeps the icon it was saved with, as its brand page draws it (task
   # logos-index-download-formats: forcing the brand's Original onto an Alt choice drew a logo no other page drew).
-  test "each /logos row draws the kit's icon in all three tiles; without one, a saved choice keeps its own" do
+  test "each /branding_kits row draws the kit's icon in all three tiles; without one, a saved choice keeps its own" do
     BrandKit.for("welding_v2").save_choice(:stacked, ActionController::Parameters.new(form: "tagline", text: "first", colouring: "alt"), by: "alex@test.com")
     get logos_path
     tile = ->(brand, type) { css_select("[data-test='logo-cluster'][data-brand='#{brand}'] [data-test='logo-sample'][data-type='#{type}'] img").map { |img| query(img["src"]) } }

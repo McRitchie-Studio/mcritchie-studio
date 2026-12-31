@@ -76,8 +76,8 @@ class StackViewTest < ActionView::TestCase
     @logos = ClientLogo.for_all(@clients.map(&:slug))
     render template: "stack/index"
 
-    assert_select "#{row('turf-monster')} [data-test='client-logo'][data-source='brand'] img[src^='/logos/turf/icon']", 2
-    assert_select "#{row('studio')} [data-test='client-logo'][data-source='brand'] img[src^='/logos/studio/icon']", 2
+    assert_select "#{row('turf-monster')} [data-test='client-logo'][data-source='brand'] img[src^='/branding_kits/turf/icon']", 2
+    assert_select "#{row('studio')} [data-test='client-logo'][data-source='brand'] img[src^='/branding_kits/studio/icon']", 2
 
     @logos = nil
     render template: "stack/index"

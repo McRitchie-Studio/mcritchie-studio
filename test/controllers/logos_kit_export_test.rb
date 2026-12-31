@@ -2,8 +2,8 @@
 
 require "test_helper"
 
-# [component] The kit export through the routes (task kit-export-and-clear-lens): /logos/:brand/kit.zip and
-# /logos/:brand/kit/<file>.svg, admin only, always the current kit choice, and the brand page's Download kit button.
+# [component] The kit export through the routes (task kit-export-and-clear-lens): /branding_kits/:brand/kit.zip and
+# /branding_kits/:brand/kit/<file>.svg, admin only, always the current kit choice, and the brand page's Download kit button.
 class LogosKitExportTest < ActionDispatch::IntegrationTest
   setup { @admin = users(:alex) }
 

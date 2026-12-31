@@ -7,6 +7,8 @@
 # name       two words, a first word and an ending; the logo sets them on one
 #            line beside the icon. A brand with `lettering` may end in several
 #            traced words ("COMMERCIAL WELDING LLC": the ending is WELDING LLC)
+# first_words  optional: how many of the name's words are its first word, 1 unless
+#            given. East 49th Industrial's is 2: EAST 49TH leads, INDUSTRIAL ends
 # icon       a key in the icon data (lib/logos/data/brand_icons*.json)
 # lettering  optional: a key in lib/logos/data/brand_lettering.json. The name is
 #            then set from the brand's own traced letters, not Montserrat: one
@@ -126,6 +128,56 @@ industries:
       icon: { primary: "#D3D6DA", edge: "#FFFFFF" }
   # The kit's 05_icon light and dark SVGs (steel gradient, ruler ticks) and its horizontal logos' lettering: the
   # leading word in the wordmark's steel gradient, the other word in the kit's solid gunmetal (light) or light steel.
+  original:
+    light:
+      icon_key: industries_original_light
+      text: url(#steel_name)
+      quiet: "#41464D"
+      icon: { primary: url(#steel), edge: "#8C939C", ticks: "#3A3F45" }
+    dark:
+      icon_key: industries_original_dark
+      text: url(#steel_name)
+      quiet: "#D3D6DA"
+      icon: { primary: url(#steel), edge: "#FFFFFF", ticks: "#6B7179" }
+
+# Task east-49th-branding-kit (Alex McRitchie 2026-12-31): East 49th Industrial, the company the mcritchie-industries app
+# (east49th.com) draws. The icon keys are McRitchie Industries' own: one drawing, two brands.
+east49:
+  title: East 49th Industrial
+  name: EAST 49TH INDUSTRIAL
+  first_words: 2
+  tagline: BUILD BETTER
+  icon: industries
+  highlight: weight
+  heavy: 700
+  light: 300
+  # Its own logo sets EAST 49TH in the bold and INDUSTRIAL in the light.
+  kit_text: first
+  note: East 49th Industrial shares McRitchie Industries' set square, palette and tagline. The Original is its own logo's art, the steel gradient icon with its ruler ticks and EAST 49TH in the wordmark's steel gradient; Alt draws the icon flat, as two solid layers.
+  palette:
+    - { name: Forge Orange, hex: "#C8661F" }
+    - { name: Ember Orange, hex: "#E07B2E" }
+    - { name: Charcoal Steel, hex: "#262A30" }
+    - { name: Gunmetal, hex: "#59606A" }
+    - { name: Brushed Steel, hex: "#8C939C" }
+    - { name: Light Steel, hex: "#D3D6DA" }
+    - { name: Shop Black, hex: "#141516" }
+    - { name: White, hex: "#FFFFFF" }
+  typefaces:
+    - { role: Display, family: Montserrat, weight: 700 }
+    - { role: Text, family: Montserrat, weight: 300 }
+    - { role: Tagline, family: Montserrat, weight: 500 }
+  tones:
+    light:
+      text: "#262A30"
+      quiet: "#41464D"
+      icon: { primary: "#262A30", edge: "#8C939C" }
+    dark:
+      text: "#F4F5F7"
+      quiet: "#D3D6DA"
+      icon: { primary: "#D3D6DA", edge: "#FFFFFF" }
+  # East 49th's live logo (mcritchie-industries public/east49th_horizontal_*.svg): the same icon paths, gradients and
+  # name colours as McRitchie Industries' Original, so it draws the same icon data.
   original:
     light:
       icon_key: industries_original_light

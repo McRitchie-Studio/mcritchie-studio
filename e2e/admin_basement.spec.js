@@ -100,7 +100,7 @@ test("the sidebar reads Dashboard, DevOps, Design, Branding Kits, App Requests, 
     ["/admin/dashboard", "Dashboard"],
     ["/devops", "DevOps"],
     ["/admin/style", "Design"],
-    ["/logos", "Branding Kits"],
+    ["/branding_kits", "Branding Kits"],
     ["/build/requests", "App Requests"],
     ["/books", "Books"],
     ["/agents/activities", "Activities"],
@@ -129,7 +129,7 @@ test("the sidebar reads Dashboard, DevOps, Design, Branding Kits, App Requests, 
   await sidebar.locator("a[href='/admin/basement']").click();
   await expect(page).toHaveURL("/admin/basement");
   await expect(page.locator("[data-link-hub] a[href='/assets']")).toBeVisible();
-  await expect(page.locator("[data-link-hub] a[href='/logos']")).toHaveCount(0);
+  await expect(page.locator("[data-link-hub] a[href='/branding_kits']")).toHaveCount(0);
   await expect(page.locator("[data-link-hub] a[target='_blank']", { hasText: "Turf Monster" })).toBeVisible();
   await expect(page.locator("[data-link-hub] a[target='_blank']", { hasText: "McRitchie Industries" })).toBeVisible();
   await expect(page.locator("[data-test='basement-geo']")).toContainText("Geo");

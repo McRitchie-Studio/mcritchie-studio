@@ -134,7 +134,7 @@ pages:
   deployments:        { page: "tasks#deployments",            audience: admin, label: Deployments, emoji: "🚀", hover_emoji: "📦", desc: Deploy lane board, icon: rocket, crumb: DevOps }
   admin_style:        { page: "style#index",                  audience: admin, label: Design System, emoji: "🎨", hover_emoji: "🧩", desc: Theme · Modals · Tricks · Tasks, icon: palette, parent: admin_dashboard }
   admin_schema:       { page: "schema#index",                 audience: admin, label: Schema, emoji: "🗂️", hover_emoji: "🔎", desc: DB schema browser, parent: admin_basement }
-  logos:              { page: "logos#index",                  audience: admin, label: Branding Kits, emoji: "🔷", hover_emoji: "📐", desc: Each brand's navbar logos + how they are built, icon: diamond, parent: admin_dashboard, crumb: Logos }
+  logos:              { page: "logos#index",                  audience: admin, label: Branding Kits, emoji: "🔷", hover_emoji: "📐", desc: Each brand's navbar logos + how they are built, icon: diamond, parent: admin_dashboard }
   logos_compare:      { page: "logos#compare",                audience: admin, label: Compare kits, parent: logos }
   admin_emails:       { page: "studio/emails#index",          audience: admin, label: Emails, emoji: "✉️", hover_emoji: "🖼️", desc: Transactional emails + their banners, parent: admin_basement }
   admin_link_preview: { page: "studio/site_identities#edit",  audience: admin, label: Link preview, emoji: "🔗", hover_emoji: "💬", desc: "Default title, description + image for unfurls", parent: admin_basement }
@@ -211,7 +211,7 @@ pages:
 sidebar:
   # The main areas (Alex McRitchie, 2026-11-04). The short words are this section's
   # own: the sub-navs still say Admin dashboard and Deployments. Branding Kits is the
-  # /logos page's own label, since no sub-nav reads it. App Requests is what the funnel
+  # /branding_kits page's own label, since no sub-nav reads it. App Requests is what the funnel
   # brought in. Books is Mack's seat (CFO): the books and what they report.
   # `header: true` asks the link sidebar to draw the section's title (Alex McRitchie,
   # 2026-11-04); the basement page draws its own.

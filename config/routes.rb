@@ -295,31 +295,39 @@ Rails.application.routes.draw do
   # carries no .svg on purpose: an extension would set the request format, and
   # the admin wall answers a non-HTML format with a bare 401/403 where every
   # other walled page redirects. docs/topics/logos.md.
-  get "logos", to: "logos#index", as: :logos
+  get "branding_kits", to: "logos#index", as: :logos
   # Two brands' kits side by side (task logo-compare-and-original-edits): ?left= and ?right= name the brands. Before
-  # logos/:brand, so "compare" is never read as a brand.
-  get "logos/compare", to: "logos#compare", as: :logos_compare
-  get "logos/:brand", to: "logos#show", as: :logo_brand
+  # branding_kits/:brand, so "compare" is never read as a brand.
+  get "branding_kits/compare", to: "logos#compare", as: :logos_compare
+  get "branding_kits/:brand", to: "logos#show", as: :logo_brand
   # The brand kit record (BrandKitsController, require_admin; task brand-kit-record): the saved Navbar and Stacked
   # choices, the kit's notes, and its original artwork, served from behind the wall.
-  patch  "logos/:brand/kit", to: "brand_kits#update", as: :brand_kit
-  patch  "logos/:brand/kit/choice", to: "brand_kits#save_choice", as: :brand_kit_choice
-  delete "logos/:brand/kit/choice", to: "brand_kits#clear_choice"
-  post   "logos/:brand/kit/originals", to: "brand_kits#create_original", as: :brand_kit_originals
-  get    "logos/:brand/kit/originals/:id", to: "brand_kits#original", as: :brand_kit_original
-  delete "logos/:brand/kit/originals/:id", to: "brand_kits#destroy_original"
+  patch  "branding_kits/:brand/kit", to: "brand_kits#update", as: :brand_kit
+  patch  "branding_kits/:brand/kit/choice", to: "brand_kits#save_choice", as: :brand_kit_choice
+  delete "branding_kits/:brand/kit/choice", to: "brand_kits#clear_choice"
+  post   "branding_kits/:brand/kit/originals", to: "brand_kits#create_original", as: :brand_kit_originals
+  get    "branding_kits/:brand/kit/originals/:id", to: "brand_kits#original", as: :brand_kit_original
+  delete "branding_kits/:brand/kit/originals/:id", to: "brand_kits#destroy_original"
   # The kit as files an app takes its logo from (LogosController#kit_export and #kit_file, BrandKitExport; task
   # kit-export-and-clear-lens): the whole kit as a zip, and each file at a stable name that always serves the current kit
   # choice. The .zip and .svg endings are part of the path (format: false), and the request format is pinned to HTML,
   # because Rails otherwise reads a format from the path's extension and the wall would answer a visitor with a bare
   # 401 where every other walled page redirects to sign-in. The file name is checked by the controller
   # (BrandKitExport::FILES), not here, so the wall's route walk reaches it.
-  get "logos/:brand/kit.zip", to: "logos#kit_export", as: :brand_kit_export, format: false, defaults: { format: "html" }
-  get "logos/:brand/kit/:file", to: "logos#kit_file", as: :brand_kit_file, format: false, defaults: { format: "html" },
+  get "branding_kits/:brand/kit.zip", to: "logos#kit_export", as: :brand_kit_export, format: false, defaults: { format: "html" }
+  get "branding_kits/:brand/kit/:file", to: "logos#kit_file", as: :brand_kit_file, format: false, defaults: { format: "html" },
                                 constraints: { file: %r{[^/]+} }
   %w[icon navbar stacked].each do |type|
-    get "logos/:brand/#{type}", to: "logos#asset", defaults: { type: }, as: :"#{type}_logo"
+    get "branding_kits/:brand/#{type}", to: "logos#asset", defaults: { type: }, as: :"#{type}_logo"
   end
+  # The gallery lived at /logos until task east-49th-branding-kit (Alex McRitchie 2026-12-31: "change this URL to
+  # /branding_kits"). An old link redirects to the same path under /branding_kits, query string kept: a 301 for a GET
+  # or HEAD, a 308 for any other verb so a stale tab's form keeps its method and body. The admin wall guards
+  # /branding_kits itself, so a visitor learns nothing from the hop. test/integration/logos_redirect_test.rb.
+  legacy_logos = ->(_params, req) { req.fullpath.sub(%r{\A/logos(?=/|\?|\z)}, "/branding_kits") }
+  get "logos(/*rest)", to: redirect(status: 301, &legacy_logos), format: false, as: nil
+  match "logos(/*rest)", to: redirect(status: 308, &legacy_logos), format: false, as: nil,
+                         via: %i[post patch put delete]
 
   # Email brand kits (EmailBrandKitsController, require_admin): each kit's base
   # assets, its approved headers and open briefs, and the uploaded references.

@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# [component] Which apps have the brand kit (tasks brand-kit-applied-status, logos-table-columns-tidy): the /logos
+# [component] Which apps have the brand kit (tasks brand-kit-applied-status, logos-table-columns-tidy): the /branding_kits
 # brand cell has a chip per app a kit feeds (name, then a check, an amber triangle or a hollow ring for
 # Applied / Kit changed / Not applied, the status in its accessible name, the dates in its title, opening the app's
 # page), and the app's page shows a line per kit it takes.
@@ -15,7 +15,7 @@ class BrandKitAppStatusTest < ActionDispatch::IntegrationTest
   def chip(brand, app) = css_select("[data-test='kit-chip'][data-kind='app'][data-brand='#{brand}'][data-app='#{app}']").first
   def mark(node) = node.at_css("[data-test='kit-chip-mark']")["data-mark"]
 
-  test "the /logos brand cell has a chip per linked app: its name, its status mark, its page" do
+  test "the /branding_kits brand cell has a chip per linked app: its name, its status mark, its page" do
     BrandKitApp.create!(brand: "studio", app_slug: "mcritchie-studio", used_at: Time.utc(2026, 10, 21), applied_saved_at: Time.utc(2026, 10, 20, 15))
     BrandKitApp.create!(brand: "studio", app_slug: "turf-monster", used_at: Time.utc(2026, 10, 19), applied_saved_at: Time.utc(2026, 10, 1))
     BrandKitApp.create!(brand: "turf", app_slug: "turf-monster")
@@ -60,7 +60,7 @@ class BrandKitAppStatusTest < ActionDispatch::IntegrationTest
     assert_equal 1, counted.size, counted.join("\n")
   end
 
-  test "the app's page shows each kit it takes with its status, the brand linked to /logos for an admin" do
+  test "the app's page shows each kit it takes with its status, the brand linked to /branding_kits for an admin" do
     BrandKitApp.create!(brand: "studio", app_slug: "turf-monster", used_at: Time.utc(2026, 10, 19))
     BrandKitApp.create!(brand: "turf", app_slug: "turf-monster", used_at: Time.utc(2026, 10, 25))
     log_in_as(@admin)
@@ -76,14 +76,14 @@ class BrandKitAppStatusTest < ActionDispatch::IntegrationTest
   test "the status title names the brand in plain text, its quotes and ampersand escaped once" do
     link = BrandKitApp.new(brand: "studio", app_slug: "turf-monster")
     name = %(Mom's "Best" & Co)
-    [name, ActionController::Base.helpers.link_to(name, "/logos/studio")].each do |label|
+    [name, ActionController::Base.helpers.link_to(name, "/branding_kits/studio")].each do |label|
       html = ApplicationController.render(partial: "brand_kit_apps/status", locals: { link:, kit: nil, label: })
       title = Nokogiri::HTML5.fragment(html).at_css("[data-test='kit-app-status']")["title"]
       assert_equal "#{name}: Kit never saved; not applied yet", title
     end
   end
 
-  test "an owner sees the status without the admin-only /logos link; an app with no kit has no card" do
+  test "an owner sees the status without the admin-only /branding_kits link; an app with no kit has no card" do
     Agent.create!(slug: "turf-monster", name: "Turf Monster", status: "active", agent_type: "specialist")
     owner = User.create!(email: "owner@turfmonster.media", name: "Turf Owner", role: "viewer")
     AppMembership.create!(app: apps(:turf_monster), user: owner)

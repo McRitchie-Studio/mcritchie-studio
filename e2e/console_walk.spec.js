@@ -15,7 +15,7 @@ const PAGES = [
   "/admin/dashboard",
   "/devops",
   "/admin/style",
-  "/logos",
+  "/branding_kits",
   "/build/requests",
   "/books",
   "/agents/activities",

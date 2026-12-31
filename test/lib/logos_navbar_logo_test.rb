@@ -329,7 +329,7 @@ class LogosNavbarLogoTest < Minitest::Test
       logo = Logo.new(brand)
       key = { %w[welding dark] => "welding_original", %w[welding watermark] => "welding_mono", %w[turf watermark] => "turf_mono",
               %w[turf light] => "turf_mono", %w[turf dark] => "turf_mono",
-              %w[welding_v2 dark] => "welding_v2_original", %w[welding_v2 watermark] => "welding_v2_mono" }.fetch([brand, tone.to_s], brand)
+              %w[welding_v2 dark] => "welding_v2_original", %w[welding_v2 watermark] => "welding_v2_mono" }.fetch([brand, tone.to_s], brand == "east49" ? "industries" : brand)   # East 49th shares the set square
       icon = Logo.icons.fetch(key)
       xml = doc(logo.icon_svg(tone:))
       where = "#{brand} #{tone}"
@@ -426,6 +426,25 @@ class LogosNavbarLogoTest < Minitest::Test
       assert_equal fills, letters(logo.svg(text:)).map { |p| p["fill"] }, "#{text}: the whole ending leads or follows as one"
     end
     assert_equal ["COMMERCIAL", "WELDING"], Logo.new("x", styles: welding_style(name: "COMMERCIAL WELDING")).words, "an ending of one traced word"
+  end
+
+  # Task east-49th-branding-kit: a style's `first_words` says how many words lead. East 49th's live logo sets EAST 49TH
+  # in the bold and INDUSTRIAL in the light; the two leading words sit GAP_CAPS apart, as an ending's words do.
+  def test_first_words_sets_how_many_words_lead_the_name
+    logo = Logo.new("east49")
+    assert_equal ["EAST 49TH", "INDUSTRIAL"], logo.words
+    box = logo.layout(rule: 4, text: :first)
+    lead = box.letters.select { |l| l[:word].zero? }
+    assert_equal [8, 10], [lead.size, box.letters.size - lead.size]
+    glyphs = Logo.glyphs.fetch("700").fetch("glyphs")
+    gap = (lead[4][:x] + glyphs.fetch("4")["l"] * box.cap) - (lead[3][:x] + glyphs.fetch("T")["r"] * box.cap)
+    assert_in_delta Logo::GAP_CAPS * box.cap, gap, 1e-6, "EAST and 49TH half a cap apart, ink to ink"
+
+    style = Logo.styles.fetch("east49")
+    [0, 3, "2", 1.5, nil].each do |bad|
+      assert_match(/first_words must be a whole number from 1 to 2/, refusal { Logo.new("x", styles: { "x" => style.merge("first_words" => bad) }) }, bad.inspect)
+    end
+    assert_equal ["EAST", "49TH INDUSTRIAL"], Logo.new("x", styles: { "x" => style.except("first_words") }).words, "one word leads unless the style says"
   end
 
   # Task cooling-brand-kit (Alex McRitchie 2026-12-03: "'Colorado' line 1 and on line 2 'Commercial Cooling'"): a name set

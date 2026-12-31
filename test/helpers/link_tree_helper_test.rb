@@ -51,7 +51,7 @@ class LinkTreeHelperTest < ActiveSupport::TestCase
 
     assert_equal "Admin", sections.first.fetch(:title)
     assert sections.first.fetch(:admin)
-    assert_equal [ [ "Dashboard", "/admin" ], [ "DevOps", "/deployments" ], [ "Design", "/admin/style" ], [ "Branding Kits", "/logos" ],
+    assert_equal [ [ "Dashboard", "/admin" ], [ "DevOps", "/deployments" ], [ "Design", "/admin/style" ], [ "Branding Kits", "/branding_kits" ],
                    [ "App Requests", "/build/requests" ], [ "Books", "/books" ], [ "Activities", "/agents/activities" ],
                    [ "Basement", "/admin/basement" ] ],
                  sections.first.fetch(:links).map { |link| link.values_at(:label, :href) }
@@ -380,7 +380,7 @@ class LinkTreeHelperTest < ActiveSupport::TestCase
 
   def dashboard_path = "/dashboard"
   def applications_path = "/applications"
-  def logos_path = "/logos"
+  def logos_path = "/branding_kits"
   def agents_path = "/agents"
   def builders_path = "/builders"
   def tasks_path = "/tasks"

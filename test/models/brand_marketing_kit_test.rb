@@ -52,7 +52,7 @@ class BrandMarketingKitTest < ActiveSupport::TestCase
     assert_equal again, BrandKit.find_by!(brand: "welding_v2").marketing_kit
   end
 
-  test "refuses a brand not on /logos, a link that is not Drive, a second row per brand and an owner that is not an email" do
+  test "refuses a brand not on /branding_kits, a link that is not Drive, a second row per brand and an owner that is not an email" do
     refute BrandMarketingKit.new(brand: "nike", drive_url: URL).valid?
     refute BrandMarketingKit.new(brand: "studio", drive_url: "https://evil.example/drive.google.com/x").valid?
     refute BrandMarketingKit.new(brand: "studio", drive_url: "javascript:alert(1)").valid?
