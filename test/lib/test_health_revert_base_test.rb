@@ -85,7 +85,10 @@ class TestHealthRevertBaseTest < Minitest::Test
     commit "side work"
     side = git("rev-parse", "HEAD")
     git "checkout", "-q", "accepted"
+    write "third.txt", "work between\n" # a different parent, so the pick is never the same commit as `side`
+    commit "work between"
     git "cherry-pick", side
+    refute_equal side, git("rev-parse", "HEAD")
     git "update-ref", "refs/remotes/origin/accepted", "HEAD"
     git "checkout", "-q", "-B", "release", "accepted"
     git "revert", "--no-edit", side
