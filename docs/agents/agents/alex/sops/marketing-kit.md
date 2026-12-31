@@ -70,7 +70,7 @@ knows one kit can find their way round any other:
 ## Procedure
 
 **1. Gather the sources.** You need:
-- the brand's saved logo kit on the hub (`/logos/<brand>`);
+- the brand's saved logo kit on the hub (`/branding_kits/<brand>`);
 - its live site or existing material, for words and photos;
 - the owner's name;
 - the Workspace account that will own the kit (`team@mcritchie.studio` for
@@ -89,7 +89,7 @@ This writes `kit.yml` (the worked example, every field explained) and empty
 `logos/png`, `logos/svg`, `photos` and `docs` folders.
 
 **3. Put the logos in.** Export the saved kit and install its SVGs with
-`brand-kit-rollout` steps 3 and 4, setting `DEST=<working folder>/logos/svg`.
+`brand-kit-rollout` steps 3 and 4, setting `DEST=<working folder>/branding_kits/svg`.
 `logos:install` reads the local database, which must have the `brand_kits`
 table. If the development database lacks it, load the schema into a scratch
 database (`createdb <name>`, then `DATABASE_URL=postgres:///<name> bin/rails
@@ -132,7 +132,7 @@ in `photos.items` with what it shows. Pick:
   unless a swatch carries the optional `title` key. A key may be a list, so a
   brand that wants accent-coloured titles and buttons over dark bars writes
   `key: [accent, title]` on its accent swatch, and that swatch shows once;
-- the `/logos` brand key (`brand:`), if it has one. The Brand Guide then lists
+- the `/branding_kits` brand key (`brand:`), if it has one. The Brand Guide then lists
   that brand's alt colours (`alt_palette` in `config/logo_brands.yml`) by itself;
   do not copy them into the spec;
 - the words: tagline, lines, one sentence, pitch, voice and contact;
@@ -196,7 +196,7 @@ refuses a file made by upload. Then:
 Fix anything through the spec, then publish again with `--replace "<file name>"`
 for the Google file you changed.
 
-**Record it on `/logos`.** Give the spec its `/logos` brand key (`brand:`, for
+**Record it on `/branding_kits`.** Give the spec its `/branding_kits` brand key (`brand:`, for
 example `welding_v2`). A real publish then prints the command that records the
 kit on the hub's production database. Run it as printed, with your name in `BY`:
 
@@ -205,7 +205,7 @@ heroku run -a mcritchie-studio --no-tty --exit-code -- bin/rails logos:marketing
   BRAND=<brand> URL=https://drive.google.com/drive/folders/<root id> OWNER=<team@domain> BY=<you>
 ```
 
-`/logos` then shows the brand's Google kit: the Google Drive mark, the account
+`/branding_kits` then shows the brand's Google kit: the Google Drive mark, the account
 that owns it (the spec's `drive.subject`) and an Open link. It reads **Up to
 date** until someone saves the brand's logos again, then **Kit changed**, the
 same convention as each app's kit line. A brand with no record reads **No
@@ -224,7 +224,7 @@ conversation:
 1. Download `01 Brand/Kit source` and the logos and photos into a working
    folder, keeping the layout from step 2.
 2. Edit the spec, build, and dry-run.
-3. Publish, and record it on `/logos` (step 7).
+3. Publish, and record it on `/branding_kits` (step 7).
 
 What a publish does to what is already there:
 - An uploaded file (logo, photo, PDF) is replaced in place when its bytes
@@ -532,7 +532,7 @@ Workspace::DriveClient.new(subject: "team@<domain>")
 ## Done when
 
 - The dry run after the last publish reports nothing to create or update.
-- `/logos` shows the brand's Google kit as Up to date (`logos:marketing_kit` ran on
+- `/branding_kits` shows the brand's Google kit as Up to date (`logos:marketing_kit` ran on
   production after the last publish).
 - Every guidelines page, every slide and every Doc has been looked at.
 - The owner has the link, the placeholder list and the questions only they can

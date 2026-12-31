@@ -7,7 +7,7 @@
 #
 #   logo: { brand: industries }               a brand of the logo studio
 #                                             (config/logo_brands.yml): the
-#                                             brand's KIT ICON, the one /logos
+#                                             brand's KIT ICON, the one /branding_kits
 #                                             draws in its table — the saved
 #                                             icon choice (BrandKit), else the
 #                                             brand's Original art where it has

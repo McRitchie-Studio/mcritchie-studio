@@ -1,11 +1,11 @@
-// [e2e] /logos/welding?type=stacked&form=tagline&guides=1 (task stacked-tagline-and-ghost-grid) —
+// [e2e] /branding_kits/welding?type=stacked&form=tagline&guides=1 (task stacked-tagline-and-ghost-grid) —
 // the widest guide drawing the gallery draws (Commercial Welding's tagline form, with its
 // ruler of ghost copies beside it) fits its plate at 1280 without the plate scrolling, and at
 // 375 the page body never scrolls sideways (the plate scrolls inside itself instead).
 const { test, expect } = require("@playwright/test");
 const { loginWithMagicLink } = require("./helpers");
 
-const PAGE = "/logos/welding?type=stacked&form=tagline&guides=1";
+const PAGE = "/branding_kits/welding?type=stacked&form=tagline&guides=1";
 const plates = (page) => page.locator("[data-scroll-tab-stop]");
 
 async function open(page, width) {

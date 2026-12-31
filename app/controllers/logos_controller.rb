@@ -30,7 +30,7 @@
 # Navbar and Stacked choices and the original artwork: the table draws the
 # saved choices, and the brand page shows them and saves them
 # (BrandKitsController does the writing).
-# COMPARE (task logo-compare-and-original-edits): /logos/compare?left=welding&right=welding_v2 draws two brands' kits
+# COMPARE (task logo-compare-and-original-edits): /branding_kits/compare?left=welding&right=welding_v2 draws two brands' kits
 # side by side (LogoComparison), each in its kit default unless the page's shared controls change it, with a Show
 # grid toggle for both sides' construction guides.
 #
@@ -122,7 +122,7 @@ class LogosController < ApplicationController
     send_data kit_files.zip, type: "application/zip", filename: kit_files.zip_filename, disposition: "attachment"
   end
 
-  # One kit file at its stable name (/logos/welding_v2/kit/navbar-dark.svg): always the current kit choice. An unknown
+  # One kit file at its stable name (/branding_kits/welding_v2/kit/navbar-dark.svg): always the current kit choice. An unknown
   # name is a 404; a logo the brand cannot draw is a 422 with the reason, as on every logo route.
   def kit_file
     raise ActiveRecord::RecordNotFound, "No kit file #{params[:file].to_s.inspect[0, 60]}" unless BrandKitExport.file?(params[:file])

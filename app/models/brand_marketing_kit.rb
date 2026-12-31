@@ -32,7 +32,7 @@ class BrandMarketingKit < ApplicationRecord
   validates :published_by, length: { maximum: 200 }
   validate :brand_has_a_style
 
-  # Every brand's Google kit for these brands, by brand: the /logos table reads them in one query.
+  # Every brand's Google kit for these brands, by brand: the /branding_kits table reads them in one query.
   def self.by_brand(brands) = where(brand: brands).index_by(&:brand)
 
   # Records that `brand`'s Google kit, owned by `owner`, was published to `drive_url`: at `at` (now unless given), by `by`, carrying

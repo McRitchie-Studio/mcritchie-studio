@@ -1,4 +1,4 @@
-// The logo gallery's behaviour (/logos and /logos/:brand, task brand-gallery-palette-and-theme).
+// The logo gallery's behaviour (/branding_kits and /branding_kits/:brand, task brand-gallery-palette-and-theme).
 //
 // 1. THE CONTEXT CONTROL drives the hub's own theme through the engine's one theme state
 //    ($store.theme from studio-engine studio/alpine_stores: set() writes the root's `dark`
@@ -26,11 +26,11 @@
 // 4. A COPY SVG BUTTON fetches its logo from the logo's own URL (the Download link's, without
 //    download=1) on click and puts the SVG on the clipboard, then says Copied or Copy failed
 //    for a moment (task logo-gallery-polish-pass: the page used to carry every SVG inline,
-//    about 1.5 MB on /logos/turf). Safari only lets the clipboard be written inside the click
+//    about 1.5 MB on /branding_kits/turf). Safari only lets the clipboard be written inside the click
 //    itself, so the write starts there with a promise of the text (ClipboardItem); a browser
 //    without that falls back to fetching first and then writing the text.
 //
-//      <button data-copy-svg="/logos/turf/navbar?rule=4&…"> … <span data-copy-svg-label> … <span data-copy-svg-status>
+//      <button data-copy-svg="/branding_kits/turf/navbar?rule=4&…"> … <span data-copy-svg-label> … <span data-copy-svg-status>
 
 // What the control should show: the watermark on a watermark page, else the theme.
 export function contextShown(watermarkPage, dark) {

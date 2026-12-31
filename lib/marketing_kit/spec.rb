@@ -115,14 +115,14 @@ module MarketingKit
       admin = "alex@#{drive[:subject].to_s.split('@').last}"
       (Array(drive[:share_with]) + [admin, ALWAYS_SHARE]).map { |e| e.to_s.downcase }.uniq
     end
-    # The brand's key on /logos (config/logo_brands.yml), if it has one: a publish prints the command that records
+    # The brand's key on /branding_kits (config/logo_brands.yml), if it has one: a publish prints the command that records
     # the kit there (BrandMarketingKit, task marketing-kit-on-logos), owned by drive.subject.
     def logo_brand = data[:brand].presence&.to_s
     def owner = drive[:subject].to_s.downcase
 
     def palette = data.fetch(:palette)
 
-    # The brand's alt colours by group, read from its /logos data, so the kit and the hub cannot disagree. Empty for a
+    # The brand's alt colours by group, read from its /branding_kits data, so the kit and the hub cannot disagree. Empty for a
     # kit with no `brand:` or a brand with none (Logos::BrandKit#alt_groups, task brand-kit-alt-colors).
     def alt_groups = logo_brand ? Logos::BrandKit.new(logo_brand).alt_groups : {}
 
@@ -180,7 +180,7 @@ module MarketingKit
       raise Error, "#{label}: drive.subject is required" if drive[:subject].blank?
       validate_share_domains!
       if logo_brand && !Logos::NavbarLogo.brands.include?(logo_brand)
-        raise Error, "#{label}: brand #{logo_brand} is not a /logos brand (#{Logos::NavbarLogo.brands.join(', ')})"
+        raise Error, "#{label}: brand #{logo_brand} is not a /branding_kits brand (#{Logos::NavbarLogo.brands.join(', ')})"
       end
 
       raise Error, "#{label}: light_tone is photo, print or band, not #{data[:light_tone].inspect}" unless LIGHT_TONES.include?(light_tone)

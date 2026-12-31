@@ -54,8 +54,8 @@ class MarketingKitRenderTest < ActiveSupport::TestCase
     end
   end
 
-  # Task brand-kit-alt-colors: read from the brand's /logos data, so the spec carries no second list.
-  test "the Brand Guide lists the alt colours of the kit's /logos brand, and has no such section without any" do
+  # Task brand-kit-alt-colors: read from the brand's /branding_kits data, so the spec carries no second list.
+  test "the Brand Guide lists the alt colours of the kit's /branding_kits brand, and has no such section without any" do
     load_kit(edit: ->(d) { d["brand"] = "welding_v2" }) do |spec|
       html = MarketingKit::KitDocs.new(spec).brand_guide.html
       assert_includes html, "Alt colours"

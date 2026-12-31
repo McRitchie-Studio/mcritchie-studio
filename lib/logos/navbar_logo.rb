@@ -492,7 +492,9 @@ module Logos
       found.each { |letter| check_path(letter["d"], @fill_rule, "a letter of #{word.inspect}") }
     end
 
-    # The name's two parts: its first word, then its ending, everything after it. The ending is one word or several
+    # The name's two parts: its first word (or its first `first_words` words, a style's optional count: East 49th
+    # Industrial's EAST 49TH, task east-49th-branding-kit), then its ending, everything after it. Either part is one word
+    # or several, set apart alike (`set`). The ending may be several
     # (task cooling-brand-kit: Colorado Commercial Cooling's COMMERCIAL COOLING; Commercial Welding v1's traced WELDING
     # LLC). It is one word to the logo: one colour, one weight, the half-cap gap only before it, the small line of the
     # two-line Stacked Logo.
@@ -500,7 +502,12 @@ module Logos
       words = @style["name"].to_s.split
       raise Error, "brand #{@brand}: the name must be a first word and an ending of one or more words, got #{words.size} (#{@style['name'].inspect})" if words.size < 2
 
-      [words.first, words.drop(1).join(" ")]
+      lead = @style.fetch("first_words", 1)
+      unless lead.is_a?(Integer) && lead.between?(1, words.size - 1)
+        raise Error, "brand #{@brand}: first_words must be a whole number from 1 to #{words.size - 1}, leaving the ending a word, got #{lead.inspect[0, 40]}"
+      end
+
+      [words.first(lead).join(" "), words.drop(lead).join(" ")]
     end
 
     # A part set in Montserrat: each word's glyphs, in order. Inside an ending of several words, each word's last letter

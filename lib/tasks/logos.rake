@@ -22,7 +22,7 @@ namespace :logos do
   # FROM= (task brand-kit-applied-status) installs the kit a kit.json names instead of this database's: production's
   # kit, read with `BrandKitInstall.manifest_for` there (the brand-kit-rollout SOP), so a desk installs the exact kit
   # and saved_at production holds without copying the row.
-  desc "Install a brand's saved kit into an app: BRAND=studio [DEST=public/brand] [FROM=<kit.json>] writes every kit file, byte-equal to /logos/<brand>/kit/<file>, plus kit.json"
+  desc "Install a brand's saved kit into an app: BRAND=studio [DEST=public/brand] [FROM=<kit.json>] writes every kit file, byte-equal to /branding_kits/<brand>/kit/<file>, plus kit.json"
   task install: :environment do
     brand = ENV["BRAND"].to_s
     unless Logos::NavbarLogo.brands.include?(brand)

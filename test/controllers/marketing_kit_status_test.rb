@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# [component] Each brand's Google marketing kit on /logos (tasks marketing-kit-on-logos, logos-table-columns-tidy): under
+# [component] Each brand's Google marketing kit on /branding_kits (tasks marketing-kit-on-logos, logos-table-columns-tidy): under
 # each brand's name every brand has one Google kit chip: the Drive mark, the account that owns the kit and a check
 # (Up to date) or an amber triangle (Kit changed), opening its Drive folder in a new tab; or a hollow "No Google kit".
 # The accessible name carries the status, the title the dates. One query reads every brand's.

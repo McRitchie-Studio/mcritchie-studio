@@ -6,7 +6,7 @@ const { test, expect } = require("@playwright/test");
 const { loginWithMagicLink } = require("./helpers");
 const { frames } = require("./settle");
 
-const PAGE = "/logos/studio?type=stacked&form=tagline";
+const PAGE = "/branding_kits/studio?type=stacked&form=tagline";
 
 async function open(page, path = PAGE, width = 1280) {
   await page.setViewportSize({ width, height: 900 });
@@ -78,7 +78,7 @@ test("hiding the tagline and changing a weight keep the other edits, and Reset c
 });
 
 test("a colour under 3:1 against the page is warned about, and the warning follows the theme", async ({ page }) => {
-  await open(page, "/logos/studio?first_colour=EEECFF");
+  await open(page, "/branding_kits/studio?first_colour=EEECFF");
   await page.evaluate(() => {
     document.documentElement.classList.remove("dark");
   });
