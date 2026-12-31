@@ -7,11 +7,8 @@
 **Version:** 1 (2026-12-31).
 
 Research builds the call list. [`validate`](validate.md) protects it: a separate session checks
-every row you write against the pages you cite. A row it cannot confirm is worth nothing, so
-write only what a page says.
-
-This file is also the prompt. `bin/research` sends it whole to a headless Claude, then appends
-the date, the companies CW Outreach already holds, and the output format.
+every row against the pages you cite. This file is also the prompt: `bin/research` sends it to a
+headless Claude, then appends the date, the companies CW Outreach holds, and the output format.
 
 ## The goal
 
@@ -60,9 +57,8 @@ The runner drops a row with no group, no source or no named person.
 
 ## Where to look
 
-- Company team, staff and contact pages, and member directories of trade associations.
-- Agency agendas, bid tabs and plan-holder lists, for the names of real estimators.
-- Company newsrooms and local business news, for a dated reason to call.
+Company team, staff and contact pages; trade association member directories; agency agendas and
+bid tabs, for the names of real estimators; company newsrooms and local business news.
 
 Use at most **45 WebSearch calls**. Search to discover a page; read it with WebFetch, which is not
 a search. Leave a thread after three searches that find no named person. These sites block
@@ -95,22 +91,13 @@ again.
 
 ## The runner
 
-`bin/research` runs the same steps as [`lead-sweep`](lead-sweep.md), section "The weekly runner":
-keep-awake hold, one-hour tooling session (soul `hank`, tool `lead-validation-sweep`), `GET` and
-`POST /_studio/outreach_sweep`, and a Claude with WebSearch, WebFetch, and Read and Write on the
-run folder only. Library: `bin/lib/lead_research.rb`. What differs:
-
-| | |
-|---|---|
-| Limit | 25 leads a run |
-| `batch_id` | `research-<date>-<time>`, so it never repeats a lead-sweep batch |
-| Files | `/Users/alex/projects/.agents/epics/lead-research/<date>-<time>/`; `state.json` beside them |
-| Log | `~/Library/Logs/research.log` |
-| Overlap | One run at a time; a second one stops with a line that says so |
+`bin/research` runs the steps of [`lead-sweep`](lead-sweep.md), section "The weekly runner".
+Library: `bin/lib/lead_research.rb`. It takes 25 leads a run, one run at a time, under its own
+`batch_id` (`research-<date>-<time>`). Files:
+`/Users/alex/projects/.agents/epics/lead-research/<date>-<time>/`. Log: `~/Library/Logs/research.log`.
 
 - Try it: `bin/research run --dry-run` (no session, GET, POST or state change; Claude does research).
 - Install (Alex McRitchie only; launchd is persistence): `/Users/alex/projects/.agents/bin/research install`.
   Check it: `bin/research status`. Remove it: `bin/research uninstall`.
-- The time is the Mac's local time. A Mac asleep at 04:30 runs it at wake.
-- A failure exits 1 with one line that says why, and posts nothing. The causes are the ones in
-  `lead-sweep`.
+- The time is the Mac's local time (Denver); a Mac asleep runs it at wake. A failure exits 1 with
+  one line that says why, and posts nothing.
