@@ -178,7 +178,7 @@ truth.
 - **Date what the record can answer.** Evidence older than a claim cannot refute
   it: say what the record shows at its date, and what would settle the rest.
 
-## Decisions he owes
+## Decisions Alex McRitchie owes
 
 - **Ask in the chat reply, not a plan sidebar** (ruled 2026-12-30): a short numbered
   list, each item with your default, answerable as "1 yes, 2 no".

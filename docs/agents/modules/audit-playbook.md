@@ -16,11 +16,10 @@ security, or readiness audit.
 4. During a pure audit phase, stay read-only until Alex McRitchie approves changes.
 5. When Alex McRitchie asks to execute cleanup, update the owning current doc
    instead of adding a new one-off note.
-6. Run the audit on the strongest model. He ruled on 2026-12-28 that an audit
-   stays there and is not split into cheaper lanes to save tokens.
-7. An audit ends in cards: one that files none closes nothing. Build them at the
-   pace he ruled on 2026-11-06 and kept on 2026-12-30: one card in three is a
-   cleanup card while product work is queued, and full speed when none is.
+6. Run the audit on the strongest model; do not split it into cheaper lanes to
+   save tokens (ruled 2026-12-28).
+7. End the audit in cards. Pace (ruled 2026-11-06, kept 2026-12-30): one card in
+   three is a cleanup card while product work is queued; full speed when none is.
 
 ## Audit Shape
 
