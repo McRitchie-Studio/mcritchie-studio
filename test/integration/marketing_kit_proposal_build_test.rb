@@ -84,6 +84,23 @@ class MarketingKitProposalBuildTest < ActiveSupport::TestCase
     end
   end
 
+  # Task agreement-schedule-and-lease-templates: the offering decides which agreement a kit carries.
+  test "offering: lease builds the Lease Agreement, both tones, and no Services Agreement" do
+    edit = ->(d) { d["offering"] = "lease"; d["lease_agreement"] = { "dark" => true }; d["template_versions"] = { "lease" => "V1.0" } }
+    with_kit(edit: edit) do |path|
+      Dir.glob(File.join(File.dirname(path), "{logos/png,photos}/*")).each { |f| File.binwrite(f, PNG) }
+      spec = MarketingKit::Spec.load(path)
+      MarketingKit::Office.stub(:new, proposal_only(spec)) do
+        Dir.mktmpdir do |out|
+          words = MarketingKit::Build.new(spec, out: out, pdf: false).run.entries.select { |e| e.kind == "word" }
+          assert_equal ["RF Proposal Template", "V1.0 · RF Lease Agreement Template", "V1.0 · RF Lease Agreement Template (Dark)"], words.map(&:name)
+          xml = Zip::File.open(words[1].local) { |z| z.read("word/document.xml") }
+          ["LANDLORD", "TENANT", ">KEY TERMS<", "Base rent"].each { |w| assert_includes xml, w }
+        end
+      end
+    end
+  end
+
   # Task kit-white-print-templates: under light_tone: print the light Doc is a Word file in the Dark Doc's lineage, under
   # the same name the HTML one had, so the publisher replaces it in place; a kit without the key keeps the HTML Doc.
   test "light_tone: print builds the light Doc as a Word file in place of the HTML one, tagged with the doc version" do

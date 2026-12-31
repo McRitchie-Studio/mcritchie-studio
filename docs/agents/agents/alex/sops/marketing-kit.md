@@ -28,7 +28,7 @@ knows one kit can find their way round any other:
 | 01 Brand | Brand Guide · Logos (SVG for print and web, PNG for Office and social) · Kit source (the spec and its doc fragments) |
 | 02 Photography | Every approved photo, named `<SHORT>_photo_<name>.jpg` |
 | 03 Messaging · 04 Sales Collateral | Docs the brand writes itself (`docs:` in the spec) |
-| 05 Templates | `<SHORT> Doc Template`, `<SHORT> Proposal Template`, `<SHORT> Process Standard Template`, `<SHORT> Rate Sheet Template`, `<SHORT> Services Agreement Template`, `<SHORT> Terms of Service Template`, `<SHORT> Slides Template`, `<SHORT> Sheet Template`, and the (Dark) ones a spec asks for |
+| 05 Templates | `<SHORT> Doc Template`, `<SHORT> Proposal Template`, `<SHORT> Process Standard Template`, `<SHORT> Rate Sheet Template`, `<SHORT> Services Agreement Template` or `<SHORT> Lease Agreement Template`, `<SHORT> Terms of Service Template`, `<SHORT> Slides Template`, `<SHORT> Sheet Template`, and the (Dark) ones a spec asks for |
 | 06 Archive | Superseded files: move, never delete |
 
 ## Rules that hold for every brand
@@ -41,7 +41,7 @@ knows one kit can find their way round any other:
   refuses a folder share that would touch them). Alex McRitchie's standing rule,
   2026-11-10.
 - **Templates are named `<SHORT> <Kind> Template`.** Doc, Proposal, Process
-  Standard, Rate Sheet, Services Agreement, Terms of Service, Slides or Sheet
+  Standard, Rate Sheet, Services Agreement, Lease Agreement, Terms of Service, Slides or Sheet
   (a form: `<SHORT> <its title> Template`): `MS Sheet Template`, `MI Doc
   Template`, `CW Proposal Template`. The
   kind comes before "Template" so anyone in the organisation, person or agent,
@@ -73,6 +73,8 @@ knows one kit can find their way round any other:
 - the brand's saved logo kit on the hub (`/logos/<brand>`);
 - its live site or existing material, for words and photos;
 - the owner's name;
+- **whether the company sells services or leases property**: ask for every new
+  brand. The answer is the spec's `offering:`, and picks the kit's agreement;
 - the Workspace account that will own the kit (`team@mcritchie.studio` for
   McRitchie brands).
 
@@ -291,28 +293,26 @@ More Word-file templates use the proposal's look and drawer
 - **`<SHORT> Process Standard Template`** is built when the spec has a
   `process_standard:` section, and `dark: true` adds the Dark one. It is the
   document a team fills in to write down how a job is done (Alex McRitchie,
-  2026-11-28). It has a cover with the process name (a photo cover, or a white
-  one under `light_tone: print`; a short photo band under `band`) and a details row
-  (process no., owner, effective date, revision). Then come purpose and scope,
-  roles, safety and PPE, materials, the numbered procedure with a check box per
-  step, quality and acceptance, records and references, and the revision
-  history with sign-off for the author, reviewer and approver. Every default is
+  2026-11-28): a cover with a details row, purpose and scope, roles, safety and
+  PPE, materials, the numbered procedure with a check box per step, quality and
+  acceptance, records, and the revision history with sign-off. Every default is
   a `[field]`. The spec replaces any list, such as a shop's own `ppe`.
 - **`<SHORT> Rate Sheet Template`** is built when the spec has a `rate_sheet:`
-  section, and `dark: true` adds the Dark one (task `kit-rate-sheet-template`,
-  from Commercial Welding's 2026 rate sheet). It has no cover: page one is the
+  section, and `dark: true` adds the Dark one. It has no cover: page one is the
   rates as titled tables, each rate with an optional small line under it
-  (`$130|10 hours a day`) and notes under each table; page two is the terms
-  page the proposal draws. It takes the proposal's `terms_of_service` unless
-  `rate_sheet.terms_of_service` gives its own (a rate sheet also covers work
-  orders). The effective date rides the running header. Render it and check
-  page one fits before you publish.
+  (`$130|10 hours a day`) and notes under each table; page two is the terms:
+  `rate_sheet.terms_of_service`, else the proposal's. The effective date rides
+  the header. Render it and check page one fits before you publish.
 - **`<SHORT> Services Agreement Template`** is built when the spec has a
-  `services_agreement:` section (task `kit-agreement-and-terms-templates`, from
-  Commercial Welding's services agreement). No cover: the title, the date and
-  the parties (the brand's legal name and address; the client's as fields), the
-  clauses in the terms shape (`clauses: {groups: [...]}`), and a signature block
-  for the client and for the brand (`signers:` to change them).
+  `services_agreement:` section or `offering: services`. No cover: the title,
+  the date, the parties, the clauses in the terms shape (`clauses: {groups:
+  [...]}`), and both signature blocks (`signers:` changes them). `schedule:`
+  adds the table of services and their price; copy it from the Services tab of
+  the company's facts sheet, the master for prices. For one client's agreement,
+  copy the spec, add `client: { name:, address: }`, build, and file the Doc as a
+  [doc master](#doc-masters), not in the kit.
+- **`<SHORT> Lease Agreement Template`** (`offering: lease`, `lease_agreement:`)
+  is the same with the brand as landlord; its table holds premises, term, rent.
 - **`<SHORT> Terms of Service Template`** is built when the spec has a
   `terms_document:` section: the terms page alone, for work done on a work
   order. It takes `terms_document.terms_of_service`, else the proposal's terms.
@@ -343,7 +343,7 @@ for example `V1.0 · CW Proposal Template (Dark)` (Alex McRitchie, 2026-11-28:
 so it shows when a person picks a template (Alex McRitchie, 2026-12-02). A
 template still under the older form, `CW Proposal Template (Dark) · V1.0`, is
 renamed in place at the next publish. Keys are `doc`,
-`proposal`, `process`, `rates`, `agreement`, `terms`, `slides` and `sheet`. A dark template takes
+`proposal`, `process`, `rates`, `agreement`, `lease`, `terms`, `slides` and `sheet`. A dark template takes
 `<key>_dark`, or else its kind's version. Bump a template's version when you
 change it, then publish with `--replace "<new name>"`. The publisher finds the
 template under any version of its name (or none) and renames it in place, so
@@ -378,7 +378,7 @@ template's name, so every copy shows which version it came from. A kit with no
     `band.height` tall (default 1.65 in), then the accent rule, label, title and
     details row on white. The Doc's cover is the title and subtitle alone, and
     its first section follows on page one.
-  - A template with no cover (Rate Sheet, Services Agreement, Terms of Service,
+  - A template with no cover (Rate Sheet, Services or Lease Agreement, Terms of Service,
     forms and letters) floats the strip in its first page's header, inside the
     top margin: at most `band.page_height` (default 1.0 in) and 0.12 in short
     of the margin. The body lays out as before, so every page count holds.
@@ -462,7 +462,7 @@ because a kit holds nothing confidential and a doc master may. Keep one master.
 2. Work out which entity signs or owns it, for the home. Use that entity's `team@`
    account as the owner.
 3. Start from the brand kit's `<SHORT> Doc Template` in `05 Templates` (an
-   agreement with a client: its `<SHORT> Services Agreement Template` when the kit
+   agreement with a client: its Services or Lease Agreement Template when the kit
    has one). Find
    it in Drive; a local search does not prove it is missing. Drop the template's
    parts that do not fit, such as a photo on a contract.

@@ -127,9 +127,17 @@ proposal:                              # every key optional; generic placeholder
 #   subtitle: Fabrication services     # terms_of_service); effective: January 1, 2026 rides the header
 #   sections: [{title: Labor, heads: [Service, Hourly rate|Weekdays], rows: [[Welding, $130|per hour]], notes: [..]}]
 #                                      # a '|' starts a rate's (or head's) small second line; no sections = [fields]
+# offering: services                   # what the company offers: services (builds the Services Agreement) or lease (builds
+#                                      # the Lease Agreement, with the brand as landlord), even with no section below
 # services_agreement:                  # present = build '<SHORT> Services Agreement Template'; dark: true adds the Dark one
 #   clauses: { intro: [..], groups: [{title: Payment, items: [[Taxes, text], ..]}] }   # the terms shape; none = [fields]
+#   schedule: { title: Services and fees, heads: [Service, What it includes], rows: [[Hosting, "Running and backups"]],
+#               total: [Monthly fee, "$500 per month"], note: "Extra work needs a signed work order." }   # none = no table
+#   address: 100 Shop Rd, Denver, CO   # the brand's address on agreements, when it is not contact.address ("\n" breaks a line)
+#   client: { name: Acme LLC, address: 1 Main St }   # fills the other party, for one client's own agreement
 #   signers: [Client, Ridgeline Fabrication LLC]   # default: the client and the brand's legal name, side by side
+# lease_agreement:                     # the same keys, for '<SHORT> Lease Agreement Template'; the brand is the landlord
+#   schedule: { rows: [[Premises, "[Property address]"], [Base rent, "[$0,000] per month"]] }   # none = the key terms as [fields]
 # terms_document:                      # present = build '<SHORT> Terms of Service Template': the terms page alone
 #   revised: January 1, 2026           # rides the header; terms_of_service: its own terms, else the proposal's
 # forms:                               # one '<SHORT> <title> Template' per entry; dark: true adds the Dark one
@@ -150,7 +158,7 @@ proposal:                              # every key optional; generic placeholder
 #                                      # band (Alex McRitchie 2026-12-02): print, plus a thin photo strip (left fade, white logo) across
 #                                      # page one (photos.slots.band_cover; band: { height: 1.65, page_height: 1.0, focus: 0.5 })
 # document_cover: full_bleed           # the cover photo runs flush to the page's edges, with the white logo on it
-# template_versions: { proposal: V1.0, proposal_dark: V1.0, process: V1.0, rates: V1.0, agreement: V1.0, terms: V1.0, doc: V1.0, slides: V1.0, sheet: V1.0 }
+# template_versions: { proposal: V1.0, proposal_dark: V1.0, process: V1.0, rates: V1.0, agreement: V1.0, lease: V1.0, terms: V1.0, doc: V1.0, slides: V1.0, sheet: V1.0 }
 #                                      # a version tag in front of each template's name: 'V1.0 · <name>'; bump it on a change
 # proposal.signers: [Client, Ridgeline Fabrication LLC]  # who signs the acceptance page; default the client alone
 

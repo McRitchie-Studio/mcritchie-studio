@@ -48,7 +48,7 @@ module MarketingKit
               ["Marketing Kit Tracker (sheet)", "Asset inventory, channels, backlog", "Find any asset; request a new one; track status"],
               ["#{h(@spec.short)} Brand Guidelines.pdf", "Four-page quick reference: logos, colours, fonts, our lines, photos, ideas", "Share with anyone making something for us"],
               ["Quick-grab files (top level)", "Copies of the most-used logos and favourite photos", "Grab-and-go. The masters live in #{Layout::BRAND} and #{Layout::PHOTOS}"]] +
-             Layout::PURPOSE.map { |folder, what| [folder, h(what), ""] } +
+             Layout::PURPOSE.map { |folder, what| [folder, h(Layout.for_offering(what, @spec)), ""] } +
              Array(sh[:rows]).map { |r| r.map { |x| h(x) } }
       <<~HTML
         <h1>#{h(@spec.root_name)}</h1>

@@ -119,6 +119,56 @@ class MarketingKitWordTemplatesTest < ActiveSupport::TestCase
     end
   end
 
+  SCHEDULE = { "heads" => ["Service", "What it includes"], "rows" => [["Hosting", "Backups"]], "total" => ["Monthly fee", "$500 per month"] }.freeze
+
+  test "an agreement carries a schedule only when its spec has one, and takes its own address and client" do
+    load_kit(edit: ->(d) { d["services_agreement"] = {} }) do |spec|
+      refute MarketingKit::ServicesAgreementTemplate.new(spec).payload[:agreement].key?(:schedule)
+    end
+    section = { "schedule" => SCHEDULE, "address" => "PMB 1", "client" => { "name" => "Acme LLC", "address" => "1 Main St" } }
+    load_kit(edit: ->(d) { d["services_agreement"] = section }) do |spec|
+      p = MarketingKit::ServicesAgreementTemplate.new(spec).payload
+      assert_equal({ title: "Services and fees", heads: ["Service", "What it includes"], rows: [%w[Hosting Backups]],
+                     total: ["Monthly fee", "$500 per month"] }, p.dig(:agreement, :schedule))
+      assert_equal [["Service Provider", spec.legal_name, "PMB 1"], ["Client", "Acme LLC", "1 Main St"]], p.dig(:agreement, :parties)
+      assert_equal "SERVICES AGREEMENT  Acme LLC", p[:header]
+      assert_equal ["Acme LLC", spec.legal_name], p.dig(:agreement, :signers)
+    end
+  end
+
+  test "the offering picks the agreement; a lease kit names the lease in its own guides" do
+    load_kit { |spec| assert_equal [nil, nil, nil], [spec.offering, spec.services_agreement, spec.lease_agreement] }
+    load_kit(edit: ->(d) { d["offering"] = "services" }) { |spec| assert_equal [{}, nil], [spec.services_agreement, spec.lease_agreement] }
+    load_kit(edit: ->(d) { d["offering"] = "lease" }) do |spec|
+      assert_nil spec.services_agreement
+      t = MarketingKit::LeaseAgreementTemplate.new(spec)
+      p = t.payload
+      assert_equal "RF Lease Agreement Template", t.name
+      assert_equal "RF Template — Lease Agreement", MarketingKit::Layout.legacy_template_name(t.name)
+      assert_equal ["Landlord", "Tenant"], p.dig(:agreement, :parties).map(&:first)
+      assert_equal ["Tenant", spec.legal_name], p.dig(:agreement, :signers)
+      assert_equal "Key terms", p.dig(:agreement, :schedule, :title)
+      refute_includes p.to_json, "Client", "a lease names a Tenant, in its placeholder clauses too"
+      [MarketingKit::Guidelines.new(spec).html, MarketingKit::KitDocs.new(spec).start_here.html].each do |html|
+        assert_includes html, "Lease Agreement"
+        refute_includes html, "Services Agreement"
+      end
+    end
+  end
+
+  test "a bad offering, a conflicting section or a malformed schedule fails on load" do
+    bad = {
+      /offering is services or lease/ => ->(d) { d["offering"] = "rental" },
+      /remove services_agreement/ => ->(d) { d["offering"] = "lease"; d["services_agreement"] = {} },
+      /remove lease_agreement/ => ->(d) { d["offering"] = "services"; d["lease_agreement"] = {} },
+      /schedule.rows must be/ => ->(d) { d["services_agreement"] = { "schedule" => { "rows" => [["Hosting"]] } } },
+      /schedule.total must be a pair/ => ->(d) { d["lease_agreement"] = { "schedule" => SCHEDULE.merge("total" => "$500") } },
+      /unknown schedule key price/ => ->(d) { d["services_agreement"] = { "schedule" => SCHEDULE.merge("price" => 1) } },
+      /services_agreement must be a mapping/ => ->(d) { d["services_agreement"] = "yes" }
+    }
+    bad.each { |message, edit| assert_match message, assert_raises(MarketingKit::Error) { load_kit(edit: edit) { |_| nil } }.message }
+  end
+
   test "the terms document takes its own terms, else the proposal's, else fields" do
     tos = { "items" => [["Payment", "Due on receipt."]] }
     load_kit(edit: ->(d) { d["terms_document"] = { "revised" => "January 1, 2026" } }) do |spec|
@@ -225,6 +275,20 @@ class MarketingKitWordTemplatesDocxTest < ActiveSupport::TestCase
       refute_includes doc, 'behindDoc="1"', "no cover photo"
       ["SERVICE PROVIDER", "[Client name]", ">GENERAL<", ">GOVERNING LAW<", ">CLIENT<", ">#{spec.legal_name.upcase}<", "Printed name"].each { |t| assert_includes doc, t }
       assert_includes doc, "<w:cantSplit/>", "a clause group never splits across pages"
+    end
+  end
+
+  test "the schedule draws its heads, rows and total above the clauses" do
+    edit = ->(d) { d["services_agreement"] = { "schedule" => MarketingKitWordTemplatesTest::SCHEDULE.merge("note" => "Extra work is quoted."), "address" => "PMB 1\nDenver" } }
+    drawn(edit: edit) do |spec, office, dir|
+      doc = xml(office.write_document(File.join(dir, "sa.docx"), MarketingKit::ServicesAgreementTemplate.new(spec)))
+      found = [">PMB 1<", ">Denver<", ">SERVICES AND FEES<", ">WHAT IT INCLUDES<", ">Hosting<", ">$500 per month<", "Extra work is quoted.", "[TERM]"].map { |t| doc.index(t) }
+      assert_equal found.compact.sort, found, "in reading order, and none missing"
+      assert_match(/cantSplit/, doc[doc.rindex("<w:tbl>")..], "the signature block stays on one page")
+    end
+    drawn(edit: ->(d) { d["services_agreement"] = {} }) do |spec, office, dir|
+      doc = xml(office.write_document(File.join(dir, "sa.docx"), MarketingKit::ServicesAgreementTemplate.new(spec)))
+      refute_match(/cantSplit/, doc[doc.rindex("<w:tbl>")..], "with no schedule the signature block is drawn as before")
     end
   end
 

@@ -1153,7 +1153,8 @@ def _terms_sections(d, k):
 
 
 def _agreement_sections(d, k):
-    """A services agreement (lib/marketing_kit/services_agreement_template.rb): its title, the date and the parties, the
+    """A services or lease agreement (lib/marketing_kit/agreement_template.rb): its title, the date and the parties, its
+    schedule when it has one (the services and their price, or the lease's key terms, with an optional total row), the
     clauses drawn as the terms page draws them, and a signature block for each party."""
     doc, col, para, fields, run, table, first, cell_pad, opener, sign_lines, BODY_W = (k[n] for n in (
         "doc", "col", "para", "fields", "run", "table", "first", "cell_pad", "opener", "sign_lines", "BODY_W"))
@@ -1165,12 +1166,30 @@ def _agreement_sections(d, k):
         cell_pad(cell, 0.1)
         run(first(cell), role.upper(), size=7, bold=True, colour=col["grey"], track=1.5)
         fields(para(cell, before=3, after=0), name, size=10.5, colour=col["primary"], bold=True)
-        fields(para(cell, after=0), address, size=9, colour=col["ink"])
+        for line in address.split("\n"): fields(para(cell, after=0), line, size=9, colour=col["ink"])
     fields(para(doc, before=8, after=4, line=1.3), A["after"], size=9, colour=col["grey"])
+    S = A.get("schedule")
+    if S:
+        p = para(doc, S["title"].upper(), size=7.5, bold=True, colour=col["accent"], track=2, before=10, after=3)
+        p.paragraph_format.keep_with_next = True
+        widths = [2.1, BODY_W - 2.1]
+        t = table(0, 2, widths)
+        rows = ([("head", S["heads"])] if S["heads"] else []) + [("row", r) for r in S["rows"]] + ([("total", S["total"])] if S.get("total") else [])
+        for i, (what, pair) in enumerate(rows):
+            row = t.add_row(); row._tr.get_or_add_trPr().append(k["OxmlElement"]("w:cantSplit"))
+            for cell, w, text, name in zip(row.cells, widths, pair, (True, False)):
+                cell.width = k["Inches"](w); cell_pad(cell, 0.03 if what == "head" else 0.07 if what == "row" else 0.1)
+                p = first(cell); p.paragraph_format.keep_with_next = i < len(rows) - 1  # the price stays with its services
+                if what == "head": run(p, text.upper(), size=7, bold=True, colour=col["grey"], track=1.5)
+                elif what == "total": fields(p, text, size=11.5, colour=col["primary"], bold=True)
+                else: fields(p, text, size=9.5 if name else 9, colour=col["primary"] if name else col["ink"], bold=name)
+        if S.get("note"): fields(para(doc, before=4, after=4, line=1.2), S["note"], size=8, colour=col["grey"])
     k["draw_clauses"](d["clauses"])
     p = fields(para(doc, before=14, after=16, line=1.3), A["closing"], size=9.5)
     p.paragraph_format.keep_with_next = True
     sign_lines(A["signers"], ("Signature", "Printed name", "Title", "Date"))
+    # With a schedule, the signature block stays on one page under its closing line; without one, nothing changes.
+    if S: doc.tables[-1].rows[0]._tr.get_or_add_trPr().append(k["OxmlElement"]("w:cantSplit"))
 
 
 def _form_sections(d, k):

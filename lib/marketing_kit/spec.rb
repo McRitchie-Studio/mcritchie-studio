@@ -21,6 +21,8 @@ module MarketingKit
     # shown in the guidelines but never drawn with.
     REQUIRED_COLOURS = %i[primary accent dark].freeze
     LIGHT_TONES = %w[photo print band].freeze
+    # What the company offers decides the agreement its kit carries: it sells services, or it leases property.
+    OFFERINGS = %w[services lease].freeze
     # An optional colour a brand leaves out falls back to the one it stands in
     # for: a deep shade to its base, and title (page, document and slide titles)
     # to primary, so a spec without it renders exactly as before.
@@ -80,8 +82,13 @@ module MarketingKit
     def process_standard = data[:process_standard]
     # The Rate Sheet template's rates, or nil: a kit builds the template only when its spec has this section.
     def rate_sheet = data[:rate_sheet]
-    # The Services Agreement and Terms of Service templates' words, or nil: each is built only when its section is present.
-    def services_agreement = data[:services_agreement]
+    # What the company offers, services or lease (Alex McRitchie 2026-12-31: a new brand is asked which it is), or nil.
+    # It builds that agreement even when the spec has no section for it.
+    def offering = data[:offering]&.to_s
+    # The agreement and Terms of Service templates' words, or nil: each is built only when its section is present or
+    # the offering calls for it.
+    def services_agreement = data[:services_agreement] || (offering == "services" ? {} : nil)
+    def lease_agreement = data[:lease_agreement] || (offering == "lease" ? {} : nil)
     def terms_document = data[:terms_document]
     # The form templates (FormTemplate): one per entry, each with a title.
     def forms = Array(data[:forms])
@@ -185,6 +192,7 @@ module MarketingKit
 
       raise Error, "#{label}: light_tone is photo, print or band, not #{data[:light_tone].inspect}" unless LIGHT_TONES.include?(light_tone)
 
+      validate_agreements!
       validate_palette!
       validate_sheet!
       validate_logos!
@@ -198,6 +206,27 @@ module MarketingKit
 
       bad = list.reject { |d| d.is_a?(String) && d.match?(HOSTNAME) }
       raise Error, "#{label}: drive.share_domains takes plain domains (example.com), not #{bad.map(&:inspect).join(', ')}" if bad.any?
+    end
+
+    def validate_agreements!
+      unless offering.nil? || OFFERINGS.include?(offering)
+        raise Error, "#{label}: offering is services or lease, not #{data[:offering].inspect}"
+      end
+      if offering == "lease" && data[:services_agreement]
+        raise Error, "#{label}: offering: lease builds a lease agreement; remove services_agreement, or remove offering to build both"
+      end
+      if offering == "services" && data[:lease_agreement]
+        raise Error, "#{label}: offering: services builds a services agreement; remove lease_agreement, or remove offering to build both"
+      end
+
+      %i[services_agreement lease_agreement].each do |key|
+        section = data[key]
+        next if section.nil?
+        raise Error, "#{label}: #{key} must be a mapping" unless section.is_a?(Hash)
+        raise Error, "#{label}: #{key}.client must be a mapping" unless section[:client].nil? || section[:client].is_a?(Hash)
+
+        AgreementTemplate.validate_schedule!(section[:schedule], "#{label}: #{key}")
+      end
     end
 
     def validate_palette!
