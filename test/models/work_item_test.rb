@@ -12,6 +12,11 @@ class WorkItemTest < ActiveSupport::TestCase
     WorkItem.enqueue!(**{ kind: "lead-notes", app: "commercial-welding", pointer: "lead:#{id}", requested_by: "test" }, **options)
   end
 
+  test "the database's status list is the model's" do
+    check = WorkItem.connection.check_constraints(:work_items).find { |c| c.name == "work_items_status_known" }
+    assert_equal WorkItem::STATUSES, check.expression.scan(/'([a-z]+)'/).flatten
+  end
+
   test "the same event is one item; a new revision, record or app is another" do
     first = lead!(42, revision: "1")
     again = lead!(42, revision: "1")

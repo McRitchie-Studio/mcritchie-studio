@@ -46,8 +46,9 @@ Alex McRitchie starts this SOP by saying only `agent-dispatcher`. Run this defau
    time, reply link and notes saved.
 
 Never start a second copy with `bin/dispatcher run` while the service is
-installed: two dispatchers split the messages and nobody can tell which one
-answered. `bin/dispatcher install`, `status` and `uninstall` are allow-listed in
+installed: two primaries split the messages and nobody can tell which one
+answered. A second Mac is registered as a standby first
+([Two Macs, one queue](#two-macs-one-queue)). `bin/dispatcher install`, `status` and `uninstall` are allow-listed in
 Alex McRitchie's `~/.claude/settings.json` and need no prompt; `bin/agent-inbox` and the log
 reads are not allow-listed.
 
@@ -252,6 +253,7 @@ Discord line it quotes and take the matching row below.
 | `Review not started: <slug> has sat submitted with a green DoR and no review claim for N min. … Start it: cd /Users/alex/projects/mcritchie-studio && bin/task review-claim acquire <slug> --agent carl, then one Carl subagent (SOP pr-review, single-task entry).` | `submitted_unclaimed`, one per card: the card is `submitted`, not blocked, its builder DoR (`GateRun` `dor`) passed, and no review claim has been live for 30 minutes. Its builder reported `submitted` and nobody launched the review | Run the line it names from a session: claim the card as Carl, then spawn one Carl subagent by [`pr-review`](../../carl/sops/pr-review.md#single-task-entry-on-submit). Exit 10 means a review is already running; nothing more to do |
 | `Change builder failed: the headless builder for <slug> stopped short of submitted (<reason>); attempt N of M. The card stays building with its desk at <desk>; log <log>. Continue it by hand: …` | `change_build_refused`, one per card: the headless builder of a card Alex McRitchie's own go opened ended without the card reaching `submitted` ([the change builder](../../../system/client-build-launcher.md#the-change-builder)). The launcher retries it after 10 minutes up to `change_builder.max_attempts`. The builder is OFF since 2026-11-06 (`change_builder.enabled: false`, until it runs sandboxed), so this alert should not fire | Read the log it names (stream-json, one line per event; the last `result` says why). Fix the cause, then let the retry run, or continue it by hand with the launch line it names. It recovers when the card reaches `submitted` |
 | `Change build not started: the launcher could not run bin/task begin for <slug> (<reason>). The card stays designed; attempt N of M. By hand: …` | `change_build_refused`, one per card: the build launcher could not start a chat-sourced change card ([client-build-launcher](../../../system/client-build-launcher.md#change-cards)). The launcher retries it every 10 minutes up to `max_attempts` | Read the reason (no free desk port, a preflight that could not describe the desk, a lane cap). Fix it, or run the `task begin` line it names by hand, then start the builder with the launch line that `bin/task show <slug> -v` carries in `devops.change_build` |
+| `Work item dead: #N (<kind> for <app>) stopped after 3 attempts, last code <code>. …` | `work_item_dead`, one per job in the [shared work queue](../../../system/work-queue.md): it failed or lapsed three times, and nobody runs it again | Read the trail: `GET /api/v1/work_items/N`, and the `work #N` lines in the log of the Mac it names. Fix the cause. Then, on the hub, `heroku run -a mcritchie-studio --no-tty -- bin/rails work_items:requeue ID=N`, or `work_items:drop ID=N` to give it up |
 | `Agent dispatcher back` / `Agent harness healthy` / `Agent mailbox clear` / `<slug> no longer waits for review` / `<slug> no longer waits for its build` | The incident is over: for a card, a review claim appeared or it left `submitted`, or its build started or it left `designed` | Nothing |
 
 With no bot token or no floor-alert channel in `config/agent_media.yml`, nothing is posted and the worker logs
@@ -292,6 +294,36 @@ gateway is failing before READY, so read the worker log's
 | **Unrouted**: a reply to a kept message that named no soul | The row reads `unrouted` | Nothing: it addressed no agent. A message that addresses nobody is not stored at all. Routing changes go through `discord-bot-setup` |
 | **Held**: someone asked why an agent did not answer, or the row reads `held` | `/admin/agent_messages?status=held` or `bin/agent-inbox list --status held`; the row's event says why: `held`, the owner-only guard (the sender's role is not one `config/agent_answerers.yml` answers, owner only today), or `confirm_refused`, a non-owner's `go`, `no` or `change:` on an open proposal (only the owner confirms). No claim will ever take either ([loop doc](../../../system/agent-message-loop.md), "Held") | Leave it, unless Alex McRitchie wants it answered. To answer that one message: **Release and answer** on its page (admin), or `bin/rails agent_people:release MESSAGE=<id>` on the hub. To answer a sender for good: only if Alex McRitchie says so, give them an answered role (the **Wrong audience** row); to answer a whole role, add it to the yml and ship it. Never flip the status by hand |
 
+## Two Macs, one queue
+
+Beside the messages, the dispatcher works the hub's shared job queue
+([`work-queue.md`](../../../system/work-queue.md)). There is nothing to install.
+
+| | Chat messages | Jobs |
+|---|---|---|
+| The primary Mac | answers them all | takes the next one |
+| A standby Mac | none while the primary pings; after that, only its registered domains | takes the next one |
+
+One Mac holds a job at a time, for 10 minutes, and renews it while it runs. If a
+Mac dies or sleeps, the other takes the job when the lease lapses. The late Mac's
+result is refused. With both Macs off, jobs wait.
+
+To add a second Mac that shares the jobs and never answers a chat, follow the
+standby steps below and register it with `DOMAINS=none` in step 4. Do not leave
+two primaries running: they would split the chats.
+
+**Check it**, on the hub: `heroku run -a mcritchie-studio --no-tty -- bin/rails
+work_items:check` queues one harmless job, and `work_items:list` shows it `done`
+within about two minutes, with the Mac that ran it.
+
+| Log line | Means |
+|---|---|
+| `work #N claimed (<kind>, attempt 1)`, `work #N done` | A job ran |
+| `work #N given back (<code>)` | It failed here. This Mac leaves that kind alone for 5 minutes; either Mac may retry it |
+| `work #N dropped: its claim is over (NOT_HOLDER)` | This Mac lost the job while it slept. The other Mac has it |
+| `work claim failed (HTTP …)` | The hub did not answer. It tries again after the next ping; chat is unaffected |
+| `work lane off after <Class>; chat goes on` | A bug in the lane. Jobs stop on this Mac until it restarts; file it |
+
 ## Standby on a second machine
 
 A standby dispatcher on Alex McRitchie's work machine takes over a warm domain's session
@@ -299,7 +331,8 @@ when this Mac's lease lapses, and hands it back between turns
 ([loop doc](../../../system/agent-message-loop.md), "Warm sessions"). The code
 ships; **nothing is registered**, so today there is one dispatcher and the rule
 above stands: never a second copy unless it is registered as a standby first.
-It needs a domain with `warm_session: true` (a reviewed config change) and Alex McRitchie's
+To answer chats it needs a domain with `warm_session: true` (a reviewed config
+change); for jobs only it needs none. Either way it needs Alex McRitchie's
 OK to install on the work machine. The setup:
 
 1. On the work machine: clone the hub to `/Users/<user>/projects/mcritchie-studio`,
@@ -314,12 +347,12 @@ OK to install on the work machine. The setup:
 3. Let it ping once so the board knows its host: `bin/dispatcher run` in a
    terminal for a minute, then Ctrl-C. Until step 4 it is a primary, so do this
    while this Mac's dispatcher is paused or stopped, never alongside it.
-4. Register it on the hub (its short hostname is the `host=` that
+4. Register it on the hub (for jobs only, `DOMAINS=none`; its short hostname is the `host=` that
    `bin/rails agent_dispatchers:list` shows):
    `heroku run -a mcritchie-studio --no-tty -- bin/rails agent_dispatchers:role HOST=<host> ROLE=standby DOMAINS=mcritchie_studio`.
    Only warm domains are accepted. `ROLE=primary` undoes it.
 5. `bin/dispatcher install` there, as on this Mac. Its log reads `board role:
-   standby`, and it claims nothing while this Mac pings.
+   standby`, and it claims no message while this Mac pings. It does take jobs.
 6. Test a failover: `bin/dispatcher uninstall` on the primary (its last ping says
    `stopping`, so the standby starts at once), post `@Avi ping` in
    `lobster-tank`, and expect the standby to answer, its log reading

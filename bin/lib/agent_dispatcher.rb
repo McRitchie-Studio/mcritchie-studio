@@ -340,7 +340,7 @@ module AgentMailbox
       claim_one
     end
 
-    # A standby while a primary pings: it claims nothing (the board refuses it
+    # A standby while a primary pings: it claims no message (the board refuses it
     # too, AgentDispatcher.claim_scope).
     def standing_by? = @role == "standby" && @primary_live
 
@@ -998,7 +998,7 @@ module AgentMailbox
 
     def ping(now, state: nil)
       @last_ping = now
-      payload = { "worker" => @worker, "host" => @host, "souls" => @souls, "running" => @runs.size,
+      payload = { "worker" => @worker, "host" => @host, "souls" => @souls, "running" => @runs.size + work_slots,
                   "capacity" => @cap, "paused_until" => paused?(now) ? @paused_until.utc.iso8601 : nil,
                   "pause_reason" => paused?(now) ? @pause_reason : nil,
                   "state" => state || (paused?(now) ? "paused" : "running"),

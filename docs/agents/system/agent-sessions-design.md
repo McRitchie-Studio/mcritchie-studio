@@ -220,6 +220,7 @@ it cannot declare the door.
 | `agent_domain_sessions` | `bin/dispatcher`; every holder verb also needs the lease key |
 | `client_builds`, `change_builds` | `bin/client-build-launcher` |
 | `devops_shifts` (acquire, renew, release) | `bin/devops-shift` |
+| `work_items` | `bin/dispatcher`; every holder verb also needs the claim token |
 | `release_conductor_claims` (acquire, renew, release, reassign) | A `bin/release` run's claim; reassign also needs the operator secret |
 
 Each row closes when its caller presents a login (Stage B1, section 8). A step

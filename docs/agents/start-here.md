@@ -42,6 +42,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Parallel DevOps and QA graduation | `mcritchie-studio/docs/agents/modules/parallel-agent-devops.md` |
 | Agent presence (who is working, machine headroom) | `mcritchie-studio/docs/agents/system/agent-presence.md` |
 | Agent mailbox (Discord messages to agents, bin/heartbeat, bin/agent-inbox) | `mcritchie-studio/docs/agents/system/agent-message-loop.md` |
+| Shared work queue (jobs any Mac may take: kinds, schedules, the claim token, adding a kind) | `mcritchie-studio/docs/agents/system/work-queue.md` |
 | Agent usage (run summaries, tiers, the CTO allowance and meter) | `mcritchie-studio/docs/agents/system/agent-usage.md` |
 | Report destinations (deliver a report to a Discord channel Alex McRitchie picks: `ReportDestinations.deliver`) | `mcritchie-studio/docs/agents/system/report-destinations.md` |
 | App owners (who owns which app; the owner's app page and CTO settings, 404 for everyone else) | `mcritchie-studio/docs/agents/system/app-owners.md` |

@@ -8,7 +8,7 @@
 # ROLE (docs/agents/system/agent-message-loop.md, "Warm sessions"). Every
 # dispatcher is a `primary` unless an admin registered its host as a `standby`
 # for a list of warm domains (set_role!, `bin/rails agent_dispatchers:role`). A
-# standby claims nothing while a primary is live, and then only messages for
+# standby claims no message while a primary is live, and then only messages for
 # the souls of its standby domains (claim_scope). The role belongs to the host:
 # a restart is a new row, which inherits the newest same-host row's role.
 class AgentDispatcher < ApplicationRecord
