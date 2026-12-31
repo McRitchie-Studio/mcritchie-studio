@@ -185,8 +185,10 @@ jobs:
               -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "$@"
           }
           query=$(jq -rn --arg q "repo:$GITHUB_REPOSITORY is:issue is:open in:title \"$prefix\"" '$q | @uri')
-          for n in $(github "$GITHUB_API_URL/search/issues?q=$query&per_page=100" |
-            jq -r --arg p "$prefix" '.items[] | select(.title | startswith($p)) | .number'); do
+          # Assigned first: a failed search inside `for n in $(…)` would not fail the step.
+          numbers=$(github "$GITHUB_API_URL/search/issues?q=$query&per_page=100" |
+            jq -r --arg p "$prefix" '.items[] | select(.title | startswith($p)) | .number')
+          for n in $numbers; do
             jq -n --arg body "Every page is within budget again: $RUN_URL" '{body: $body}' |
               github -X POST "$api/issues/$n/comments" -d @- > /dev/null
             github -X PATCH "$api/issues/$n" -d '{"state":"closed"}' > /dev/null
