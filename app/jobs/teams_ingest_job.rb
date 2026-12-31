@@ -7,7 +7,8 @@ class TeamsIngestJob < ApplicationJob
   queue_as :default
 
   # An uploaded file's downloadUrl is pre-authorised (AgentMessages::TeamsFiles):
-  # the activity never goes to the log.
+  # the activity never goes to the log, and the webhook seals the URL before it
+  # enqueues (TeamsFiles.seal), so the stored arguments hold no bearer link.
   self.log_arguments = false
 
   def perform(activity)

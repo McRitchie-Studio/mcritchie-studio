@@ -380,4 +380,88 @@ class AgentMessagesTeamsIngestTest < ActiveSupport::TestCase
     over = with_http({ DOWNLOAD_HOST => [ Net::HTTPOK, "200", {}, huge ] }, []) { real_ingest.call(teams_file_activity(teams_file(id: "D3"), id: "932")) }
     assert_equal "it is over the size limit", skipped(over).first["reason"]
   end
+
+  # ---- hardening from the file intake's review (epic cw-forms-chat, piece 7) ----
+
+  test "[unit] files: the download host is ONE label under sharepoint.com" do
+    calls = []
+    %w[contoso.sharepoint.com contoso-my.sharepoint.com].each_with_index do |host, i|
+      row = with_files(calls).call(teams_file_activity(teams_file(id: "H#{i}", url: "https://#{host}/x.xlsx?tempauth=t"), id: "94#{i}"))
+      assert row.attachments.attached?, "#{host}: #{skipped(row).inspect}"
+    end
+    assert_equal 2, calls.size
+
+    [ "a.b.sharepoint.com", "contoso.sharepoint.com.", "-bad.sharepoint.com", "bad-.sharepoint.com",
+      "con_toso.sharepoint.com", "#{'a' * 64}.sharepoint.com", "contoso.sharepoint.com.evil.example" ].each_with_index do |host, i|
+      row = with_files(calls).call(teams_file_activity(teams_file(id: "N#{i}", url: "https://#{host}/x.xlsx?tempauth=t"), id: "95#{i}"))
+      assert_equal [ { "filename" => "form.xlsx", "reason" => AgentMessages::TeamsFiles::BAD_LINK } ], skipped(row), host
+    end
+    assert_equal 2, calls.size, "nothing was fetched from a refused host"
+  end
+
+  test "[unit] files: the whole download has one deadline, across chunks and redirects" do
+    now = 0.0
+    files = AgentMessages::TeamsFiles.new(clock: -> { now })
+    slow = AgentMessages::TeamsIngest.new(routes: teams_routes, answerers: AgentMessages::Answerers.current, files: files)
+    opts_seen = []
+    start = lambda do |host, _port, **opts, &block|
+      opts_seen << opts.slice(:open_timeout, :read_timeout)
+      http = Object.new
+      http.define_singleton_method(:request) do |_request, &inner|
+        response = if host == DOWNLOAD_HOST
+                     Net::HTTPFound.new("1.1", "302", "").tap { |r| r["location"] = "https://contoso.sharepoint.com/blob/1" }
+                   else
+                     Net::HTTPOK.new("1.1", "200", "").tap do |r|
+                       r.define_singleton_method(:read_body) do |&chunks|
+                         3.times do
+                           now += 9 # each chunk well inside the 30-second read timeout
+                           chunks.call("x")
+                         end
+                       end
+                     end
+                   end
+        now += 70 if host == DOWNLOAD_HOST
+        inner.call(response)
+      end
+      block.call(http)
+    end
+
+    row = Net::HTTP.stub(:start, start) { slow.call(teams_file_activity(teams_file(id: "T1"), id: "960")) }
+
+    assert_equal [ { "filename" => "form.xlsx", "reason" => AgentMessages::TeamsFiles::TOO_SLOW } ], skipped(row)
+    assert_not row.attachments.attached?
+    assert_equal 5, opts_seen.first[:open_timeout]
+    assert_equal 30, opts_seen.first[:read_timeout]
+    assert_equal AgentMessages::TeamsFiles::TOTAL_TIMEOUT - 70, opts_seen.last[:read_timeout].round, "the redirect gets what is left, not a fresh budget"
+  end
+
+  test "[unit] files: a sealed activity holds no download link, and the ingest opens the seal to fetch" do
+    activity = teams_file_activity(teams_file("vendor form.xlsx"), id: "970")
+    sealed = AgentMessages::TeamsFiles.seal(activity)
+
+    assert_not_includes sealed.to_json, "tempauth"
+    assert_not_includes sealed.to_json, "download.aspx"
+    assert_includes activity.to_json, "tempauth", "the caller's own activity is not changed"
+    content = sealed["attachments"].last["content"]
+    assert_nil content["downloadUrl"]
+    assert_equal activity["attachments"].last.dig("content", "downloadUrl"), AgentMessages::TeamsFiles.unseal(content["downloadUrlSealed"])
+
+    urls = []
+    files = AgentMessages::TeamsFiles.new(fetcher: lambda { |uri, io|
+      urls << uri.to_s
+      io.write(xlsx_bytes)
+    })
+    row = AgentMessages::TeamsIngest.new(routes: teams_routes, answerers: AgentMessages::Answerers.current, files: files).call(sealed)
+    assert row.attachments.attached?, skipped(row).inspect
+    assert_equal [ activity["attachments"].last.dig("content", "downloadUrl") ], urls
+
+    assert_nil AgentMessages::TeamsFiles.unseal("not-a-seal")
+    travel(AgentMessages::TeamsFiles::SEAL_TTL + 1.minute) do
+      assert_nil AgentMessages::TeamsFiles.unseal(content["downloadUrlSealed"]), "a seal expires"
+    end
+    tampered = sealed.deep_dup.tap { |a| a["attachments"].last["content"]["downloadUrlSealed"] = "x" }
+    row = AgentMessages::TeamsIngest.new(routes: teams_routes, answerers: AgentMessages::Answerers.current, files: files)
+                                    .call(tampered.merge("id" => "971"))
+    assert_equal AgentMessages::TeamsFiles::BAD_LINK, skipped(row).first["reason"]
+  end
 end

@@ -140,4 +140,17 @@ class TeamsMessagesLoopTest < ActionDispatch::IntegrationTest
 
     assert_equal "office", AgentMessages::Attachments.kind(blob.content_type, AgentMessages::Attachments::CHAT_FILE_TYPES)
   end
+
+  test "[integration] the stored job arguments hold no tempauth link: the webhook seals a file's download URL" do
+    activity = teams_file_activity(teams_file("vendor form.xlsx"))
+    deliver(activity)
+    assert_response :ok
+
+    stored = enqueued_jobs.sole
+    assert_equal "TeamsIngestJob", stored["job_class"]
+    arguments = stored["arguments"].to_json
+    assert_not_includes arguments, "tempauth"
+    assert_not_includes arguments, "download.aspx"
+    assert_includes arguments, "downloadUrlSealed"
+  end
 end
