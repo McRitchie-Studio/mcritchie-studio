@@ -190,4 +190,37 @@ class ReleaseCliPushMintTest < ReleaseCliHarness
     assert_includes msg, "do NOT re-run `prepare`"
     refute_includes msg, "REFUSED ON CREDENTIALS"
   end
+
+  # A branch rule's refusal is its own cause: the token was accepted and main is
+  # not behind, so neither standard remedy applies.
+  def test_a_ruleset_refusal_classifies_ruleset
+    ruleset = <<~GIT
+      remote: error: GH013: Repository rule violations found for refs/heads/main.
+      remote: - Cannot update this protected ref.
+       ! [remote rejected] abc1234 -> main (push declined due to repository rule violations)
+      error: failed to push some refs to 'https://github.com/McRitchie-Studio/mcritchie-studio'
+    GIT
+    protection = <<~GIT
+      remote: error: GH006: Protected branch update failed for refs/heads/main.
+       ! [remote rejected] abc1234 -> main (protected branch hook declined)
+    GIT
+    assert_equal "ruleset", eval_helper(%(classify_push_failure(#{ruleset.inspect})))
+    assert_equal "ruleset", eval_helper(%(classify_push_failure(#{protection.inspect})))
+
+    # The controls: a divergence and a credential refusal keep their own causes.
+    assert_equal "diverged", eval_helper(%(classify_push_failure(" ! [rejected] main -> main (fetch first)")))
+    assert_equal "auth", eval_helper(%(classify_push_failure("remote: Permission to x/y.git denied to bot.")))
+    assert_equal "unknown", eval_helper(%(classify_push_failure(" ! [remote rejected] main -> main (hook declined)")))
+  end
+
+  def test_the_ruleset_message_names_the_rule_and_neither_standard_remedy
+    msg = eval_helper(%(push_failure_message("mcritchie-studio", "a" * 40, :ruleset)))
+
+    assert_includes msg, "BRANCH RULE"
+    assert_includes msg, "bypass list"
+    assert_includes msg, "NOT forcing"
+    assert_includes msg, "do NOT re-run `prepare`"
+    refute_includes msg, "REFUSED ON CREDENTIALS"
+    refute_includes msg, "NON-FAST-FORWARD"
+  end
 end

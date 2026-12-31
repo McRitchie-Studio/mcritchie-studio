@@ -3,7 +3,7 @@
 # LeadSweep: the weekly Commercial Welding warm-lead sweep (bin/lead-sweep).
 #
 # One run:
-#   1. GET  <base>/_studio/outreach_sweep with the bearer token: the leads CW
+#   1. GET  <base>/_studio/outreach_sweep under a tooling session: the leads CW
 #      Outreach already holds and their recent headlines (skipped by --dry-run).
 #   2. A headless `claude -p` on Alex McRitchie's claude.ai subscription, with
 #      the SOP docs/agents/agents/alex/sops/lead-sweep.md as the method, writes
@@ -26,15 +26,19 @@ require "openssl"
 require "time"
 require "uri"
 require_relative "projects_root"
+require_relative "http_retry"
+require_relative "tool_session"
 require_relative "../../lib/task_usage_sandbox"
 
 module LeadSweep
   LABEL = "studio.mcritchie.lead-sweep"
   BASE_URL = "https://commercialwelding.llc"
   ENDPOINT = "/_studio/outreach_sweep"
-  # The 1Password item (agent lane vault) that holds the CW inbox bearer token.
-  ITEM = "cw.outreach-sweep-token"
-  FIELD = "credential"
+  # The tooling session the sweep runs under (config/tools.yml): no static token.
+  # The hub mints it with the soul's root key; CW checks it at the hub.
+  SOUL = "hank"
+  TOOL = "lead-validation-sweep"
+  ROOT_KEY_SOP = "the tool-root-key SOP (`bin/sop tool-root-key`)"
   SOP_REL = "docs/agents/agents/alex/sops/lead-sweep.md"
   MAX_LEADS = 150
   MAX_NEWS = 300
@@ -350,9 +354,12 @@ module LeadSweep
   class Inbox
     Error = Class.new(StandardError)
 
-    def initialize(base_url:, token:, open_timeout: 10, read_timeout: 60)
+    # session: anything with ToolSession::Client#call. It hands each request a
+    # live token, mints again and retries once when CW says the session ended,
+    # and raises ToolSession::Refused with the fix on a refusal a retry cannot cure.
+    def initialize(base_url:, session:, open_timeout: 10, read_timeout: 60)
       @uri = URI.join(base_url, ENDPOINT)
-      @token = token
+      @session = session
       @open_timeout = open_timeout
       @read_timeout = read_timeout
     end
@@ -371,11 +378,13 @@ module LeadSweep
     private
 
     def call(request)
-      request["Authorization"] = "Bearer #{@token}"
       request["Accept"] = "application/json"
-      response = Net::HTTP.start(@uri.host, @uri.port, use_ssl: @uri.scheme == "https",
-                                                       open_timeout: @open_timeout, read_timeout: @read_timeout) do |http|
-        http.request(request)
+      response = @session.call do |token|
+        request["Authorization"] = "Bearer #{token}"
+        Net::HTTP.start(@uri.host, @uri.port, use_ssl: @uri.scheme == "https",
+                                              open_timeout: @open_timeout, read_timeout: @read_timeout) do |http|
+          HttpRetry.call { http.request(request) }
+        end
       end
       body = begin
         JSON.parse(response.body.to_s)
@@ -385,13 +394,23 @@ module LeadSweep
       return body if response.code == "200" && body.is_a?(Hash)
 
       raise Error, "#{request.method} #{ENDPOINT} answered #{response.code}#{reason(response.code, body)}"
+    rescue ToolSession::Refused => e
+      raise Error, "#{request.method} #{ENDPOINT} has no tooling session (#{e.code}): #{refusal(e)}"
     rescue SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError, SocketError => e
       raise Error, "#{request.method} #{ENDPOINT} failed: #{e.class}: #{e.message}"
     end
 
+    # The helper's own message. A root key that could not be read also names the
+    # SOP that files one, because that is the only fix.
+    def refusal(error)
+      return error.message unless error.code == "root_key_unreadable"
+
+      "#{error.message.chomp('.')}. Fix: run #{ROOT_KEY_SOP}; `bin/tool-root-key check #{SOUL}` shows what is filed."
+    end
+
     def reason(code, body)
       detail = body.is_a?(Hash) ? [ body["error"], body["company"] ].compact.join(": ") : ""
-      hint = { "401" => "the token is wrong", "404" => "the CW app has no sweep token configured",
+      hint = { "401" => "CW refused the tooling session", "404" => "the CW app does not serve the sweep inbox",
                "413" => "the batch is too big", "422" => "a row was refused; nothing was saved" }[code]
       [ hint, detail ].reject { |s| s.nil? || s.empty? }.then { |parts| parts.empty? ? "" : " (#{parts.join('; ')})" }
     end
@@ -559,12 +578,12 @@ module LeadSweep
   class Runner
     Outcome = Struct.new(:ok, :line, :run_dir, keyword_init: true)
 
-    # token: a lambda returning the bearer token (nil when absent). keep_awake and
-    # notifier: lambdas the tests replace. clock: the run's Time.
-    def initialize(token:, claude:, base_url: BASE_URL, root: LeadSweep.out_root, sop_path: LeadSweep.sop_path,
+    # session: the tooling session (ToolSession::Client, or anything with its
+    # #call). keep_awake and notifier: lambdas the tests replace. clock: the run's Time.
+    def initialize(session:, claude:, base_url: BASE_URL, root: LeadSweep.out_root, sop_path: LeadSweep.sop_path,
                    log: $stdout, keep_awake: ->(_action) { }, notifier: ->(_line) { }, clock: -> { Time.now },
                    claude_timeout: CLAUDE_TIMEOUT, source_env: ENV)
-      @token = token
+      @session = session
       @claude = claude
       @base_url = base_url
       @root = root
@@ -613,10 +632,7 @@ module LeadSweep
       existing = { "leads" => [] }
       inbox = nil
       unless dry_run
-        token = @token.call.to_s.strip
-        raise Failure, "no token: 1Password item #{ITEM} (field #{FIELD}) could not be read" if token.empty?
-
-        inbox = Inbox.new(base_url: @base_url, token: token)
+        inbox = Inbox.new(base_url: @base_url, session: @session)
         existing = guarded { inbox.fetch }
         log("lead-sweep: CW Outreach holds #{Array(existing['leads']).size} lead(s)")
       end

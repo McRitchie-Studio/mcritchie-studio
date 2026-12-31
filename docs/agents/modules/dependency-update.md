@@ -22,6 +22,10 @@ Run this SOP when one of these happens, and only then.
 
 A GitHub Actions deprecation warning in a run (an action on a retired Node) is
 trigger 3: the run itself is the builder's need.
+To move an action's SHA pin, run `bin/action-pins bump <owner/repo> <tag>` in the
+desk: it moves the SHA and the `# vX.Y.Z` comment on every line together.
+`bin/action-pins outdated` lists pins behind their newest release; that list is
+information, never a trigger.
 
 ## What is NOT a trigger
 

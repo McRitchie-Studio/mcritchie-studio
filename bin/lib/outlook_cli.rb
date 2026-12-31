@@ -9,6 +9,7 @@ require "open3"
 require "time"
 require "tmpdir"
 require "uri"
+require_relative "http_retry"
 
 # bin/outlook — read Commercial Welding's Microsoft 365 mail from a terminal,
 # app-only through Microsoft Graph (docs/agents/modules/outlook.md).
@@ -242,7 +243,7 @@ module OutlookCli
     headers.each { |k, v| request[k] = v }
     request.body = body if body
     response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 10, read_timeout: 30) do |h|
-      h.request(request)
+      HttpRetry.call { h.request(request) }
     end
     [response.code.to_i, response.body.to_s]
   rescue SocketError, SystemCallError, Net::OpenTimeout, Net::ReadTimeout => e

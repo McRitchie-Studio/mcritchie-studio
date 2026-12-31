@@ -4,6 +4,7 @@ require "json"
 require "net/http"
 require "openssl"
 require "uri"
+require_relative "../http_retry"
 
 module DomainCutover
   # Raised for every refusal and every failed call. The message is printed as-is,
@@ -57,7 +58,7 @@ module DomainCutover
       req.body = body if body
       Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https",
                                           open_timeout: @open_timeout, read_timeout: @read_timeout) do |http|
-        http.request(req)
+        HttpRetry.call { http.request(req) }
       end
     rescue SocketError, Timeout::Error, SystemCallError, OpenSSL::SSL::SSLError => e
       raise Abort, "#{uri.host}: #{e.class}: #{e.message}"

@@ -286,6 +286,25 @@ class GhTokenTest < Minitest::Test
     end
   end
 
+  # The deployer is never cached, so its mint returns before the cache's own
+  # bookkeeping. A later good mint must still clear the recorded failure, or
+  # `bin/secret status` and the session banner report it as FAILED for ever.
+  def test_a_good_deployer_mint_clears_the_failure_an_earlier_one_recorded
+    Dir.mktmpdir do |dir|
+      env = with_env(dir)
+      failed = -> { JSON.parse(File.read(File.join(dir, ".secret-cache", "manifest.json"))).dig("entries", "github.deployer", "last_refresh_failed_at") }
+      _, _, status = run_token(env.merge("GH_TOKEN_OP_BIN" => failing_op(dir, "[ERROR] signed out")), "--identity", "deployer", "--force")
+      refute status.success?
+      assert failed.call, "the control: a failed read is recorded"
+
+      out, err, status = run_token(env, "--identity", "deployer", "--force")
+      assert status.success?, err
+      assert_equal "ghs_sTuBtOkEn", out.strip
+      assert_nil failed.call, "a good mint clears it"
+      refute store(dir).key?("deployer"), "and the deployer token is still never written"
+    end
+  end
+
   # A failed 1Password read carries `op`'s own last stderr line in the refusal.
   def test_a_failed_op_read_carries_ops_own_error
     Dir.mktmpdir do |dir|

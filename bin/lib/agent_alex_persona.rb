@@ -5,12 +5,11 @@ module AgentMailbox
   # .agents/epics/alex-persona.md): the part of docs/agents/agents/alex/persona.md
   # below its rule (Alex McRitchie edits it; its citations and TODOs are HTML
   # comments, stripped), capped at BUDGET, under RULES written here so an edit
-  # cannot drop them. Two callers print it, so every public Alex speaks from one page:
+  # cannot drop them. One caller prints it, so every public Alex speaks from one page:
   #
   #   ContextBuilder#persona_block  every mailbox answer the soul `alex` gives
   #                                 (/build, alex.build `chat:alex:` threads, Discord,
   #                                 the hub web chat, email), and no other soul's
-  #   Chat::AlexResponder           the hub's public /chat
   #
   # The page is public by construction: chat threads answer at the public audience
   # (AgentMessages::MemoryBundle#audience_person), so it holds nothing private.

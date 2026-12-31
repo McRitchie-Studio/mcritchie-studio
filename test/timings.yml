@@ -196,7 +196,6 @@ test/integration/cable_admits_only_admins_test.rb: 0.23
 test/integration/canonical_host_wiring_test.rb: 0.16
 test/integration/character_model_page_test.rb: 3.48
 test/integration/character_reference_lane_test.rb: 0.63
-test/integration/chat_throttle_test.rb: 0.35
 test/integration/client_ip_spoof_test.rb: 0.24
 test/integration/communications_index_test.rb: 1.46
 test/integration/communications_persistence_test.rb: 0.21

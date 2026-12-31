@@ -469,6 +469,17 @@ module SecretCache
     end
   end
 
+  # A good mint of a secret that is never cached (the GitHub deployer): clear the
+  # recorded failure and stamp nothing, since no copy is kept to expire.
+  def clear_failure!(name, env: ENV)
+    return unless entry(name, env)&.key?("last_refresh_failed_at")
+
+    update_entry!(name, env) do |meta|
+      meta.delete("last_refresh_failed_at")
+      BACKOFF_KEYS.each { |key| meta.delete(key) }
+    end
+  end
+
   # ── ACCOUNT-WIDE BACKOFF (one-way-into-1password, 2026-10-31) ───────────────
   #
   # WHY. On 2026-10-30 and 2026-10-31 the dispatcher's harness probe asked

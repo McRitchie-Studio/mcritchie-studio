@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../game_model"
+require_relative "../http_retry"
 
 module GameModel
   # bin/game-model <command> <workdir> ...: the mechanics of the
@@ -341,7 +342,7 @@ module GameModel
       uri = URI("https://api.openai.com/v1/responses")
       req = Net::HTTP::Post.new(uri, "Content-Type" => "application/json", "Authorization" => "Bearer #{key}")
       req.body = JSON.generate(body)
-      res = Net::HTTP.start(uri.host, uri.port, use_ssl: true, read_timeout: 300) { |h| h.request(req) }
+      res = Net::HTTP.start(uri.host, uri.port, use_ssl: true, read_timeout: 300) { |h| HttpRetry.call { h.request(req) } }
       raise Failure, "headwear #{crop}: HTTP #{res.code}" unless res.code == "200"
 
       payload = JSON.parse(res.body)
@@ -375,7 +376,7 @@ module GameModel
       Hosts.check!(url)
       uri = URI(url)
       res = Net::HTTP.start(uri.host, uri.port, use_ssl: true, read_timeout: 30) do |h|
-        h.request(Net::HTTP::Get.new(uri, "User-Agent" => UA))
+        HttpRetry.call { h.request(Net::HTTP::Get.new(uri, "User-Agent" => UA)) }
       end
       res.is_a?(Net::HTTPSuccess) ? res.body.to_s : ""
     end

@@ -6,7 +6,7 @@ require_relative "../../../lib/encoding_sanitizer"
 # trio (po = Avi's estimate at creation).
 #
 # This is the LLM ADAPTER for the feature. It mirrors the house Anthropic pattern
-# (Chat::AlexResponder, News::ReviewAgent, Content::MetadataAgent): a direct
+# (News::ReviewAgent, Content::MetadataAgent): a direct
 # Net::HTTP call to the Messages API, same MODEL, keyed off ENV["ANTHROPIC_API_KEY"].
 # Kept as a thin service (not baked into the job) so the LLM seam is trivially
 # stubbable in tests — the job stubs #call, the sizer's own tests stub #call_api.

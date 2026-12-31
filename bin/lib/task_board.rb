@@ -5,6 +5,7 @@ require "net/http"
 require "uri"
 require_relative "op_vaults"
 require_relative "op_meter"
+require_relative "http_retry"
 
 # TaskBoard — the shared TRANSPORT under the task-board CLI stack (bin/task,
 # bin/dor-check, bin/reviewer-select, bin/session-preflight, bin/devops-cycle).
@@ -94,7 +95,8 @@ module TaskBoard
       http.open_timeout = open_timeout
       http.write_timeout = open_timeout
     end
-    http.request(req)
+    # A 429 is waited out as Retry-After says, capped (bin/lib/http_retry.rb).
+    HttpRetry.call(deadline: read_timeout) { http.request(req) }
   end
 
   # One request that presents this machine's harness key where the board takes it

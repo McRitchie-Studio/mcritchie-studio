@@ -143,6 +143,8 @@ Base path `/api/v1`. From `config/routes.rb`:
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/auth` | Exchange secret → bearer token |
+| `POST` | `/tool_sessions` | Mint a tooling session. Bearer: a soul's root key, not a board token. Body `{ tool, caller }`; `201 { token, session }`. Contract: [`tool-root-key`](../agents/steffon/sops/tool-root-key.md) |
+| `POST` | `/tool_sessions/verify` | An app checks a tooling session. No bearer; body `{ token, scope, app, endpoint }`; `200 { active }`, and a `code` when it is not active |
 | `POST` | `/release_notes` | Send canonical Discord release notes for deployed task slugs |
 | `GET` | `/tasks` | List tasks (newest first, paginated) |
 | `GET` | `/tasks/:slug` | Show one task |
@@ -175,17 +177,13 @@ Base path `/api/v1`. From `config/routes.rb`:
 
 `GET /tasks` accepts `?stage=<stage>`, `?agent_slug=<slug>`, `?epic=<slug>`,
 `?reviewable` and `?full` (plus `?page` / `?per_page`) and returns `{ "data": [...], "meta": { page, per_page,
-total, total_pages } }`. Each list item includes its `stage`, so callers can
-filter/triage without a per-task `show`. **The filter param is `stage`, not
-`status`** — an unsupported query param is rejected with `400
-{ "error": "unsupported query param(s): …", "error_code": "UNSUPPORTED_PARAM" }`
-rather than silently ignored (which used to return every task). **The default is
-`per_page=20`** (capped at 100), ordered newest-CREATED first (`Task.recent` =
-`created_at DESC`) **across all stages** — so an unpaginated, unfiltered read
-returns only the 20 most recent tasks. `meta.total` is the real count; a client
-that ignores `meta` sees no truncation signal. To enumerate a stage in full,
-filter with `?stage=` (an actionable stage holds far fewer than 20 rows). A `GET
-/tasks/:slug` for an unknown slug returns
+total, total_pages } }`. Each list item includes its `stage`. **The filter param
+is `stage`, not `status`**: an unsupported query param is rejected with `400
+{ "error": "unsupported query param(s): …", "error_code": "UNSUPPORTED_PARAM" }`.
+**The default is `per_page=20`** (capped at 100), newest-created first
+(`Task.recent`) **across all stages**, so an unfiltered read returns only the 20
+most recent tasks; `meta.total` is the real count. To enumerate a stage in full,
+filter with `?stage=`. A `GET /tasks/:slug` for an unknown slug returns
 `404 { "error": "task not found", "error_code": "NOT_FOUND" }`.
 
 Task JSON (show and index) carries a cached `gates` projection — the LATEST

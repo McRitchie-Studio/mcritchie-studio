@@ -121,8 +121,8 @@ exactly as the run lists it. Do not add a held lead again.
 | Step | What happens |
 |---|---|
 | 1 | Holds the shared keep-awake hold (`keep-awake start --by lead-sweep`), renews it every 20 minutes, stops it at the end |
-| 2 | Reads the CW bearer token from 1Password item `cw.outreach-sweep-token`, field `credential`, agent vault, through the secret cache. It never prints it |
-| 3 | `GET https://commercialwelding.llc/_studio/outreach_sweep`: the held leads and their headlines |
+| 2 | Holds no static token. Each request runs under a one-hour tooling session (soul `hank`, tool `lead-validation-sweep`, scope `cw:prospecting`) minted at the hub with Hank's root key ([`tool-root-key`](../../steffon/sops/tool-root-key.md)). It never prints the token or the key |
+| 3 | `GET https://commercialwelding.llc/_studio/outreach_sweep`: the held leads and their headlines. When CW says the session ended, it mints once more and retries once |
 | 4 | Runs `claude -p` in the run folder with WebSearch, WebFetch, Read and Write only; Read and Write on the run folder only; an allow-listed environment, so Claude bills the claude.ai subscription. Stopped after 90 minutes |
 | 5 | Validates `sweep.json`: required fields, http(s) URLs, dates not in the future, at most 150 leads and 300 news. One error fails the run, and nothing is posted. News dated before the window is dropped and listed |
 | 6 | `POST` the payload (`batch_id` `lead-sweep-<date>`). New companies land on the CW Outreach bench (no rank). A repeated batch_id saves nothing |
@@ -132,10 +132,11 @@ exactly as the run lists it. Do not add a held lead again.
   `claude-stream.jsonl`, `raw-output.json`, `payload.json`, `response.json` and `summary.md`.
   `state.json` sits beside the date folders.
 - Log: `~/Library/Logs/lead-sweep.log`. A macOS notification carries the result line.
-- Try it without the token: `bin/lead-sweep run --dry-run` (no GET, no POST, no state change).
-- Rerun a window: `bin/lead-sweep run --since 2026-12-01`.
+- Try it without a session: `bin/lead-sweep run --dry-run` (no mint, no GET, no POST, no state change).
+  Rerun a window: `bin/lead-sweep run --since 2026-12-01`.
 - Install the weekly job (Alex McRitchie only; launchd is persistence):
   `/Users/alex/projects/.agents/bin/lead-sweep install`. Check it: `bin/lead-sweep status`.
   Remove it: `bin/lead-sweep uninstall`.
-- A failure exits 1 with one line that says why: no token, a 401 or 404 from CW, Claude
-  stopped or signed out, or invalid JSON (`errors.txt` in the run folder lists each error).
+- A failure exits 1 with one line that says why: no tooling session (the refusal code and its fix; a
+  missing root key names the `tool-root-key` SOP), a 401 or 404 from CW, Claude stopped or signed out,
+  or invalid JSON (`errors.txt` in the run folder lists each error).

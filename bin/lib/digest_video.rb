@@ -10,6 +10,7 @@ require_relative "op_vaults"
 require_relative "../../lib/videos/credit_parser"
 require_relative "../../lib/videos/object_keys"
 require_relative "../../lib/videos/vtt_timing"
+require_relative "http_retry"
 
 # The agent side of `digest video <url>` (docs/agents/agents/pokemon/sops/digest-video.md):
 # download → H.264 MP4 → R2 → POST /api/v1/videos → the 25 s chunks
@@ -480,7 +481,7 @@ module DigestVideo
       req["Authorization"] = "Bearer #{bearer}" if bearer
       req.body = JSON.generate(body) if body
       Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 10, read_timeout: 60) do |http|
-        http.request(req)
+        HttpRetry.call { http.request(req) }
       end
     end
 
