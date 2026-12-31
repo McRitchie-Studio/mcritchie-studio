@@ -2,7 +2,7 @@
 #
 # WHY. The largest single cause of a red-then-green CI run was the Ubuntu apt mirror
 # stalling in the lanes' "Install system packages" step (hub 12 jobs, engine 35
-# job-steps in two weeks: refactor-review-2026-11-06, lane-health 2f). A cache and a
+# job-steps in the two weeks to 2026-11-06). A cache and a
 # retry loop only made the stall rarer. This image moves every apt fetch OFF the PR
 # path: the packages are installed here, once a week, by mirror-ci-images.yml, and the
 # lanes run inside the image with no apt step at all. A stalled mirror now fails the

@@ -35,6 +35,9 @@
 #
 # The merge base is the one copy of these counts an author's diff cannot move. Only
 # the ceiling and max_lines are written down, and each is itself ratcheted against it.
+# One exception: when every commit since the merge base is a faithful revert of a commit
+# the base holds (the git step of `bin/release eject`), the base is HEAD. A revert restores
+# what review already accepted; it is not an author's diff (bin/lib/test_health.rb).
 assertion_free: 0
 
 comment_blocks:

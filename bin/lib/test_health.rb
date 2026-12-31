@@ -88,7 +88,42 @@ module TestHealth
           else
             git(root, "rev-parse", "--verify", "--quiet", "#{explicit}^{commit}")
           end
-    sha.to_s.empty? ? nil : sha
+    return nil if sha.to_s.empty?
+
+    explicit.empty? && only_reverts?(root, sha) ? git(root, "rev-parse", "HEAD") : sha
+  end
+
+  # AN EJECT IS NOT AN AUTHOR'S DIFF. `bin/release eject` has the operator revert a member's
+  # merge on `release`. The revert restores what that member cut (doc lines, a skip, the
+  # tail of a frozen file), and against the merge base that reads as growth: the ratchets
+  # went red on a tree that holds nothing review has not already accepted. So when every
+  # commit since the merge base is a faithful revert of a commit the base already holds,
+  # there is no diff to judge and the base is HEAD. One other commit, a hand-edited revert
+  # or a merge in the range, and the merge base stands.
+  def only_reverts?(root, base)
+    commits = git(root, "rev-list", "--parents", "#{base}..HEAD").to_s.lines.map(&:split)
+    commits.any? && commits.all? { |commit, *parents| parents.size == 1 && faithful_revert?(root, commit, parents.first, base) }
+  end
+
+  # `commit` undoes exactly what the commit it names did, and that commit is in `base`.
+  # Compared by patch id with no context lines, so later work beside the hunks is no matter.
+  def faithful_revert?(root, commit, parent, base)
+    undone = git(root, "log", "-1", "--format=%B", commit).to_s[/^This reverts commit (\h{40})/, 1]
+    return false unless undone && git(root, "merge-base", "--is-ancestor", undone, base)
+
+    forward = patch_id(root, parent, commit)
+    !forward.nil? && forward == patch_id(root, undone, "#{undone}^1")
+  end
+
+  # The stable patch id of the change from `from` to `to`, or nil when there is none.
+  def patch_id(root, from, to)
+    diff = git(root, "diff", "-U0", "--no-color", "--no-ext-diff", from, to)
+    return nil if diff.to_s.empty?
+
+    out, status = Open3.capture2("git", "-C", root.to_s, "patch-id", "--stable", stdin_data: "#{diff}\n")
+    status.success? ? out.split.first : nil
+  rescue SystemCallError
+    nil
   end
 
   # Stripped stdout on success (possibly empty), nil on failure.
