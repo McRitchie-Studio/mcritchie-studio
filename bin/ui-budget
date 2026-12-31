@@ -13,43 +13,62 @@ require_relative "lib/cli_arg_guard"
 require_relative "lib/ui_budget"
 
 USAGE = <<~TXT
-  usage: bin/ui-budget --collect [--only <url>] [--out <file>] [--summary <file>] [--config <file>]
-         bin/ui-budget --evaluate <file> [--only <url>] [--summary <file>] [--config <file>]
+  usage: bin/ui-budget --collect [--only <url>] [--out <file>] [--summary <file>] [--config <file>] [--baseline <file>]
+         bin/ui-budget --evaluate <file> [--only <url>] [--summary <file>] [--config <file>] [--baseline <file>]
+         bin/ui-budget --record <file> [--seed] [--config <file>] [--baseline <file>]
 
   --collect     open each page signed out at every width in the config (390 and
                 1280), write the raw numbers to --out (default
                 tmp/ui-budget/results-<utc stamp>.json), then evaluate them.
   --evaluate    judge a results file the collector wrote earlier; reads nothing
                 from the network.
+  --record      lower the baseline to a results file: a held number that dropped
+                is lowered, a row back within its ceiling loses its entry, and
+                nothing is ever raised. Reads nothing from the network.
+  --seed        with --record: also hold rows that are past a ceiling and have
+                no entry yet (the first baseline, or a new page). Console and
+                page errors are never seeded: they start at 0.
   --only <url>  measure or judge one page; it must be named in the config.
   --summary     also write the table as Markdown (the workflow's job summary).
   --config      a budget file other than config/ui_budget.yml.
+  --baseline    a baseline file other than config/ui_budget_baseline.yml.
 
   Prints one row per page, width and ceiling (page, width, metric, value,
-  ceiling, verdict). REPORT-ONLY: exits 0 when every page was measured, even
-  when rows are OVER (the ceilings are not ratified yet; the table and verdict
-  line say what is over). Exits 1 when a page or metric went unmeasured
-  (MISSING), 2 on a usage error or a collector crash. Measures production as an
-  anonymous visitor; signs in to nothing.
+  ceiling, verdict). Console errors, page errors and failed requests are
+  DISTINCT counts: nine identical failures count 1. --collect measures a page
+  once more before it judges one of them OVER. A RATCHET: a row past its ceiling is `held` while it is no
+  worse than its baseline, and OVER once it grows past it. Exits 0 when every
+  row is ok or held, 1 when a row is OVER or went unmeasured (MISSING), 2 on a
+  usage error or a collector crash. Measures production as an anonymous visitor;
+  signs in to nothing.
 TXT
 
 args = CliArgGuard.guard!(
   ARGV,
   program: "ui-budget",
   usage: USAGE,
-  bool: %w[--collect],
-  value: %w[--evaluate --only --out --summary --config],
+  bool: %w[--collect --seed],
+  value: %w[--evaluate --record --only --out --summary --config --baseline],
   consequence: "NOTHING ran — no page was opened and nothing was judged."
 )
 
 collect = args.bool?("--collect")
 evaluate_path = args.first("--evaluate")
-unless collect ^ !evaluate_path.nil?
+record_path = args.first("--record")
+unless [collect, !evaluate_path.nil?, !record_path.nil?].one?
   warn(USAGE)
   exit 2
 end
-if evaluate_path && args.first("--out")
+if !collect && args.first("--out")
   warn("ui-budget: --out belongs to --collect — NOTHING ran.")
+  exit 2
+end
+if args.bool?("--seed") && !record_path
+  warn("ui-budget: --seed belongs to --record — NOTHING ran.")
+  exit 2
+end
+if record_path && (args.first("--only") || args.first("--summary"))
+  warn("ui-budget: --record takes the whole results file, with no --only or --summary — NOTHING ran.")
   exit 2
 end
 
@@ -57,7 +76,9 @@ begin
   config = UiBudget.load_config(args.first("--config") || UiBudget::CONFIG)
   only = args.first("--only")
   pages = UiBudget.select_pages(config, only: only)
-rescue UiBudget::Error, KeyError, Errno::ENOENT => e
+  baseline_path = args.first("--baseline") || UiBudget::BASELINE
+  baseline = UiBudget.load_baseline(baseline_path)
+rescue UiBudget::Error, KeyError, Errno::ENOENT, Psych::Exception => e
   warn("ui-budget: #{e.message} — NOTHING ran.")
   exit 2
 end
@@ -74,14 +95,46 @@ if collect
   evaluate_path = out
 end
 
+results_path = evaluate_path || record_path
 begin
-  doc = JSON.parse(File.read(evaluate_path))
+  doc = JSON.parse(File.read(results_path))
 rescue Errno::ENOENT, JSON::ParserError => e
-  warn("ui-budget: cannot read #{evaluate_path}: #{e.message}")
+  warn("ui-budget: cannot read #{results_path}: #{e.message}")
   exit 2
 end
 
-rows = UiBudget.evaluate(config, doc, only: only)
+UiBudget.unknown_baseline_keys(config, baseline).each do |key|
+  warn("ui-budget: #{baseline_path} holds #{key}, a metric config/ui_budget.yml does not judge; it holds nothing.")
+end
+
+# One transient 5xx must not redden a night: a page OVER on a console error, page
+# error or failed request is measured once more, and the second measurement is
+# the one judged. The first stays in the results file as `first_measure`.
+if collect
+  again_urls = UiBudget.remeasure_targets(UiBudget.evaluate(config, doc, only: only, baseline: baseline))
+  if again_urls.any?
+    again_path = "#{evaluate_path}.again"
+    warn("ui-budget: measuring #{again_urls.size} page(s) once more before judging: #{again_urls.join(', ')}")
+    if system("node", UiBudget::COLLECTOR, "--out", again_path, "--widths", config.widths.join(","), *again_urls) && File.exist?(again_path)
+      doc = UiBudget.merge_remeasure(doc, JSON.parse(File.read(again_path)))
+      File.write(evaluate_path, JSON.pretty_generate(doc))
+      File.delete(again_path)
+    else
+      warn("ui-budget: the second measurement failed; the first one stands.")
+    end
+  end
+end
+
+if record_path
+  lowered = UiBudget.rebaseline(config, doc, baseline, seed: args.bool?("--seed"))
+  note = "#{doc['collected_at'] || Time.now.utc.iso8601} from #{File.basename(record_path)}"
+  File.write(baseline_path, UiBudget.baseline_yaml(lowered, note))
+  changed = (baseline.keys | lowered.keys).count { |k| baseline[k] != lowered[k] }
+  puts("ui-budget: wrote #{baseline_path}: #{lowered.size} held (#{changed} changed)")
+  baseline = lowered
+end
+
+rows = UiBudget.evaluate(config, doc, only: only, baseline: baseline)
 puts(UiBudget.table(rows))
 File.write(args.first("--summary"), UiBudget.markdown(rows)) if args.first("--summary")
 exit(UiBudget.exit_code(rows))

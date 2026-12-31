@@ -23,13 +23,15 @@ class RackAttackCounterStoreTest < ActionDispatch::IntegrationTest
     Rack::Attack.enabled = @was_enabled
   end
 
-  def chat(ip: "203.0.113.41")
-    post chat_index_path, params: { message: "" }, as: :json, headers: { "REMOTE_ADDR" => ip }
+  # The probe is the voice-takes tier: a visitor's POST is counted by address and
+  # then refused by the app, so every call stays offline.
+  def take(ip: "203.0.113.41")
+    post "/voice/takes", as: :json, headers: { "REMOTE_ADDR" => ip }
     response.status
   end
 
-  def fill_chat_window
-    Rack::Attack::CHAT_IP_LIMIT.times { assert_equal 401, chat, "under the limit the request reaches the controller" }
+  def fill_window
+    Rack::Attack::VOICE_IP_LIMIT.times { assert_not_equal 429, take, "under the limit the request reaches the app" }
   end
 
   test "[unit] production counts in Solid Cache, everywhere else in Rails.cache" do
@@ -53,7 +55,6 @@ class RackAttackCounterStoreTest < ActionDispatch::IntegrationTest
     expected = {
       "magic_link/ip" => [10, 60], "magic_link/email" => [5, 60], "signup/ip" => [5, 60],
       "sso_continue/ip" => [5, 60], "oauth_callback/ip" => [20, 60],
-      "chat/ip" => [10, 60], "chat/user" => [30, 600],
       "voice_takes/ip" => [12, 60], "voice_takes/user" => [40, 600],
       "api/token" => [600, 60], "api/anonymous/ip" => [120, 60], "api/ip" => [1800, 60],
       "tool_sessions/mint/ip" => [20, 60], "tool_sessions/verify/ip" => [600, 60]
@@ -65,20 +66,20 @@ class RackAttackCounterStoreTest < ActionDispatch::IntegrationTest
 
   test "[integration] a throttle counter persists across a cache store restart" do
     Rack::Attack.cache.store = solid_store
-    fill_chat_window
+    fill_window
 
     Rack::Attack.cache.store = solid_store
 
-    assert_equal 429, chat, "a fresh Solid Cache store reads the count the last one wrote"
-    assert_equal 401, chat(ip: "203.0.113.42"), "another address is not affected"
+    assert_equal 429, take, "a fresh Solid Cache store reads the count the last one wrote"
+    assert_not_equal 429, take(ip: "203.0.113.42"), "another address is not affected"
   end
 
   test "[integration] control: a per-process store forgets the count on restart" do
     Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
-    fill_chat_window
+    fill_window
 
     Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
 
-    assert_equal 401, chat, "the defect the shared store closes: a restart resets the window"
+    assert_not_equal 429, take, "the defect the shared store closes: a restart resets the window"
   end
 end

@@ -6,6 +6,7 @@ require "optparse"
 require "time"
 require "uri"
 require_relative "desk_session"
+require_relative "http_retry"
 require_relative "session_identity"
 
 # bin/fact: read and write a subject's facts through the hub API
@@ -150,7 +151,7 @@ module FactCli
       uri = URI.join("#{@base}/", path.delete_prefix("/"))
       req = klass.new(uri, "Content-Type" => "application/json", "Authorization" => "Bearer #{@token}")
       req.body = JSON.generate(payload) if payload
-      Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 10, read_timeout: 30) { |http| http.request(req) }
+      Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 10, read_timeout: 30) { |http| HttpRetry.call { http.request(req) } }
     rescue SystemCallError, SocketError, Timeout::Error => e
       raise Failure, "could not reach #{@base}: #{e.class}"
     end

@@ -3,7 +3,7 @@
 # Guard: NO CI STEP FETCHES FROM AN APT MIRROR. The lanes that need packages run
 # inside the lane image (.github/ci-image/Dockerfile, built weekly by
 # mirror-ci-images.yml). The apt mirror stall was the top red-then-green cause
-# (refactor-review-2026-11-06, lane-health 2f), and a red a re-run turns green is a
+# (measured 2026-11-06), and a red a re-run turns green is a
 # defect with a cause, not a retry (Alex McRitchie, 2026-11-06). Replaced
 # test/lib/ci_apt_step_timeout_test.rb. Task: deterministic-ci.
 require "minitest/autorun"
@@ -118,6 +118,17 @@ class CiLaneImageTest < Minitest::Test
     assert_equal built, default
     lane = load(REUSABLE).fetch("jobs").fetch("system")
     assert_equal({ "contents" => "read", "packages" => "read" }, lane["permissions"], "the lane pulls the image with the run's token")
+  end
+
+  # The tag is one name every repo's lanes pull. A push that only edits the mirror workflow on a feature branch
+  # rebuilt it for the whole fleet until the job carried its own condition (task audit-follow-up-sweep).
+  def test_the_lane_image_moves_only_from_the_default_branch
+    lane = jobs(MIRROR).fetch("lane-image")
+    assert_equal "github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch", lane["if"].to_s.strip,
+                 "the lane-image job must run only on the default branch"
+    assert_nil jobs(MIRROR).fetch("mirror")["if"], "the mirror copy still runs on every branch, before the CI that pulls it"
+    triggers = load(MIRROR).fetch(true) # YAML reads the bare key `on` as true
+    assert_nil triggers.fetch("push")["branches"], "the push trigger stays unfiltered: the job's own condition is the guard"
   end
 
   def test_the_image_builds_on_the_mirrored_base

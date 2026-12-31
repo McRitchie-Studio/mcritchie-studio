@@ -2087,7 +2087,7 @@ SERVER calls the hub; its browser talks only to its own app, which polls.
   addresses, phone numbers or personal email; family only as written (Lauren, Margot, their
   birthday months); no commitment of his time, prices or contracts beyond what is published;
   the Hormozi floor. The page is public by construction, so these threads stay answered at
-  the public audience. The session-only `Chat::AlexResponder` (`POST /chat`) prints the same block.
+  the public audience.
 - **Who answers.** The person's role, as everywhere, and the public on the public-intake
   soul's chat threads: `Answerers#intake?` and its SQL guard answer `chat:alex:` as they
   answer `web:build:`, a prefix built in code. Another soul's public row is `held`, so Turf on a satellite answers only an answered role (today the owner's email) until an operator releases a row or Alex McRitchie opens it to the public.

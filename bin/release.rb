@@ -7805,10 +7805,21 @@ PUSH_DIVERGED_SIGNS = [
   /tip of your current branch is behind/i
 ].freeze
 
-# => [:network, :auth, :diverged, :unknown]
+# A branch rule refused the push: a repository ruleset (GH013) or classic branch
+# protection (GH006). The token was accepted and the ref is not behind. Checked
+# before auth, because GitHub words some rule refusals as a denied permission.
+PUSH_RULESET_SIGNS = [
+  /\bGH013\b/,
+  /\bGH006\b/,
+  /repository rule violations/i,
+  /protected branch (?:update failed|hook declined)/i
+].freeze
+
+# => [:network, :ruleset, :auth, :diverged, :unknown]
 def classify_push_failure(output)
   text = output.to_s
   return :network if PUSH_NETWORK_SIGNS.any? { |re| text.match?(re) }
+  return :ruleset if PUSH_RULESET_SIGNS.any? { |re| text.match?(re) }
   return :auth if PUSH_AUTH_SIGNS.any? { |re| text.match?(re) }
   return :diverged if PUSH_DIVERGED_SIGNS.any? { |re| text.match?(re) }
 
@@ -7844,6 +7855,13 @@ def push_failure_message(repo, sha, cause)
       "token to refresh by hand, and nothing further to run. Only if this machine has no " \
       "~/.zprofile.admin at all does it need installing once with `bin/setup-1pass-token --admin`. " \
       "Then re-run `bin/release ship` — it resumes; do NOT re-run `prepare`, the freeze is still good."
+  when :ruleset
+    "could not push #{repo} origin/main to #{short(sha)} — GitHub REFUSED it under a BRANCH RULE (a repository " \
+      "ruleset or branch protection on main), named in the output above. The token was accepted and main has " \
+      "NOT diverged, so neither refreshing the deployer token nor reconciling main will help. NOT forcing. " \
+      "Read the rule GitHub names: either the DEPLOYER app is missing from the rule's bypass list, or the " \
+      "rule requires something this push lacks (a status check, a signature, a pull request). Changing a " \
+      "rule is Alex McRitchie's decision. Then re-run `bin/release ship` — it resumes; do NOT re-run `prepare`."
   when :diverged
     "could not fast-forward #{repo} origin/main to #{short(sha)} — git REFUSED the ref update as a " \
       "NON-FAST-FORWARD, which means origin/main has diverged from the frozen SHA (someone pushed to " \

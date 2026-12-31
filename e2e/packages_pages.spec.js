@@ -274,3 +274,25 @@ test("Pro and Team cards mark their lines, sell the Premium Domain, and the full
   const tabletOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(tabletOverflow).toBeLessThanOrEqual(0);
 });
+
+// axe counted three serious contrast nodes on /packages (nightly UI budget,
+// 2026-12-30): white on the primary fill read 3.09:1 in dark, and the "save"
+// note 3.59:1. Each label on a fill, and the note, must read in both themes.
+test("the billing toggle and the featured badge read in both themes", async ({ page }) => {
+  const { CONTRAST, eachTheme, CHIP_ON_TINT } = require("./contrast");
+  const LABELS = "[data-test='billing-monthly'], [data-test='billing-annual'], [data-test='billing-save'], [data-test='featured-badge']";
+  await page.goto("/packages");
+  await expect(page.locator("[data-test='featured-badge']").first()).toBeVisible();
+
+  for (const pick of ["billing-monthly", "billing-annual"]) {
+    await page.locator(`[data-test='${pick}']`).click();
+    await expect(page.locator(`[data-test='${pick}']`)).toHaveAttribute("aria-pressed", "true");
+    await eachTheme(page, async (theme) => {
+      const labels = await page.evaluate(CONTRAST, LABELS);
+      expect(labels.length, `${theme}: the toggle, its note and a badge render`).toBeGreaterThanOrEqual(4);
+      for (const label of labels) {
+        expect(label.ratio, `${theme}, ${pick} picked: "${label.text}" contrast`).toBeGreaterThanOrEqual(CHIP_ON_TINT);
+      }
+    });
+  }
+});

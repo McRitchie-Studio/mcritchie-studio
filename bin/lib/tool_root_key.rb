@@ -10,6 +10,7 @@ require_relative "soul_secrets"
 require_relative "tool_session"
 require_relative "held_session"
 require_relative "harness_key"
+require_relative "http_retry"
 require_relative "../../lib/tool_registry"
 
 # ToolRootKeyCli: create, rotate and check a soul's tooling-session root key
@@ -183,7 +184,7 @@ class ToolRootKeyCli
     request = (method == "GET" ? Net::HTTP::Get : Net::HTTP::Post).new(uri.request_uri, "Authorization" => "Bearer #{token}",
                                                                                          "Content-Type" => "application/json")
     request.body = JSON.generate(body) if body
-    answer = http.request(request)
+    answer = HttpRetry.call { http.request(request) }
     data = begin
       JSON.parse(answer.body.to_s)
     rescue JSON::ParserError

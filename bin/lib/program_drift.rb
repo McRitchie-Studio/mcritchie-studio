@@ -7,6 +7,7 @@ require "uri"
 require "yaml"
 require "fileutils"
 require "tmpdir"
+require_relative "http_retry"
 require "rubygems" # Gem::Version, for comparing x.y.z
 
 # ProgramDrift — is each cluster running the program version its source branch carries?
@@ -316,7 +317,7 @@ module ProgramDrift
     http.read_timeout = READ_TIMEOUT
     req = Net::HTTP::Post.new(uri.request_uri.empty? ? "/" : uri.request_uri, "Content-Type" => "application/json")
     req.body = JSON.generate(jsonrpc: "2.0", id: 1, method: method, params: params)
-    res = http.request(req)
+    res = HttpRetry.call { http.request(req) }
     raise ReadError, "#{method} answered HTTP #{res.code}" unless res.code.to_i == 200
 
     body = JSON.parse(res.body)

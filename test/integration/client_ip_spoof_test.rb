@@ -33,7 +33,6 @@ class ClientIpSpoofTest < ActionDispatch::IntegrationTest
     "signup/ip" => ["/signup", "POST"],
     "sso_continue/ip" => ["/sso_continue", "POST"],
     "oauth_callback/ip" => ["/auth/google_oauth2/callback", "GET"],
-    "chat/ip" => ["/chat", "POST"],
     "voice_takes/ip" => ["/voice/takes", "POST"],
     "tool_sessions/mint/ip" => ["/api/v1/tool_sessions", "POST"],
     "tool_sessions/verify/ip" => ["/api/v1/tool_sessions/verify", "POST"],
@@ -183,26 +182,27 @@ class ClientIpSpoofTest < ActionDispatch::IntegrationTest
   test "[integration] behind Cloudflare, rotating CF-Connecting-IP is still one bucket per visitor the edge names" do
     # The edge names the visitor; two visitors behind the same Cloudflare address are
     # two buckets, never one shared edge bucket that a single noisy client could fill.
-    _, a = behind_guard(cloudflare_env("/chat", client: "198.51.100.7"))
-    _, b = behind_guard(cloudflare_env("/chat", client: "198.51.100.8"))
+    _, a = behind_guard(cloudflare_env("/voice/takes", client: "198.51.100.7"))
+    _, b = behind_guard(cloudflare_env("/voice/takes", client: "198.51.100.8"))
 
-    assert_equal "198.51.100.7", discriminator("chat/ip", a[:env])
-    assert_equal "198.51.100.8", discriminator("chat/ip", b[:env])
+    assert_equal "198.51.100.7", discriminator("voice_takes/ip", a[:env])
+    assert_equal "198.51.100.8", discriminator("voice_takes/ip", b[:env])
   end
 
   # --- through the real middleware ------------------------------------------------------
 
-  test "[integration] rotating a spoofed address on every request does not escape the chat/ip limit" do
+  test "[integration] rotating a spoofed address on every request does not escape the voice_takes/ip limit" do
     with_rack_attack do
-      statuses = Array.new(Rack::Attack::CHAT_IP_LIMIT + 1) do |i|
-        post chat_index_path, params: { message: "" }, as: :json,
-                              headers: { "REMOTE_ADDR" => ROUTER,
+      statuses = Array.new(Rack::Attack::VOICE_IP_LIMIT + 1) do |i|
+        post "/voice/takes", as: :json,
+                             headers: { "REMOTE_ADDR" => ROUTER,
                                          "X-Forwarded-For" => "192.0.2.#{i + 1}, #{CLIENT}",
                                          "Forwarded" => "for=203.0.113.#{i + 1}" }
         response.status
       end
 
-      assert_equal [401] * Rack::Attack::CHAT_IP_LIMIT + [429], statuses
+      assert_equal [ statuses.first ] * Rack::Attack::VOICE_IP_LIMIT + [ 429 ], statuses
+      assert_not_equal 429, statuses.first, "under the limit the request reaches the app"
     end
   end
 end

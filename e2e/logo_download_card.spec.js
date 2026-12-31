@@ -17,14 +17,44 @@ function pngHeader(path) {
 
 const card = (page) => page.locator("[data-test='download-card']");
 
-// Measure a logo's card only once the page has settled: every shown logo image decoded and the web fonts loaded.
-// The card's height is the edit panel's, whose text wraps by the font, and a guide drawing can outgrow it, so a
-// box read before either lands can sit a pixel or two off the settled one.
+// Measure a logo's card only once the page has settled: every shown logo image decoded, and the text drawn in the
+// web font. The card's height is the edit panel's, whose text is 2 px taller in Montserrat than in the fallback.
+// THE CAUSE OF THE RED (CI runs 52920199472 and 42414130705, 2 px off): the engine declares Montserrat
+// `font-display: optional`, so a page view whose font misses the first paint keeps the fallback until the next
+// navigation. `document.fonts.ready` still resolves, because the font did load; it is only never drawn, and no
+// wait on that page view closes the gap. So this turns the page's own @font-face rules to `swap`, which makes the
+// drawn font a condition a wait can reach, then waits until the body text is measured in the web font.
 async function settled(page) {
   await page.waitForFunction(() =>
     [...document.querySelectorAll("img[data-test='logo-image']")].every((img) => !img.offsetParent || (img.complete && img.naturalWidth > 0))
   );
+  await page.evaluate(() => {
+    for (const sheet of document.styleSheets) {
+      let rules;
+      try { rules = sheet.cssRules; } catch { continue; } // a cross-origin sheet has no readable rules
+      for (const rule of rules) if (rule instanceof CSSFontFaceRule) rule.style.setProperty("font-display", "swap");
+    }
+  });
   await page.evaluate(() => document.fonts.ready.then(() => true));
+  await expect.poll(() => drawnInWebFont(page), { message: "the page's text is drawn in its web font" }).toBe(true);
+}
+
+// True when the body's text is drawn in its first-named family, not in the families after it: one line of text is
+// measured both ways, and the two widths differ only when the web font is the one drawn.
+function drawnInWebFont(page) {
+  return page.evaluate(() => {
+    const families = getComputedStyle(document.body).fontFamily;
+    const width = (family) => {
+      const probe = document.createElement("span");
+      probe.textContent = "Mmmmmmmmmm wwwww";
+      probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font-family:${family}`;
+      document.body.appendChild(probe);
+      const measured = probe.getBoundingClientRect().width;
+      probe.remove();
+      return measured;
+    };
+    return width(families) !== width(families.split(",").slice(1).join(","));
+  });
 }
 
 // Picks PNG and a size on the card, clicks Download, and answers the file's header and its suggested name.
@@ -256,4 +286,30 @@ test("every tab puts the logo beside Edit and Download beside the controls; one 
   const below = await card(page).boundingBox();
   expect(below.y).toBeGreaterThanOrEqual(shown.y + shown.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+// The control for `settled` (task audit-follow-up-sweep). The web font is held back on the guides page view until
+// that view has painted, so it first draws in the fallback font and, under `font-display: optional`, would keep it.
+// Read after images and `document.fonts.ready` alone, the guides card is 2 px shorter than the plain one every time.
+test("Show and Hide measure the same when the web font reaches one page view late", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await loginWithMagicLink(page, "alex@test.com");
+  let painted = Promise.resolve();
+  await page.route(/\.woff2(\?|$)/, async (route) => {
+    await painted;
+    await route.continue();
+  });
+
+  await page.goto("/logos/industries");
+  await settled(page);
+  const plain = await page.locator("[data-test='logo-example']").boundingBox();
+  let release;
+  painted = new Promise((resolve) => { release = resolve; });
+  await page.goto("/logos/industries?guides=1", { waitUntil: "commit" }); // `load` would wait for the held font
+  await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint").length > 0);
+  expect(await drawnInWebFont(page)).toBe(false); // the font missed the first paint: the reproduction is live
+  release();
+  await settled(page);
+  const guides = await page.locator("[data-test='logo-example']").boundingBox();
+  expect(Math.abs(guides.height - plain.height)).toBeLessThan(2);
 });

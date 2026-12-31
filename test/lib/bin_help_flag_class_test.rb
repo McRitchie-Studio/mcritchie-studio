@@ -171,8 +171,11 @@ class BinHelpFlagClassTest < Minitest::Test
     "heartbeat"              => :cli_arg_guard,
     "dispatcher"             => :cli_arg_guard,
     # The weekly CW warm-lead sweep (docs/agents/agents/alex/sops/lead-sweep.md). Every
-    # subcommand is guarded before the dispatch; run's token read, GET and POST follow it.
+    # subcommand is guarded before the dispatch; run's session mint, GET and POST follow it.
     "lead-sweep"             => :cli_arg_guard,
+    # list, outdated and bump are guarded before the dispatch; bump's GitHub read
+    # and its rewrite of the workflow files follow it.
+    "action-pins"            => :cli_arg_guard,
     # The saddle evals (docs/agents/modules/saddle-evals.md). Every subcommand is guarded
     # before the dispatch; the model calls, the state write and install follow it.
     "saddle-eval"            => :cli_arg_guard,
@@ -578,7 +581,7 @@ class BinHelpFlagClassTest < Minitest::Test
     # The same shape: install is the first arm that writes, and run's claims come after it.
     "client-build-launcher" => "ClientBuildLauncher::LaunchAgent.new",
     # install (launchctl, a ~/Library/LaunchAgents write) is the first arm that writes;
-    # run's keep-awake hold, token read and POST come after it.
+    # run's keep-awake hold, session mint and POST come after it.
     "lead-sweep"          => "LeadSweep::LaunchAgent.new",
     # The same shape: install is the first arm that writes; quiz and lift, the arms
     # that call a model, come after it.

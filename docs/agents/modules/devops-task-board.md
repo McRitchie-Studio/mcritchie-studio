@@ -45,18 +45,18 @@ flat tasks. Tasks that must ship together do so by riding the same release
 candidate — the sweep promotes everything on `accepted` in one batch, so
 "promoted together" is the default, not something you tag for.
 
-Use parent/child modeling only after flat tasks prove too weak in real
-operations.
+Use parent/child modeling only after flat tasks prove too weak in operations.
 
-- **The board holds only startable work.** Do not file a `designed` card for
-  work that waits on something outside the session (a gem release, another PR);
-  a `--depends-on` edge records why it is stuck, not that anyone can start it.
-  Keep the note where the next worker meets it, and file the card when the
-  blocker clears.
-- **Fold two cards into one task only on a shared artifact.** Name the file,
-  constant or test both touch, and show that one card's fix needs the other's.
-  A shared theme is not a seam: no single test certifies it, and a revert of one
-  half takes the other with it.
+- **The board holds only startable work** (Alex McRitchie, 2026-09-19). Do not file a
+  `designed` card for work that waits on a gem release, another PR or his ruling: a
+  `--depends-on` edge records why it is stuck, not that anyone can start it. Keep
+  the note where the next worker meets it; file the card when the blocker clears.
+- **Fold small follow-ups; keep the board clean** (2026-10-09: "I'm getting task
+  fatigue"). Small, low-risk follow-ups from one epic are one task with one commit
+  each, and a reviewer's small note is fixed inside the open PR.
+- **Fold two larger cards into one task only on a shared artifact**: a file, constant
+  or test both touch, where one fix needs the other's. A shared theme is not a
+  seam: no single test certifies it, and a revert of one half takes the other.
 
 ## Required Task-Tracking Rule
 

@@ -449,7 +449,7 @@ Rails.application.routes.draw do
     get "#{old}/pipeline",        to: legacy_board.call(%r{\A/(?:ray|xan)/pipeline}, "/devops/pipeline"), as: nil
   end
 
-  resources :chat, only: [:index, :create]
+  resources :chat, only: [:index]
   # /chat's engine agent chat (studio-engine docs/AGENT_CHAT.md), answered
   # in-process (HubAgentChatsController). BEFORE Studio.routes, which draws the
   # same two paths to its satellite proxy (Studio.agent_chat_souls is set):

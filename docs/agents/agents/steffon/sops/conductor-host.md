@@ -11,7 +11,7 @@ Why a separate box: the laptop is the conductor today, and it sleeps. From
 2026-10-21 to 2026-10-24 it slept on battery with the lid closed, and the
 mailbox and the build launcher stopped with it. `caffeinate -is` cannot hold a
 lid-closed sleep on battery
-(audit `platform-audit-2026-10-24`, lane infra, "Machine" and D6). A desktop on
+(measured in the 2026-10-24 platform audit). A desktop on
 mains power with sleep turned off does not have that failure.
 
 Written so a contractor can run it. Alex McRitchie's hands are needed in three places,

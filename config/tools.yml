@@ -30,6 +30,8 @@ tools:
     endpoints:
       - "GET /_studio/lead_validation"
       - "POST /_studio/lead_validation"
+      - "GET /_studio/outreach_sweep"
+      - "POST /_studio/outreach_sweep"
     ttl: 1h
 
 # PLANNED (the owner map of 2026-12-30). Not registered: no session can be minted

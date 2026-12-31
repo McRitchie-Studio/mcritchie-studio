@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
 # [integration] bin/lead-sweep's run across its I/O boundaries: a stub `claude`
-# executable (run as a real child process in the run folder, under the runner's
-# allow-listed environment) and a local HTTP server standing in for the CW inbox
-# (GET and POST /_studio/outreach_sweep with the bearer token). Proves the GET
-# reaches the prompt, a valid sweep is posted and advances the state file, an
-# invalid one posts nothing, a refused POST fails the run and keeps the window,
-# and the script itself runs a --dry-run end to end with no token.
+# (a real child process under the runner's allow-listed environment) and one local
+# HTTP server standing in for the hub's mint (POST /api/v1/tool_sessions) and the
+# CW inbox (GET and POST /_studio/outreach_sweep under the minted session). The
+# root key is a FAKE served by a stub `op` (ToolSessionSandbox). Covers the sweep
+# itself, the session's one just-in-time renewal, each refusal that stops the run,
+# the missing root key, and the script's --dry-run. No static token is read.
 
 require "minitest/autorun"
 require "tmpdir"
@@ -17,10 +17,14 @@ require "rbconfig"
 require "open3"
 require_relative "../../bin/lib/lead_sweep"
 require_relative "../support/session_env"
+require_relative "../support/tool_session_sandbox"
 
 class LeadSweepRunTest < Minitest::Test
+  include ToolSessionSandbox
+
   BIN = File.expand_path("../../bin/lead-sweep", __dir__)
-  TOKEN = "test-token-not-a-secret"
+  LIB = File.expand_path("../../bin/lib/lead_sweep.rb", __dir__)
+  SESSION = "FAKE-SESSION-TOKEN"
 
   GOOD = {
     "leads" => [ { "company" => "Moltz Construction", "phone" => "719-221-6271",
@@ -30,11 +34,19 @@ class LeadSweepRunTest < Minitest::Test
     "news" => [ { "company" => "Garney Construction", "published_on" => "2026-12-09", "headline" => "Garney wins" } ]
   }.freeze
 
-  # A minimal HTTP/1.1 server: records each request, answers from @responses.
+  # A minimal HTTP/1.1 server: the hub's mint and the CW inbox on one port. It
+  # records each request. The mint answers 201 to the fake root key and hands out
+  # FAKE-SESSION-TOKEN-<n>. The inbox accepts only the NEWEST minted token;
+  # `refusals` is a queue of codes it answers 401 with first, one per request.
   class Inbox
     attr_reader :requests, :port
 
-    def initialize(post_status: 200, post_body: nil)
+    def mints = requests.select { |r| r[:path] == ToolSession::MINT_PATH }
+    def doors = requests.reject { |r| r[:path] == ToolSession::MINT_PATH }
+
+    def initialize(post_status: 200, post_body: nil, refusals: [], refusal_status: 401)
+      @refusals = refusals.dup
+      @refusal_status = refusal_status
       @server = TCPServer.new("127.0.0.1", 0)
       @port = @server.addr[1]
       @requests = []
@@ -64,7 +76,10 @@ class LeadSweepRunTest < Minitest::Test
       body = headers["content-length"] ? sock.read(headers["content-length"].to_i) : nil
       method, path = line.split(" ")
       @requests << { method: method, path: path, auth: headers["authorization"], body: body }
-      status, payload = if headers["authorization"] != "Bearer #{TOKEN}" then [ 401, { "error" => "bad token" } ]
+      status, payload = if path == ToolSession::MINT_PATH then mint(headers, body)
+                        elsif @refusals.any? then [ @refusal_status, { "error" => "refused", "code" => @refusals.shift } ]
+                        elsif headers["authorization"] != "Bearer #{SESSION}-#{mints.size}"
+                          [ 401, { "error" => "no such session", "code" => "unknown" } ]
                         elsif method == "GET" then [ 200, { "leads" => [ { "company" => "Garney Construction" } ],
                                                             "generated_at" => "2026-12-13T00:00:00Z" } ]
                         else [ @post_status, @post_body ]
@@ -75,11 +90,24 @@ class LeadSweepRunTest < Minitest::Test
     ensure
       sock.close
     end
+
+    def mint(headers, body)
+      return [ 401, { "error" => "no", "code" => "bad_root_key" } ] unless headers["authorization"] == "Bearer #{ToolSessionSandbox::FAKE_ROOT_KEY}"
+
+      asked = JSON.parse(body)
+      [ 201, { "token" => "#{SESSION}-#{mints.size}",
+               "session" => { "slug" => "sess-#{mints.size}", "soul" => "hank", "tool" => asked["tool"],
+                              "scope" => "cw:prospecting", "app" => "commercial-welding", "caller" => asked["caller"],
+                              "expires_at" => (Time.now + 3600).utc.iso8601,
+                              "label" => "hank · #{asked['tool']} · cw:prospecting · 1 hour" } } ]
+    end
   end
 
   def setup
+    sandbox_setup
+    File.write(@item_file, FAKE_ROOT_KEY)
     @dir = Dir.mktmpdir("lead-sweep-run")
-    @root = File.join(@dir, "sweeps")
+    @sweeps = File.join(@dir, "sweeps")
     @sop = File.join(@dir, "sop.md")
     File.write(@sop, "# The method\nResearch CW leads.\n")
   end
@@ -87,6 +115,13 @@ class LeadSweepRunTest < Minitest::Test
   def teardown
     @inbox&.stop
     FileUtils.rm_rf(@dir)
+    sandbox_teardown
+  end
+
+  # The real client, against the stub hub and the stub `op`.
+  def session(hub: nil)
+    ToolSession::Client.new(soul: LeadSweep::SOUL, tool: LeadSweep::TOOL, caller: "the test",
+                            env: sandbox_env(stub_op, "TOOL_SESSION_HUB_URL" => hub || @inbox.url))
   end
 
   # A stub claude: copies its prompt to prompt-seen.md, writes `sweep` (a Hash, or
@@ -111,27 +146,27 @@ class LeadSweepRunTest < Minitest::Test
     path
   end
 
-  def runner(claude, token: TOKEN, base_url: nil)
+  def runner(claude, session: self.session, base_url: nil)
     @log = StringIO.new
     @hold = []
     @notes = []
-    LeadSweep::Runner.new(token: -> { token }, claude: claude, base_url: base_url || @inbox.url, root: @root,
+    LeadSweep::Runner.new(session: session, claude: claude, base_url: base_url || @inbox.url, root: @sweeps,
                           sop_path: @sop, log: @log, keep_awake: ->(a) { @hold << a }, notifier: ->(l) { @notes << l },
                           clock: -> { Time.new(2026, 12, 13, 18, 0, 0) },
                           source_env: { "HOME" => @dir, "ANTHROPIC_API_KEY" => "must-not-pass" })
   end
 
-  def run_dir = File.join(@root, "2026-12-13")
-  def state = LeadSweep::State.new(File.join(@root, "state.json")).read
+  def run_dir = File.join(@sweeps, "2026-12-13")
+  def state = LeadSweep::State.new(File.join(@sweeps, "state.json")).read
 
   def test_a_good_sweep_is_fetched_researched_validated_and_posted
     @inbox = Inbox.new
     outcome = runner(stub_claude(GOOD)).run
 
     assert outcome.ok, outcome.line
-    assert_equal %w[GET POST], @inbox.requests.map { |r| r[:method] }
-    assert(@inbox.requests.all? { |r| r[:path] == "/_studio/outreach_sweep" && r[:auth] == "Bearer #{TOKEN}" })
-    posted = JSON.parse(@inbox.requests.last[:body])
+    assert_equal %w[GET POST], @inbox.doors.map { |r| r[:method] }
+    assert(@inbox.doors.all? { |r| r[:path] == "/_studio/outreach_sweep" && r[:auth] == "Bearer #{SESSION}-1" })
+    posted = JSON.parse(@inbox.doors.last[:body])
     assert_equal "lead-sweep-2026-12-13", posted["batch_id"]
     assert_equal [ "Moltz Construction" ], posted["leads"].map { |l| l["company"] }
     assert_equal [ "Garney Construction" ], posted["news"].map { |n| n["company"] }
@@ -143,7 +178,7 @@ class LeadSweepRunTest < Minitest::Test
     env = JSON.parse(File.read(File.join(run_dir, "env-seen.json")))
     refute env.key?("ANTHROPIC_API_KEY"), "claude bills the subscription, never an API key"
     assert_equal "en_US.UTF-8", env["LANG"]
-    refute_includes File.read(File.join(run_dir, "env-seen.json")), TOKEN, "the token never reaches claude"
+    refute_includes File.read(File.join(run_dir, "env-seen.json")), SESSION, "the session never reaches claude"
 
     %w[prompt.md claude-stream.jsonl raw-output.json payload.json response.json summary.md existing-leads.json].each do |f|
       assert File.file?(File.join(run_dir, f)), "#{f} missing"
@@ -152,7 +187,7 @@ class LeadSweepRunTest < Minitest::Test
     assert_equal "lead-sweep-2026-12-13", state["last_batch_id"]
     assert_equal %i[start stop], @hold
     assert_match(/ok lead-sweep-2026-12-13: 1 lead\(s\), 1 news sent; 1 new on the bench/, @notes.last)
-    refute_includes @log.string, TOKEN
+    refute_includes @log.string, SESSION
   end
 
   def test_invalid_output_fails_and_posts_nothing
@@ -162,7 +197,7 @@ class LeadSweepRunTest < Minitest::Test
 
     refute outcome.ok
     assert_match(/invalid, nothing was posted/, outcome.line)
-    assert_equal %w[GET], @inbox.requests.map { |r| r[:method] }
+    assert_equal %w[GET], @inbox.doors.map { |r| r[:method] }
     assert File.file?(File.join(run_dir, "errors.txt"))
     refute state.key?("last_success_at"), "a failed run keeps the window open"
     assert_match(/invalid/, state["last_failure"], "status can show the failure")
@@ -175,7 +210,7 @@ class LeadSweepRunTest < Minitest::Test
     outcome = runner(stub_claude(GOOD, exit_code: 3)).run
     refute outcome.ok
     assert_match(/claude exited 3/, outcome.line)
-    assert_equal 0, @inbox.requests.count { |r| r[:method] == "POST" }
+    assert_equal 0, @inbox.doors.count { |r| r[:method] == "POST" }
   end
 
   def test_a_refused_post_fails_the_run_and_keeps_the_window
@@ -186,14 +221,99 @@ class LeadSweepRunTest < Minitest::Test
     refute state.key?("last_success_at")
   end
 
-  def test_a_wrong_token_or_none_fails_before_claude_runs
+  def test_one_session_is_minted_with_the_root_key_and_carries_both_requests
     @inbox = Inbox.new
-    outcome = runner(stub_claude(GOOD), token: "wrong").run
-    assert_match(/answered 401 \(the token is wrong/, outcome.line)
-    refute File.exist?(File.join(run_dir, "prompt-seen.md"))
+    assert runner(stub_claude(GOOD)).run.ok
 
-    outcome = runner(stub_claude(GOOD), token: nil).run
-    assert_match(/no token: 1Password item cw.outreach-sweep-token/, outcome.line)
+    assert_equal 1, @inbox.mints.size, "the kept session serves the GET and the POST"
+    assert_equal({ "tool" => "lead-validation-sweep", "caller" => "the test" }, JSON.parse(@inbox.mints.first[:body]))
+    assert_equal [ "GET", "POST" ], @inbox.doors.map { |r| r[:method] }
+    assert_equal [ "Bearer #{SESSION}-1" ] * 2, @inbox.doors.map { |r| r[:auth] }
+    written = Dir[File.join(@sweeps, "**", "*")].select { |f| File.file?(f) }.map { |f| File.read(f) }.join + @log.string
+    refute_includes written, SESSION, "no session token in the log or the run folder"
+    refute_includes written, FAKE_ROOT_KEY, "no root key in the log or the run folder"
+  end
+
+  def test_a_session_cw_says_ended_is_minted_again_once_just_in_time
+    %w[expired revoked unknown].each do |code|
+      @inbox = Inbox.new(refusals: [ code ])
+      outcome = runner(stub_claude(GOOD)).run
+      assert outcome.ok, "#{code}: #{outcome.line}"
+      assert_equal 2, @inbox.mints.size, "#{code}: one new mint"
+      assert_equal [ "GET", "GET", "POST" ], @inbox.doors.map { |r| r[:method] }, code
+      assert_equal "Bearer #{SESSION}-2", @inbox.doors.last[:auth], code
+      @inbox.stop
+      FileUtils.rm_rf(@sweeps)
+      session.forget
+    end
+    @inbox = nil
+  end
+
+  def test_a_second_refusal_after_the_new_mint_stops_the_run
+    @inbox = Inbox.new(refusals: %w[expired expired])
+    outcome = runner(stub_claude(GOOD)).run
+    refute outcome.ok
+    assert_match(/has no tooling session \(expired\): .*after one new mint; it was not retried again/, outcome.line)
+    assert_equal 2, @inbox.mints.size
+    assert_equal 2, @inbox.doors.size, "no third try"
+    refute File.exist?(File.join(run_dir, "prompt-seen.md")), "claude never ran"
+  end
+
+  def test_a_refusal_a_retry_cannot_cure_stops_with_the_helpers_message
+    { "wrong_scope" => /carries the scope cw:prospecting, and the endpoint wants another/,
+      "wrong_app" => /session is for commercial-welding, and another app was called/,
+      "tool_not_registered" => %r{is not registered under hank\. Fix: add it to config/tools\.yml},
+      "hub_unreachable" => /the hub could not be reached, so no session can be minted or checked/ }.each do |code, fix|
+      @inbox = Inbox.new(refusals: [ code ], refusal_status: code == "hub_unreachable" ? 503 : 401)
+      outcome = runner(stub_claude(GOOD)).run
+      refute outcome.ok, code
+      assert_match(/GET \/_studio\/outreach_sweep has no tooling session \(#{code}\)/, outcome.line)
+      assert_match(fix, outcome.line)
+      assert_equal 1, @inbox.mints.size, "#{code}: no new mint"
+      assert_equal 1, @inbox.doors.size, "#{code}: no retry"
+      refute File.exist?(File.join(run_dir, "prompt-seen.md")), "#{code}: claude never ran"
+      refute state.key?("last_success_at")
+      @inbox.stop
+      session.forget
+    end
+    @inbox = nil
+  end
+
+  def test_a_hub_that_does_not_answer_the_mint_stops_the_run
+    @inbox = Inbox.new
+    outcome = runner(stub_claude(GOOD), session: session(hub: "http://127.0.0.1:9")).run
+    refute outcome.ok
+    assert_match(/has no tooling session \(hub_unreachable\): the hub could not be reached/, outcome.line)
+    assert_empty @inbox.requests, "CW was never called without a session"
+  end
+
+  def test_a_missing_root_key_stops_with_a_line_naming_the_sop
+    @inbox = Inbox.new
+    File.delete(@item_file)
+    outcome = runner(stub_claude(GOOD)).run
+    refute outcome.ok
+    assert_match(/has no tooling session \(root_key_unreadable\): hank's root key could not be read/, outcome.line)
+    assert_includes outcome.line, "Fix: run the tool-root-key SOP (`bin/sop tool-root-key`)"
+    assert_empty @inbox.requests, "no mint and no CW call without a root key"
+    refute File.exist?(File.join(run_dir, "prompt-seen.md"))
+    assert_equal outcome.line, @notes.last, "the operator's notification carries the same line"
+  end
+
+  def test_a_401_with_no_session_code_is_reported_as_cw_answered_it
+    @inbox = Inbox.new(refusals: [ "not_a_session_code" ])
+    outcome = runner(stub_claude(GOOD)).run
+    assert_match(/answered 401 \(CW refused the tooling session; refused\)/, outcome.line)
+    assert_equal 1, @inbox.mints.size
+  end
+
+  # The static token is gone: neither file reads 1Password for the sweep.
+  def test_no_static_token_is_read
+    source = File.read(BIN) + File.read(LIB)
+    refute_match(/outreach-sweep-token|read_ref|OpVaults/, source)
+    assert_includes File.read(BIN), "ToolSession::Client.new(soul: LeadSweep::SOUL, tool: LeadSweep::TOOL"
+    tool = ToolRegistry.find(LeadSweep::TOOL)
+    assert_equal [ "hank", "cw:prospecting", "commercial-welding" ], [ tool.soul, tool.scope, tool.app ]
+    %w[GET POST].each { |verb| assert_includes tool.endpoints, "#{verb} #{LeadSweep::ENDPOINT}" }
   end
 
   def test_a_repeated_batch_is_a_success
@@ -206,7 +326,7 @@ class LeadSweepRunTest < Minitest::Test
 
   def test_the_next_run_starts_at_the_last_success
     @inbox = Inbox.new
-    LeadSweep::State.new(File.join(@root, "state.json"))
+    LeadSweep::State.new(File.join(@sweeps, "state.json"))
                     .record_success!(ran_at: Time.new(2026, 12, 6, 18, 5, 0), batch_id: "lead-sweep-2026-12-06",
                                      since: Date.new(2026, 11, 26), run_dir: "/x")
     assert runner(stub_claude(GOOD)).run.ok
@@ -223,16 +343,16 @@ class LeadSweepRunTest < Minitest::Test
     sweep["news"][0]["published_on"] = day
     claude = stub_claude(sweep)
     log = File.join(@dir, "lead-sweep.log")
-    env = SessionEnv.neutralized("PATH" => "#{File.dirname(claude)}:#{ENV.fetch('PATH')}", "LEAD_SWEEP_ROOT" => @root,
+    env = SessionEnv.neutralized("PATH" => "#{File.dirname(claude)}:#{ENV.fetch('PATH')}", "LEAD_SWEEP_ROOT" => @sweeps,
             "LEAD_SWEEP_LOG" => log, "LEAD_SWEEP_KEEP_AWAKE" => "off", "LEAD_SWEEP_NOTIFY" => "off",
             "LEAD_SWEEP_BASE_URL" => "http://127.0.0.1:9", "OP_SERVICE_ACCOUNT_TOKEN" => nil)
     out, err, status = Open3.capture3(env, RbConfig.ruby, BIN, "run", "--dry-run", "--since", (Date.today - 3).iso8601)
     assert status.success?, "#{out}\n#{err}"
     assert_match(/\(dry run\): 1 lead\(s\), 1 news validated, nothing posted/, out)
-    folder = Dir[File.join(@root, "*")].find { |d| File.directory?(d) }
+    folder = Dir[File.join(@sweeps, "*")].find { |d| File.directory?(d) }
     assert File.file?(File.join(folder, "payload.json"))
     assert_includes File.read(File.join(folder, "prompt.md")), "on or after #{(Date.today - 3).iso8601}"
-    refute File.exist?(File.join(@root, "state.json"))
+    refute File.exist?(File.join(@sweeps, "state.json"))
     assert_includes File.read(log), "dry run"
   end
 
