@@ -7,6 +7,7 @@ require "securerandom"
 require "uri"
 require_relative "mail_cli"
 require_relative "op_meter"
+require_relative "http_retry"
 require_relative "../../lib/agent_setups/discord_verdict"
 
 # bin/agent-setup: Steffon's half of a pending agent's setup (the Pending agents
@@ -83,7 +84,7 @@ module AgentSetupCli
       req = Net::HTTP::Get.new(uri)
       req["Authorization"] = "Bot #{token}"
       req["User-Agent"] = "McRitchieStudio agent-setup (https://mcritchie.studio, 1)"
-      res = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 15) { |h| h.request(req) }
+      res = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 15) { |h| HttpRetry.call { h.request(req) } }
       [ res.code.to_i, (JSON.parse(res.body) rescue nil) ]
     rescue StandardError
       [ 0, nil ]

@@ -9,6 +9,7 @@ require "securerandom"
 require "uri"
 require "yaml"
 require_relative "digest_video"
+require_relative "http_retry"
 
 # A GAME CHARACTER MODEL: one player as he looked in one game, built in layers
 # and filed as a character sheet on a look (docs: the game-character-models SOP,
@@ -363,7 +364,7 @@ module GameModel
                                      "Authorization" => "Bearer #{@api_key}")
       req.body = self.class.multipart(boundary, prompt: prompt, refs: refs, size: size)
       started = Time.now
-      res = @http.start(uri.host, uri.port, use_ssl: true, read_timeout: 600, open_timeout: 15) { |h| h.request(req) }
+      res = @http.start(uri.host, uri.port, use_ssl: true, read_timeout: 600, open_timeout: 15) { |h| HttpRetry.call { h.request(req) } }
       body = JSON.parse(res.body) rescue {}
       raise Failure, "#{File.basename(out)}: HTTP #{res.code} #{body.dig('error', 'message')}" unless res.code == "200"
 

@@ -26,6 +26,7 @@ require "openssl"
 require "time"
 require "uri"
 require_relative "projects_root"
+require_relative "http_retry"
 require_relative "tool_session"
 require_relative "../../lib/task_usage_sandbox"
 
@@ -382,7 +383,7 @@ module LeadSweep
         request["Authorization"] = "Bearer #{token}"
         Net::HTTP.start(@uri.host, @uri.port, use_ssl: @uri.scheme == "https",
                                               open_timeout: @open_timeout, read_timeout: @read_timeout) do |http|
-          http.request(request)
+          HttpRetry.call { http.request(request) }
         end
       end
       body = begin

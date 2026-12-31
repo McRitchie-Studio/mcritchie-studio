@@ -40,6 +40,7 @@ require "open3"
 require "time"
 require "uri"
 require_relative "heroku_api_base"
+require_relative "http_retry"
 
 module HerokuCiKeyRotation
   REPO = "McRitchie-Studio/mcritchie-studio"
@@ -144,7 +145,7 @@ module HerokuCiKeyRotation
       headers.each { |k, v| req[k] = v }
       req.body = JSON.generate(body) if body
       res = Net::HTTP.start(@base.host, @base.port, use_ssl: @base.scheme == "https",
-                                                    open_timeout: 15, read_timeout: 60) { |http| http.request(req) }
+                                                    open_timeout: 15, read_timeout: 60) { |http| HttpRetry.call { http.request(req) } }
       unless res.code.to_i.between?(200, 299)
         # The body of an error is Heroku's own message; it never echoes the key.
         msg = (JSON.parse(res.body.to_s)["message"] rescue res.body.to_s[0, 200]) # rubocop:disable Style/RescueModifier

@@ -10,6 +10,7 @@ require_relative "op_meter"
 require_relative "projects_root"
 require_relative "held_session"
 require_relative "harness_key"
+require_relative "http_retry"
 require_relative "../../lib/task_usage_sandbox"
 
 # AgentApi — the ONE agent-API client behind the narration/insights bin stack
@@ -353,7 +354,9 @@ class AgentApi
     http.use_ssl = (uri.scheme == "https")
     http.open_timeout = @open_timeout
     http.read_timeout = @read_timeout
-    http.request(req)
+    # Narration is best effort and runs in hooks: one retry, and never a wait
+    # longer than the read deadline the caller already accepted.
+    HttpRetry.call(retries: 1, cap: @read_timeout.to_f) { http.request(req) }
   rescue StandardError
     nil
   end

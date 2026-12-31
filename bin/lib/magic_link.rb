@@ -6,6 +6,7 @@ require "socket"
 require "time"
 require "uri"
 require_relative "review_hop"
+require_relative "http_retry"
 require_relative "../../lib/app_catalog"
 
 # The judgment behind `bin/magic-link`: the one standard Magic Link an agent
@@ -313,7 +314,7 @@ module MagicLink
     def http_get(url, timeout)
       uri = URI.parse(url)
       Net::HTTP.start(uri.host, uri.port, open_timeout: timeout, read_timeout: timeout) do |http|
-        res = http.get(uri.request_uri, "Accept" => "application/json")
+        res = HttpRetry.call(cap: timeout) { http.get(uri.request_uri, "Accept" => "application/json") }
         [res.code.to_i, res.body]
       end
     end

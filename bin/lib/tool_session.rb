@@ -7,6 +7,7 @@ require "socket"
 require "time"
 require "uri"
 require_relative "soul_secrets"
+require_relative "http_retry"
 require_relative "../../lib/tool_registry"
 
 # ToolSession: a tool's side of tooling sessions (Alex McRitchie's ruling of
@@ -94,7 +95,7 @@ module ToolSession
     http.read_timeout = 20
     request = Net::HTTP::Post.new(uri.request_uri, { "Content-Type" => "application/json" }.merge(headers))
     request.body = JSON.generate(body)
-    answer = http.request(request)
+    answer = HttpRetry.call { http.request(request) }
     [answer.code.to_i, answer.body.to_s]
   end
 
