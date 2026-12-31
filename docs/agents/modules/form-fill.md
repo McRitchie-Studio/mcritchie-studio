@@ -23,7 +23,7 @@ through that SOP's desk queue, and any new fact is filed through it.
 
 | He sent it by | Where it is |
 |---|---|
-| A file path or a download | Read it where it is. **Never edit the original.** A spreadsheet or Word form: [`bin/form-fill`](../../../lib/form_fill/README.md) |
+| A file path or a download | Read it where it is. **Never edit the original.** A spreadsheet or Word form: `bin/form-fill` (read `lib/form_fill/README.md`) |
 | Email to `team@mcritchie.studio` | The newest `DeskCaptureItem` (below). A form attached to a quarantined item stays sealed. Report it; don't open it |
 
 ```bash
