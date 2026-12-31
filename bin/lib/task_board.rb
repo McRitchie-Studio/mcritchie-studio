@@ -96,7 +96,7 @@ module TaskBoard
       http.write_timeout = open_timeout
     end
     # A 429 is waited out as Retry-After says, capped (bin/lib/http_retry.rb).
-    HttpRetry.call { http.request(req) }
+    HttpRetry.call(deadline: read_timeout) { http.request(req) }
   end
 
   # One request that presents this machine's harness key where the board takes it

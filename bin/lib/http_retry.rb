@@ -16,7 +16,10 @@ require "time"
 #   retries:  how many times to send it again (default 2)
 #   cap:      the longest single wait in seconds (default 30). The hub's throttle
 #             answers Retry-After 60 for a 60-second window, so two capped waits
-#             outlast it. A caller on a deadline passes a smaller cap.
+#             outlast it.
+#   deadline: the read deadline the caller already runs under, when it has one.
+#             Under FAST seconds the caller chose to fail fast (a hook, a
+#             narration call): no retry at all. Otherwise no wait is longer.
 #   on_wait:  ->(seconds, attempt) { } for a caller that wants to say it is waiting
 #
 #   HTTP_RETRY=off            no retry: the first answer is returned (tests, hooks)
@@ -29,6 +32,8 @@ module HttpRetry
   CAP = 30
   # The wait when Retry-After is missing or unreadable, doubled each attempt.
   FALLBACK = 2
+  # A deadline under this many seconds means "fail fast": never sleep for it.
+  FAST = 10
   STATUS = 429
 
   class << self
@@ -40,7 +45,11 @@ module HttpRetry
 
   module_function
 
-  def call(retries: RETRIES, cap: CAP, on_wait: nil, env: ENV, now: -> { Time.now })
+  def call(retries: RETRIES, cap: CAP, deadline: nil, on_wait: nil, env: ENV, now: -> { Time.now })
+    if deadline
+      retries = 0 if deadline.to_f < FAST
+      cap = [cap.to_f, deadline.to_f].min
+    end
     attempt = 0
     loop do
       response = yield

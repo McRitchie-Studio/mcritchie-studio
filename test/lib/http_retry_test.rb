@@ -111,6 +111,18 @@ class HttpRetryTest < Minitest::Test
     assert_equal 30.0, HttpRetry.ceiling(30, { "HTTP_RETRY_MAX_WAIT" => "90" }), "the override only lowers the cap"
   end
 
+  def test_a_caller_on_a_short_deadline_is_never_made_to_wait
+    last, calls = run_with([ throttled("1"), ok ], deadline: 2)
+    assert_equal [ "429", 1 ], [ last.code, calls ], "a hook's two-second call fails fast"
+    assert_empty @slept
+
+    run_with([ throttled("600"), ok ], deadline: 15)
+    assert_equal [ 15.0 ], @slept, "a longer deadline caps the wait"
+    @slept.clear
+    run_with([ throttled("600"), ok ], deadline: nil)
+    assert_equal [ 30.0 ], @slept
+  end
+
   def test_the_caller_can_say_it_is_waiting
     said = []
     run_with([ throttled("7"), ok ], on_wait: ->(seconds, attempt) { said << [ seconds, attempt ] })

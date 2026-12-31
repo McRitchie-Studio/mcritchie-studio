@@ -354,9 +354,9 @@ class AgentApi
     http.use_ssl = (uri.scheme == "https")
     http.open_timeout = @open_timeout
     http.read_timeout = @read_timeout
-    # Narration is best effort and runs in hooks: one retry, and never a wait
-    # longer than the read deadline the caller already accepted.
-    HttpRetry.call(retries: 1, cap: @read_timeout.to_f) { http.request(req) }
+    # Narration runs in hooks on one- and two-second deadlines: HttpRetry sends
+    # nothing twice for those, and never waits past a longer caller's deadline.
+    HttpRetry.call(retries: 1, deadline: @read_timeout) { http.request(req) }
   rescue StandardError
     nil
   end
