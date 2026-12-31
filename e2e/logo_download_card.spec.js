@@ -19,13 +19,11 @@ const card = (page) => page.locator("[data-test='download-card']");
 
 // Measure a logo's card only once the page has settled: every shown logo image decoded, and the text drawn in the
 // web font. The card's height is the edit panel's, whose text is 2 px taller in Montserrat than in the fallback.
-//
-// THE CAUSE OF THE RED (CI run 52920199472, `industries` 2 px off, and run 42414130705 before it): the engine
-// declares Montserrat `font-display: optional`. A page view whose font misses the first paint keeps the fallback
-// until the next navigation, by design. `document.fonts.ready` still resolves, because the font did load; it is
-// only never drawn. So one of two page views could be measured in the fallback and the other in Montserrat, and
-// no wait on that page view could close the gap. This helper makes the drawn font a condition a wait can reach:
-// it turns the page's own @font-face rules to `swap`, then waits until the body text is measured in the web font.
+// THE CAUSE OF THE RED (CI runs 52920199472 and 42414130705, 2 px off): the engine declares Montserrat
+// `font-display: optional`, so a page view whose font misses the first paint keeps the fallback until the next
+// navigation. `document.fonts.ready` still resolves, because the font did load; it is only never drawn, and no
+// wait on that page view closes the gap. So this turns the page's own @font-face rules to `swap`, which makes the
+// drawn font a condition a wait can reach, then waits until the body text is measured in the web font.
 async function settled(page) {
   await page.waitForFunction(() =>
     [...document.querySelectorAll("img[data-test='logo-image']")].every((img) => !img.offsetParent || (img.complete && img.naturalWidth > 0))

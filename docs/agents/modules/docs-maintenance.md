@@ -145,7 +145,7 @@ its H1. A kind has a line cap in `config/doc_budgets.yml`.
 | `dream` | A good past answer |
 
 - A page over its cap may only shrink, and so may the tree. The check compares
-  both with the merge base. To add a line, cut a line.
+  both with the merge base. To add a line, cut a line. An eject's revert on `release` restores lines and is not growth: when every commit since the merge base is a faithful revert, the base is HEAD (`TestHealth.base_ref`).
 - A new page fits its cap. A page that a pull request adds or edits names its
   kind. The kind line is not counted.
 - `bin/doc-budget` prints every break. After a cut, `bin/doc-budget record`
