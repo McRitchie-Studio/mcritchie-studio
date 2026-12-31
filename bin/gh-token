@@ -495,6 +495,8 @@ def refresh(identity)
       write_store(store)
     end
     purge_legacy!(identity)
+    # This return is ahead of record_mint!, which is what clears a recorded failure.
+    SecretCache.clear_failure!("github.#{identity}")
     return token
   end
 
