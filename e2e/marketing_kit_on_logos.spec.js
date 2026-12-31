@@ -1,4 +1,4 @@
-// [e2e] Each brand's Google marketing kit on /logos (tasks marketing-kit-on-logos, logos-table-columns-tidy): in the Apps
+// [e2e] Each brand's Google marketing kit on /branding_kits (tasks marketing-kit-on-logos, logos-table-columns-tidy): in the Apps
 // and kits column, a chip with the Google Drive mark, the account that owns the kit and its status mark on the right,
 // opening the Drive folder in a new tab; a brand with no kit has a hollow "No Google kit" chip. Seeded in e2e/seed.rb
 // (turf has a kit; no spec saves turf's logos, so it stays Up to date).
@@ -10,7 +10,7 @@ const chip = (page, brand) => page.locator(`[data-test='kit-chip'][data-kind='go
 async function open(page, width) {
   await page.setViewportSize({ width, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos");
+  await page.goto("/branding_kits");
 }
 
 test("a brand with a Google kit has an Up to date chip that opens its Drive folder", async ({ page }) => {

@@ -1,11 +1,11 @@
-// [e2e] /logos/welding_v2?type=navbar&rule=3&guides=1 (task welding-llc-and-v2-helmet) —
+// [e2e] /branding_kits/welding_v2?type=navbar&rule=3&guides=1 (task welding-llc-and-v2-helmet) —
 // Commercial Welding v2's rule-of-3 guide drawings (its helmet is wider than v1's: the box
 // is widened to centre it) fit their plates at 1280 without the plate scrolling, and the
 // table lists v2 in the row after v1 so the two compare side by side.
 const { test, expect } = require("@playwright/test");
 const { loginWithMagicLink } = require("./helpers");
 
-const PAGE = "/logos/welding_v2?type=navbar&rule=3&guides=1";
+const PAGE = "/branding_kits/welding_v2?type=navbar&rule=3&guides=1";
 const plates = (page) => page.locator("[data-scroll-tab-stop]");
 
 async function open(page, path, width) {
@@ -37,7 +37,7 @@ test("welding v2 rule-of-3 guides: every plate fits its drawing at 1280, with no
 });
 
 test("welding v1 and v2 sit in neighbouring rows of the logo table", async ({ page }) => {
-  await open(page, "/logos", 1280);
+  await open(page, "/branding_kits", 1280);
   const brands = await page.locator("[data-test='logo-brand-row']").evaluateAll((rows) => rows.map((row) => row.dataset.brand));
   expect(brands.indexOf("welding_v2")).toBe(brands.indexOf("welding") + 1);
   await expect(page.locator("[data-test='logo-brand-row'][data-brand='welding'] th > a")).toHaveText("Commercial Welding v1");

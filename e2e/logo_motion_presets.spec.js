@@ -1,7 +1,7 @@
 // [e2e] The brand page's Motion tab (task logo-motion-presets; epic logo-motion, phase 1): it plays a preset on the
 // brand's own kit logo, measured at runtime (the same presets on two brands, Turf Monster and Commercial Welding v2,
 // with no per-brand code), the scrubber steps through it, reduced motion holds the finished logo, and Save as default
-// stores the kit's motion, which the kit status line then names. The save is cleared at the end, so the other /logos
+// stores the kit's motion, which the kit status line then names. The save is cleared at the end, so the other /branding_kits
 // specs see no motion.
 const { test, expect } = require("@playwright/test");
 const { loginWithMagicLink } = require("./helpers");
@@ -25,7 +25,7 @@ async function ready(page) {
 test("the Motion tab plays Particle resolve on Turf Monster's kit logo, and the scrubber steps through it", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await open(page, "/logos/turf?type=motion&preset=particle_resolve");
+  await open(page, "/branding_kits/turf?type=motion&preset=particle_resolve");
   await ready(page);
   const svg = page.locator("[data-test='motion-stage'] svg[data-test='motion-svg']");
   await expect(svg).toHaveCount(1);
@@ -46,14 +46,14 @@ test("the Motion tab plays Particle resolve on Turf Monster's kit logo, and the 
 test("the same preset plays on Commercial Welding v2's Navbar Logo, and Save as default stores the kit's motion", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await open(page, "/logos/welding_v2?type=motion&preset=particle_resolve&logo=navbar");
+  await open(page, "/branding_kits/welding_v2?type=motion&preset=particle_resolve&logo=navbar");
   await ready(page);
   await expect(page.locator("[data-test='motion-preset'][data-preset='weight_flick']")).toHaveCount(0);
   // Other specs save welding_v2's logo choices in the same database, so only the motion part of the line is this spec's.
   await expect(page.locator("[data-test='kit-status']")).not.toContainText("motion:");
 
   await page.locator("[data-test='motion-save']").click();
-  await page.waitForURL(/\/logos\/welding_v2\?type=motion#motion$/);
+  await page.waitForURL(/\/branding_kits\/welding_v2\?type=motion#motion$/);
   await expect(page.getByText("Saved the kit's motion: Particle resolve on the Navbar Logo.")).toBeVisible();
   await expect(page.locator("[data-test='kit-status']")).toContainText("motion: Particle resolve on the Navbar Logo");
   await expect(player(page)).toHaveAttribute("data-preset", "particle_resolve");
@@ -69,7 +69,7 @@ test("the same preset plays on Commercial Welding v2's Navbar Logo, and Save as 
 
 test("under reduced motion the stage holds the finished logo and Play runs it", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await open(page, "/logos/studio?type=motion&preset=weight_flick");
+  await open(page, "/branding_kits/studio?type=motion&preset=weight_flick");
   await ready(page);
   await expect(player(page)).toHaveAttribute("data-motion-state", "done");
   await expect(page.locator("[data-test='motion-toggle']")).toHaveText("Play");

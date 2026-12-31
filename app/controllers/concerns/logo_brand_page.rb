@@ -60,7 +60,7 @@ module LogoBrandPage
     @download_format = download_format(params[:download_format])
   end
 
-  # The /logos table's download format (task logos-index-download-formats): ?download_format= png, svg or jpeg, PNG
+  # The /branding_kits table's download format (task logos-index-download-formats): ?download_format= png, svg or jpeg, PNG
   # unless asked. Read on every page so every link carries it (LogosHelper#logo_page_params) and the table opens on it
   # again; anything else is refused, as every other logo param is.
   DOWNLOAD_FORMATS = { png: "PNG", svg: "SVG", jpeg: "JPEG" }.freeze

@@ -145,7 +145,7 @@ category; a new software key lands under Other until it is named in
    vault icon. Under its workspace in `config/workspace_icons.yml`, set `logo:`
    to `{ brand: <key> }` when the logo studio has the brand
    (`config/logo_brands.yml`; the page draws its kit icon, light and dark, as
-   `/logos` does), else to `{ file: client_logos/<workspace>.svg }`, a mark copied
+   `/branding_kits` does), else to `{ file: client_logos/<workspace>.svg }`, a mark copied
    from the client app's `public/` into `app/assets/images/client_logos/`. Never
    link into another app. `test/models/client_logo_test.rb` checks every entry.
 

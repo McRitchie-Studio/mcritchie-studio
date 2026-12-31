@@ -22,7 +22,7 @@ async function loaded(page) {
 test("switching to Original changes every logo and its download, and Alt changes them back", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos/welding?type=stacked&colouring=alt");
+  await page.goto("/branding_kits/welding?type=stacked&colouring=alt");
   await loaded(page);
   for (const src of await attrs(images(page), "src")) expect(src).not.toContain("colouring=");
   for (const href of await attrs(downloads(page), "href")) expect(href).not.toContain("colouring=");
@@ -48,7 +48,7 @@ test("switching to Original changes every logo and its download, and Alt changes
 test("Studio offers Alt only: Original is disabled", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos/studio");
+  await page.goto("/branding_kits/studio");
   await expect(page.locator("[data-test='colouring-option'][data-colouring='original']")).toHaveAttribute("aria-disabled", "true");
   const bodyFits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(bodyFits, "the page body does not scroll sideways at 375").toBe(true);
@@ -57,10 +57,10 @@ test("Studio offers Alt only: Original is disabled", async ({ page }) => {
 test("Save as default on Commercial Welding's With tagline, then the bare Stacked tab opens on it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos/welding?type=stacked&form=tagline");
+  await page.goto("/branding_kits/welding?type=stacked&form=tagline");
   await page.locator("[data-test='logo-controls'] [data-test='kit-save-default']").click();
-  await page.waitForURL(/\/logos\/welding\?type=stacked$/);
-  await page.goto("/logos/welding?type=stacked");
+  await page.waitForURL(/\/branding_kits\/welding\?type=stacked$/);
+  await page.goto("/branding_kits/welding?type=stacked");
   await expect(page.locator("a[data-test='form-option'][aria-current='true']")).toHaveText("With tagline");
   await expect(page.locator("[data-test='kit-default-state']")).toHaveText("Showing the kit default.");
   await page.locator("a[data-test='form-option'][data-form='two_line']").click();
@@ -69,7 +69,7 @@ test("Save as default on Commercial Welding's With tagline, then the bare Stacke
   await expect(page.locator("a[data-test='form-option'][aria-current='true']")).toHaveText("With tagline");
   // Leave the seed as it was: clear the saved choice.
   await page.locator("[data-test='kit-clear']").click();
-  await page.waitForURL(/\/logos\/welding/);
-  await page.goto("/logos/welding?type=stacked");
+  await page.waitForURL(/\/branding_kits\/welding/);
+  await page.goto("/branding_kits/welding?type=stacked");
   await expect(page.locator("a[data-test='form-option'][aria-current='true']")).toHaveText("Two lines");
 });

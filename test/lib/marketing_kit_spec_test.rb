@@ -52,7 +52,7 @@ class MarketingKitSpecTest < ActiveSupport::TestCase
     with_kit(edit: unknown) { |path| assert_match(/unknown palette key headline/, assert_raises(MarketingKit::Error) { MarketingKit::Spec.load(path) }.message) }
   end
 
-  test "a brand key names the /logos brand, and the owner is drive.subject" do
+  test "a brand key names the /branding_kits brand, and the owner is drive.subject" do
     load_kit { |spec| assert_nil spec.logo_brand }
     load_kit(edit: ->(d) { d["brand"] = "welding_v2" }) do |spec|
       assert_equal "welding_v2", spec.logo_brand
@@ -75,7 +75,7 @@ class MarketingKitSpecTest < ActiveSupport::TestCase
     "unlisted favourite" => [->(d) { d["photos"]["favourites"] << "ghost.jpg" }, /not listed in photos.items: ghost.jpg/],
     "unknown slot" => [->(d) { d["photos"]["slots"]["hero"] = "shop-floor.jpg" }, /unknown photo slot hero/],
     "no cover slot" => [->(d) { d["photos"]["slots"].delete("cover") }, /slots.cover is required/],
-    "brand not on /logos" => [->(d) { d["brand"] = "nike" }, /brand nike is not a \/logos brand/],
+    "brand not on /branding_kits" => [->(d) { d["brand"] = "nike" }, /brand nike is not a \/branding_kits brand/],
     "a share domain that is a URL" => [->(d) { d["drive"]["share_domains"] = ["https://example.com"] }, /plain domains .*https:\/\/example.com/],
     "a share domain that is an address" => [->(d) { d["drive"]["share_domains"] = ["owner@example.com"] }, /plain domains .*owner@example.com/],
     "share domains not a list" => [->(d) { d["drive"]["share_domains"] = "example.com" }, /share_domains must be a list/]

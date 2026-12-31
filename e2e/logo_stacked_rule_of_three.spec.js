@@ -1,4 +1,4 @@
-// [e2e] /logos/welding_v2?type=stacked (task stacked-rule-of-three): the Stacked tab's
+// [e2e] /branding_kits/welding_v2?type=stacked (task stacked-rule-of-three): the Stacked tab's
 // Proportion control switches Commercial Welding v2's Stacked Logo from 3-2-1 to the rule
 // of three, the URL says so, and the drawing changes: the icon is a third of the name's
 // width, so its box is narrower and sits further in from the name's left edge.
@@ -20,7 +20,7 @@ async function drawing(page) {
 test("welding_v2 stacked: Rule of three draws a narrower icon, a third of the name", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos/welding_v2?type=stacked");
+  await page.goto("/branding_kits/welding_v2?type=stacked");
 
   const current = page.locator("a[data-test='proportion-option'][aria-current='true']");
   await expect(current).toHaveText("3-2-1");

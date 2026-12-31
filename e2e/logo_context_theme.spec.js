@@ -1,4 +1,4 @@
-// [e2e] /logos and /logos/:brand (task brand-gallery-palette-and-theme): the Context control
+// [e2e] /branding_kits and /branding_kits/:brand (task brand-gallery-palette-and-theme): the Context control
 // drives the hub's own theme. The page opens in whatever theme the hub is already in and
 // shows that theme's logos (CSS on html.dark, no request); Light and Dark flip the theme as
 // the moon icon does (html.dark and localStorage 'theme'); Watermark turns the page dark and
@@ -32,7 +32,7 @@ const visibleTones = (page, selector = "[data-test='logo-cluster'] img[data-test
   );
 
 test("logos index opens in the hub's dark theme with the dark logos and the Context control on Dark", async ({ page }) => {
-  await openIn(page, "dark", "/logos");
+  await openIn(page, "dark", "/branding_kits");
   expect(await isDark(page)).toBe(true);
   await expect(page.locator("#logo-context")).toHaveValue("dark");
   expect(await visibleTones(page)).toEqual(["dark"]);
@@ -41,14 +41,14 @@ test("logos index opens in the hub's dark theme with the dark logos and the Cont
 });
 
 test("logos index opens in the hub's light theme with the light logos and the Context control on Light", async ({ page }) => {
-  await openIn(page, "light", "/logos");
+  await openIn(page, "light", "/branding_kits");
   expect(await isDark(page)).toBe(false);
   await expect(page.locator("#logo-context")).toHaveValue("light");
   expect(await visibleTones(page)).toEqual(["light"]);
 });
 
 test("choosing Dark then Light flips the hub theme like the moon icon, with no page load", async ({ page }) => {
-  await openIn(page, "light", "/logos");
+  await openIn(page, "light", "/branding_kits");
   const before = page.url();
   await page.evaluate(() => { window.__sameDocument = true; });
 
@@ -68,14 +68,14 @@ test("choosing Dark then Light flips the hub theme like the moon icon, with no p
 });
 
 test("the moon icon's switch moves the Context control with it", async ({ page }) => {
-  await openIn(page, "light", "/logos");
+  await openIn(page, "light", "/branding_kits");
   await page.evaluate(() => window.Alpine.store("theme").toggle());
   await expect(page.locator("#logo-context")).toHaveValue("dark");
   expect(await visibleTones(page)).toEqual(["dark"]);
 });
 
 test("Watermark turns the page dark and shows the watermark logos; Light leaves it", async ({ page }) => {
-  await openIn(page, "light", "/logos/studio");
+  await openIn(page, "light", "/branding_kits/studio");
   await Promise.all([page.waitForURL(/context=watermark/), page.selectOption("#logo-context", "watermark")]);
   await wired(page, true);
   expect(await isDark(page)).toBe(true);
@@ -92,9 +92,9 @@ test("Watermark turns the page dark and shows the watermark logos; Light leaves 
 });
 
 test("after Back to the gallery (Turbo's cached copy) the Context control still drives the theme", async ({ page }) => {
-  await openIn(page, "light", "/logos");
+  await openIn(page, "light", "/branding_kits");
   await page.evaluate(() => { window.__sameDocument = true; });
-  await Promise.all([page.waitForURL(/\/logos\/studio/), page.click("a[href^='/logos/studio']")]);
+  await Promise.all([page.waitForURL(/\/branding_kits\/studio/), page.click("a[href^='/branding_kits/studio']")]);
   await page.waitForSelector("[data-test='brand-kit']");
   await page.goBack();
   // The index's own cluster, so the control is the restored index's and not the brand page's still on screen.
@@ -106,7 +106,7 @@ test("after Back to the gallery (Turbo's cached copy) the Context control still 
 });
 
 test("an explicit watermark link opens dark, whatever theme the hub was in", async ({ page }) => {
-  await openIn(page, "light", "/logos?context=watermark");
+  await openIn(page, "light", "/branding_kits?context=watermark");
   expect(await isDark(page)).toBe(true);
   expect(await storedTheme(page)).toBe("dark");
   await expect(page.locator("#logo-context")).toHaveValue("watermark");
@@ -114,7 +114,7 @@ test("an explicit watermark link opens dark, whatever theme the hub was in", asy
 });
 
 test("logos index at 375 in dark: the clusters fit and the page body never scrolls sideways", async ({ page }) => {
-  await openIn(page, "dark", "/logos", 375);
+  await openIn(page, "dark", "/branding_kits", 375);
   const bodyFits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(bodyFits).toBe(true);
   expect(await visibleTones(page)).toEqual(["dark"]);
@@ -122,7 +122,7 @@ test("logos index at 375 in dark: the clusters fit and the page body never scrol
 
 test("a palette swatch copies its hex on click and says so, then shows the hex again", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await openIn(page, "light", "/logos/studio");
+  await openIn(page, "light", "/branding_kits/studio");
   const swatch = page.locator("[data-test='brand-colours'] [data-test='logo-swatch'][data-hex='#635BB2']");
   await swatch.locator("button").click();
   await expect(swatch.locator("[data-test='logo-swatch-hex']")).toHaveText(/Copied|Copy failed/);
@@ -135,7 +135,7 @@ test("a palette swatch copies its hex on click and says so, then shows the hex a
 // names it in the status rather than repeating it, then shows its own label again.
 test("a spectrum step copies its hex, and Copy CSS tokens copies every step and says CSS tokens", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await openIn(page, "light", "/logos/welding_v2");
+  await openIn(page, "light", "/branding_kits/welding_v2");
   const step = page.locator("[data-test='logo-spectrum-step'][data-step='700'][data-hex='#2D5E8E']");
   await expect(step.locator("[data-test='logo-spectrum-brand']")).toHaveText("Brand");
   await step.locator("button").click();
@@ -154,7 +154,7 @@ test("a spectrum step copies its hex, and Copy CSS tokens copies every step and 
 });
 
 test("at phone width the spectrum stacks into one column and the page does not scroll sideways", async ({ page }) => {
-  await openIn(page, "light", "/logos/welding_v2", 390);
+  await openIn(page, "light", "/branding_kits/welding_v2", 390);
   const lefts = await page.locator("[data-test='logo-spectrum-ramp']").first().locator("[data-test='logo-spectrum-step']")
     .evaluateAll((steps) => [...new Set(steps.map((step) => Math.round(step.getBoundingClientRect().left)))]);
   expect(lefts).toHaveLength(1);

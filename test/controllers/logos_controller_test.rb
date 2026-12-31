@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# [component] /logos through the routes: admin only on every action, the index
+# [component] /branding_kits through the routes: admin only on every action, the index
 # row per brand with one logo of each type (icon, Navbar Logo, Stacked Logo),
 # the brand page's rules, texts, guides toggle, download and copy, and the three
 # SVG endpoints' headers and refusals. Task brand-gallery-palette-and-theme: no
@@ -15,7 +15,7 @@ class LogosControllerTest < ActionDispatch::IntegrationTest
   SAMPLES = { "icon" => [{}, "icon"], "navbar" => [{ rule: 4, text: "second" }, "navbar logo, rule of 4, second word leads"],
               "stacked" => [{ text: "first" }, "stacked logo, %<form>s, first word leads"] }.freeze
   # The index's stacked sample is each brand's own form.
-  OWN_FORMS = { "studio" => "two_line", "industries" => "two_line", "turf" => "one_line", "welding" => "two_line", "welding_v2" => "two_line",
+  OWN_FORMS = { "studio" => "two_line", "industries" => "two_line", "east49" => "two_line", "turf" => "one_line", "welding" => "two_line", "welding_v2" => "two_line",
                 "cooling" => "three_line" }.freeze
 
   setup do
@@ -143,6 +143,8 @@ class LogosControllerTest < ActionDispatch::IntegrationTest
     "studio" => [["Ink", "#1A1535"], ["Violet", "#8E82FE"], ["Deep Violet", "#635BB2"], ["Violet Mist", "#EEECFF"], ["White", "#FFFFFF"]],
     "industries" => [["Forge Orange", "#C8661F"], ["Ember Orange", "#E07B2E"], ["Charcoal Steel", "#262A30"], ["Gunmetal", "#59606A"],
                      ["Brushed Steel", "#8C939C"], ["Light Steel", "#D3D6DA"], ["Shop Black", "#141516"], ["White", "#FFFFFF"]],
+    "east49" => [["Forge Orange", "#C8661F"], ["Ember Orange", "#E07B2E"], ["Charcoal Steel", "#262A30"], ["Gunmetal", "#59606A"],
+                 ["Brushed Steel", "#8C939C"], ["Light Steel", "#D3D6DA"], ["Shop Black", "#141516"], ["White", "#FFFFFF"]],
     "turf" => [["Brand Green", "#4BAF50"], ["Forest", "#2E7D32"], ["Deep Green", "#1A550D"], ["Grass", "#5C972A"], ["Cream", "#F0EBCF"],
                ["Ink", "#1A1535"], ["Violet", "#8E82FE"]],
     "welding" => [["Welding Blue", "#2D5E8E"], ["Spark Orange", "#D7602E"], ["Ember", "#F08A5A"], ["White", "#FFFFFF"]]
@@ -283,6 +285,7 @@ class LogosControllerTest < ActionDispatch::IntegrationTest
   ROLES = {
     "studio" => [%w[Display Montserrat], %w[Text Montserrat], %w[Tagline Montserrat]],
     "industries" => [%w[Display Montserrat], %w[Text Montserrat], %w[Tagline Montserrat]],
+    "east49" => [%w[Display Montserrat], %w[Text Montserrat], %w[Tagline Montserrat]],
     "turf" => [%w[Display Montserrat], %w[Text Montserrat]],
     "welding" => [["Display", "Traced lettering"], %w[Tagline Montserrat]],
     "welding_v2" => [["Display", "Traced lettering"], %w[Tagline Montserrat]],
@@ -334,7 +337,7 @@ class LogosControllerTest < ActionDispatch::IntegrationTest
     get logos_path
     assert_response :success
 
-    assert_equal %w[studio industries turf welding welding_v2 cooling], css_select("[data-test='logo-brand-row']").map { |row| row["data-brand"] }
+    assert_equal %w[studio industries east49 turf welding welding_v2 cooling], css_select("[data-test='logo-brand-row']").map { |row| row["data-brand"] }
     assert_equal [%w[Display Montserrat], %w[Text Montserrat]], hierarchy_shown("[data-brand='turf'] [data-test='logo-typeface']")
     assert_equal [["Display", "Traced lettering"], %w[Tagline Montserrat]],
                  hierarchy_shown("[data-brand='welding'] [data-test='logo-typeface']")
@@ -408,7 +411,7 @@ class LogosControllerTest < ActionDispatch::IntegrationTest
       # The engine page header (task admin-pages-standard-header): the brand is the row's one h1, the type tabs are
       # its tabs, and Context and the kit's save line stand on the line under it.
       assert_select ".page-header[data-test='logo-header']" do
-        assert_select "nav[aria-label='Breadcrumb'] a.page-header-crumb", "Logos"
+        assert_select "nav[aria-label='Breadcrumb'] a.page-header-crumb", "Branding Kits"
         assert_select "h1.page-header-title", "McRitchie Studio"
         assert_select "[data-test='logo-tabs'] [data-test='logo-tab']", 4   # Icon, Navbar Logo, Stacked Logo and Motion
       end
@@ -614,7 +617,7 @@ class LogosControllerTest < ActionDispatch::IntegrationTest
       assert_select "select#logo-context option[selected][value='watermark']", 1
     end
     assert_select "a[data-test='guides-toggle'][href=?]", logo_brand_path("turf", type: "stacked", context: "watermark", rule: 3), text: "Hide"
-    assert_select ".page-header-crumbs a.page-header-crumb[href=?]", logos_path(context: "watermark"), text: "Logos"
+    assert_select ".page-header-crumbs a.page-header-crumb[href=?]", logos_path(context: "watermark"), text: "Branding Kits"
 
     # Light and dark are the hub's theme, which every page keeps already: a link never carries them.
     get logo_brand_path("turf", context: "dark", guides: 1)
@@ -876,13 +879,13 @@ class LogosControllerTest < ActionDispatch::IntegrationTest
 
   test "an asset route's type is its own: a type in the query string cannot change it" do
     log_in_as(@admin)
-    get "/logos/industries/navbar?type=icon&rule=4&text=second"
+    get "/branding_kits/industries/navbar?type=icon&rule=4&text=second"
     assert_response :success
     assert_equal Logos::NavbarLogo.new("industries").svg(rule: 4, text: :second), response.body
-    get "/logos/industries/icon?type=sepia"
+    get "/branding_kits/industries/icon?type=sepia"
     assert_response :success
     assert_equal Logos::NavbarLogo.new("industries").icon_svg, response.body
-    get "/logos/industries/sepia"
+    get "/branding_kits/industries/sepia"
     assert_response :not_found
   end
 

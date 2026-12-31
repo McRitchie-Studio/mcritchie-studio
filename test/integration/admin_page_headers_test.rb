@@ -47,9 +47,9 @@ class AdminPageHeadersTest < ActionDispatch::IntegrationTest
       "generator kit" => [ email_image_generator_path("turf-monster"), "#{EmailImages::BrandKit.find('turf-monster').label} email images",
                            [ ADMIN, BASEMENT, "Email images", "Generator" ] ],
       "email brief" => [ email_image_path(@brief), "“Header Check”", [ ADMIN, BASEMENT, "Email images" ] ],
-      "logos compare" => [ logos_compare_path, "Compare kits", [ ADMIN, "Logos" ] ],
-      "logo brand" => [ logo_brand_path("studio"), "McRitchie Studio", [ ADMIN, "Logos" ] ],
-      "logo motion" => [ logo_brand_path("studio", type: "motion"), "McRitchie Studio", [ ADMIN, "Logos" ] ],
+      "logos compare" => [ logos_compare_path, "Compare kits", [ ADMIN, "Branding Kits" ] ],
+      "logo brand" => [ logo_brand_path("studio"), "McRitchie Studio", [ ADMIN, "Branding Kits" ] ],
+      "logo motion" => [ logo_brand_path("studio", type: "motion"), "McRitchie Studio", [ ADMIN, "Branding Kits" ] ],
       "look" => [ person_appearance_path(@person.slug, @look.slug), @person.full_name, [ ADMIN, BASEMENT, "People", @person.full_name ] ],
       # S9: a title and a lead.
       "csp reports" => [ admin_csp_reports_path, "CSP reports", [ ADMIN, BASEMENT ] ],
@@ -66,7 +66,7 @@ class AdminPageHeadersTest < ActionDispatch::IntegrationTest
       "body archetypes" => [ body_archetypes_path, "Body archetypes", [ ADMIN, BASEMENT ] ],
       "characters" => [ characters_path, "Characters", [ ADMIN, BASEMENT ] ],
       "email images" => [ email_images_path, "Email images", [ ADMIN, BASEMENT ] ],
-      "logos" => [ logos_path, "Logos", [ ADMIN ] ],
+      "logos" => [ logos_path, "Branding Kits", [ ADMIN ] ],
       # S10: an h2 for the title.
       "contents" => [ contents_path, "Content Pipeline", [ ADMIN, BASEMENT ] ],
       "news" => [ news_index_path, "News Pipeline", [ ADMIN, BASEMENT ] ],
@@ -201,7 +201,7 @@ class AdminPageHeadersTest < ActionDispatch::IntegrationTest
       assert_equal %w[icon navbar stacked motion], css_select("a.page-header-tab[data-test=logo-tab]").map { |a| a["data-type"] }
       assert_equal [ "stacked" ], css_select("a[data-test=logo-tab][aria-current=page]").map { |a| a["data-type"] }
     end
-    assert_select "#{ROW} a.page-header-crumb[href=?]", logos_path(context: "watermark"), text: "Logos"
+    assert_select "#{ROW} a.page-header-crumb[href=?]", logos_path(context: "watermark"), text: "Branding Kits"
     assert_select "[data-test=logo-header-bar] form[data-test=context-form][action=?]", logo_brand_path("turf")
     assert_select "[data-test=logo-header-bar] [data-test=kit-status] a", 1
 

@@ -1,4 +1,4 @@
-// [e2e] The /logos table's downloads (task logos-index-download-formats; Alex McRitchie 2026-10-27): each row's Download
+// [e2e] The /branding_kits table's downloads (task logos-index-download-formats; Alex McRitchie 2026-10-27): each row's Download
 // Navbar, Stacked and Icon links sit in the brand column; the header's Download format (PNG, SVG, JPEG) opens on PNG
 // and sets every row's links; a PNG or JPEG is drawn in the browser at the type's default preset, a JPEG on the tone's
 // solid background.
@@ -21,7 +21,7 @@ async function download(page, locator) {
 }
 
 test("the table opens on PNG and a row's Navbar downloads as an 800-wide transparent PNG", async ({ page }) => {
-  await open(page, "/logos");
+  await open(page, "/branding_kits");
   const control = page.locator("[data-test='download-format-control']");
   await expect(control).toBeVisible();
   await expect(control.locator("[aria-current='true']")).toHaveText("PNG");
@@ -35,7 +35,7 @@ test("the table opens on PNG and a row's Navbar downloads as an 800-wide transpa
 });
 
 test("in JPEG a row's Icon downloads as a JPEG at its 512 preset, and SVG gives the SVG itself", async ({ page }) => {
-  await open(page, "/logos?download_format=jpeg");
+  await open(page, "/branding_kits?download_format=jpeg");
   await expect(page.locator("[data-test='download-format-control'] [aria-current='true']")).toHaveText("JPEG");
   const jpeg = await download(page, link(page, "welding_v2", "icon"));
   expect(jpeg.bytes.subarray(0, 3).toString("hex")).toBe("ffd8ff");

@@ -64,7 +64,7 @@ apps:
     workspace: studio
     database: true
     backups: true
-    restore_drilled: null
+    restore_drilled: "2026-12-31"
     description: Flagship hub, SSO source, recovery scripts, agent control plane
 
   - slug: turf-monster
@@ -83,7 +83,7 @@ apps:
     workspace: turf-monster
     database: true
     backups: true
-    restore_drilled: null
+    restore_drilled: "2026-12-31"
     description: Sports pick'em, Solana on-chain through turf-vault
 
   - slug: cyvasse

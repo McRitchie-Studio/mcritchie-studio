@@ -27,7 +27,7 @@
       v1 and v2. Context, Colouring and the download format are forms that change how this page draws, which
       fit none of the header's four kinds of control, so they stand on the line under the row. %>
   <% left, right = LogoComparison.default_pair %>
-  <%= render "studio/page_header", title: "Logos", crumbs: studio_crumbs(:logos), data: { test: "logo-header" },
+  <%= render "studio/page_header", title: "Branding Kits", crumbs: studio_crumbs(:logos), data: { test: "logo-header" },
         menu: [{ label: "Compare kits", href: logos_compare_path({ left:, right: }.merge(logo_page_keeps)), data: { test: "compare-link" } }] %>
   <div class="space-y-1">
     <div class="flex flex-wrap items-center gap-3" data-test="logo-header-bar">

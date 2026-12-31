@@ -2,7 +2,7 @@
 
 > **When to read this:** Drawing a brand's Navbar Logo, icon or Stacked Logo,
 > adding a brand or a weight to the logo data, building on `Logos::NavbarLogo`
-> or `Logos::StackedLogo`, or changing the logo gallery at `/logos`. Colours
+> or `Logos::StackedLogo`, or changing the logo gallery at `/branding_kits`. Colours
 > and the live navbar are in [`theme.md`](theme.md).
 
 A brand has three logo types, all drawn from the same data:
@@ -78,6 +78,7 @@ The brands' originals:
 |-------|----------|-----|
 | `studio` | none | the chest, one colour |
 | `industries` | the kit's own `mcritchie_icon_light.svg` and `_dark.svg` (05_icon): steel gradient, flat edge, ruler ticks; the leading word in the kit wordmark's steel gradient, the other in gunmetal `#41464D` (light) or light steel `#D3D6DA` (dark), as the kit's horizontal logos set them | the set square flat, two solid layers |
+| `east49` | its live logo (`mcritchie-industries` `public/east49th_*.svg`), which draws `industries`' steel icon and wordmark gradient | as `industries` |
 | `turf` | the three-colour head trace; ink `#1A1535` and green on light, white and green on dark | the head's linework alone (`turf_mono`) in the brand green `#4BAF50` |
 | `welding` | the kit's square logo (`COM - Square - Large.png`), traced: a blue silhouette, the opaque white right half and lens window over it, the orange spark; one icon for both tones, since the white fill holds the helmet on a dark page; the name in the kit's blue `#2D5E8E` with the orange `#D7602E` accent and tagline on light, and white with the orange on dark (the kit has no dark lettering) | the two-colour helmet on light; on dark the Original's trace in the kit's colours, so the blue half stays (Alex McRitchie 2026-10-28) |
 | `welding_v2` | v1's Original with the v2 derivation ([below](#commercial-welding-v2)), its lens window cut clear (see-through, not white) | v2's helmet as before |
@@ -189,7 +190,7 @@ same layers, the same fills and the same per-tone icon the Navbar Logo draws.
 
 ### The icon is the atomic unit
 
-Alex McRitchie, 2026-10-11 19:23, on a /logos row whose Stacked Logo (saved in Alt)
+Alex McRitchie, 2026-10-11 19:23, on a /branding_kits row whose Stacked Logo (saved in Alt)
 showed the white single-colour helmet beside an Original Navbar and Icon:
 "Lets make sure the icon is distributed across the other logos. In a way the
 icon can act as an atomic unit that is used elsewhere." (Task
@@ -221,7 +222,7 @@ colouring then governs the **words** (the name and the tagline) only.
   Stacked choice saved while the kit has an icon stores no icon colour of its
   own; an older choice that carries one keeps working, and the kit icon wins
   when it is drawn.
-- **The table.** With a kit icon, each /logos row draws it in its Icon,
+- **The table.** With a kit icon, each /branding_kits row draws it in its Icon,
   Navbar and Stacked tiles. Without one, the Icon tile is the brand's icon in
   the page's colouring (its Original where it has one), and a saved Navbar or
   Stacked choice is drawn exactly as saved, its own icon included, as its brand
@@ -467,6 +468,7 @@ Stacked Logo, and the rake task writes Navbar Logos only.
 |-------|------|-------------|----------|---------|
 | `studio` | traced chest, one layer | Montserrat 800 and 300 | weight | BUILD SMARTER |
 | `industries` | kit set square, two layers, drawn flat in Alt; the kit's steel in the Original | Montserrat 700 and 300 | weight | BUILD BETTER |
+| `east49` (East 49th Industrial) | `industries`' set square, the same icon data | Montserrat 700 and 300: EAST 49TH (`first_words: 2`), then INDUSTRIAL | weight (EAST 49TH, `kit_text: first`) | BUILD BETTER |
 | `turf` | traced head: three solid layers in the Original, its linework alone in Alt and as a watermark | Montserrat 800, tracking -0.025 em | colour | none |
 | `welding` (Commercial Welding v1) | traced helmet: two colours on light, one on dark | its own traced lettering: COMMERCIAL WELDING LLC | colour | BUILDING STRONG CONNECTIONS |
 | `welding_v2` (Commercial Welding v2) | v1's helmet, centred and with the lens moved down ([below](#commercial-welding-v2)) | v1's lettering: COMMERCIAL WELDING | colour | BUILDING STRONG CONNECTIONS |
@@ -477,7 +479,7 @@ logo's accessible label ("Commercial Welding v1"), where the name's own words
 would not tell two versions of a brand apart. Without one, the name's words are
 put in reading case ("McRitchie Industries").
 
-Three things a style may ask for beyond an icon and two Montserrat weights:
+Four things a style may ask for beyond an icon and two Montserrat weights:
 
 - **Its own lettering** (`lettering: welding`). The name's words are looked
   up whole in `brand_lettering.json` and drawn from the brand's traced letters.
@@ -486,6 +488,11 @@ Three things a style may ask for beyond an icon and two Montserrat weights:
   sub-paths). Its word gap is half a cap height like every brand's.
   `highlight: weight`, a `tracking`, or a word the lettering does not hold is
   refused.
+- **A lead of several words** (`first_words: 2`, 1 unless given). East 49th
+  Industrial's name leads with EAST 49TH, two words set the half cap height
+  apart, and ends with INDUSTRIAL (task east-49th-branding-kit). "First word" on
+  this page and in the edit panel means the whole lead. At least one word must
+  be left for the ending.
 - **An ending of several words.** A name is two parts: its first word and its
   ending, everything after it, which may be several words. The ending is one
   word to the logo (one colour and one weight, the half-cap gap only before it,
@@ -696,6 +703,10 @@ It writes 36 files per brand, named
 
 ## The gallery
 
+The gallery was at `/logos` until 2026-12-31 (task east-49th-branding-kit). An old
+link redirects to the same path under `/branding_kits`, query kept. The route
+helpers, controllers and files keep their `logos` names.
+
 An admin gallery (`LogosController`) shows the library's output. Its one store
 is each brand's **kit record** ([below](#the-kit-record)): the Navbar and
 Stacked Logo the brand uses, and its original artwork. It is linked from the
@@ -703,12 +714,12 @@ admin sidebar as **Branding Kits**; the page's own heading still says Logos.
 
 | Route | Shows |
 |-------|-------|
-| `/logos` | One row per brand in `config/logo_brands.yml`. Its **Logos** cell is one tight cluster (`logos/_cluster`): the **Stacked** Logo as a square on the left, the **Navbar** Logo beside it (each the brand's saved kit choice, its badge marked **Saved**, else its default: the Stacked Logo in its own form with the first word leading, the Navbar Logo on the rule of 4 with the second word leading), and the **Icon** as a small square under the Navbar Logo (with a saved kit icon all three draw it; without one each draws exactly what its brand page draws, so a saved choice keeps the icon it was saved with), each a tile with a badge naming its type and linking to its tab of the brand page. The brand cell says when its kit was saved, and under that holds the row's **Download Navbar**, **Download Stacked** and **Download Icon**, each the logo as shown ([below](#the-tables-downloads)). The header's **Download** control (PNG, SVG or JPEG; PNG unless `?download_format=` asks) sets every row's links. From the `xl` breakpoint the cluster never wraps: a Navbar Logo wider than the column's right side (Colorado Commercial Cooling's) scales down in its tile instead of dropping under the square. Then its **Typeface** hierarchy and its **Colours** (below). |
-| `/logos/compare` | **Two brands' kits side by side** ([below](#comparing-two-kits)): `?left=` and `?right=` (Commercial Welding v1 and v2 unless asked), `?type=`, and the shared `?rule=`, `?form=`, `?colouring=`, `?context=` and `?grid=1`. |
-| `/logos/:brand` | The brand's page, **tabbed by logo type**: `?type=icon`, `navbar` (the default) or `stacked`. Each tab shows ONE logo beside the edit panel, then the **Download card** ([below](#the-download-card)) beside the controls: PNG or SVG at six standard sizes or a custom Width × Height, any tone (Copy SVG is on `/logos/compare` only). Under them: **Kit choice** (on the Icon tab, the kit icon), the **Kit** and **Kit originals** cards, then the brand's **Colours** and **Typefaces**, its **Spectrum** and its **Type Scale**. |
-| `/logos/:brand/icon` | The icon as `image/svg+xml`. Params: `tone`, `colouring` (`original`, `alt`), `icon_colour`. Named `<brand>-icon-<tone>[-original].svg`. |
-| `/logos/:brand/navbar` | One Navbar Logo. Params: `rule` (`3`, `4`, `6`), `text` (`homogeneous`, `first`, `second`), `tone` (`light`, `dark`, `watermark`), `guides` (`0`, `1`). Named `<brand>-navbar-rule<3|4|6>-<text>-<tone>[-guides].svg`. |
-| `/logos/:brand/stacked` | One Stacked Logo. Params: `form` (`two_line`, `one_line`, `tagline`: only those the brand draws; absent is its own), `proportion` (`three_two_one`, the default, or `rule_of_three`), `small_line` (`three_two_one`, the default, or `match`), `letter_spacing` (`as_styled`, the default, or `open`), `text`, `tone`, `guides`. Named `<brand>-stacked-<two-line|one-line|tagline>[-rule-of-three][-match][-open]-<text>-<tone>[-guides].svg`. |
+| `/branding_kits` | One row per brand in `config/logo_brands.yml`. Its **Logos** cell is one tight cluster (`logos/_cluster`): the **Stacked** Logo as a square on the left, the **Navbar** Logo beside it (each the brand's saved kit choice, its badge marked **Saved**, else its default: the Stacked Logo in its own form with the first word leading, the Navbar Logo on the rule of 4 with the second word leading), and the **Icon** as a small square under the Navbar Logo (with a saved kit icon all three draw it; without one each draws exactly what its brand page draws, so a saved choice keeps the icon it was saved with), each a tile with a badge naming its type and linking to its tab of the brand page. The brand cell says when its kit was saved, and under that holds the row's **Download Navbar**, **Download Stacked** and **Download Icon**, each the logo as shown ([below](#the-tables-downloads)). The header's **Download** control (PNG, SVG or JPEG; PNG unless `?download_format=` asks) sets every row's links. From the `xl` breakpoint the cluster never wraps: a Navbar Logo wider than the column's right side (Colorado Commercial Cooling's) scales down in its tile instead of dropping under the square. Then its **Typeface** hierarchy and its **Colours** (below). |
+| `/branding_kits/compare` | **Two brands' kits side by side** ([below](#comparing-two-kits)): `?left=` and `?right=` (Commercial Welding v1 and v2 unless asked), `?type=`, and the shared `?rule=`, `?form=`, `?colouring=`, `?context=` and `?grid=1`. |
+| `/branding_kits/:brand` | The brand's page, **tabbed by logo type**: `?type=icon`, `navbar` (the default) or `stacked`. Each tab shows ONE logo beside the edit panel, then the **Download card** ([below](#the-download-card)) beside the controls: PNG or SVG at six standard sizes or a custom Width × Height, any tone (Copy SVG is on `/branding_kits/compare` only). Under them: **Kit choice** (on the Icon tab, the kit icon), the **Kit** and **Kit originals** cards, then the brand's **Colours** and **Typefaces**, its **Spectrum** and its **Type Scale**. |
+| `/branding_kits/:brand/icon` | The icon as `image/svg+xml`. Params: `tone`, `colouring` (`original`, `alt`), `icon_colour`. Named `<brand>-icon-<tone>[-original].svg`. |
+| `/branding_kits/:brand/navbar` | One Navbar Logo. Params: `rule` (`3`, `4`, `6`), `text` (`homogeneous`, `first`, `second`), `tone` (`light`, `dark`, `watermark`), `guides` (`0`, `1`). Named `<brand>-navbar-rule<3|4|6>-<text>-<tone>[-guides].svg`. |
+| `/branding_kits/:brand/stacked` | One Stacked Logo. Params: `form` (`two_line`, `one_line`, `tagline`: only those the brand draws; absent is its own), `proportion` (`three_two_one`, the default, or `rule_of_three`), `small_line` (`three_two_one`, the default, or `match`), `letter_spacing` (`as_styled`, the default, or `open`), `text`, `tone`, `guides`. Named `<brand>-stacked-<two-line|one-line|tagline>[-rule-of-three][-match][-open]-<text>-<tone>[-guides].svg`. |
 
 On the three SVG routes a param the type does not take is not read, and
 `download=1` sends the file as an attachment. The type is the route's own: a
@@ -738,7 +749,7 @@ and checked by `Logos::BrandKit` (`lib/logos/brand_kit.rb`):
   There is no split by light, dark or watermark: those are the logos' fills
   (`tones`, `watermark`), which stay per tone because a dark-text logo still
   needs a light-text version on a dark page. Each colour shows as a swatch with
-  its name and hex; a click copies the hex (`logos/_palette`, `data-copy-hex`). In the /logos table the swatches are
+  its name and hex; a click copies the hex (`logos/_palette`, `data-copy-hex`). In the /branding_kits table the swatches are
   small, four to a column, the columns running sideways in a strip that scrolls inside its cell, so a brand with
   any number of colours keeps its row's height. Studio has five
   (Ink, Violet, Deep Violet, Violet Mist, White), Industries the marketing kit's
@@ -764,7 +775,7 @@ and checked by `Logos::BrandKit` (`lib/logos/brand_kit.rb`):
   shows its name in its own face at a size that steps down with the level
   (`LogosHelper::LOGO_TYPEFACE_SIZES`), under its role; a traced level shows a
   small picture of the brand's name in its lettering instead (`logos/_typefaces`).
-  The /logos table lists every level under its role, each named by its family only, one line at one size, no
+  The /branding_kits table lists every level under its role, each named by its family only, one line at one size, no
   weight; a traced face reads "Traced lettering", with no picture.
 
 A palette colour's hex passes the library's own `#hex` guard, and every name
@@ -773,7 +784,7 @@ when the kit is loaded.
 
 ### Spectrum
 
-Under the kit, the brand page (`/logos/:brand` only, not the index or compare)
+Under the kit, the brand page (`/branding_kits/:brand` only, not the index or compare)
 shows every palette colour as a **spectrum**: an eleven-step ramp, 50 (lightest)
 to 950 (darkest), built by `Logos::Spectrum` (`lib/logos/spectrum.rb`) and drawn
 by `logos/_spectrum`. Nothing is stored; the ramps are worked out from
@@ -847,7 +858,7 @@ font-sizing reel Alex McRitchie sent on 2026-10-28
 
 ### Context is the hub theme
 
-There are **no plates**: every logo on `/logos` and `/logos/:brand` sits on the
+There are **no plates**: every logo on `/branding_kits` and `/branding_kits/:brand` sits on the
 page's own background. The **Context** control (`logos/_context_form`, its
 behaviour in `app/javascript/logo_gallery.js`) drives the hub's own theme, the
 engine's one theme state, which the moon icon also uses (`$store.theme.set()`, which
@@ -872,16 +883,16 @@ the engine's crossfade):
   (`data-logo-theme`). Only `watermark` is carried in the page's links; light and
   dark are the hub's, which every page keeps.
 - Downloads, and Compare's Copy SVG, give the version shown: each logo has a pair per tone,
-  and the theme shows the matching pair. **Copy SVG** (on `/logos/compare`; the brand page has none) carries only its logo's URL
+  and the theme shows the matching pair. **Copy SVG** (on `/branding_kits/compare`; the brand page has none) carries only its logo's URL
   (`data-copy-svg`, the Download's without `download=1`) and fetches the SVG on
-  click (`logo_gallery.js`), so the page carries no SVG of its own (`/logos/turf`
+  click (`logo_gallery.js`), so the page carries no SVG of its own (`/branding_kits/turf`
   went from about 1.5 MB to about 0.26 MB). The clipboard write starts inside the
   click with a promise of the text (`ClipboardItem`), as Safari requires, and falls
   back to fetch-then-`writeText`; the button says Copied or Copy failed.
 
 ### The Colouring control
 
-Beside Context on `/logos` and on a brand page, **Colouring: Original | Alt**
+Beside Context on `/branding_kits` and on a brand page, **Colouring: Original | Alt**
 (`logos/_colouring_control`, plain links) switches every logo on the page, its
 downloads and its copies. A brand page opens on the brand's Original where it
 has one (or its saved kit choice's colouring); the table shows each brand's
@@ -996,7 +1007,7 @@ gives the file; the brand page has no Copy SVG (Compare keeps its own).
 
 ### The Motion tab
 
-`/logos/<brand>?type=motion` (task logo-motion-presets; epic logo-motion, phase 1) plays the brand's own kit logo in
+`/branding_kits/<brand>?type=motion` (task logo-motion-presets; epic logo-motion, phase 1) plays the brand's own kit logo in
 one of the motion presets Alex McRitchie picked on Logo Motion Lab II (2026-10-28). The list is
 `Logos::MotionPreset` (`lib/logos/motion_preset.rb`); each preset is a builder in
 `app/javascript/logo_motion_presets.js`, ported from the Lab's one-brand sketches
@@ -1031,7 +1042,7 @@ Stacked Logo). Under the stage: Play / Pause, a scrubber (it pauses and seeks), 
 motion plays once and holds the finished logo. Under `prefers-reduced-motion` the stage shows the finished logo and Play
 runs it once. Until the stage mounts, and with JavaScript off, the frame shows the finished logo as a picture. **Save as
 default** stores `{"preset", "logo"}` as the kit's `motion_choice` (`BrandKit#save_motion`, through `PATCH
-/logos/<brand>/kit/choice` with `type=motion`), which moves `saved_at`, shows on the kit status line ("motion: Pop and
+/branding_kits/<brand>/kit/choice` with `type=motion`), which moves `saved_at`, shows on the kit status line ("motion: Pop and
 slide on the Stacked Logo") and rides `kit.json`; **Clear saved motion** takes it away.
 
 ### The Download card
@@ -1041,19 +1052,19 @@ one **Download** card (`logos/_download_card`, `app/javascript/logo_download.js`
 
 - **Format** | **Tone**, a half each and centred (task brand-page-split-layout): PNG (the default) or SVG; Dark,
   Light or Watermark (every tone, on every page; it starts on the page's). One full-width **Download** button
-  follows both. The brand page has no Copy SVG; `/logos/compare` keeps it.
+  follows both. The brand page has no Copy SVG; `/branding_kits/compare` keeps it.
 - **Size** (PNG): the type's six standard sizes, `Logos::PngSizes::STANDARD`, each named by its long side (its use
   in the title), then **Custom**. The Icon's are 32, 64, 180 (Apple touch), 256, 512 (the default) and 1024, each
   setting its long side in its **true aspect** (Studio's chest at 512 is 512 × 416); an icon within 1% of square
   (Industries) is N × N. The Navbar and Stacked Logos' are widths 200, 400, 800 (the default), 1200, 2400 and
   4800, the height following; they are never square. The full list (`Logos::PngSizes.presets`) still feeds the
-  /logos table.
+  /branding_kits table.
 - **Width × Height**, centred under Size, always shows the PNG's size; typing in it picks Custom. **Keep aspect
   ratio** sits beside it, enabled only for Custom: on, the side last typed sets the other; off, both sides are as
   typed and the logo is fitted, centred, inside that canvas, and a dotted outline on the page's logo shows the
   canvas. There is no 1:1 toggle: Custom N × N with Keep aspect ratio off pads an icon to a square. A side
   rounds to the nearest pixel, halves up, never below 1, in Ruby and JavaScript alike; no side passes 8192.
-- **No Background**: the card's PNG is transparent. A JPEG, filled white or black, is the /logos table's.
+- **No Background**: the card's PNG is transparent. A JPEG, filled white or black, is the /branding_kits table's.
 - **The PNG is drawn in the browser**: the SVG from its own URL, its root sized to the target, loaded as an
   image, drawn on a canvas of exactly the chosen pixels, saved with `toBlob` as the SVG's name plus
   `-<w>x<h>.png`. The logo's words are outlined paths, so no font is needed, and the SVG is same-origin, so
@@ -1064,7 +1075,7 @@ one **Download** card (`logos/_download_card`, `app/javascript/logo_download.js`
 
 ### The table's downloads
 
-Alex McRitchie, 2026-10-27. Each `/logos` row's brand cell has **Download Navbar**, **Download Stacked** and
+Alex McRitchie, 2026-10-27. Each `/branding_kits` row's brand cell has **Download Navbar**, **Download Stacked** and
 **Download Icon** (`logos/_index_downloads`), each the logo its tile shows, one link per tone (the one matching the
 hub theme shows). The header's **Download** control picks the format for every row: **PNG** (the default), **SVG**
 or **JPEG**, kept as `?download_format=` and carried by every gallery link (brand pages and Compare too), so the
@@ -1157,7 +1168,7 @@ Alex McRitchie, 2026-10-11 23:06: "a new button/drop down for comparing two mark
 kits. That way I can compare the marketing kits for Commercial Welding V1 vs
 V2. I also want a grid to be showable." (Task logo-compare-and-original-edits.)
 
-**Compare kits** on `/logos` opens `/logos/compare?left=welding&right=welding_v2`;
+**Compare kits** on `/branding_kits` opens `/branding_kits/compare?left=welding&right=welding_v2`;
 **Compare** on a brand page opens that brand on the left and its other version
 (`welding` and `welding_v2` are one family: the key less `_vN`), else the next
 brand, on the right, on the tab's type (`LogoComparison.partner`).
@@ -1255,7 +1266,7 @@ The brand page's header says `Kit: saved <date> by <who>` (the saver's user
 name, else their email's local part; the title adds the email) while an Icon,
 Navbar or Stacked choice is saved, and `Kit: not saved yet` otherwise, notes and
 originals included; ` · originals: N` follows when the kit holds any. Its date
-is `saved_at`. The /logos table does not show this line: its brand cell
+is `saved_at`. The /branding_kits table does not show this line: its brand cell
 column lists the apps the kit feeds ([which apps have the kit](#which-apps-have-the-kit)). Clear lands on the tab at the Kit
 choice card (`#kit-choice`). Its **Kit** card shows the three choices (Icon, Navbar, Stacked) in the page's tone, each with
 **Open on its tab** and **Download**, and the kit's notes; its **Download kit** button gives them all as files
@@ -1279,12 +1290,12 @@ download is an attachment. A deleted original is purged to the bucket's trash
 
 | Route (`BrandKitsController`, admin only) | Does |
 |------|------|
-| `PATCH /logos/:brand/kit/choice` | saves `type` (`icon`, `navbar`, `stacked`) with `rule` or `form`, `text`, `colouring` and the edit params (an icon keeps `icon_colour` alone) |
-| `DELETE /logos/:brand/kit/choice` | clears `type`'s choice |
-| `PATCH /logos/:brand/kit` | saves `notes` |
-| `POST /logos/:brand/kit/originals` | uploads `originals[]` |
-| `GET /logos/:brand/kit/originals/:id` | one original (`download=1` for an attachment) |
-| `DELETE /logos/:brand/kit/originals/:id` | removes one |
+| `PATCH /branding_kits/:brand/kit/choice` | saves `type` (`icon`, `navbar`, `stacked`) with `rule` or `form`, `text`, `colouring` and the edit params (an icon keeps `icon_colour` alone) |
+| `DELETE /branding_kits/:brand/kit/choice` | clears `type`'s choice |
+| `PATCH /branding_kits/:brand/kit` | saves `notes` |
+| `POST /branding_kits/:brand/kit/originals` | uploads `originals[]` |
+| `GET /branding_kits/:brand/kit/originals/:id` | one original (`download=1` for an attachment) |
+| `DELETE /branding_kits/:brand/kit/originals/:id` | removes one |
 
 Every write is a CSRF-protected form post and lands back on the brand page
 with the page's settings; a refused choice or note is a plain-text 422 naming
@@ -1304,8 +1315,8 @@ icon, or the brand's default for a type nothing is saved for.
 
 | Route (`LogosController`, admin only) | Gives |
 |------|------|
-| `GET /logos/:brand/kit.zip` | `<brand>-kit.zip`: a `<brand>-kit/` folder holding `README.md` and the nine files below. The **Download kit** button on every brand page tab's Kit card links here. |
-| `GET /logos/:brand/kit/<type>-<tone>.svg` | One file, always the CURRENT kit choice: `icon-light.svg`, `icon-dark.svg`, `icon-watermark.svg`, `navbar-light.svg`, `navbar-dark.svg`, `navbar-watermark.svg`, `stacked-light.svg`, `stacked-dark.svg`, `stacked-watermark.svg`. Inline, or `download=1` for an attachment named `<brand>-<file>`. Any other name is a 404. |
+| `GET /branding_kits/:brand/kit.zip` | `<brand>-kit.zip`: a `<brand>-kit/` folder holding `README.md` and the nine files below. The **Download kit** button on every brand page tab's Kit card links here. |
+| `GET /branding_kits/:brand/kit/<type>-<tone>.svg` | One file, always the CURRENT kit choice: `icon-light.svg`, `icon-dark.svg`, `icon-watermark.svg`, `navbar-light.svg`, `navbar-dark.svg`, `navbar-watermark.svg`, `stacked-light.svg`, `stacked-dark.svg`, `stacked-watermark.svg`. Inline, or `download=1` for an attachment named `<brand>-<file>`. Any other name is a 404. |
 
 `light` is for a light background, `dark` for a dark one, `watermark` is one
 colour, slightly transparent. The README lists each file (saved or default,
@@ -1315,12 +1326,12 @@ brand cannot draw is left out of the zip and named in the README as not
 drawn; a single file the brand cannot draw is a 422 with the reason.
 
 With no params, the plain routes agree with the kit files once a kit is saved:
-`/logos/welding_v2/navbar?tone=dark` and `/logos/welding_v2/kit/navbar-dark.svg`
+`/branding_kits/welding_v2/navbar?tone=dark` and `/branding_kits/welding_v2/kit/navbar-dark.svg`
 are the same bytes.
 
 ### How an app takes its logo from the kit
 
-1. **Save the kit** on the hub: on `/logos/<brand>`, save the Icon, Navbar and
+1. **Save the kit** on the hub: on `/branding_kits/<brand>`, save the Icon, Navbar and
    Stacked choices (Save as default, or the Kit choice card). The Kit card
    shows what the app will get.
 2. **Take the files.** Either a person clicks **Download kit** and commits
@@ -1339,7 +1350,7 @@ are the same bytes.
 `bin/rails logos:install BRAND=<brand> [DEST=<dir>]` (`BrandKitInstall`) writes
 the brand's kit, as THIS database holds it, into `DEST` (default this app's
 `public/brand/`): every file `BrandKitExport::FILES` names, byte-equal to what
-`/logos/<brand>/kit/<file>` serves, plus `kit.json`, the brand and the three
+`/branding_kits/<brand>/kit/<file>` serves, plus `kit.json`, the brand and the three
 choices the files were drawn from (`null` for a default), the kit's `motion` choice (`{"preset", "logo"}`, `null`
 for none), and the kit's
 `saved_at` (ISO 8601 UTC seconds, `null` for a kit never saved), and the brand's
@@ -1349,7 +1360,7 @@ is not rewritten, so a second run changes nothing. Point `DEST` at another
 app's `public/brand/` to roll a kit out there.
 
 The kit lives in production's database, so on a desk first save the same
-choices into the desk's row (copy them from production's `/logos/<brand>` or
+choices into the desk's row (copy them from production's `/branding_kits/<brand>` or
 its `kit.json`), then install and commit the files.
 `test/models/brand_kit_install_test.rb` redraws the hub's committed files from
 their `kit.json`, so a logo-library change that moves a byte says "run
@@ -1411,8 +1422,8 @@ save); `app_slug` is a slug FK to `apps`. `used_at` and `used_by` say when and b
 | **Kit changed** | the kit was saved after the app last applied it |
 | **Not applied** | never applied (no `used_at`) |
 
-The /logos brand cell (a chip per link, under the name) and the app's page (`/applications/<slug>`, its **Brand kit** card; the brand links to
-`/logos` for an admin) show it. Record an application on the hub's production database, once the app's live
+The /branding_kits brand cell (a chip per link, under the name) and the app's page (`/applications/<slug>`, its **Brand kit** card; the brand links to
+`/branding_kits` for an admin) show it. Record an application on the hub's production database, once the app's live
 `/brand/kit.json` names the version:
 
 ```bash
@@ -1446,7 +1457,7 @@ row per brand; `brand` is the brand key, not a foreign key. `drive_url` is the k
 | **Kit changed** | the brand's logos were saved after the last publish |
 | **No Google kit** | the brand has no row |
 
-The /logos brand cell shows it on every brand, after the app chips: one chip with the Google Drive mark,
+The /branding_kits brand cell shows it on every brand, after the app chips: one chip with the Google Drive mark,
 the owner and the status mark, opening the folder in a new tab. Only the
 logos are watched: the kit's colours, words and photos live in its private spec, which the hub never sees. A real
 publish of a spec with a `brand:` key prints the command; run it on the hub's production database:
@@ -1457,10 +1468,10 @@ bin/rails logos:marketing_kit BRAND=<brand> URL=<drive folder url> [OWNER=<team@
 
 It creates the row if needed. Nothing is seeded: a kit's folder id is client data, and this repo is public.
 
-**Access.** Every route is behind the admin wall, like the rest of `/logos`;
+**Access.** Every route is behind the admin wall, like the rest of `/branding_kits`;
 it is not public (opening it to the world is Alex McRitchie's call). A build fetch needs
 an admin's signed-in hub session cookie (sign in with a magic link, keep the
-cookie jar, then `curl -sS -b <jar> -o kit.zip -w '%{http_code} %{content_type}' https://mcritchie.studio/logos/<brand>/kit.zip`).
+cookie jar, then `curl -sS -b <jar> -o kit.zip -w '%{http_code} %{content_type}' https://mcritchie.studio/branding_kits/<brand>/kit.zip`).
 Without one the hub answers with a 302 to sign-in, not the file, and `curl -f`
 does not fail on a 302, so a fetch must check for `200` and `image/svg+xml` or
 `application/zip` itself (do not follow redirects). There is no API-token door

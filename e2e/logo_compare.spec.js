@@ -21,11 +21,11 @@ async function params(locator) {
 // Written as literal tests, not a loop: bin/e2e-executed-set-check counts `test(` calls in the source.
 test("compare welding v1 and v2 with the grid on: one scale, rows lined up", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/logos");
+  await page.goto("/branding_kits");
   // Compare kits is a page elsewhere: the header's Links menu (task admin-pages-standard-header).
   await page.locator(".page-header .page-header-menu-button").click();
   await page.locator("[data-test='compare-link']").click();
-  await page.waitForURL(/\/logos\/compare\?left=welding&right=welding_v2$/);
+  await page.waitForURL(/\/branding_kits\/compare\?left=welding&right=welding_v2$/);
   await expect(page.locator("[data-test='compare-side']")).toHaveCount(2);
   await expect(page.locator("[data-test='compare-side'][data-side='left'] [data-test='compare-brand-link']")).toHaveText("Commercial Welding v1");
   await expect(page.locator("[data-test='compare-side'][data-side='right'] [data-test='compare-brand-link']")).toHaveText("Commercial Welding v2");
@@ -57,7 +57,7 @@ test("compare welding v1 and v2 with the grid on: one scale, rows lined up", asy
 
 test("at 375 the two sides stack and the page never scrolls sideways", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto("/logos/compare?left=welding&right=welding_v2&type=stacked&grid=1");
+  await page.goto("/branding_kits/compare?left=welding&right=welding_v2&type=stacked&grid=1");
   await loaded(page);
   const left = await page.locator("[data-test='compare-side'][data-side='left']").boundingBox();
   const right = await page.locator("[data-test='compare-side'][data-side='right']").boundingBox();
@@ -67,7 +67,7 @@ test("at 375 the two sides stack and the page never scrolls sideways", async ({ 
 
 test("the brand dropdowns pick any two brands and keep the other controls", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/logos/compare?left=welding&right=welding_v2&rule=3");
+  await page.goto("/branding_kits/compare?left=welding&right=welding_v2&rule=3");
   await page.locator("[data-test='compare-brand'][data-side='left']").selectOption("studio");
   await page.locator("[data-test='compare-submit']").click();
   await page.waitForURL(/left=studio/);
@@ -78,7 +78,7 @@ test("the brand dropdowns pick any two brands and keep the other controls", asyn
 
 test("welding v2 Stacked in Original takes an orange first word and keeps the Original helmet", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/logos/welding_v2?type=stacked");
+  await page.goto("/branding_kits/welding_v2?type=stacked");
   await expect(page.locator("a[data-test='colouring-option'][aria-current='true']")).toHaveText("Original");
   await page.locator("[data-test='edit-row'][data-part='first'] [data-test='edit-swatch'][data-hex='#D7602E']").click();
   await page.waitForURL(/first_colour=D7602E/);

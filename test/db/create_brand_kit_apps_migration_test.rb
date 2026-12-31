@@ -35,7 +35,9 @@ class CreateBrandKitAppsMigrationTest < ActiveSupport::TestCase
   end
 
   test "the seeds file and the migration seed the same links" do
-    assert_equal M::LINKS, BrandKitApp::SEED_LINKS
+    # The mcritchie-industries app takes East 49th's kit since PointIndustriesAppAtEast49Kit (its own test).
+    moved = M::LINKS.map { |brand, app| app == "mcritchie-industries" ? ["east49", app] : [brand, app] }
+    assert_equal moved, BrandKitApp::SEED_LINKS
     out, = capture_io { 2.times { load Rails.root.join("db/seeds/05_brand_kit_apps.rb") } }
     assert_includes out, "skipped welding_v2 → commercial-welding (no app row)"
     assert_equal [%w[studio mcritchie-studio], %w[turf turf-monster]], BrandKitApp.order(:brand).pluck(:brand, :app_slug)

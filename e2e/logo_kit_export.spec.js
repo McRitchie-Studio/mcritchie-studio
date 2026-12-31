@@ -12,10 +12,10 @@ test("download the kit export and see the saved navbar", async ({ page }) => {
   await loginWithMagicLink(page, "alex@test.com");
 
   // Alex McRitchie's kit Navbar: Original, homogeneous, rule of 4.
-  await page.goto("/logos/welding_v2?rule=4&colouring=original&text=homogeneous");
+  await page.goto("/branding_kits/welding_v2?rule=4&colouring=original&text=homogeneous");
   const choice = page.locator("[data-test='kit-choice']");
   await choice.locator("[data-test='kit-save']").click();
-  await page.waitForURL(/\/logos\/welding_v2.*#kit-choice$/);
+  await page.waitForURL(/\/branding_kits\/welding_v2.*#kit-choice$/);
   await expect(page.locator("[data-test='kit-pick'][data-type='navbar']")).toHaveAttribute("data-saved", "true");
 
   // The Kit card's Download kit gives the zip, its README and every file named in it.
@@ -30,25 +30,25 @@ test("download the kit export and see the saved navbar", async ({ page }) => {
   }
 
   // The stable kit file and the plain route agree: the saved navbar, solid white words on dark, no ember highlight.
-  const kitFile = await page.request.get("/logos/welding_v2/kit/navbar-dark.svg");
+  const kitFile = await page.request.get("/branding_kits/welding_v2/kit/navbar-dark.svg");
   expect(kitFile.headers()["content-type"]).toContain("image/svg+xml");
   const svg = await kitFile.text();
   expect(svg).toContain('fill="#FFFFFF"');
   expect(svg).not.toContain("#F08A5A");
-  const plain = await page.request.get("/logos/welding_v2/navbar?tone=dark");
+  const plain = await page.request.get("/branding_kits/welding_v2/navbar?tone=dark");
   expect(plain.headers()["x-logo-source"]).toBe("kit");
   expect(await plain.text()).toBe(svg);
 
   // It draws in a browser as a picture.
-  await page.goto("/logos/welding_v2/kit/navbar-dark.svg");
+  await page.goto("/branding_kits/welding_v2/kit/navbar-dark.svg");
   await expect(page.locator("svg")).toBeVisible();
 
   // Leave the seed as it was: clear the saved Navbar; the same URLs stop serving it. (Whether the plain route then says
   // "kit" or "params" depends on what other specs left saved for this brand, so only the drawing is checked.)
-  await page.goto("/logos/welding_v2");
+  await page.goto("/branding_kits/welding_v2");
   await page.locator("[data-test='kit-clear']").click();
   await expect(page.getByText("Cleared the Navbar Logo kit choice. The brand shows its default again.")).toBeVisible();
   await expect(page.locator("[data-test='kit-pick'][data-type='navbar']")).toHaveAttribute("data-saved", "false");
-  expect(await (await page.request.get("/logos/welding_v2/kit/navbar-dark.svg")).text()).not.toBe(svg);
-  expect(await (await page.request.get("/logos/welding_v2/navbar?tone=dark")).text()).not.toBe(svg);
+  expect(await (await page.request.get("/branding_kits/welding_v2/kit/navbar-dark.svg")).text()).not.toBe(svg);
+  expect(await (await page.request.get("/branding_kits/welding_v2/navbar?tone=dark")).text()).not.toBe(svg);
 });
