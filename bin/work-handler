@@ -20,11 +20,16 @@ require_relative "lib/process_encoding"
 ProcessEncoding.force_utf8!
 
 require "json"
+require_relative "lib/cli_arg_guard"
 require_relative "lib/work_handler"
 
-name = ARGV.first.to_s
-unless ARGV.size == 1 && WorkHandler.known?(name)
-  warn "Usage: bin/work-handler <handler>   (known: #{WorkHandler.names.join(', ')}; the item is JSON on stdin)"
+USAGE = "Usage: bin/work-handler <handler>   (known: #{WorkHandler.names.join(', ')}; the item is JSON on stdin)"
+
+args = CliArgGuard.guard!(ARGV, program: "bin/work-handler", usage: USAGE, allow_positional: true,
+                                consequence: "no job was run.")
+name = args.positionals.first.to_s
+unless args.positionals.size == 1 && WorkHandler.known?(name)
+  warn USAGE
   exit 2
 end
 

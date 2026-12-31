@@ -170,6 +170,8 @@ class BinHelpFlagClassTest < Minitest::Test
     # CLAIMS a message on the board; bin/agent-inbox only reads. Both guard first.
     "heartbeat"              => :cli_arg_guard,
     "dispatcher"             => :cli_arg_guard,
+    # Runs one queued job for bin/dispatcher; the guard runs before stdin is read.
+    "work-handler"           => :cli_arg_guard,
     # The weekly CW warm-lead sweep (docs/agents/agents/alex/sops/lead-sweep.md). Every
     # subcommand is guarded before the dispatch; run's session mint, GET and POST follow it.
     "lead-sweep"             => :cli_arg_guard,
