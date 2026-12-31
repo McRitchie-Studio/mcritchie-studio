@@ -145,8 +145,6 @@ After:
   `test/lib/agent_context_builder_ste80_test.rb` holds this copy and the constant
   to the same words. Edit both together.
 
-  Not yet covered: `Chat::AlexResponder` (the public `/chat`) calls the API with
-  its own system prompt and skips `ContextBuilder`, so it does not carry the rule.
 - **Session agents** (Claude Code and Codex). The map's "Talking to Alex
   McRitchie" section and [`communication-style.md`](communication-style.md)
   point here. The layer rule there decides what a report says; STE-80 decides

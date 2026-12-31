@@ -186,8 +186,7 @@ style, script or Leaflet of its own.
 Public-facing chat interface powered by Claude API. Users can chat with an AI Alex persona.
 
 ### Architecture
-- **ChatController** — `index` renders chat page, `create` accepts JSON `{ message }` and returns `{ response }`. Conversation history stored in `session[:chat_messages]` (last 10 messages).
-- **Chat::AlexResponder** — Service using raw `Net::HTTP` to Claude API. Alex McRitchie persona system prompt. Model: `claude-haiku-4-5-20251001`, max tokens: 1024.
+- **ChatController** — `index` renders the chat page. It has no `create`: the old `POST /chat` widget and its `Chat::AlexResponder` were removed.
 - **The hub's chat with Alex** — the engine's `studio/agent_chat/chat`, drawn by `chat/index` on `/chat`, with one quiet link to the SMS sign-up form at `/contact`.
 
 ### Landing Page

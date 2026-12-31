@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_050000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1871,6 +1871,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_210000) do
     t.datetime "updated_at", null: false
     t.string "workflow_name"
     t.index ["head_sha"], name: "index_github_workflow_runs_on_head_sha"
+    t.index ["repo", "head_branch", "run_started_at"], name: "index_github_workflow_runs_on_repo_branch_started"
     t.index ["run_id"], name: "index_github_workflow_runs_on_run_id", unique: true
   end
 
