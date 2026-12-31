@@ -1188,8 +1188,8 @@ def _agreement_sections(d, k):
     p = fields(para(doc, before=14, after=16, line=1.3), A["closing"], size=9.5)
     p.paragraph_format.keep_with_next = True
     sign_lines(A["signers"], ("Signature", "Printed name", "Title", "Date"))
-    # The signature block stays on one page, with the closing line above it.
-    doc.tables[-1].rows[0]._tr.get_or_add_trPr().append(k["OxmlElement"]("w:cantSplit"))
+    # With a schedule, the signature block stays on one page under its closing line; without one, nothing changes.
+    if S: doc.tables[-1].rows[0]._tr.get_or_add_trPr().append(k["OxmlElement"]("w:cantSplit"))
 
 
 def _form_sections(d, k):

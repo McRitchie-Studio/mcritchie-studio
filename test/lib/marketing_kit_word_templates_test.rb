@@ -285,6 +285,10 @@ class MarketingKitWordTemplatesDocxTest < ActiveSupport::TestCase
       assert_equal found.compact.sort, found, "in reading order, and none missing"
       assert_match(/cantSplit/, doc[doc.rindex("<w:tbl>")..], "the signature block stays on one page")
     end
+    drawn(edit: ->(d) { d["services_agreement"] = {} }) do |spec, office, dir|
+      doc = xml(office.write_document(File.join(dir, "sa.docx"), MarketingKit::ServicesAgreementTemplate.new(spec)))
+      refute_match(/cantSplit/, doc[doc.rindex("<w:tbl>")..], "with no schedule the signature block is drawn as before")
+    end
   end
 
   test "the terms document is the terms page alone, with no break before it" do
