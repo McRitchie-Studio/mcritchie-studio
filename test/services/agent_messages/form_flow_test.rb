@@ -11,7 +11,7 @@ class AgentMessagesFormFlowTest < ActiveSupport::TestCase
   include FormsChatFixtures
   include FormFillStallFixtures
 
-  def start!(bytes = FORMS.xlsx_bytes, **opts)
+  def start!(bytes = form_bytes, **opts)
     forms_ingest(bytes).call(upload_activity(**opts))
   end
 
@@ -108,7 +108,7 @@ class AgentMessagesFormFlowTest < ActiveSupport::TestCase
     assert_includes reply, "**Left blank** (no answer on record)\n- Name"
     assert_includes reply, "**For Alex McRitchie**"
     assert_equal checksum, original.reload.checksum
-    assert_equal FORMS.xlsx_bytes.bytesize, original.download.bytesize, "the stored original is the file she sent"
+    assert_equal Digest::SHA256.hexdigest(form_bytes), Digest::SHA256.hexdigest(original.download), "the stored original is the file she sent"
     assert_nil FormThread.open_in(channel: "teams", channel_ref: PERSONAL_CHAT, person: thread.person), "a filed form is closed"
   end
 

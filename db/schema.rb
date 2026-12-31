@@ -1749,6 +1749,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_230000) do
     t.index ["channel", "channel_ref", "person_id", "status"], name: "index_form_threads_on_chat_and_status"
     t.index ["person_id"], name: "index_form_threads_on_person_id"
     t.index ["source_message_id"], name: "index_form_threads_on_source_message_id"
+    t.check_constraint "status::text = ANY (ARRAY['planning'::character varying, 'asking'::character varying, 'filed'::character varying, 'closed'::character varying]::text[])", name: "form_threads_status_known"
   end
 
   create_table "games", force: :cascade do |t|

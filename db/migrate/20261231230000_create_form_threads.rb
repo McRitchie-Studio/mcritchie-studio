@@ -28,5 +28,7 @@ class CreateFormThreads < ActiveRecord::Migration[8.1]
       t.timestamps
       t.index [ :channel, :channel_ref, :person_id, :status ], name: "index_form_threads_on_chat_and_status"
     end
+    # FormThread::STATUSES, frozen here; test/models/form_thread_test.rb pins the two together.
+    add_check_constraint :form_threads, "status IN ('planning', 'asking', 'filed', 'closed')", name: "form_threads_status_known"
   end
 end

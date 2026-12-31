@@ -75,7 +75,10 @@ module FormsChatFixtures
   def flow = AgentMessages::FormFlow.new
 
   # A TeamsIngest whose download answers `bytes`; `calls` counts the fetches.
-  def forms_ingest(bytes = FORMS.xlsx_bytes, calls: [])
+  # The synthetic form's bytes, built once a test (a rebuilt workbook can differ by a byte).
+  def form_bytes = @form_bytes ||= FORMS.xlsx_bytes
+
+  def forms_ingest(bytes = form_bytes, calls: [])
     files = AgentMessages::TeamsFiles.new(fetcher: lambda { |uri, io|
       calls << uri.to_s
       io.write(bytes)

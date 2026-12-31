@@ -153,7 +153,8 @@ class TeamsFormsChatTest < ActionDispatch::IntegrationTest
     assert copy.shows?("Form!C1", "Example Fabrication LLC")
     assert copy.shows?("Form!C4", "pat@example.test")
     assert copy.shows?("Form!E2", "X")
-    assert_equal FORMS.xlsx_bytes.bytesize, upload.attachments.sole.blob.download.bytesize, "the original she sent is unchanged"
+    assert_equal Digest::SHA256.hexdigest(form_bytes), Digest::SHA256.hexdigest(upload.attachments.sole.blob.download),
+                 "the original she sent is unchanged"
 
     last = posted_card(answers)
     assert_includes last, "**supplier form.xlsx** is filled and filed: https://drive.example.test/file/d/drive-file-1/view"
@@ -174,6 +175,9 @@ class TeamsFormsChatTest < ActionDispatch::IntegrationTest
     7.times do |i|
       SlackPost.create!(medium: "teams", channel_id: PERSONAL_CHAT, soul_slug: "alex", kind: "reply", status: "posted", ts: "1.#{i}")
     end
+
+    over = Media::Teams.new.limits.refusal(channel_id: PERSONAL_CHAT, soul: "alex", kind: "reply")
+    assert_match(/hourly cap/, over, "the control: any other reply here is over the cap now")
 
     # A worker that answers the row as a chat (an old dispatcher, or a model that ignored the prompt).
     @runner.plans << "Happy to help! Your tax id is on file. NOTES: she asked about taxes"
