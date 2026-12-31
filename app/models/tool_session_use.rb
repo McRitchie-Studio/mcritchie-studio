@@ -1,6 +1,7 @@
 # One check of a tooling session: an app asked the hub whether a token is good
 # (POST /api/v1/tool_sessions/verify). `outcome` is "active" or the refusal code.
-# A token that names no session has no slug. Never the token.
+# A token that names no tooling session writes no row (the controller logs a
+# line), so the slug is set on every row the check writes. Never the token.
 class ToolSessionUse < ApplicationRecord
   ACTIVE = "active".freeze
   LIMIT = 200
