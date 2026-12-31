@@ -8,7 +8,8 @@
 # was past one when the baseline was measured is `held` at that number in
 # config/ui_budget_baseline.yml, and fails only when it grows. After a drop, run
 # `bin/ui-budget --record <results.json>` to lower the held numbers; it raises
-# none. The ceilings were first proposed on 2026-10-24.
+# none. Method and first numbers:
+# .agents/epics/audits/platform-audit-2026-10-24/lane-ui-infrastructure.md.
 #
 # Sizes are bytes as the wire carries them (encoded, from Playwright's
 # request.sizes()), except html_raw_bytes, which is the decoded document. KB is

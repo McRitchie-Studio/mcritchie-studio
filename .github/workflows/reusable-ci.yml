@@ -325,8 +325,8 @@ jobs:
       packages: read
     timeout-minutes: 45
     # IN THE LANE IMAGE, NOT ON THE BARE RUNNER. The apt mirror stalling in this job's
-    # package step was the top red-then-green cause (measured
-    # 2026-11-06); the image carries every package, so the job runs no apt at all.
+    # package step was the top red-then-green cause (refactor-review-2026-11-06,
+    # lane-health 2f); the image carries every package, so the job runs no apt at all.
     # Guard: test/lib/ci_lane_image_test.rb.
     container:
       image: ${{ inputs.lane-image }}
@@ -397,8 +397,8 @@ jobs:
       packages: read
     timeout-minutes: 45
     # IN THE LANE IMAGE, NOT ON THE BARE RUNNER. The apt mirror stalling in this job's
-    # package step was the top red-then-green cause (measured
-    # 2026-11-06); the image carries every package, so the job runs no apt at all.
+    # package step was the top red-then-green cause (refactor-review-2026-11-06,
+    # lane-health 2f); the image carries every package, so the job runs no apt at all.
     # Guard: test/lib/ci_lane_image_test.rb.
     container:
       image: ${{ inputs.lane-image }}
@@ -727,8 +727,8 @@ jobs:
       packages: read
     timeout-minutes: 45
     # IN THE LANE IMAGE, NOT ON THE BARE RUNNER. The apt mirror stalling in this job's
-    # package step was the top red-then-green cause (measured
-    # 2026-11-06); the image carries every package, so the job runs no apt at all.
+    # package step was the top red-then-green cause (refactor-review-2026-11-06,
+    # lane-health 2f); the image carries every package, so the job runs no apt at all.
     # Guard: test/lib/ci_lane_image_test.rb.
     container:
       image: ${{ inputs.lane-image }}
