@@ -128,6 +128,9 @@ class WorkItemsApiTest < ActionDispatch::IntegrationTest
     count = 0
     Api::V1::AgentMessagesController.long_poll_sleeper = lambda do |seconds|
       travel(seconds.seconds, with_usec: true)
+      # The fake clock leaves slivers of a second before the deadline: not a wait.
+      next if seconds < 0.01
+
       count += 1
       each&.call(count)
     end
