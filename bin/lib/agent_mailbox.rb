@@ -745,6 +745,31 @@ module AgentMailbox
                  warm: warm)
     end
 
+    # A FORM ROW's run (the board's AgentMessages::FormFlow; `form` is the
+    # row's context, { "run", "prompt" }): ONE run of the no-tools command on the
+    # prompt the board wrote, and its text handed back as it came. The text is a
+    # proposal the board checks; it is never posted, so nothing here reads it
+    # for notes or a proposal. Never scoped, never warm, no read action, no
+    # media: whoever sent the form, this run has no tools.
+    #
+    # The prompt holds the company's facts pack, so the run saves no session
+    # (Transcript::NO_PERSISTENCE) and a transcript written anyway is deleted.
+    # With "run" false the board needs no model (it files, or says why not):
+    # the answer is an empty plan and nothing is run.
+    def form_plan(form)
+      unless form["run"] == true && form["prompt"].is_a?(String) && !form["prompt"].empty?
+        return Answer.new(reply: "{}", status: 0, notes: [], meta: { "form" => "no_run" })
+      end
+
+      cmd = @claude_cmd.include?(Transcript::NO_PERSISTENCE) ? @claude_cmd : @claude_cmd + [ Transcript::NO_PERSISTENCE ]
+      output, status, error = @runner.call(cmd, stdin: form["prompt"], timeout: CLAUDE_TIMEOUT, chdir: soul_folder)
+      run = ClaudeRun.parse(output, status, error)
+      Transcript.forget(run.session_id, claude_home: @claude_home)
+      limit = UsageLimit.detect(run, now: @clock.call)
+      Answer.new(reply: limit || run.reply.to_s.empty? ? nil : run.reply, notes: [], status: status, usage_limit: limit,
+                 signed_out: limit.nil? && ClaudeAuth.signed_out?(run), meta: (run.meta || {}).merge("form" => "plan"))
+    end
+
     # What the run record says about the scope: granted only when this run
     # actually had the tools.
     def scope_reason(decision, grant, warm)

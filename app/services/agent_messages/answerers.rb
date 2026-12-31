@@ -35,6 +35,16 @@ module AgentMessages
   # carries. The owner is answered as a CLIENT of the app (audience_for), never
   # as the owner or team, and within the app's usage meter (AgentUsage.owner_meter),
   # which WebIngest checks before a message is stored as answerable.
+  #
+  # FORMS are the third exception (`forms:` in the same file; epic cw-forms-chat):
+  # a person whose id on the medium is listed in the environment (never in this
+  # repository) is answered in a ONE-TO-ONE chat on the block's channel, on a row
+  # the form flow marked (envelope "form_thread", written only by TeamsIngest
+  # for a form upload or a reply to an open form), and nowhere else. That row is
+  # never answered by a soul: AgentMessages::FormFlow owns its context and its
+  # reply, the model run behind it has no tools, and the person gets no other
+  # capability. Their message on any other channel, in a channel or group chat,
+  # or with no form in play, is held as before.
   class Answerers
     PATH = Rails.root.join("config/agent_answerers.yml")
 
@@ -53,14 +63,49 @@ module AgentMessages
     # on their own thread while the list answers owner only.
     APP_OWNER_ROLES = %w[public client].freeze
 
-    attr_reader :roles, :public_intake, :app_owners
+    # The forms block, checked. Every id and address is read from the
+    # ENVIRONMENT at the moment it is asked for (the *_env names), so the
+    # repository holds no person's id, no folder id and no mailbox, and a change
+    # needs no deploy.
+    Forms = Struct.new(:channel, :senders_env, :audience, :sensitivities, :facts_subject_env, :applicant_key,
+                       :drive_folder_env, :drive_subject_env, keyword_init: true) do
+      # The listed senders' ids on the medium (Entra object ids), lower case.
+      def senders
+        ENV[senders_env].to_s.split(/[\s,]+/).map(&:downcase).select { |id| AgentMessages::Answerers::FORMS_SENDER.match?(id) }.uniq
+      end
+
+      def sender?(author_ref) = author_ref.present? && senders.include?(author_ref.to_s.downcase)
+
+      # ["company", "<slug>"]: whose facts fill the form, or nil when unset or malformed.
+      def facts_subject
+        type, slug = ENV[facts_subject_env].to_s.strip.split("/", 2)
+        [ type, slug ] if Fact::SUBJECT_TYPES.include?(type) && Fact::SUBJECT_SLUG.match?(slug.to_s)
+      end
+
+      def drive_folder = ENV[drive_folder_env].to_s.strip.then { |id| id if FormFill::Filer::FOLDER_ID.match?(id) }
+      def drive_subject = ENV[drive_subject_env].to_s.strip.then { |address| address if FormFill::Filer::SUBJECT.match?(address) }
+
+      # What is still unset, by its environment name. Empty when the flow can run.
+      def missing
+        { facts_subject_env => facts_subject, drive_folder_env => drive_folder, drive_subject_env => drive_subject }
+          .select { |_, value| value.nil? }.keys
+      end
+
+      def ready? = missing.empty?
+    end
+    FORMS_SENDER = /\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/
+    FORMS_ENV = /\A[A-Z][A-Z0-9_]{2,60}\z/
+    FORMS_ENV_KEYS = %w[senders_env facts_subject_env drive_folder_env drive_subject_env].freeze
+
+    attr_reader :roles, :public_intake, :app_owners, :forms
 
     class << self
       def load(path = PATH)
         config = YAML.safe_load_file(path, aliases: false)
         raise Invalid, "#{path} must hold answered_roles: [ ... ]" unless config.is_a?(Hash) && config.key?("answered_roles")
 
-        new(config["answered_roles"], public_intake: config["public_intake"], app_owners: config["app_owners"])
+        new(config["answered_roles"], public_intake: config["public_intake"], app_owners: config["app_owners"],
+                                      forms: config["forms"])
       end
 
       # The process's list, read once. Tests swap it with `current=` and `reset!`.
@@ -71,7 +116,7 @@ module AgentMessages
       def reset! = @current = nil
     end
 
-    def initialize(roles, public_intake: nil, app_owners: nil)
+    def initialize(roles, public_intake: nil, app_owners: nil, forms: nil)
       raise Invalid, "answered_roles must be a list, got #{roles.inspect}" unless roles.is_a?(Array)
 
       @roles = roles.map(&:to_s).uniq
@@ -80,6 +125,25 @@ module AgentMessages
 
       @public_intake = public_intake.nil? ? nil : self.class.intake_config(public_intake)
       @app_owners = app_owners.nil? ? nil : self.class.app_owners_config(app_owners)
+      @forms = forms.nil? ? nil : self.class.forms_config(forms)
+    end
+
+    def self.forms_config(raw)
+      raise Invalid, "forms must be a map" unless raw.is_a?(Hash)
+      raise Invalid, "forms.channel must be teams" unless raw["channel"] == "teams"
+
+      FORMS_ENV_KEYS.each do |key|
+        raise Invalid, "forms.#{key} must name an environment variable" unless FORMS_ENV.match?(raw[key].to_s)
+      end
+      audience = raw["audience"].to_s
+      raise Invalid, "forms.audience must be a name" unless audience.match?(/\A[a-z][a-z0-9_]{1,40}\z/)
+
+      levels = Array(raw["sensitivities"]).map(&:to_s)
+      raise Invalid, "forms.sensitivities must list #{Fact::SENSITIVITIES.join(' and/or ')}" if levels.empty? || (levels - Fact::SENSITIVITIES).any?
+      raise Invalid, "forms.applicant_key must be a fact key" unless Fact::KEY_FORMAT.match?(raw["applicant_key"].to_s)
+
+      Forms.new(channel: "teams", audience: audience, sensitivities: levels.uniq, applicant_key: raw["applicant_key"].to_s,
+                **FORMS_ENV_KEYS.to_h { |key| [ key.to_sym, raw[key].to_s ] })
     end
 
     def self.app_owners_config(raw)
@@ -115,7 +179,22 @@ module AgentMessages
     def allowed?(person, message: nil)
       return false if person.blank?
 
-      roles.include?(person.role) || (message.present? && (intake?(message) || app_owner_thread?(message, person)))
+      roles.include?(person.role) ||
+        (message.present? && (intake?(message) || app_owner_thread?(message, person) || forms_row?(message)))
+    end
+
+    # THE FORMS RULE. True only when every one of these holds:
+    #   - the exception is on (config has forms:)
+    #   - the row is on the block's channel (teams), in a ONE-TO-ONE chat
+    #   - the form flow marked it (envelope "form_thread": a form upload, or a
+    #     reply while the person's form is open; TeamsIngest writes it, a message never)
+    #   - its author is a listed sender (the environment's list)
+    # `message` is an AgentMessage, or anything with channel, envelope and author_ref.
+    def forms_row?(message)
+      return false unless forms && message.channel.to_s == forms.channel
+
+      envelope = message.envelope.to_h
+      envelope["conversation_type"] == "personal" && envelope["form_thread"].present? && forms.sender?(message.author_ref)
     end
 
     # Whether `person` is answered by their ROLE alone, with no exception.
@@ -198,7 +277,8 @@ module AgentMessages
     def held_reason(person)
       role = person&.role || "none"
       line = "sender's role (#{role}) is not answered; config/agent_answerers.yml answers #{roles.join(', ').presence || 'nobody'}"
-      app_owners ? "#{line} (and an app's owner on that app's own CTO chat only)" : line
+      line = "#{line} (and an app's owner on that app's own CTO chat only)" if app_owners
+      forms&.senders&.any? ? "#{line} (and a listed forms sender, for a form in a one-to-one Teams chat only)" : line
     end
 
     # The guard as SQL, for AgentMessage.claimable: a proc from a table alias to
@@ -218,6 +298,7 @@ module AgentMessages
         clause = "#{table}.hold_released_at IS NOT NULL OR #{table}.person_id IN " \
                  "(SELECT agent_people.id FROM agent_people WHERE agent_people.role IN (#{list}))"
         clause += " OR #{app_owner_sql(table)}" if app_owners
+        clause += " OR #{forms_sql(table)}" if forms&.senders&.any?
         if intake
           prefixes = intake_prefixes.map { |prefix| "left(#{table}.thread_key, #{prefix.length}) = #{conn.quote(prefix)}" }
           clause += " OR (#{table}.person_id IS NOT NULL AND #{table}.channel = 'web' " \
@@ -229,6 +310,18 @@ module AgentMessages
     end
 
     private
+
+    # The SQL twin of forms_row?: a row with a person, on the forms channel, in
+    # a personal chat, that the form flow marked, written by a listed sender.
+    # The ids are checked against FORMS_SENDER when read, and quoted besides.
+    def forms_sql(table)
+      conn = ActiveRecord::Base.connection
+      ids = forms.senders.map { |id| conn.quote(id) }.join(", ")
+      "(#{table}.person_id IS NOT NULL AND #{table}.channel = #{conn.quote(forms.channel)} " \
+        "AND #{table}.envelope->>'conversation_type' = 'personal' " \
+        "AND #{table}.envelope->>'form_thread' IS NOT NULL " \
+        "AND lower(#{table}.author_ref) IN (#{ids}))"
+    end
 
     # The SQL twin of app_owner_thread?: the person is public or client and has a
     # hub user who owns the row's app; the thread key is exactly

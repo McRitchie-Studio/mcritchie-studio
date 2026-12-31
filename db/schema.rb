@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_230000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1727,6 +1727,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_090000) do
     t.index ["connected_at"], name: "index_fathom_connections_on_connected_at"
   end
 
+  create_table "form_threads", force: :cascade do |t|
+    t.string "channel", null: false
+    t.string "channel_ref", null: false
+    t.bigint "person_id", null: false
+    t.bigint "source_message_id", null: false
+    t.bigint "last_message_id"
+    t.string "status", default: "planning", null: false
+    t.string "closed_reason"
+    t.string "filename", null: false
+    t.string "blob_key", null: false
+    t.string "form_sha256", null: false
+    t.jsonb "extraction", default: {}, null: false
+    t.text "state"
+    t.integer "turns", default: 0, null: false
+    t.string "drive_file_id"
+    t.string "drive_link"
+    t.datetime "filed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["channel", "channel_ref", "person_id", "status"], name: "index_form_threads_on_chat_and_status"
+    t.index ["person_id"], name: "index_form_threads_on_person_id"
+    t.index ["source_message_id"], name: "index_form_threads_on_source_message_id"
+  end
+
   create_table "games", force: :cascade do |t|
     t.string "away_team_slug", null: false
     t.datetime "created_at", null: false
@@ -3411,6 +3435,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_090000) do
   add_foreign_key "email_image_briefs", "artifacts", column: "approved_artifact_slug", primary_key: "slug", on_update: :cascade, on_delete: :nullify
   add_foreign_key "facts", "agent_sessions", column: "recorded_by_session_slug", primary_key: "slug", on_update: :cascade
   add_foreign_key "facts", "facts", column: "superseded_by_slug", primary_key: "slug", on_update: :cascade
+  add_foreign_key "form_threads", "agent_messages", column: "source_message_id"
+  add_foreign_key "form_threads", "agent_people", column: "person_id"
   add_foreign_key "games", "slates", column: "slate_slug", primary_key: "slug", on_update: :cascade
   add_foreign_key "games", "teams", column: "away_team_slug", primary_key: "slug", on_update: :cascade
   add_foreign_key "games", "teams", column: "home_team_slug", primary_key: "slug", on_update: :cascade

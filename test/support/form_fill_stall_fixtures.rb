@@ -9,7 +9,7 @@ module FormFillStallFixtures
 
   # A Compound File whose `streams` directory entries ALL name the same sector
   # chain of `data_bytes`: reading each stream copies the chain again.
-  def shared_chain_ole(streams: 3_000, data_bytes: 1024 * 1024)
+  def shared_chain_ole(streams: 3_000, data_bytes: 1024 * 1024, first: "Workbook")
     data_sectors = data_bytes / SECTOR
     dir_sectors = ((streams + 1) * 128 + SECTOR - 1) / SECTOR
     fat_sectors = 1
@@ -24,13 +24,16 @@ module FormFillStallFixtures
 
     entries = [ ole_entry("Root Entry", 5, END_OF_CHAIN, 0, child: 1) ]
     streams.times do |i|
-      entries << ole_entry(i.zero? ? "Workbook" : "S#{i}", 2, data_start, data_bytes, right: i + 2 <= streams ? i + 2 : FREE)
+      entries << ole_entry(i.zero? ? first : "S#{i}", 2, data_start, data_bytes, right: i + 2 <= streams ? i + 2 : FREE)
     end
     directory = entries.join
     directory += "\0".b * (dir_sectors * SECTOR - directory.bytesize)
 
     ole_header(fat_sectors, dir_start) + fat.pack("V*") + directory + ("\x01".b * data_bytes)
   end
+
+  # The smallest legacy Word file: a Compound File with a WordDocument stream.
+  def legacy_doc = shared_chain_ole(streams: 1, data_bytes: 4096, first: "WordDocument")
 
   # `bytes` (an .xls) with its Workbook stream followed by `zeros` zero bytes
   # and one byte that is not zero: every four zero bytes read as an id-0 record,
