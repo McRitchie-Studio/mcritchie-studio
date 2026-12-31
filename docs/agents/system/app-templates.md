@@ -17,6 +17,8 @@ and enforced by a test in this repo since
 Why: most apps are web2. Standing up web3 infrastructure to build a newsletter
 app is wrong, and the base template stays small so a new app is cheap.
 
+**The engine owns satellite layouts** (Alex McRitchie, 2026-11-06). The hub and Turf Monster use the engine layout with slots, and the engine page header on admin and app pages; a marketing page keeps its hero. On 2026-12-30 this is not built.
+
 Names: **"the hub" alone means `mcritchie-studio`**, the web2 flagship. Turf
 Monster is the reference app a new Solana app follows; it is built on
 `studio-engine` like every other app, not a separate lineage. McRitchie Studio

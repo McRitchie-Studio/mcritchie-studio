@@ -7,11 +7,7 @@ This module captures cross-repo backend rules that showed up repeatedly in prior
 
 If a Rails app has `ErrorLog`, expected recoverable backend failures should be logged there with enough context to debug the user, provider, record, and external request.
 
-Prefer the local helper pattern when present:
-
-```ruby
-rescue_and_log(target:, parent:)
-```
+Prefer the local helper when present: `rescue_and_log(target:, parent:)`.
 
 Do not swallow provider failures silently. If a user-facing flow fails, make the failure visible to support and future agents.
 
@@ -294,6 +290,7 @@ Persist external IDs, transaction signatures, payment intent IDs, and webhook ev
 
 - Prefer slug or stable-key foreign keys when records are copied across environments or seeded repeatedly.
 - Store money as integer cents.
+- Store a birthday split, never as one date column: `birth_month` and `birth_day`, and `birth_year`, each nullable, so a record can hold a partial date (Alex McRitchie, 2026-11-08). An age gate needs all three parts.
 - Put state transitions behind named methods instead of scattered status assignment.
 - Keep jobs and seeds idempotent.
 
