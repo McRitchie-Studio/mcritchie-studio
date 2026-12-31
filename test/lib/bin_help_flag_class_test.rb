@@ -103,6 +103,11 @@ class BinHelpFlagClassTest < Minitest::Test
     # --help` prints and exits; an unknown flag, command or stray argument aborts.
     "marketing-kit"          => :optparse,
     "sheet"                  => :optparse,
+    # fill writes a copy and file uploads to Drive. FormFill::Cli parses the whole
+    # line first: --help prints and exits after any verb, before the app boots,
+    # and an unknown flag or a stray argument exits 2
+    # (test/integration/form_fill_round_trip_test.rb).
+    "form-fill"              => :optparse,
     # Asks the board for this machine's harness key and keeps it. `--help` is wired
     # through OptionParser and prints before dispatch; an unknown flag, an unknown
     # command and a stray positional all refuse before any request or write.

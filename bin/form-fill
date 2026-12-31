@@ -1,0 +1,42 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/form-fill — fill a COPY of a form from the company's records.
+#
+#   bin/form-fill extract FILE [--out FIELDS.json]
+#   bin/form-fill plan FIELDS.json --facts PACK [--audience NAME] [--out PLAN.json]
+#   bin/form-fill fill FILE PLAN.json --out COPY
+#   bin/form-fill file COPY --drive-folder ID --subject ADDRESS [--name NAME]
+#
+# extract  reads the form's answer fields in code (.xls, .xlsx, .docx); nothing
+#          in the file is executed.
+# plan     ONE `claude -p --tools ""` run maps the fields to the facts pack and
+#          returns JSON, which code checks: an unknown address, a fill on a
+#          signature, sworn or ownership field, and an over-long value are refused.
+# fill     writes the values into COPY and reads them back. FILE stays as it was.
+# file     uploads COPY to a Drive folder (shared drives included); prints the link.
+#
+# The library is lib/form_fill/. The procedure is lib/form_fill/README.md. A facts pack, a plan and a filled copy hold real company facts:
+# keep them out of this repository, the task board and a PR.
+#
+# Exit: 0 ok · 1 the step failed or was refused · 2 usage.
+
+root = File.expand_path("..", __dir__)
+# OptionParser reads the WHOLE line before any verb runs: --help prints and exits
+# wherever it sits, and an unknown flag or a stray argument refuses (exit 2).
+if ARGV.first == "file" && (ARGV & %w[-h --help]).empty?
+  # Drive needs the app (Workspace::DriveClient and its credentials).
+  require File.join(root, "config/environment")
+else
+  ENV["BUNDLE_GEMFILE"] ||= File.join(root, "Gemfile")
+  require "bundler/setup"
+  require File.join(root, "lib/form_fill")
+  Dir[File.join(root, "lib/form_fill/*.rb")].sort.each { |file| require file }
+end
+
+begin
+  exit FormFill::Cli.run(ARGV)
+rescue OptionParser::ParseError => e
+  warn "bin/form-fill: #{e.message}"
+  exit 2
+end

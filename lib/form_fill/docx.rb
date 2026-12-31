@@ -1,0 +1,337 @@
+# frozen_string_literal: true
+
+module FormFill
+  # A Word document (.docx): find its answer fields and write values into a
+  # copy. Three shapes are read, each with its own address:
+  #
+  #   sdt:N        the N-th content control (text, date, drop-down, checkbox)
+  #   cell:T.R.C   an empty table cell beside or under a cell of words
+  #   blank:P.K    the K-th run of underscores ("Name: ______") in paragraph P
+  #
+  # Not read: legacy form fields (FORMTEXT), blanks drawn as underlined tabs,
+  # text boxes, headers and footers. Only word/document.xml is rewritten.
+  class Docx
+    W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    W14 = "http://schemas.microsoft.com/office/word/2010/wordml"
+    NS = { "w" => W, "w14" => W14 }.freeze
+    PART = "word/document.xml"
+    BLANK = /_{3,}/
+    NOT_A_FIELD = "w:docPartObj | w:docPartList | w:citation | w:bibliography | w:equation | w:picture | w:group"
+    CHECKED = 0x2612
+
+    def self.package?(package) = package.part?(PART)
+
+    def initialize(package)
+      @package = package
+      @doc = package.xml(PART)
+      index(@doc)
+    end
+
+    def fields
+      fields = control_fields + cell_fields + blank_fields
+      fields.sort_by! { |f| f[:at] }
+      Classify.mark_signature_dates(fields) { |a, b| (a[:at][0] - b[:at][0]).abs <= 2 || (a[:row] && a[:row] == b[:row]) }
+      fields.each do |field|
+        field.delete(:at)
+        field.delete(:row)
+      end
+    end
+
+    def text_map(limit: 600)
+      @paragraphs.each_with_index.filter_map do |para, i|
+        text = own_text(para)
+        { "address" => "p:#{i + 1}", "text" => Classify.clip(text) } unless text.strip.empty?
+      end.first(limit)
+    end
+
+    # values: { address => text }; a checkbox control takes any value and is ticked.
+    def write(values)
+      doc = @package.xml(PART)
+      index(doc)
+      blanks, others = values.partition { |address, _| address.start_with?("blank:") }
+      others.each { |address, value| write_one(doc, address, value.to_s) }
+      blanks.sort_by { |address, _| blank_ref(address) }.reverse_each { |address, value| write_blank(address, value.to_s) }
+      index(@doc)
+      @package.write(PART => doc)
+    end
+
+    # What the document shows at an address now.
+    def read(address)
+      case address
+      when /\Asdt:(\d+)\z/ then control_text(control($1.to_i))
+      when /\Acell:/ then cell_text(cell(address))
+      when /\Ablank:/ then own_text(paragraph(blank_ref(address)[0]))
+      else raise Unsupported, "not a Word address: #{address}"
+      end
+    end
+
+    private
+
+    # A ticked checkbox reads as the mark it was given, whatever glyph it shows.
+    def control_text(sdt)
+      box = sdt.at_xpath("w:sdtPr/w14:checkbox", NS)
+      if box
+        ticked = %w[1 true].include?(box.at_xpath("w14:checked", NS)&.attribute_with_ns("val", W14)&.value)
+        return ticked ? GridFields::MARK : ""
+      end
+      sdt.at_xpath("w:sdtContent", NS)&.xpath(".//w:t", NS).to_a.map(&:text).join
+    end
+
+    def index(doc)
+      @paragraphs = doc.xpath("//w:body//w:p", NS).to_a
+      @para_at = @paragraphs.each_with_index.to_h { |p, i| [ p.pointer_id, i ] }
+      @controls = doc.xpath("//w:body//w:sdt", NS).reject { |sdt| sdt.at_xpath("w:sdtPr", NS)&.at_xpath(NOT_A_FIELD, NS) }
+      @tables = doc.xpath("//w:body//w:tbl", NS).to_a
+      @w = doc.root.namespace_definitions.find { |n| n.href == W } || doc.root.namespace
+    end
+
+    def control(number) = @controls[number - 1] || raise(Unsupported, "no content control sdt:#{number}")
+    def paragraph(number) = @paragraphs[number - 1] || raise(Unsupported, "no paragraph #{number}")
+
+    def cell(address)
+      t, r, c = address.delete_prefix("cell:").split(".").map(&:to_i)
+      @tables[t - 1]&.xpath("w:tr", NS)&.[](r - 1)&.xpath("w:tc", NS)&.[](c - 1) || raise(Unsupported, "no table cell #{address}")
+    end
+
+    def blank_ref(address) = address.delete_prefix("blank:").split(".").map(&:to_i)
+
+    # The w:t nodes of a paragraph or cell that are its own words: not the
+    # contents of a content control inside it (a control shows placeholder text).
+    def own_nodes(node)
+      node.xpath(".//w:t", NS).reject { |t| t.ancestors.take_while { |a| a != node }.any? { |a| a.name == "sdt" } }
+    end
+
+    def up(node, name) = node.ancestors.find { |a| a.name == name }
+
+    def own_text(node) = own_nodes(node).map(&:text).join
+    def cell_text(node) = node.xpath(".//w:t", NS).map(&:text).join
+
+    def position(node)
+      para = node.name == "p" ? node : (node.at_xpath(".//w:p", NS) || up(node, "p"))
+      @para_at[para&.pointer_id] || 0
+    end
+
+    def table_row(node) = up(node, "tr")&.pointer_id
+
+    def previous_text(node)
+      at = position(node)
+      at.positive? ? own_text(@paragraphs[at - 1]) : ""
+    end
+
+    # ---- content controls ----
+
+    def kind_of(sdt)
+      pr = sdt.at_xpath("w:sdtPr", NS)
+      return "checkbox" if pr&.at_xpath("w14:checkbox", NS)
+      return "choice" if pr&.at_xpath("w:dropDownList | w:comboBox", NS)
+
+      pr&.at_xpath("w:date", NS) ? "date" : "text"
+    end
+
+    # Words and controls of a container in reading order: [[:text, "…"], [:sdt, node]].
+    def tokens(container)
+      own = own_nodes(container).to_h { |t| [ t.pointer_id, true ] }
+      mine = @controls.to_h { |c| [ c.pointer_id, true ] }
+      container.xpath(".//w:t | .//w:sdt", NS).filter_map do |node|
+        if node.name == "sdt" then [ :sdt, node ] if mine[node.pointer_id]
+        elsif own[node.pointer_id] then [ :text, node.text ]
+        end
+      end
+    end
+
+    def words(tokens) = tokens.select { |kind, _| kind == :text }.map(&:last).join.strip
+
+    def container_of(sdt) = sdt.ancestors.find { |a| %w[tr p].include?(a.name) } || sdt.parent
+
+    def control_fields
+      numbered = @controls.each_with_index.to_h { |c, i| [ c.pointer_id, i + 1 ] }
+      boxes, others = @controls.partition { |c| kind_of(c) == "checkbox" }
+      fields = others.map { |sdt| control_field(sdt, numbered[sdt.pointer_id]) }
+      boxes.group_by { |c| container_of(c).pointer_id }.each_value do |group|
+        fields << checkbox_field(group, numbered)
+      end
+      fields
+    end
+
+    def control_field(sdt, number)
+      pr = sdt.at_xpath("w:sdtPr", NS)
+      label = pr&.at_xpath("w:alias", NS)&.attribute_with_ns("val", W)&.value
+      label = words_before(sdt) if label.to_s.strip.empty?
+      label = pr&.at_xpath("w:tag", NS)&.attribute_with_ns("val", W)&.value if label.to_s.strip.empty?
+      kind = kind_of(sdt)
+      kind = Classify.kind(label) || kind if kind == "text"
+      field = build("sdt:#{number}", label, kind, sdt)
+      if kind == "choice"
+        field["options"] = pr.xpath(".//w:listItem", NS).filter_map do |item|
+          text = item.attribute_with_ns("displayText", W)&.value || item.attribute_with_ns("value", W)&.value
+          { "label" => Classify.clip(text, 80), "address" => "sdt:#{number}" } unless text.to_s.strip.empty?
+        end
+      end
+      field
+    end
+
+    def words_before(sdt)
+      para = up(sdt, "p")
+      if para
+        before = tokens(para).slice_when { |a, _| a.first == :sdt }.find { |run| run.last == [ :sdt, sdt ] }
+        text = words(before || [])
+        return text unless text.empty?
+      end
+      cell = up(sdt, "tc") || (sdt.name == "sdt" && sdt.at_xpath("w:sdtContent/w:tc", NS) ? sdt : nil)
+      left = cell&.xpath("preceding-sibling::w:tc[1]", NS)&.first
+      left ? cell_text(left).strip : previous_text(sdt).strip
+    end
+
+    def checkbox_field(group, numbered)
+      container = container_of(group.first)
+      runs = tokens(container).slice_before { |kind, node| kind == :sdt && group.include?(node) }.to_a
+      question = runs.first&.first&.first == :sdt ? "" : words(runs.shift || [])
+      question = previous_text(group.first).strip if question.empty?
+      options = runs.filter_map do |run|
+        next unless run.first.first == :sdt
+
+        label = words(run.drop(1).take_while { |kind, _| kind == :text })
+        { "label" => Classify.clip(label, 80), "address" => "sdt:#{numbered[run.first.last.pointer_id]}" }
+      end
+      build(options.first["address"], question, "checkbox", group.first).merge("options" => options)
+    end
+
+    # ---- table cells ----
+
+    def cell_fields
+      @tables.each_with_index.flat_map do |table, t|
+        rows = table.xpath("w:tr", NS).map { |tr| tr.xpath("w:tc", NS).to_a }
+        rows.each_with_index.flat_map do |cells, r|
+          cells.each_with_index.filter_map do |tc, c|
+            next unless empty_cell?(tc)
+
+            left = c.positive? ? cell_text(cells[c - 1]).strip : ""
+            above = r.positive? && rows[r - 1][c] ? cell_text(rows[r - 1][c]).strip : ""
+            label = [ left, above ].find { |text| !text.empty? && !BLANK.match?(text) }
+            next if label.nil?
+
+            build("cell:#{t + 1}.#{r + 1}.#{c + 1}", label, Classify.kind(label) || "text", tc, "left" => left, "above" => above)
+          end
+        end
+      end
+    end
+
+    def empty_cell?(tc)
+      cell_text(tc).strip.empty? && tc.at_xpath(".//w:sdt | .//w:tbl | .//w:drawing | .//w:pict", NS).nil?
+    end
+
+    # ---- blanks ----
+
+    def blank_fields
+      @paragraphs.each_with_index.flat_map do |para, p|
+        text = own_text(para)
+        last = 0
+        text.enum_for(:scan, BLANK).map { Regexp.last_match }.each_with_index.filter_map do |match, k|
+          before = text[last...match.begin(0)].strip
+          last = match.end(0)
+          after = text[match.end(0)..].to_s.split(BLANK).first.to_s.strip
+          label = [ before, after, caption_below(p), previous_caption(p) ].find { |t| !t.empty? }
+          next if label.nil?
+
+          build("blank:#{p + 1}.#{k + 1}", label, Classify.kind(label) || "text", para, "line" => text.strip)
+        end
+      end
+    end
+
+    # A short line right under a blank names it ("_______" over "Signature").
+    def caption_below(index)
+      text = @paragraphs[index + 1] ? own_text(@paragraphs[index + 1]).strip : ""
+      text.length <= 40 && !BLANK.match?(text) ? text : ""
+    end
+
+    def previous_caption(index)
+      text = index.positive? ? own_text(@paragraphs[index - 1]).strip : ""
+      BLANK.match?(text) ? "" : text
+    end
+
+    def build(address, label, kind, node, context = {})
+      label = Classify.clip(label.to_s.sub(/[\s:]+\z/, ""), 300)
+      context = context.transform_values { |v| Classify.clip(v) }.reject { |_, v| v.empty? }
+      context["before"] = Classify.clip(previous_text(node)) unless previous_text(node).strip.empty?
+      field = { at: [ position(node), address ], row: table_row(node), "address" => address, "label" => label, "kind" => kind, "context" => context }
+      reason = kind == "signature" ? Classify::REASONS[:signature] : Classify.owner_only(label)
+      field["owner_only"] = reason if reason
+      field
+    end
+
+    # ---- writing ----
+
+    def element(doc, name)
+      doc.create_element(name).tap { |node| node.namespace = @w }
+    end
+
+    def run(doc, value)
+      text = element(doc, "t")
+      text.content = value
+      text["xml:space"] = "preserve"
+      element(doc, "r").tap { |r| r.add_child(text) }
+    end
+
+    def write_one(doc, address, value)
+      case address
+      when /\Asdt:(\d+)\z/ then write_control(doc, control($1.to_i), value)
+      when /\Acell:/
+        tc = cell(address)
+        raise Unsupported, "#{address} is not empty" unless empty_cell?(tc)
+
+        para = tc.at_xpath("w:p", NS) || tc.add_child(element(doc, "p"))
+        para.add_child(run(doc, value))
+      else raise Unsupported, "not a Word address: #{address}"
+      end
+    end
+
+    def write_control(doc, sdt, value)
+      pr = sdt.at_xpath("w:sdtPr", NS)
+      content = sdt.at_xpath("w:sdtContent", NS) or raise Unsupported, "a content control has no content part"
+      box = pr&.at_xpath("w14:checkbox", NS)
+      value = tick(doc, box) if box
+      texts = content.xpath(".//w:t", NS)
+      if texts.empty?
+        (content.at_xpath(".//w:p", NS) || content).add_child(run(doc, value))
+      else
+        texts.first.content = value
+        texts.first["xml:space"] = "preserve"
+        texts.drop(1).each { |t| t.content = "" }
+        texts.first.parent.at_xpath("w:rPr/w:rStyle", NS)&.unlink
+      end
+      pr&.at_xpath("w:showingPlcHdr", NS)&.unlink
+    end
+
+    # Ticks a checkbox control; returns the character it then shows.
+    def tick(doc, box)
+      w14 = doc.root.namespace_definitions.find { |n| n.href == W14 } || box.namespace
+      checked = box.at_xpath("w14:checked", NS) || box.prepend_child(doc.create_element("checked").tap { |n| n.namespace = w14 })
+      checked.attribute_with_ns("val", W14)&.unlink
+      checked["#{w14.prefix}:val"] = "1"
+      code = box.at_xpath("w14:checkedState", NS)&.attribute_with_ns("val", W14)&.value
+      [ code ? code.to_i(16) : CHECKED ].pack("U")
+    end
+
+    def write_blank(address, value)
+      p, k = blank_ref(address)
+      nodes = own_nodes(paragraph(p))
+      text = nodes.map(&:text).join
+      match = text.enum_for(:scan, BLANK).map { Regexp.last_match }[k - 1] or raise Unsupported, "no blank #{address}"
+      from = match.begin(0)
+      to = match.end(0)
+      pos = 0
+      placed = false
+      nodes.each do |node|
+        string = node.text
+        a = [ from - pos, 0 ].max
+        b = [ to - pos, string.length ].min
+        pos += string.length
+        next if a >= string.length || b <= 0 || a >= b
+
+        node.content = string[0...a] + (placed ? "" : value) + string[b..]
+        node["xml:space"] = "preserve"
+        placed = true
+      end
+    end
+  end
+end

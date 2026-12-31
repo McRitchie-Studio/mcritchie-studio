@@ -571,6 +571,7 @@ DEPENDENCIES
   rexml
   rubocop-rails-omakase
   ruby-vips (>= 2.2.1, < 3)
+  rubyzip (>= 2.4, < 4)
   selenium-webdriver
   sentry-rails
   sentry-ruby
