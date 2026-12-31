@@ -13,7 +13,8 @@ module Api
     # AUTH is the board's (BaseController): any agent session or the shared token.
     # A ping names no soul and writes only its own dispatcher row, so it carries no
     # soul scope; the floor alert reads the newest primary ping. The answer carries
-    # the row's role and meta.primary_live, which a standby dispatcher reads.
+    # the row's role and meta.primary_live, which a standby dispatcher reads, and
+    # meta.work_waiting, which every dispatcher's work lane reads.
     class AgentDispatchersController < BaseController
       LIST_LIMIT = 20
 
@@ -36,7 +37,18 @@ module Api
 
         # The role is the board's (AgentDispatcher.set_role!): the dispatcher reads
         # it, and whether a primary is live, from this answer every minute.
-        render_data(row.as_api_json, meta: { primary_live: AgentDispatcher.primary_live? })
+        # work_waiting is how its work lane learns of a job, so no Mac polls for one.
+        render_data(row.as_api_json, meta: { primary_live: AgentDispatcher.primary_live?, work_waiting: work_waiting? })
+      end
+
+      private
+
+      # A fault in the work queue never costs the dispatcher its ping.
+      def work_waiting?
+        WorkItem.claimable.exists?
+      rescue StandardError => e
+        create_error_log(e)
+        false
       end
     end
   end

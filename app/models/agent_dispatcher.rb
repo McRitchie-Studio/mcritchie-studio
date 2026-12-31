@@ -149,7 +149,10 @@ class AgentDispatcher < ApplicationRecord
   # dispatcher reads it on its next ping and a restart inherits it. A standby
   # names at least one warm domain. Refused for a host that has never pinged:
   # set the machine up first (the agent-dispatcher SOP, "Standby on a second
-  # machine").
+  # machine"). The one domain word `none` makes a standby that never answers a
+  # chat, for a second Mac that shares the work queue only.
+  JOBS_ONLY = %w[none].freeze
+
   def self.set_role!(host:, role:, domains: [], registry: AgentProposal.registry)
     host = clip(host)
     raise ArgumentError, "host is required" if host.nil?
@@ -159,6 +162,7 @@ class AgentDispatcher < ApplicationRecord
     if role.to_s == "standby"
       raise ArgumentError, "a standby needs at least one domain" if domains.empty?
 
+      domains = [] if domains == JOBS_ONLY
       cold = domains.reject { |d| registry.warm_session?(d) }
       raise ArgumentError, "not warm domains (config/agent_domains.yml warm_session): #{cold.join(', ')}" if cold.any?
     else

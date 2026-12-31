@@ -3,6 +3,7 @@
 #
 #   bin/rails agent_dispatchers:list
 #   bin/rails agent_dispatchers:role HOST=<short hostname> ROLE=standby DOMAINS=mcritchie_studio[,turf_monster]
+#   bin/rails agent_dispatchers:role HOST=<short hostname> ROLE=standby DOMAINS=none   (works jobs, never a chat)
 #   bin/rails agent_dispatchers:role HOST=<short hostname> ROLE=primary
 #   bin/rails agent_dispatchers:sessions          (each warm domain's lease and checkpoint)
 #   bin/rails agent_dispatchers:reset_session DOMAIN=<key>   (start the domain's session fresh)
@@ -18,7 +19,7 @@ namespace :agent_dispatchers do
     end
   end
 
-  desc "Register a host's dispatcher role (HOST, ROLE=primary|standby, DOMAINS=a,b for a standby)"
+  desc "Register a host's dispatcher role (HOST, ROLE=primary|standby, DOMAINS=a,b or none for a standby)"
   task role: :environment do
     count = AgentDispatcher.set_role!(host: ENV.fetch("HOST"), role: ENV.fetch("ROLE"),
                                       domains: ENV["DOMAINS"].to_s.split(","))

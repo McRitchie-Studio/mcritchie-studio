@@ -1,0 +1,46 @@
+# THE WORK QUEUE'S ALLOW-LIST: every kind of job a Mac may run for the hub, and
+# the schedules that queue them. A kind or a schedule exists only by a reviewed
+# change to this file. Read by lib/work_queue_config.rb, on the hub (what may be
+# queued) and by bin/dispatcher (what it may run).
+# Doc: docs/agents/system/work-queue.md.
+#
+# KINDS
+#   kinds.<name>
+#     handler       bin/lib/work_handlers/<handler>.rb, run by bin/work-handler
+#     apps          the apps an item of this kind may be about
+#     enqueue_by    the apps that may queue it themselves, over a signed request
+#                   (POST /api/v1/app_work_items). [] = the hub and agents only
+#     daily_cap     the most items one app may queue in a Denver day; required
+#                   when enqueue_by names an app
+#     pointer       the record types an item may point at, as `<type>:<id>`, with
+#                   a number or a UUID as the id. [] = the kind takes no pointer
+#     tools         the Claude tools the handler uses. [] = none
+#     time_limit    seconds, 7200 at most; the job is stopped past it
+#     side_effects  what it touches outside the hub, in words. A handler that
+#                   touches anything must be safe to run twice (work-queue.md)
+#     priority      higher runs first; 0 by default
+#     result        the names a result may carry. Values are numbers or true/false
+#
+# SCHEDULES (none is live)
+#   schedules.<name>
+#     kind, app     a kind above, and one of its apps
+#     cron          five fields, read in Denver time
+#     starts_on     YYYY-MM-DD; no slot before this Denver day is ever made
+#     catch_up      once: a missed slot runs when a Mac is back, and only the
+#                         newest of several missed ones
+#                   skip: a slot no Mac took within late_by minutes never runs
+#     late_by       minutes, for skip only
+kinds:
+  # Proves the path end to end. It runs no Claude and touches nothing:
+  # `bin/rails work_items:check`.
+  runner-check:
+    handler: runner_check
+    apps: [mcritchie-studio]
+    enqueue_by: []
+    pointer: []
+    tools: []
+    time_limit: 60
+    side_effects: none
+    result: [ok]
+
+schedules: {}
