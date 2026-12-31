@@ -1,20 +1,12 @@
 # frozen_string_literal: true
 
-# Guard: every third-party action a workflow runs is pinned by commit SHA. A tag (`@v4`) or a
-# branch (`@main`) moves when its owner, or whoever takes the owner's account, moves it, and the
-# next run executes the new code with this repo's token and secrets. A 40-hex SHA cannot move.
-#
-# The rule, per `uses:` line under .github:
-#   - `./path` (this repo's own file): allowed, it is the tree under review.
-#   - `McRitchie-Studio/<repo>/...@main` (a same-org reusable workflow): allowed at `main` or a
-#     SHA. The org's own `main` is the trust boundary already (it holds this file), it moves only
-#     by a ship, and a SHA pin would hold every satellite on a stale CI until seven PRs moved it.
-#   - `docker://image`: must carry an `@sha256:` digest.
-#   - anything else is third-party: `owner/repo[/path]@<40 hex>` plus a `# v1.2.3` comment that
-#     names the release the SHA is, so a reader and Dependabot can tell what is pinned.
-# To move a pin, resolve the new tag (`git ls-remote --tags https://github.com/<owner>/<repo>`,
-# the `^{}` line for an annotated tag) and change the SHA and the comment together.
-# History: task lock-repos-and-mail (full audit 2026-12-28, finding A10).
+# Guard: every third-party action is pinned by commit SHA. A tag or a branch moves when its
+# owner moves it, and the next run executes the new code with this repo token and secrets.
+# Per `uses:` line under .github: `./path` is this tree and passes. A same-org workflow may sit
+# at `main` (the org trust boundary already, moved only by a ship) or a SHA. `docker://` needs
+# an `@sha256:` digest. Anything else needs `owner/repo@<40 hex>` and a `# v1.2.3` comment.
+# To move a pin: `git ls-remote --tags https://github.com/<owner>/<repo>` (the `^{}` line for
+# an annotated tag), then change the SHA and the comment together. Task: lock-repos-and-mail.
 require "minitest/autorun"
 require "yaml"
 
