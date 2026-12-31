@@ -76,6 +76,49 @@ class DeskPreserveTest < ActiveSupport::TestCase
     assert_equal "false", decide.call(dirty: false, stage: nil, pr: :none)
   end
 
+  # ---- unit: the secret scan (task agent-session-guard) ----------------------
+  # Every key here is built at run time from repeated letters. None is real.
+
+  FAKE_KEY = "sk_live_#{"a" * 24}".freeze
+
+  def diff_for(path, *added)
+    "diff --git a/#{path} b/#{path}\n--- a/#{path}\n+++ b/#{path}\n@@ -0,0 +1 @@\n#{added.map { |line| "+#{line}\n" }.join}"
+  end
+
+  test "[unit] the scan names the file and the shape, never the value" do
+    found = DeskPreserve.diff_findings(diff_for("app/models/pay.rb", "KEY = '#{FAKE_KEY}'"))
+
+    assert_equal ["app/models/pay.rb: stripe-key"], found
+    assert_not_includes DeskPreserve.scan_refusal(found), FAKE_KEY
+    assert_includes DeskPreserve.scan_refusal(found), "DESK_PRESERVE_SECRET_SCAN=off"
+  end
+
+  test "[unit] the scan finds each shape in added lines only" do
+    pem = ["-----BEGIN RSA PRIVATE KEY-----", "MIIEabc123", "-----END RSA PRIVATE KEY-----"]
+    {
+      "private-key-block" => pem, "github-token" => ["ghp_#{"c" * 36}"], "heroku-api-key" => ["HRKU-#{"d" * 60}"],
+      "1password-service-account-token" => ["ops_#{"e" * 60}"], "aws-access-key-id" => ["AKIA#{"B" * 16}"],
+      "solana-keypair-array" => ["[#{(1..64).to_a.join(",")}]"]
+    }.each do |shape, lines|
+      assert_equal ["lib/x.rb: #{shape}"], DeskPreserve.diff_findings(diff_for("lib/x.rb", *lines)), shape
+    end
+
+    removed = "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +0,0 @@\n-#{FAKE_KEY}\n"
+    assert_empty DeskPreserve.diff_findings(removed), "a removed line is not published"
+    assert_empty DeskPreserve.diff_findings(diff_for("lib/x.rb", "api_key = ENV.fetch('STRIPE_SECRET_KEY')", "PORT=3000"))
+    assert_empty DeskPreserve.diff_findings("")
+  end
+
+  test "[unit] the scan flags a key file by name and an env file by content" do
+    assert_equal ["config/master.key: key file"], DeskPreserve.diff_findings(diff_for("config/master.key", "abc"))
+    assert_equal ["keys/app.pem: key file"], DeskPreserve.diff_findings(diff_for("keys/app.pem", "abc"))
+    assert_equal ["target/deploy/vault-keypair.json: key file"],
+                 DeskPreserve.diff_findings(diff_for("target/deploy/vault-keypair.json", "[1,2]"))
+    assert_equal [".env: env file with a secret"], DeskPreserve.diff_findings(diff_for(".env", "RAILS_MASTER_KEY=#{"x9" * 16}"))
+    assert_empty DeskPreserve.diff_findings(diff_for(".env.example", "RAILS_MASTER_KEY=", "RESEND_API_KEY=your-key"))
+    assert_empty DeskPreserve.diff_findings(diff_for(".env.test", "PORT=3000"))
+  end
+
   # ---- integration: the real script, a real git remote ----------------------
 
   test "[integration] an archived task's unmerged desk is pushed to origin, then removed" do
@@ -126,6 +169,38 @@ class DeskPreserveTest < ActiveSupport::TestCase
     assert_includes combined, "The desk is left in place"
     assert Dir.exist?(@worktree_dir), "a failed preserve must destroy nothing"
     assert_equal "feat/terminal-context", head_branch(@worktree_dir)
+  end
+
+  def commit_in_desk!(path, text)
+    File.write(File.join(@worktree_dir, path), text)
+    git!(@worktree_dir, "add", path)
+    git!(@worktree_dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "add #{path}")
+  end
+
+  test "[integration] a desk whose unpushed commit holds a key shape is not pushed and is left in place" do
+    stage_bare_origin!
+    commit_in_desk!("leak.rb", "KEY = '#{FAKE_KEY}'\n")
+
+    combined, status = remove_desk(finished_env)
+
+    assert_not status.success?, combined
+    assert_includes combined, "leak.rb: stripe-key"
+    assert_includes combined, "The desk is left in place"
+    assert_not_includes combined, FAKE_KEY, "the refusal never prints the value"
+    assert_equal "", bare_sha("refs/heads/feat/terminal-context"), "nothing reached origin"
+    assert_equal "", bare_sha("refs/tags/preserved/terminal-context")
+    assert Dir.exist?(@worktree_dir)
+  end
+
+  test "[integration] the scan switch pushes a commit a person judged a fixture" do
+    stage_bare_origin!
+    commit_in_desk!("leak.rb", "KEY = '#{FAKE_KEY}'\n")
+    head = rev(@worktree_dir, "HEAD")
+
+    combined, status = remove_desk(finished_env.merge("DESK_PRESERVE_SECRET_SCAN" => "off"))
+
+    assert status.success?, combined
+    assert_equal head, bare_sha("refs/heads/feat/terminal-context")
   end
 
   test "[integration] an archived task with an open PR still refuses" do

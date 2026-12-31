@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "open3"
+require_relative "secret_patterns"
 
 # DeskPreserve: before a desk is torn down, every commit on its HEAD is on an origin ref.
 #
@@ -18,9 +19,18 @@ require "open3"
 #
 # NEVER: a push to `main`, `master`, `accepted` or `release`; a force push; a dirty tree
 # (the teardown's own guards refuse a dirty desk before this runs).
+#
+# SCAN FIRST. A preserve push publishes commits nobody reviewed, and three of the repos
+# are public. Before the push, the lines those commits add are read for key shapes
+# (bin/lib/secret_patterns.rb) and their new files for key-file names. A finding refuses
+# the push and names the file and the shape, never the value. `DESK_PRESERVE_SECRET_SCAN=off`
+# skips the scan for one run, after a person has read the finding and judged it a fixture.
 module DeskPreserve
   PROTECTED_BRANCHES = %w[main master accepted release].freeze
   TAG_NAMESPACE = "preserved"
+  SCAN_SWITCH = "DESK_PRESERVE_SECRET_SCAN"
+  # A new file with one of these names is a key file whatever it holds.
+  KEY_FILE_NAME = /\A(?:master\.key|[\w.-]+\.pem|[\w.-]*keypair[\w.-]*\.json|id_(?:rsa|ed25519|ecdsa)|\.netrc)\z/i
 
   # What preserve! did. `ref` is the origin ref that now holds HEAD (nil when nothing was owed).
   Result = Struct.new(:ok, :count, :ref, :error, keyword_init: true) do
@@ -84,6 +94,10 @@ module DeskPreserve
     remote_branch = branch.empty? ? "" : remote_sha(dir, "refs/heads/#{branch}")
     return failure("origin did not answer for #{branch}", count) if remote_branch.nil?
 
+    found = ENV[SCAN_SWITCH].to_s == "off" ? [] : secret_findings(dir, count)
+    return failure("could not read the commits to scan them for keys", count) if found.nil?
+    return failure(scan_refusal(found), count) unless found.empty?
+
     ref = free_ref(dir, target_ref(branch: branch, slug: slug, remote_branch_sha: remote_branch), head, slug)
     return failure("origin did not answer for the #{TAG_NAMESPACE}/ tags", count) if ref.nil?
 
@@ -92,6 +106,42 @@ module DeskPreserve
     return failure("origin does not show #{ref} at #{head[0, 10]} after the push", count) unless remote_sha(dir, ref) == head
 
     Result.new(ok: true, count: count, ref: ref)
+  end
+
+  # "path: shape" for every key shape the push would publish, or nil when git could not
+  # say. The commits are the ones no origin ref reaches; when a stale tracking ref hides
+  # them (count zero), every commit that is on no integration branch.
+  def secret_findings(dir, count)
+    held = PROTECTED_BRANCHES.map { |name| "refs/remotes/origin/#{name}" }.select { |ref| git(dir, "show-ref", "--verify", "-q", ref).last }
+    range = count.to_i.positive? ? ["--remotes=origin"] : held
+    out, ok = git(dir, "log", "-p", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", "-U0", "HEAD", "--not", *range)
+    ok ? diff_findings(out) : nil
+  end
+
+  # PURE. The findings in a `git log -p` text: key shapes in added lines, and added key files.
+  def diff_findings(diff)
+    added = Hash.new { |hash, path| hash[path] = +"" }
+    path = nil
+    diff.to_s.scrub("").each_line do |line|
+      if line.start_with?("+++ ")
+        path = line[4..].strip.delete_prefix("b/")
+        path = nil if path == "/dev/null"
+      elsif path && line.start_with?("+")
+        added[path] << line[1..]
+      end
+    end
+    added.flat_map do |file, text|
+      shapes = SecretPatterns.findings(text)
+      shapes.unshift("key file") if File.basename(file).match?(KEY_FILE_NAME)
+      shapes.unshift("env file with a secret") if File.basename(file).match?(/\A\.env/) && SecretPatterns.env_text_secrets?(text)
+      shapes.map { |shape| "#{file}: #{shape}" }
+    end.uniq.sort
+  end
+
+  def scan_refusal(found)
+    "the secret scan found #{found.size} key shape(s) in the unpushed commits (#{found.first(5).join("; ")}" \
+      "#{found.size > 5 ? "; ..." : ""}) and nothing was pushed. Fix: if a key is real, rotate it " \
+      "(`bin/sop credential-rotation`) and remove it from the branch; if it is a test fixture, re-run with #{SCAN_SWITCH}=off"
   end
 
   # A tag is never moved: when `preserved/<slug>` already holds another commit, the tag

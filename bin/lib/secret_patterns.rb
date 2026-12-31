@@ -42,7 +42,7 @@ module SecretPatterns
     "heroku-api-key" => /\bHRKU-[A-Za-z0-9_-]{20,}/,
     "1password-service-account-token" => /\bops_[A-Za-z0-9+\/=_-]{40,}/,
     "anthropic-api-key" => /\bsk-ant-[A-Za-z0-9_-]{20,}/,
-    "openai-api-key" => /\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}/,
+    "openai-api-key" => /\bsk-(?!ant-)(?:proj-)?[A-Za-z0-9_-]{32,}/,
     "google-oauth-client-secret" => /\bGOCSPX-[A-Za-z0-9_-]{20,}/,
     "resend-api-key" => /\bre_[A-Za-z0-9]{8,}_[A-Za-z0-9]{16,}/,
     "discord-bot-token" => /\b[MNO][A-Za-z0-9_-]{23,25}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}/,
@@ -72,16 +72,18 @@ module SecretPatterns
   end
 
   # True when dotenv text assigns a real value to a secret-named key, or holds a key shape.
+  # A real value is 12 or more characters with a letter and a digit and no space, so a
+  # placeholder, a comment and a cookie name (`_app_session`) do not count.
   def env_text_secrets?(text)
     s = text.to_s.scrub("")
     return true unless findings(s).empty?
 
     s.each_line.any? do |line|
-      match = /\A\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*\z/.match(line)
+      match = /\A\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)\z/m.match(line)
       next false unless match && match[1].match?(SECRET_NAME)
 
-      value = match[2].sub(/\s+#.*\z/, "").delete_prefix('"').delete_suffix('"').delete_prefix("'").delete_suffix("'")
-      !value.match?(PLACEHOLDER)
+      value = match[2].sub(/(?:\A|\s)\s*#.*\z/m, "").strip.delete_prefix('"').delete_suffix('"').delete_prefix("'").delete_suffix("'")
+      value.length >= 12 && value.match?(/[A-Za-z]/) && value.match?(/\d/) && !value.match?(/\s/) && !value.match?(PLACEHOLDER)
     end
   end
 end

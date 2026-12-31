@@ -1,0 +1,94 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/session-guard — the PreToolUse guard for an agent session.
+#
+# Claude Code runs it before a Bash, Read, Edit or Grep call, with the call as JSON on
+# stdin. It refuses two things, each with a one-line reason and the fix:
+#   - printing a key file (rules: bin/lib/session_guard.rb);
+#   - a hand-typed `git push` to `main`.
+# Everything else passes with no output.
+#
+# INSTALL. `bin/install-agent-docs` wires it into ~/.claude/settings.json at the fixed
+# path, with the ship. Nobody wires it by hand.
+#
+# KILL SWITCH (Alex McRitchie only). Start the session with `MCR_SESSION_GUARD=off`:
+#
+#   MCR_SESSION_GUARD=off claude
+#
+# The hook reads the variable from the session's own environment, so a command an agent
+# types cannot set it. Each skipped call is logged.
+#
+# FAIL OPEN. A crash, a timeout or unreadable input allows the call and writes one line to
+# the log. The guard never blocks work because the guard broke, and it never hangs:
+# the whole run has a 3-second limit, under the 5 seconds the settings entry allows.
+#
+# LOG. ~/.mcritchie/session-guard.log (MCR_SESSION_GUARD_LOG overrides). One line per
+# refusal, skip or crash: time, session, tool and rule. Never the command, never a value.
+#
+#   bin/session-guard --help     this text
+#   bin/session-guard --check    read a PreToolUse event on stdin, print ALLOW or the
+#                                refusal line, exit 0 or 1. Writes no log.
+
+require "json"
+require "timeout"
+require "fileutils"
+
+module SessionGuardHook
+  LIMIT_SECONDS = 3
+  KILL_SWITCH = "MCR_SESSION_GUARD"
+  OFF = %w[off 0 false no].freeze
+
+  module_function
+
+  def run(argv, stdin: $stdin, stdout: $stdout, env: ENV)
+    if argv.intersect?(%w[--help -h])
+      stdout.puts File.readlines(__FILE__)[3..31].map { |line| line.sub(/\A# ?/, "") }
+      return 0
+    end
+    check = argv.include?("--check")
+    event = nil
+    refusal = Timeout.timeout(LIMIT_SECONDS) do
+      event = JSON.parse(stdin.read.to_s)
+      next :skipped if OFF.include?(env[KILL_SWITCH].to_s.downcase)
+
+      require_relative "lib/session_guard"
+      SessionGuard.decide(event, home: env["HOME"].to_s.empty? ? Dir.home : env["HOME"])
+    end
+    return report_check(refusal, stdout) if check
+
+    if refusal == :skipped
+      log(env, event, "SKIPPED", "kill switch #{KILL_SWITCH} is off")
+    elsif refusal
+      log(env, event, "REFUSED", refusal.rule)
+      stdout.puts JSON.generate("hookSpecificOutput" => { "hookEventName" => "PreToolUse", "permissionDecision" => "deny",
+                                                         "permissionDecisionReason" => refusal.message })
+    end
+    0
+  rescue Exception => e # rubocop:disable Lint/RescueException -- fail open on anything, a timeout and a load error included
+    raise if e.is_a?(SystemExit)
+
+    # The class and the place only: an error message can quote the command it choked on.
+    log(env, event, "CRASHED", "#{e.class} at #{File.basename(e.backtrace&.first.to_s)}") unless check
+    check ? 2 : 0
+  end
+
+  def report_check(refusal, stdout)
+    stdout.puts(refusal.is_a?(Struct) ? refusal.message : "ALLOW")
+    refusal.is_a?(Struct) ? 1 : 0
+  end
+
+  def log(env, event, verdict, detail)
+    path = env["MCR_SESSION_GUARD_LOG"].to_s
+    path = File.join(env["HOME"].to_s.empty? ? Dir.home : env["HOME"], ".mcritchie", "session-guard.log") if path.empty?
+    FileUtils.mkdir_p(File.dirname(path))
+    event = {} unless event.is_a?(Hash)
+    line = [Time.now.utc.strftime("%Y-%m-%dT%H:%M:%SZ"), verdict, "session=#{event["session_id"] || "-"}",
+            "tool=#{event["tool_name"] || "-"}", detail].join(" ")
+    File.open(path, "a") { |file| file.puts(line) }
+  rescue StandardError
+    nil
+  end
+end
+
+exit SessionGuardHook.run(ARGV) if $PROGRAM_NAME == __FILE__
