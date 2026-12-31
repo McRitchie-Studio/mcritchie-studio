@@ -327,7 +327,7 @@ class AgentMessagesFormFlowTest < ActiveSupport::TestCase
     assert_equal [ "Example Fabrication LLC", "office_admin" ], [ pack.applicant, pack.audience ]
     assert_equal({ "legal-name" => "Example Fabrication LLC", "tax-id" => "98-7654321", "office-email" => "new@example.test" },
                  pack.facts.to_h { |f| [ f.key, f.value ] })
-    assert_equal Set[ "tax-id" ], records.sensitive_keys
+    assert_equal Set["tax-id"], records.sensitive_keys
 
     ordinary = forms.dup.tap { |f| f.sensitivities = [ "ordinary" ] }
     assert_equal %w[legal-name office-email], AgentMessages::FormFlow::Records.new(ordinary, []).pack.facts.map(&:key).sort

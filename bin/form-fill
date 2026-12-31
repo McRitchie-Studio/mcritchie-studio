@@ -12,7 +12,8 @@
 #          in the file is executed.
 # plan     ONE `claude -p --tools ""` run maps the fields to the facts pack and
 #          returns JSON, which code checks: an unknown address, a fill on a
-#          signature, sworn or ownership field, and an over-long value are refused.
+#          signature, sworn, ownership or "I agree" field, and an over-long value
+#          are refused. With no --audience the pack is read as office_admin.
 # fill     writes the values into COPY and reads them back. FILE stays as it was.
 # file     uploads COPY to a Drive folder (shared drives included); prints the link.
 #

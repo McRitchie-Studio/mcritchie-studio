@@ -16,6 +16,7 @@ module FormFill
 
       extract  list the form's answer fields (.xls, .xlsx, .docx). Code only.
       plan     ONE no-tools model run maps the fields to the facts pack; code checks its JSON.
+               With no --audience the pack is read as office_admin.
       fill     write the plan's values into COPY. FILE is never changed.
       file     upload COPY to the Drive folder as ADDRESS, and print the link.
 

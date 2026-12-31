@@ -1,6 +1,6 @@
 module AgentMessages
-  # THE FORMS CHAT (epic cw-forms-chat, piece 4; docs/agents/system/agent-message-loop.md,
-  # "Forms in a one-to-one chat"). A listed sender, or Alex McRitchie, sends the
+  # THE FORMS CHAT (epic cw-forms-chat, piece 4; lib/form_fill/README.md,
+  # "The forms chat"). A listed sender, or Alex McRitchie, sends the
   # bot a form in a one-to-one Teams chat. The bot fills a COPY from the
   # company's fact records, asks what the records cannot answer, and files the
   # copy in a Drive folder when nothing is left to ask.

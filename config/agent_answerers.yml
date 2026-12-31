@@ -59,8 +59,8 @@ app_owners:
   default_monthly_tokens: 1000000
 
 # FORMS (epic cw-forms-chat; AgentMessages::Answerers#forms_row?,
-# AgentMessages::FormFlow; docs/agents/system/agent-message-loop.md, "Forms in a
-# one-to-one chat"). The third exception: a LISTED sender is answered in a
+# AgentMessages::FormFlow; lib/form_fill/README.md, "The forms chat").
+# The third exception: a LISTED sender is answered in a
 # one-to-one Teams chat with the bot, for a form and nothing else. They upload a
 # form (.xls, .xlsx, .docx); the bot fills a copy from the company's fact
 # records, asks what the records cannot answer, and files the copy in a Drive
