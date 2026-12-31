@@ -113,7 +113,7 @@ class StackControllerTest < ActionDispatch::IntegrationTest
       assert_select "#{header} [data-test='client-logo'][data-source='#{source}'] img", minimum: 1
       assert_select "#{header} [data-test='client-logo-missing']", 0, "#{slug} shows its logo, not an empty ring"
     end
-    brand = ->(slug, name) { "[data-client='#{slug}'] [data-test='logo-themed'] img[src^='/logos/#{name}/icon']" }
+    brand = ->(slug, name) { "[data-client='#{slug}'] [data-test='logo-themed'] img[src^='/branding_kits/#{name}/icon']" }
     assert_select brand.("industries", "industries"), 2, "Industries: its own icon, light and dark"
     assert_select "#{brand.('industries', 'industries')}[src*='colouring=original']", 2, "the real steel icon, not the flat alt"
     assert_select brand.("turf-monster", "turf"), 2
@@ -126,7 +126,7 @@ class StackControllerTest < ActionDispatch::IntegrationTest
     log_in_as users(:alex)
     get stack_path
 
-    assert_select "[data-test='stack-client'][data-client='turf-monster'] [data-test='client-logo'][data-source='brand'] img[src^='/logos/turf/icon']", 2
+    assert_select "[data-test='stack-client'][data-client='turf-monster'] [data-test='client-logo'][data-source='brand'] img[src^='/branding_kits/turf/icon']", 2
     assert_select "[data-test='stack-client'] img[src*='1password']", 0
   end
 
@@ -138,7 +138,7 @@ class StackControllerTest < ActionDispatch::IntegrationTest
       get path
 
       assert_response :success, path
-      assert_select "[data-client='turf-monster'] [data-test='client-logo'][data-source='brand'] img[src^='/logos/turf/icon']", { minimum: 1 }, path
+      assert_select "[data-client='turf-monster'] [data-test='client-logo'][data-source='brand'] img[src^='/branding_kits/turf/icon']", { minimum: 1 }, path
     end
   end
 

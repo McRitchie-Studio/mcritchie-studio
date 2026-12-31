@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# [component] THE KIT COMPARE through the routes (task logo-compare-and-original-edits): the Compare buttons on /logos
+# [component] THE KIT COMPARE through the routes (task logo-compare-and-original-edits): the Compare buttons on /branding_kits
 # and on a brand page, two brand dropdowns, each side's kit default with its name and kit status above it, the shared
 # controls (Context, Colouring, type tabs, Rule or Form) carried by every other control, the Show grid toggle drawing
 # both sides' construction guides at one scale, downloads per side, and the 404 and 422 for what it does not know.

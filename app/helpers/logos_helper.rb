@@ -20,7 +20,7 @@ module LogosHelper
   # read from its own saved choice. The page's own ?icon_colouring= (task kit-icon-atomic-unit: exploring an icon other
   # than the kit's) is carried as asked.
   #
-  # The /logos table's download format (?download_format=, task logos-index-download-formats) is carried by every page,
+  # The /branding_kits table's download format (?download_format=, task logos-index-download-formats) is carried by every page,
   # less its default (PNG), so the table opens on it again from any brand or compare page.
   #
   # The text version (?text=, the Words control) is the tab's own: it is carried while the tab stays, and dropped by a
@@ -76,7 +76,7 @@ module LogosHelper
   def logo_page_keeps(*more) = logo_page_params.slice(:context, :colouring, :download_format, *more)
 
   # The crumb trail over a logos page's title (studio/_page_header): the registry's trail to the
-  # Logos index (config/navigation.yml), with the Logos crumb carrying the page's context, colouring
+  # Logos index (config/navigation.yml), with the Branding Kits crumb carrying the page's context, colouring
   # and download format, so the way back lands on the same view of the kits. `keeps` is the params
   # it carries; a brand page's logo_page_keeps unless given.
   def logo_crumbs(keeps = logo_page_keeps)
@@ -195,7 +195,7 @@ module LogosHelper
   # name (`savers`, BrandKit.saver_names), else their email's local part; `full: true` adds the email in brackets,
   # for the title attribute of a status cut short. The date is the kit's saved_at (its last logo choice saved or
   # cleared; task brand-kit-applied-status), else updated_at for a kit saved before saved_at was kept. The brand page,
-  # its Kit card and Compare show it; the /logos table shows each app's status instead (logos/_kit_chips).
+  # its Kit card and Compare show it; the /branding_kits table shows each app's status instead (logos/_kit_chips).
   def logo_kit_status(kit, savers = {}, full: false)
     saved = kit&.persisted? && kit.anything_saved?
     status = saved ? ["Kit: saved #{(kit.saved_at || kit.updated_at).strftime('%b %-d, %Y')}", logo_kit_saver(kit, savers, full:)].compact.join(" ") : "Kit: not saved yet"
@@ -280,7 +280,7 @@ module LogosHelper
     [LOGO_GUIDE_HEIGHTS.fetch(variant.type), (logo_guide_min_width(variant) * height / width).ceil].max
   end
 
-  # A logo's own SVG route: /logos/:brand/icon, /navbar or /stacked, with the type's own params.
+  # A logo's own SVG route: /branding_kits/:brand/icon, /navbar or /stacked, with the type's own params.
   def logo_asset_path(variant, **more)
     public_send(:"#{variant.type}_logo_path", variant.logo.brand, variant.params.merge(more))
   end

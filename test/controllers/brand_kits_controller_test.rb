@@ -3,7 +3,7 @@
 require "test_helper"
 
 # [component] The brand kit record through the routes (task brand-kit-record): the Navbar and Stacked tabs' Save as
-# kit choice and Clear saved choice, the kit's notes, the brand page's kit status and Kit card, the /logos table's
+# kit choice and Clear saved choice, the kit's notes, the brand page's kit status and Kit card, the /branding_kits table's
 # saved samples and their downloads, the plain-text 422s, and the admin wall on every write.
 class BrandKitsControllerTest < ActionDispatch::IntegrationTest
   setup do
@@ -157,7 +157,7 @@ class BrandKitsControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
-  test "the /logos table draws each brand's saved choices, marks them Saved, and downloads them" do
+  test "the /branding_kits table draws each brand's saved choices, marks them Saved, and downloads them" do
     BrandKit.for("studio").save_choice(:navbar, ActionController::Parameters.new(rule: "3", text: "first", first_colour: "635BB2"), by: "alex@test.com")
     BrandKit.for("studio").save_choice(:stacked, ActionController::Parameters.new(form: "tagline", text: "second"), by: "alex@test.com")
     log_in_as(@admin)

@@ -98,7 +98,7 @@ workspaces:
     # welding-helmet-even-rim, Alex McRitchie 2026-11-25: "lock this in" as Commercial Welding's v2 icon).
     badge: lib/workspace_icons/badges/commercial-welding.png
     accent: "#2D5E8E"
-    # v2, the branding the commercial-welding app draws (its public/brand/kit.json); v1 stays on /logos.
+    # v2, the branding the commercial-welding app draws (its public/brand/kit.json); v1 stays on /branding_kits.
     logo: { brand: welding_v2 }
     vaults: [Commercial Welding]
   # Clients with no Google workspace of ours and no vault yet: here so /stack

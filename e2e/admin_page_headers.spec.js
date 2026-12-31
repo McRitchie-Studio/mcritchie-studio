@@ -31,7 +31,7 @@ async function expectTrail(page, viewport, labels, parentHref) {
 
 async function logosBrandPage(page, viewport) {
   await page.setViewportSize({ width: viewport.width, height: viewport.height });
-  await page.goto("/logos/turf");
+  await page.goto("/branding_kits/turf");
 
   const row = page.locator(".page-header[data-test='logo-header']");
   await expect(row).toBeVisible();
@@ -39,7 +39,7 @@ async function logosBrandPage(page, viewport) {
   const title = row.locator("h1.page-header-title");
   await expect(title).toBeVisible();
   const name = (await title.textContent()).trim();
-  await expectTrail(page, viewport, ["Admin", "Logos", name], "/logos");
+  await expectTrail(page, viewport, ["Admin", "Branding Kits", name], "/branding_kits");
   await expect(page.locator("[data-test='logo-header-bar'] [data-test='context-form']")).toBeVisible();
   await noSidewaysScroll(page);
 
@@ -48,7 +48,7 @@ async function logosBrandPage(page, viewport) {
   await expect(row.locator("a[data-test='logo-tab'][aria-current='page']")).toHaveAttribute("data-type", "navbar");
 
   await row.locator("a[data-test='logo-tab'][data-type='stacked']").click();
-  await expect(page).toHaveURL(/\/logos\/turf\?(.+&)?type=stacked/);
+  await expect(page).toHaveURL(/\/branding_kits\/turf\?(.+&)?type=stacked/);
   await expect(row.locator("a[data-test='logo-tab'][aria-current='page']")).toHaveAttribute("data-type", "stacked");
   await expect(page.locator("[data-test='logo-type'][data-type='stacked']")).toBeVisible();
   await expect(page.locator("h1")).toHaveCount(1);

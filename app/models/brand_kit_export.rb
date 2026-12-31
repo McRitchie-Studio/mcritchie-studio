@@ -5,15 +5,15 @@ require "zip_kit"
 # A BRAND'S KIT AS FILES (task kit-export-and-clear-lens; Alex McRitchie 2026-10-12 00:55: his Commercial Welding site drew an old
 # copy of the navbar, not the one his kit saves). An app takes its logo from here, never from a hand-made copy:
 #
-#   /logos/:brand/kit.zip                 every file below plus a README, in one download
-#   /logos/:brand/kit/navbar-dark.svg     one file, always the CURRENT kit choice (FILES names them all)
+#   /branding_kits/:brand/kit.zip                 every file below plus a README, in one download
+#   /branding_kits/:brand/kit/navbar-dark.svg     one file, always the CURRENT kit choice (FILES names them all)
 #
 # Each file is what the brand page's Kit card shows (BrandKit#variant): the saved Icon, Navbar Logo and Stacked Logo,
 # each drawing the kit's icon, or the brand's default for a type nothing is saved for, in each tone: light (for a light
 # background), dark (for a dark one) and watermark (one colour, slightly transparent). The README says what each file
 # is, which are saved and which default, the palette and typefaces, and who saved the kit when.
 #
-# Admin only, like the rest of /logos: a person downloads it, or an app's build fetches it with an admin's signed-in
+# Admin only, like the rest of /branding_kits: a person downloads it, or an app's build fetches it with an admin's signed-in
 # session (docs/topics/logos.md, "How an app takes its logo from the kit").
 class BrandKitExport
   # "icon-light.svg" => [:icon, :light], in the order the README and the zip list them.
@@ -66,7 +66,7 @@ class BrandKitExport
   def readme
     style = Logos::BrandKit.new(brand)
     title = Logos::Variant.brand_name(Logos::NavbarLogo.new(brand))
-    lines = ["# #{title}: logo kit", "", saved_line, *motion_line, "", "Brand page: #{@base_url}/logos/#{brand}", "", "## Files", "",
+    lines = ["# #{title}: logo kit", "", saved_line, *motion_line, "", "Brand page: #{@base_url}/branding_kits/#{brand}", "", "## Files", "",
              "| File | Kit | What it is |", "|------|-----|------------|"]
     drawings[:drawn].each do |name, variant|
       type, tone = FILES.fetch(name)
@@ -82,8 +82,8 @@ class BrandKitExport
     lines += ["", "## Typefaces", ""] + style.typefaces.map { |face| "- #{face.role}: #{face.name}" }
     lines += type_scale_lines(Logos::TypeScale.new(style))
     lines += ["", "## Stable URLs", "", "Each always serves the current kit choice (admin sign-in required):", ""]
-    lines += FILES.keys.map { |name| "- #{@base_url}/logos/#{brand}/kit/#{name}" }
-    lines += ["- #{@base_url}/logos/#{brand}/kit.zip (this whole kit)", ""]
+    lines += FILES.keys.map { |name| "- #{@base_url}/branding_kits/#{brand}/kit/#{name}" }
+    lines += ["- #{@base_url}/branding_kits/#{brand}/kit.zip (this whole kit)", ""]
     lines.join("\n")
   end
 
@@ -106,7 +106,7 @@ class BrandKitExport
     motion = kit.saved_motion or return []
     preset = Logos::MotionPreset.find(motion["preset"])
     ["", "Motion: #{preset.title} (#{preset.idea}) on the #{Logos::MotionPreset::LOGOS.fetch(motion['logo'].to_sym)}, played on the brand page's Motion tab: " \
-         "#{@base_url}/logos/#{brand}?type=motion"]
+         "#{@base_url}/branding_kits/#{brand}?type=motion"]
   end
 
   def saved_line

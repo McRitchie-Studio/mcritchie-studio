@@ -93,8 +93,8 @@ class BrandKitExportTest < ActiveSupport::TestCase
     assert_includes readme, "| icon-watermark.svg | default | Commercial Welding v2 icon, watermark (one colour, slightly transparent) |"
     assert_includes readme, "- Welding Blue #2D5E8E"
     assert_includes readme, "- Tagline: Montserrat Medium"
-    assert_includes readme, "- https://hub.test/logos/welding_v2/kit/navbar-dark.svg"
-    assert_includes readme, "- https://hub.test/logos/welding_v2/kit.zip (this whole kit)"
+    assert_includes readme, "- https://hub.test/branding_kits/welding_v2/kit/navbar-dark.svg"
+    assert_includes readme, "- https://hub.test/branding_kits/welding_v2/kit.zip (this whole kit)"
     assert_includes BrandKitExport.new(kit, base_url: BASE).readme, "by alex.", "with no named saver, the email's local part"
   end
 

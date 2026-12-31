@@ -44,7 +44,7 @@ module Logos
     SQUARE_TOLERANCE = 0.01
 
     # The solid background a PNG may take instead of transparency, per tone: white behind the light logo, black behind
-    # the dark and the watermark (both drawn for a dark ground). The /logos table's JPEG links fill with it; the brand
+    # the dark and the watermark (both drawn for a dark ground). The /branding_kits table's JPEG links fill with it; the brand
     # page's Download card has no Background and stays transparent.
     BACKGROUNDS = { light: "#FFFFFF", dark: "#000000", watermark: "#000000" }.freeze
 
@@ -59,7 +59,7 @@ module Logos
 
     module_function
 
-    # The size a one-click download from the /logos table is drawn at (task logos-index-download-formats): the type's
+    # The size a one-click download from the /branding_kits table is drawn at (task logos-index-download-formats): the type's
     # DEFAULTS preset as the browser reads it (app/javascript/logo_download.js, rasterSize), "width:800" (the width set,
     # the height following) or "long:512" (the icon's long side, the other following; 512 × 512 for a square icon).
     # The table sends no SVG to the page, so the browser reads the drawing's own size from the file it fetches.

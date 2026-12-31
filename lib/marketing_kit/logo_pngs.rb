@@ -43,7 +43,7 @@ module MarketingKit
     end
 
     # The PNG size for an SVG drawn width px wide, its height following the
-    # viewBox (Logos::PngSizes, the /logos downloads' own reader).
+    # viewBox (Logos::PngSizes, the /branding_kits downloads' own reader).
     def size(svg, width)
       Logos::PngSizes.fit(:width, width, *Logos::PngSizes.natural(svg))
     rescue ArgumentError => e

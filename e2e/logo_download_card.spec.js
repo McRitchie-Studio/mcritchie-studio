@@ -82,7 +82,7 @@ async function preset(page, key) {
 test("the Studio icon at 512 downloads in its true aspect, 512 × 416, with transparency, named after the SVG", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos/studio?type=icon");
+  await page.goto("/branding_kits/studio?type=icon");
   await expect(card(page)).toHaveCount(1);
   const png = await downloadPng(page, "512");
   expect([png.width, png.height]).toEqual([512, 416]);
@@ -94,7 +94,7 @@ test("the Studio icon at 512 downloads in its true aspect, 512 × 416, with tran
 test("the Studio icon as Custom 512 × 512 without Keep aspect ratio downloads 512 × 512, padded", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos/studio?type=icon");
+  await page.goto("/branding_kits/studio?type=icon");
   await expect(card(page).locator("[data-test='download-square']")).toHaveCount(0); // no 1:1 toggle: Custom does it
   await pickSize(page, "custom");
   await card(page).locator("[data-test='download-keep-aspect']").uncheck();
@@ -111,7 +111,7 @@ test("the Studio icon as Custom 512 × 512 without Keep aspect ratio downloads 5
 test("the Navbar tab's 800 wide preset downloads a PNG of exactly the preset's pixels", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos/studio");
+  await page.goto("/branding_kits/studio");
   await expect(page.locator("[data-test='logo-example']")).toHaveCount(1);
   const expected = await preset(page, "w800");
   expect(expected.width).toBe(800);
@@ -123,7 +123,7 @@ test("the Navbar tab's 800 wide preset downloads a PNG of exactly the preset's p
 test("the Stacked tab's 400 wide preset downloads a transparent PNG of exactly the preset's pixels, its size in Width × Height", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos/industries?type=stacked");
+  await page.goto("/branding_kits/industries?type=stacked");
   await expect(page.locator("[data-test='logo-example']")).toHaveCount(1);
   await card(page).locator("label").filter({ has: page.locator("input[name='format'][value='png']") }).click();
   await expect(card(page).locator("[data-test='download-background']")).toHaveCount(0);
@@ -140,7 +140,7 @@ test("the Stacked tab's 400 wide preset downloads a transparent PNG of exactly t
 test("with Keep aspect ratio a typed width sets the height, and the PNG is that size", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos/studio");
+  await page.goto("/branding_kits/studio");
   await expect(card(page).locator("input[data-test='download-format-option'][value='png']")).toBeChecked(); // PNG is the default
   await expect(card(page).locator("[data-test='download-custom']")).toBeVisible();
   await expect(card(page).locator("[data-test='download-keep-aspect']")).toBeChecked();
@@ -159,7 +159,7 @@ test("with Keep aspect ratio a typed width sets the height, and the PNG is that 
 test("without Keep aspect ratio both sides are free, a dotted outline shows the canvas, and the PNG is exactly that size", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos/studio?type=stacked");
+  await page.goto("/branding_kits/studio?type=stacked");
   await expect(card(page).locator("[data-test='download-keep-aspect']")).toBeDisabled(); // a standard size keeps the shape
   await pickSize(page, "custom");
   await expect(card(page).locator("[data-test='download-keep-aspect']")).toBeEnabled();
@@ -192,7 +192,7 @@ test("without Keep aspect ratio both sides are free, a dotted outline shows the 
 test("an invalid custom side is announced once in the summary, shown in the error line, and both recover", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos/studio");
+  await page.goto("/branding_kits/studio");
   const summary = card(page).locator("[data-test='download-summary']");
   const error = card(page).locator("[data-test='download-error']");
   await expect(summary).toHaveAttribute("role", "status");
@@ -209,7 +209,7 @@ test("an invalid custom side is announced once in the summary, shown in the erro
 test("a theme swap re-syncs the outline but leaves the unchanged summary alone", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos/studio?type=stacked&context=light");
+  await page.goto("/branding_kits/studio?type=stacked&context=light");
   await pickSize(page, "custom");
   await card(page).locator("[data-test='download-keep-aspect']").uncheck();
   await card(page).locator("[data-test='download-custom-width']").fill("1200");
@@ -240,7 +240,7 @@ test("every tab puts the logo beside Edit and Download beside the controls; one 
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
 
-  for (const path of ["/logos/studio", "/logos/studio?type=stacked", "/logos/studio?type=icon"]) {
+  for (const path of ["/branding_kits/studio", "/branding_kits/studio?type=stacked", "/branding_kits/studio?type=icon"]) {
     await page.goto(path);
     await expect(page.locator("[data-test='logo-type']")).toHaveAttribute("data-layout", "split");
     const logo = await page.locator("[data-test='logo-example']").boundingBox();
@@ -257,10 +257,10 @@ test("every tab puts the logo beside Edit and Download beside the controls; one 
     expect(Math.abs(controls.y - download.y)).toBeLessThan(2);
   }
 
-  await page.goto("/logos/studio?type=stacked");
+  await page.goto("/branding_kits/studio?type=stacked");
   await settled(page);
   const normal = await page.locator("[data-test='logo-example']").boundingBox();
-  await page.goto("/logos/studio?type=stacked&guides=1");
+  await page.goto("/branding_kits/studio?type=stacked&guides=1");
   await expect(page.locator("[data-test='logo-type']")).toHaveAttribute("data-layout", "row");
   await settled(page);
   // the guide drawing takes the row
@@ -271,17 +271,17 @@ test("every tab puts the logo beside Edit and Download beside the controls; one 
   expect(Math.abs(logo.height - normal.height)).toBeLessThan(2); // Show and Hide never move the page
 
   for (const brand of ["studio", "industries", "welding"]) { // the Navbar tab, whose plain logo is short
-    await page.goto(`/logos/${brand}`);
+    await page.goto(`/branding_kits/${brand}`);
     await settled(page);
     const plain = await page.locator("[data-test='logo-example']").boundingBox();
-    await page.goto(`/logos/${brand}?guides=1`);
+    await page.goto(`/branding_kits/${brand}?guides=1`);
     await settled(page);
     const guides = await page.locator("[data-test='logo-example']").boundingBox();
     expect(Math.abs(guides.height - plain.height), brand).toBeLessThan(2);
   }
 
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto("/logos/studio?type=stacked");
+  await page.goto("/branding_kits/studio?type=stacked");
   const shown = await page.locator("[data-test='logo-example']").boundingBox();
   const below = await card(page).boundingBox();
   expect(below.y).toBeGreaterThanOrEqual(shown.y + shown.height);
@@ -300,12 +300,12 @@ test("Show and Hide measure the same when the web font reaches one page view lat
     await route.continue();
   });
 
-  await page.goto("/logos/industries");
+  await page.goto("/branding_kits/industries");
   await settled(page);
   const plain = await page.locator("[data-test='logo-example']").boundingBox();
   let release;
   painted = new Promise((resolve) => { release = resolve; });
-  await page.goto("/logos/industries?guides=1", { waitUntil: "commit" }); // `load` would wait for the held font
+  await page.goto("/branding_kits/industries?guides=1", { waitUntil: "commit" }); // `load` would wait for the held font
   await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint").length > 0);
   expect(await drawnInWebFont(page)).toBe(false); // the font missed the first paint: the reproduction is live
   release();

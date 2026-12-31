@@ -1,4 +1,4 @@
-// The brand page's Download card (logos/_download_card, task logo-download-card), and the /logos table's one-click
+// The brand page's Download card (logos/_download_card, task logo-download-card), and the /branding_kits table's one-click
 // PNG and JPEG downloads (logos/_index_downloads, task logos-index-download-formats; at the end of this file).
 //
 // Some integrations take no SVG and want an exact pixel size, so the card can give the tab's logo as a PNG. The PNG is
@@ -305,7 +305,7 @@ function wireCard(card) {
   sync();
 }
 
-// ---- The /logos table's one-click downloads (logos/_index_downloads, task logos-index-download-formats) ----
+// ---- The /branding_kits table's one-click downloads (logos/_index_downloads, task logos-index-download-formats) ----
 //
 //   <table data-download-format="png|svg|jpeg"> … <a data-logo-raster href="<the SVG download>" data-svg data-filename
 //      data-background data-raster-size="width:800|long:512" data-label>

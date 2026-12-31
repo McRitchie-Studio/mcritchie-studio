@@ -1,4 +1,4 @@
-// The logo gallery's edit panel (/logos/:brand on the Navbar and Stacked tabs, task logo-part-editor;
+// The logo gallery's edit panel (/branding_kits/:brand on the Navbar and Stacked tabs, task logo-part-editor;
 // app/views/logos/_edit_panel.html.erb).
 //
 // 1. THE EDIT FORM submits itself on any change. Its blank fields ("As styled", a shown

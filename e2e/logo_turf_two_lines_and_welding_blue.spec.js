@@ -15,7 +15,7 @@ async function loaded(page) {
 test("Turf Monster's Stacked tab: Two lines draws a taller logo than One line, and comes back", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  await page.goto("/logos/turf?type=stacked");
+  await page.goto("/branding_kits/turf?type=stacked");
   await loaded(page);
   await expect(page.locator("a[data-test='form-option']")).toHaveText(["One line", "Two lines"]);
   await expect(page.locator("a[data-test='form-option'][aria-current='true']")).toHaveText("One line");
@@ -37,10 +37,10 @@ test("Commercial Welding's Alt helmet on a dark page keeps its blue half, v1 and
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
   for (const brand of ["welding", "welding_v2"]) {
-    const svg = await page.evaluate(async (path) => (await fetch(path)).text(), `/logos/${brand}/icon?tone=dark&colouring=alt`);
+    const svg = await page.evaluate(async (path) => (await fetch(path)).text(), `/branding_kits/${brand}/icon?tone=dark&colouring=alt`);
     expect(svg, `${brand}: blue half`).toContain('fill="#2D5E8E"');
     expect(svg, `${brand}: white half`).toContain('fill="#FFFFFF"');
-    const watermark = await page.evaluate(async (path) => (await fetch(path)).text(), `/logos/${brand}/icon?tone=watermark`);
+    const watermark = await page.evaluate(async (path) => (await fetch(path)).text(), `/branding_kits/${brand}/icon?tone=watermark`);
     expect(watermark, `${brand}: the watermark stays one colour`).not.toContain("#2D5E8E");
   }
 });

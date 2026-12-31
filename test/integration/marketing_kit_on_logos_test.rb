@@ -4,7 +4,7 @@ require "test_helper"
 require "rake"
 
 # [integration] The marketing-kit SOP's last step end to end (task marketing-kit-on-logos): `bin/rails
-# logos:marketing_kit`, the command a publish prints, records the brand's Google kit, and /logos then shows it Up to
+# logos:marketing_kit`, the command a publish prints, records the brand's Google kit, and /branding_kits then shows it Up to
 # date with its Open link; a later logo save flips it to Kit changed. Bad input is refused with nothing written.
 class MarketingKitOnLogosTest < ActionDispatch::IntegrationTest
   URL = "https://drive.google.com/drive/folders/cw123"
@@ -15,7 +15,7 @@ class MarketingKitOnLogosTest < ActionDispatch::IntegrationTest
     @task = Rake::Task["logos:marketing_kit"]
   end
 
-  test "the stamp records the kit, /logos shows it, and a later logo save marks it changed" do
+  test "the stamp records the kit, /branding_kits shows it, and a later logo save marks it changed" do
     kit = BrandKit.create!(brand: "welding_v2", saved_at: Time.utc(2026, 10, 7))
     out = run_task("BRAND" => "welding_v2", "URL" => URL, "OWNER" => "team@commercialwelding.llc",
                    "AT" => "2026-10-08T01:02:03Z", "BY" => "alex")

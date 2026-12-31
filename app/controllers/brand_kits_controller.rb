@@ -1,15 +1,15 @@
 # frozen_string_literal: true
 
 # THE BRAND KIT RECORD's writes (epic brand-studio, piece 3; task brand-kit-record), all from the logo gallery's
-# brand page (/logos/:brand, LogosController#show):
+# brand page (/branding_kits/:brand, LogosController#show):
 #
-#   PATCH  /logos/:brand/kit/choice              save the tab's current Icon, Navbar or Stacked choice (?type=), or with
+#   PATCH  /branding_kits/:brand/kit/choice              save the tab's current Icon, Navbar or Stacked choice (?type=), or with
 #                                                type=motion the Motion tab's preset and logo (task logo-motion-presets)
-#   DELETE /logos/:brand/kit/choice              clear it: the brand shows its default again (or plays no saved motion)
-#   PATCH  /logos/:brand/kit                     the kit's notes
-#   POST   /logos/:brand/kit/originals           upload one or more original artwork files
-#   GET    /logos/:brand/kit/originals/:id       one original, inline (a picture) or as a download (?download=1)
-#   DELETE /logos/:brand/kit/originals/:id       remove one
+#   DELETE /branding_kits/:brand/kit/choice              clear it: the brand shows its default again (or plays no saved motion)
+#   PATCH  /branding_kits/:brand/kit                     the kit's notes
+#   POST   /branding_kits/:brand/kit/originals           upload one or more original artwork files
+#   GET    /branding_kits/:brand/kit/originals/:id       one original, inline (a picture) or as a download (?download=1)
+#   DELETE /branding_kits/:brand/kit/originals/:id       remove one
 #
 # A choice is read through the gallery's own parser (BrandKit#save_choice), so what is saved is what the page drew.
 # A refused choice is a plain-text 422, like the gallery's. A refused upload (a file that is not artwork) draws the
