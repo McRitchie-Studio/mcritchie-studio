@@ -22,6 +22,20 @@ class FormFillOfficeXmlTest < ActiveSupport::TestCase
     assert_equal [ %w[Yes Form!C2], %w[No Form!E2] ], pair.map { |o| [ o["label"], o["address"] ] }
   end
 
+  test "[unit] ownership named only by an option's label is owner-only, and a fill of any option is refused" do
+    package = Axlsx::Package.new
+    box = package.workbook.styles.add_style(border: { style: :thin, color: "000000" })
+    package.workbook.add_worksheet(name: "Form") do |sheet|
+      sheet.add_row [ "Check all that apply:", nil, "Woman-owned", nil, "Small business" ], style: [ nil, box, nil, box, nil ]
+    end
+    field = doc(package.to_stream.read).fields.first
+
+    assert_equal [ "Woman-owned", "Small business" ], field["options"].map { |o| o["label"] }
+    assert_equal "ownership statement", field["owner_only"]
+    error = assert_raises(FormFill::Refused) { FormFill::Plan::Validator.new(fields: [ field ]).writes!(plan_of({ "Form!D1" => "Small business" })) }
+    assert_match(/owner-only field/, error.message)
+  end
+
   test "[unit] xlsx: a write is an inline string that keeps the cell's style, and other parts are untouched" do
     source = FormFill::Package.new(xlsx_bytes)
     filled = doc(xlsx_bytes).write("Form!C1" => "=Example & <Co>", "Form!E2" => "X", "Plain!B1" => "Pat Doe")

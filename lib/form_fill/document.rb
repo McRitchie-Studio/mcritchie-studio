@@ -26,7 +26,16 @@ module FormFill
 
     def grid? = %i[xls xlsx].include?(format)
 
-    def fields = grid? ? GridFields.call(@reader.sheets) : @reader.fields
+    # The owner-only floor reads option labels too ("Check all that apply: [ ] Woman-owned").
+    def fields
+      found = grid? ? GridFields.call(@reader.sheets) : @reader.fields
+      found.each do |field|
+        next if field["owner_only"] || field["options"].nil?
+
+        reason = Classify.owner_only(field["options"].map { |o| o["label"] }.join(" | "))
+        field["owner_only"] = reason if reason
+      end
+    end
 
     def text_map = grid? ? GridFields.text_map(@reader.sheets) : @reader.text_map
 
