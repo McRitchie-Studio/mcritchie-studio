@@ -8,7 +8,7 @@ hub mints a one-hour session for one registered tool and scope, labelled
 `<soul> · <tool> · <scope> · <ttl>`. The app the tool calls checks it at the hub on every
 call. Each mint and check is logged; `/devops/sessions` lists them beside agent sessions.
 
-**Who:** Steffon creates a key; the owning soul rotates its own. Both need Alex McRitchie's yes in chat first: `--yes-alex-approved` records that yes, it does not replace it.
+**Who:** Steffon creates and rotates a key (both need an admin login); the owning soul asks for a rotation. Both need Alex McRitchie's yes in chat first: `--yes-alex-approved` records that yes, it does not replace it.
 
 ## The owner map
 
@@ -35,7 +35,7 @@ Planned, not registered: Hank `cw:qbo_read`, `cw:files_write`; Mack `books:read`
 
 ## Rotate a root key
 
-Rotation is the owning soul's chore: on exposure, when a person or machine that could
+Rotation is Steffon's act, at the owning soul's request: on exposure, when a person or machine that could
 read the vault leaves, or when Alex McRitchie asks. Do steps 1 to 3 with `rotate`, then:
 
 4. Run `bin/tool-root-key rotate <soul> --yes-alex-approved`. The hub revokes the old key and every live session it
