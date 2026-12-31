@@ -238,6 +238,6 @@ bin/release status        # do not drill on a QA app while a release is mid-QA
 ## Background — not needed to execute
 
 The decision and the audit that found five apps without a backup schedule and no
-restore ever rehearsed: `.agents/epics/audits/platform-audit-2026-10-24/lane-infra-steffon.md`
-(D2). The package row that sells this: `Nightly backups` in
+restore ever rehearsed: the platform audit of 2026-10-24, infrastructure lane,
+decision D2. The package row that sells this: `Nightly backups` in
 `config/workspace_packages.yml`, drawn on `/packages/stack`.

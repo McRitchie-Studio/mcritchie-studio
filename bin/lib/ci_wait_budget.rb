@@ -11,7 +11,7 @@ require_relative "ci_poll_budget"
 # (CiWait::DEFAULT_TIMEOUT_S). The refactor review measured PR CI on the hub, the
 # engine and turf at a p75 above 900 s, and the engine's p50 above it, so about half of
 # engine and turf submits gave up the wait before CI settled and had to be resumed by
-# hand (.agents/epics/audits/refactor-review-2026-11-06/lane-devops.md, section 3).
+# hand (measured in the refactor review of 2026-11-06).
 #
 # THE BUDGET. The p90 of the repo's recent PR CI settle times, plus MARGIN_S, never
 # below FLOOR_S (today's 900 s) and never above the structural ceiling. A "settle

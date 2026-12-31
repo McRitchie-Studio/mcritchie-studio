@@ -44,6 +44,14 @@ class IndexGithubWorkflowRunsOnRepoTest < ActiveSupport::TestCase
     assert_includes source, "if_not_exists: true"
   end
 
+  # A database that ran the first, ascending form of the migration never runs it again; the follow-up does.
+  test "[unit] a second migration runs the same steps where the first form already ran" do
+    source = Rails.root.join("db/migrate/20261231090000_ensure_github_workflow_runs_index_is_descending.rb").read
+
+    assert_includes source, "disable_ddl_transaction!"
+    assert_includes source, "run IndexGithubWorkflowRunsOnRepo"
+  end
+
   # A cancelled concurrent build leaves an INVALID index under the same name, and `if_not_exists` skips it.
   test "[unit] the migration drops an invalid or ascending leftover before it builds" do
     source = MIGRATION.read
