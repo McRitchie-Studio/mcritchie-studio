@@ -1,23 +1,10 @@
-// THE CONSOLE IS A TESTED SURFACE. Task console-and-budget-gate: Alex McRitchie's
-// complaint was that the browser console "blows up" while he clicks around
-// signed in, and no spec read it. This one signs in as the seeded admin, walks
-// the pages the navbar and the admin menu link, and fails on any console error
-// or uncaught page error. The nightly UI budget (bin/ui-budget) holds the same
-// line on production's public pages, signed out.
-//
-// THE PATTERN OTHER APPS COPY (docs/agents/modules/testing.md, "E2E console
-// walk"): one spec per app, three parts.
-//   1. PAGES: the app's main signed-in pages, as a list a reviewer can read.
-//   2. The walk: load the first page, reach every other one through Turbo, as a
-//      click does, then go Back. One document lives through the whole walk, so a
-//      listener bound twice or a module that breaks on its second visit shows up.
-//   3. The control: the same walk with one seeded console error and one seeded
-//      uncaught error must report both. A walk that cannot fail proves nothing.
-//
-// Third-party requests are refused (blockThirdPartyRequests) and third-party
-// console lines are shown but not counted (watchPageErrors): the verdict must
-// not depend on whether a CDN answered. Both are pinned by
-// e2e/page_error_collector.spec.js.
+// The console is a tested surface (task console-and-budget-gate). Signed in as
+// the seeded admin, this walks the pages the navbar and admin menu link and fails
+// on any console error or uncaught page error. The pattern each app copies:
+// PAGES; a walk that loads the first page, reaches the rest through Turbo (one
+// document lives through it all) and goes Back; and a control that seeds one
+// console error and one uncaught error and must report both. Third parties are
+// refused and never counted (pinned by e2e/page_error_collector.spec.js).
 const { test, expect } = require("@playwright/test");
 const { watchPageErrors, blockThirdPartyRequests } = require("./helpers");
 

@@ -15,11 +15,11 @@
     <% if discount.positive? %>
       <div class="flex justify-center mb-8" data-test="billing-toggle">
         <div class="inline-flex rounded-full border border-subtle bg-surface p-1 text-sm font-semibold">
-          <button type="button" class="rounded-full px-4 py-1.5" :class="annual ? 'text-muted' : 'bg-primary text-navy'" @click="annual = false"
+          <button type="button" class="rounded-full px-4 py-1.5" :class="annual ? 'text-muted' : 'bg-[var(--color-cta-fill,var(--color-cta))] text-white'" @click="annual = false"
                   aria-pressed="true" :aria-pressed="annual ? 'false' : 'true'" data-test="billing-monthly">Monthly</button>
-          <button type="button" class="rounded-full px-4 py-1.5" :class="annual ? 'bg-primary text-navy' : 'text-muted'" @click="annual = true"
+          <button type="button" class="rounded-full px-4 py-1.5" :class="annual ? 'bg-[var(--color-cta-fill,var(--color-cta))] text-white' : 'text-muted'" @click="annual = true"
                   aria-pressed="false" :aria-pressed="annual ? 'true' : 'false'" data-test="billing-annual">
-            Annual <span class="ml-1 text-xs" data-test="billing-save" :class="annual ? 'text-navy' : 'text-secondary'">save <%= discount %>%</span>
+            Annual <span class="ml-1 text-xs" data-test="billing-save" :class="annual ? 'text-white' : 'text-primary-ink'">save <%= discount %>%</span>
           </button>
         </div>
       </div>
@@ -38,7 +38,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2" data-test="package-head">
             <h2 class="text-2xl font-bold text-heading"><%= package.name %></h2>
             <% if package.featured? %>
-              <span class="rounded-full bg-primary px-3 py-0.5 text-xs font-semibold uppercase tracking-wide text-navy"
+              <span class="rounded-full bg-[var(--color-cta-fill,var(--color-cta))] px-3 py-0.5 text-xs font-semibold uppercase tracking-wide text-white"
                     data-test="featured-badge">Most popular</span>
             <% end %>
           </div>
