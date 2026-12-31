@@ -73,9 +73,8 @@ knows one kit can find their way round any other:
 - the brand's saved logo kit on the hub (`/logos/<brand>`);
 - its live site or existing material, for words and photos;
 - the owner's name;
-- **whether the company sells services or leases property** (Alex McRitchie,
-  2026-12-31). Ask it for every new brand; the answer is the spec's `offering:`,
-  and it decides which agreement the kit carries;
+- **whether the company sells services or leases property**: ask for every new
+  brand. The answer is the spec's `offering:`, and picks the kit's agreement;
 - the Workspace account that will own the kit (`team@mcritchie.studio` for
   McRitchie brands).
 
@@ -294,37 +293,26 @@ More Word-file templates use the proposal's look and drawer
 - **`<SHORT> Process Standard Template`** is built when the spec has a
   `process_standard:` section, and `dark: true` adds the Dark one. It is the
   document a team fills in to write down how a job is done (Alex McRitchie,
-  2026-11-28). It has a cover with the process name (a photo cover, or a white
-  one under `light_tone: print`; a short photo band under `band`) and a details row
-  (process no., owner, effective date, revision). Then come purpose and scope,
-  roles, safety and PPE, materials, the numbered procedure with a check box per
-  step, quality and acceptance, records and references, and the revision
-  history with sign-off for the author, reviewer and approver. Every default is
+  2026-11-28): a cover with a details row, purpose and scope, roles, safety and
+  PPE, materials, the numbered procedure with a check box per step, quality and
+  acceptance, records, and the revision history with sign-off. Every default is
   a `[field]`. The spec replaces any list, such as a shop's own `ppe`.
 - **`<SHORT> Rate Sheet Template`** is built when the spec has a `rate_sheet:`
-  section, and `dark: true` adds the Dark one (task `kit-rate-sheet-template`,
-  from Commercial Welding's 2026 rate sheet). It has no cover: page one is the
+  section, and `dark: true` adds the Dark one. It has no cover: page one is the
   rates as titled tables, each rate with an optional small line under it
-  (`$130|10 hours a day`) and notes under each table; page two is the terms
-  page the proposal draws. It takes the proposal's `terms_of_service` unless
-  `rate_sheet.terms_of_service` gives its own (a rate sheet also covers work
-  orders). The effective date rides the running header. Render it and check
-  page one fits before you publish.
+  (`$130|10 hours a day`) and notes under each table; page two is the terms:
+  `rate_sheet.terms_of_service`, else the proposal's. The effective date rides
+  the header. Render it and check page one fits before you publish.
 - **`<SHORT> Services Agreement Template`** is built when the spec has a
-  `services_agreement:` section (task `kit-agreement-and-terms-templates`, from
-  Commercial Welding's services agreement). No cover: the title, the date and
-  the parties (the brand's legal name and address; the client's as fields), the
-  clauses in the terms shape (`clauses: {groups: [...]}`), and a signature block
-  for the client and for the brand (`signers:` to change them). `schedule:` adds
-  a table of the services and their price above the clauses. Copy its rows from
-  the Services tab of the company's facts sheet, the master for prices; a signed
-  agreement keeps the prices it was signed with. To make one client's agreement,
-  copy the kit's spec, add `client: { name:, address: }`, build, and file the
-  Doc as a [doc master](#doc-masters), not in the kit.
-- **`<SHORT> Lease Agreement Template`** is the same document for a company that
-  leases property: the brand is the landlord, and the table holds the key terms
-  (premises, term, rent). `offering: lease` builds it in place of the Services
-  Agreement; `lease_agreement:` holds its words.
+  `services_agreement:` section or `offering: services`. No cover: the title,
+  the date, the parties, the clauses in the terms shape (`clauses: {groups:
+  [...]}`), and both signature blocks (`signers:` changes them). `schedule:`
+  adds the table of services and their price; copy it from the Services tab of
+  the company's facts sheet, the master for prices. For one client's agreement,
+  copy the spec, add `client: { name:, address: }`, build, and file the Doc as a
+  [doc master](#doc-masters), not in the kit.
+- **`<SHORT> Lease Agreement Template`** (`offering: lease`, `lease_agreement:`)
+  is the same with the brand as landlord; its table holds premises, term, rent.
 - **`<SHORT> Terms of Service Template`** is built when the spec has a
   `terms_document:` section: the terms page alone, for work done on a work
   order. It takes `terms_document.terms_of_service`, else the proposal's terms.
