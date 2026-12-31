@@ -16,6 +16,11 @@ security, or readiness audit.
 4. During a pure audit phase, stay read-only until Alex McRitchie approves changes.
 5. When Alex McRitchie asks to execute cleanup, update the owning current doc
    instead of adding a new one-off note.
+6. Run the audit on the strongest model. He ruled on 2026-12-28 that an audit
+   stays there and is not split into cheaper lanes to save tokens.
+7. An audit ends in cards: one that files none closes nothing. Build them at the
+   pace he ruled on 2026-11-06 and kept on 2026-12-30: one card in three is a
+   cleanup card while product work is queued, and full speed when none is.
 
 ## Audit Shape
 
@@ -42,27 +47,9 @@ references, rank by severity, and separate:
 
 ## Deliverable
 
-Use this structure unless Alex McRitchie asks for something narrower:
-
-```text
-# <Audit Name>
-
-Date:
-Scope:
-Mode:
-
-## Executive Summary
-
-## Verified Current State
-
-## Findings
-
-## Recommended Work
-
-## Residual Risk
-
-## Follow-Up Ledger
-```
+Unless Alex McRitchie asks for something narrower, the report has a header (name,
+date, scope, mode) and six sections: Executive Summary, Verified Current State,
+Findings, Recommended Work, Residual Risk, Follow-Up Ledger.
 
 If cleanup work is performed, update `docs/agents/maintenance/parking-lot.md`
 for superseded files and update the audit's own report in `.agents/epics/audits/`

@@ -32,10 +32,7 @@ The layer rule decides what a report says; STE-80 decides how each sentence read
 - **One idea per sentence.** Each point fits in a sentence or less.
 - **Plain words first.** Introduce a new concept in familiar terms before its
   jargon name; re-explaining a thing simply is the proof you understand it.
-- **Brevity always.** Omit needless words — the house guide is *The Elements of
-  Style* (see House Writing Style below).
-- **No wall of prose.** Three sentences is the ceiling before you switch to a
-  list or table.
+- **No wall of prose.** After three sentences, switch to a list or table.
 
 ## Rules for layer 2 — the specifics
 
@@ -181,6 +178,13 @@ truth.
 - **Date what the record can answer.** Evidence older than a claim cannot refute
   it: say what the record shows at its date, and what would settle the rest.
 
+## Decisions he owes
+
+- **Ask in the chat reply, not a plan sidebar** (ruled 2026-12-30): a short numbered
+  list, each item with your default, answerable as "1 yes, 2 no".
+- **Defaults stand on silence** (2026-10-09): say so beside the list. A money move
+  waits for his word, and "defaults" for one list does not cover another.
+
 ## Dream decisions: the card standard
 
 Every decision Alex McRitchie owes on a dream (approve, swap, retire) goes to him as cards,
@@ -320,11 +324,7 @@ errors. Treat them as normal input, never as intent. The standing rules:
 
 ## Guardrails
 
-- Same limits as the House Writing Style section: never rename code
-  identifiers, routes, or API fields for style; frozen archives and audit
-  snapshots stay as written; domain jargon stands once introduced.
 - This style is for **operator-facing** writing. Agent-to-agent context
   (`devops["agent_context"]`, SOP internals) may stay dense.
-- Depth on request: when Alex McRitchie asks a follow-up, go as deep and
-  technical as the question demands — the layer rule governs the opening
-  report, not the dive.
+- Depth on request: when Alex McRitchie asks a follow-up, go as deep as the
+  question demands. The layer rule governs the opening report, not the dive.
