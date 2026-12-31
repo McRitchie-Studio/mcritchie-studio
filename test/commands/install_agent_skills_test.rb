@@ -331,6 +331,40 @@ class InstallAgentSkillsTest < Minitest::Test
       "re-running install must keep exactly ONE PreToolUse capture hook, not duplicate it"
   end
 
+  # The session guard (task agent-session-guard) is a second PreToolUse entry: its own
+  # matcher, the fixed-path command, a bounded timeout, and exactly one copy after a
+  # second install. A stale copy at another path is pruned; the user's own hook stays.
+  def test_integration_install_wires_the_session_guard_hook
+    skip "jq required" unless jq_available?
+
+    _out, err, status = run_installer("install")
+    assert status.success?, "install failed: #{err}"
+    assert_equal 1, session_guard_entries.length, "one guard entry: #{session_guard_entries.inspect}"
+    entry = session_guard_entries.first
+    assert_equal "Bash|Read|Edit|Grep", entry["matcher"]
+    assert_equal [{ "type" => "command", "command" => "#{tooling_bin}/session-guard", "timeout" => 5 }], entry["hooks"]
+    assert File.executable?(File.join(tooling_bin, "session-guard")), "the shipped tooling carries the script"
+    assert File.file?(File.join(tooling_bin, "lib", "session_guard.rb")), "and its rules"
+
+    settings = JSON.parse(File.read(installed_settings))
+    settings["hooks"]["PreToolUse"] << { "hooks" => [{ "type" => "command", "command" => "/old/checkout/bin/session-guard" }] }
+    settings["hooks"]["PreToolUse"] << { "matcher" => "Bash", "hooks" => [{ "type" => "command", "command" => "/usr/local/bin/my-own-hook" }] }
+    File.write(installed_settings, JSON.pretty_generate(settings))
+
+    _out2, err2, status2 = run_installer("install")
+    assert status2.success?, "second install failed: #{err2}"
+    assert_equal 1, session_guard_entries.length, "a stale copy is pruned and ours is not doubled"
+    assert_equal "#{tooling_bin}/session-guard", session_guard_entries.first.dig("hooks", 0, "command")
+    commands = (JSON.parse(File.read(installed_settings)).dig("hooks", "PreToolUse") || []).flat_map { |block| block["hooks"].map { |h| h["command"] } }
+    assert_includes commands, "/usr/local/bin/my-own-hook", "the user's own PreToolUse hook is left alone"
+    assert_equal 1, pretooluse_capture_commands.length, "the capture hook is still wired once"
+  end
+
+  def session_guard_entries
+    settings = JSON.parse(File.read(installed_settings))
+    (settings.dig("hooks", "PreToolUse") || []).select { |block| (block["hooks"] || []).any? { |h| h["command"].to_s.include?("/bin/session-guard") } }
+  end
+
   # The PreToolUse hook commands in the sandbox settings.json running our capture hook.
   def pretooluse_capture_commands
     settings = JSON.parse(File.read(installed_settings))
@@ -712,7 +746,7 @@ class InstallAgentSkillsTest < Minitest::Test
     expected = {
       "SessionStart" => ["#{tooling_bin}/task session-mascot", "#{board} #{tooling_bin}/session-insights"],
       "PostToolUse" => ["/usr/local/bin/my-own-hook", "#{board} #{tooling_bin}/atomic-capture-hook"],
-      "PreToolUse" => ["#{board} #{tooling_bin}/atomic-capture-hook"],
+      "PreToolUse" => ["#{board} #{tooling_bin}/atomic-capture-hook", "#{tooling_bin}/session-guard"],
       "SessionEnd" => ["#{board} #{tooling_bin}/agent-activity close-open"]
     }
     expected.each do |event, commands|
