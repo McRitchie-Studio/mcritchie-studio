@@ -78,6 +78,22 @@ class WebIngestAttachmentsTest < ActiveSupport::TestCase
     assert_equal 0, ActiveStorage::Blob.count, "a refused file is never stored"
   end
 
+  test "Office files are NOT a web chat type: an upload is refused, and only a caller that asks for them stores one" do
+    require_relative "../../support/teams_fixtures"
+    extend TeamsFixtures
+    { "form.xlsx" => xlsx_bytes, "form.docx" => docx_bytes, "form.xls" => xls_bytes, "form.doc" => doc_bytes }.each do |name, bytes|
+      error = refusal { A.upload!(io: StringIO.new(bytes), filename: name, app_slug: "turf-monster", user: @alex) }
+      assert_equal "ATTACHMENT_TYPE", error.code, name
+      assert_match(/is not an image or a PDF/, error.message, name)
+      refusal { A.store!(io: StringIO.new(bytes), filename: name, key: "test/#{name}", origin: {}) }
+      assert_nil A.kind(A.sniff(StringIO.new(bytes), office: true)), "#{name}: the default list has no Office type"
+      assert_equal "office", A.kind(A.sniff(StringIO.new(bytes), office: true), A::CHAT_FILE_TYPES), name
+    end
+    assert_not_includes A::ACCEPT, "xls"
+    assert_not_includes A::ACCEPT, "doc"
+    assert_empty A::TYPES.keys & A::OFFICE_TYPES.keys
+  end
+
   test "the size caps: an image over 20 MB and a PDF over 32 MB are refused; at the cap is fine" do
     assert_equal "image", A.check!(content_type: "image/png", byte_size: 20.megabytes, filename: "a.png")
     assert_equal "pdf", A.check!(content_type: "application/pdf", byte_size: 32.megabytes, filename: "a.pdf")

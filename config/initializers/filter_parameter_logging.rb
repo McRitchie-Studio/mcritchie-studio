@@ -34,6 +34,8 @@ Rails.application.config.filter_parameters += [
   # scope by, so a controller-scoped lambda would leave it in that line. Anchored,
   # because no other param shares the name.
   /\ArealmId\z/,
+  # A Teams upload's pre-authorised link (AgentMessages::TeamsFiles), wherever it nests.
+  /(\A|\.)downloadUrl\z/i,
   # An admin login's one-time code, nested and at the top level of its own API.
   /\Aagent_login_request\.code\z/,
   lambda do |key, value, params = nil|

@@ -717,13 +717,11 @@ Tests: `test/lib/agent_scope_test.rb`, `agent_scope_server_test.rb`,
 
 ## Teams: the same network on Microsoft Teams
 
-Plan: `.agents/epics/teams-medium.md` (card 1, `teams-medium-loop`). Alex
-McRitchie, 2026-10-30: "build out the same communication network as slack but
-for Microsoft Teams." One bot, **McRitchie Agents**, posts as every soul, with
-the same names, several-souls and everyone addressing, clearance, core souls,
-fan-out and noise caps as Slack: those are shared code, not a copy. **Disabled
-until card 2** (`teams-app-kit`) registers the bot: with the credentials unset
-the endpoint answers 503 and nothing is read or posted.
+Plan: `.agents/epics/teams-medium.md` (card 1, `teams-medium-loop`). Alex McRitchie, 2026-10-30: "build out the same
+communication network as slack but for Microsoft Teams." One bot, **McRitchie Agents**, posts as every soul, with the
+same names, several-souls and everyone addressing, clearance, core souls, fan-out and noise caps as Slack: shared code,
+not a copy. **Disabled until card 2** (`teams-app-kit`) registers the bot: with the credentials unset the endpoint
+answers 503 and nothing is read or posted.
 
 **How it maps to Slack.**
 
@@ -763,16 +761,18 @@ never the token. A verified `message`, `conversationUpdate` or
 | `guild_id` | the tenant id |
 | `channel_ref` | the conversation's base id: a channel's `19:…@thread.tacv2` (without `;messageid=`), or a chat's own id |
 | `thread_key` | `teams:<channel>:<root id>`: a channel thread is one conversation, keyed by the root in `conversation.id`'s `;messageid=` |
-| `envelope` | the reply's reference (`service_url`, `conversation_id` with the thread, `activity_id`, `from_id`), `conversation_type` (`personal` for a chat with the bot: `MemoryBundle#private_channel?`), `tenant_id`, `team_id`, `thread_root`, and on a fan-out's rows `fan` |
+| `envelope` | the reply's reference (`service_url`, `conversation_id` with the thread, `activity_id`, `from_id`), `conversation_type` (`personal` for a chat with the bot: `MemoryBundle#private_channel?`), `tenant_id`, `team_id`, `thread_root`, on a fan-out's rows `fan`, and `files_skipped` (**Files**, below) |
 
 Never stored: another tenant's activity (with no tenant configured, nothing is
 read), anything a bot wrote (`from.id` `28:…`, `from.role` bot, or our own bot;
 Teams delivers no bot's messages even under RSC, and the ingest checks anyway),
-every type but `message`, a message with no text, a muted channel, an
+every type but `message`, a message with no text and no file, a muted channel, an
 unaddressed message. The bot's own `<at>McRitchie Agents</at>` mention (the
 mention entity whose `mentioned.id` is `28:<app id>`) is stripped before routing,
 so `@McRitchie Agents Avi, …` reads `Avi, …`; another `<at>Name</at>` is kept as
 `@Name`, and HTML a formatted message carries is reduced to its text.
+
+**Files** (`AgentMessages::TeamsFiles`, whose comment holds every rule). A file uploaded to the bot in a **personal chat** (a `file.download.info` attachment) is fetched once and stored as Slack's are, and a file with no text is kept. The fetch sends **no token**, and only to an https `*.sharepoint.com` URL that carries Microsoft's `tempauth`; a redirect is followed only to such a host; the URL is never logged. On this path alone `.xls`, `.xlsx`, `.doc` and `.docx` are taken beside images and PDFs, known by their bytes (`Attachments::CHAT_FILE_TYPES`); the model gets no block for one, and the form flow (epic `cw-forms-chat`, piece 4) reads it with code. Anything else lands in `envelope.files_skipped` with its reason: another host, a wrong type or size, a pasted picture, a held sender's file, and every file in a channel or group chat (Teams gives a bot none there). **From 2027-03-01** (Microsoft's page, rewritten 2026-11-20) a `downloadUrl` has no `tempauth` and needs an app-only file token for its host, got with a certificate, never a client secret. That step is not built: such a file is skipped and reported.
 
 **Routing, clearance, several souls, the owner-only guard** are Slack's, read
 from the `teams:` block: names, then the thread's soul, then `mention_soul` for
@@ -815,11 +815,9 @@ puts further cards in it, or posts in `thread_ts`'s thread; a keyed post goes
 out once; the caps apply. `config/agent_media.yml`'s `teams` block stays
 `enabled: false`, so `Media.home` falls back to Discord.
 
-**The caps** are the one `limits:` block, counted per medium from the ledger's
-`medium` column: a soul's six an hour are per channel, and a channel is on one
-medium. Until `teams.owner_aad_object_id` is set no Teams message is Alex
-McRitchie's, so the thread cap never resets on Teams and his questions get no
-exemption (the stricter side).
+**The caps** are the one `limits:` block, counted per medium from the ledger's `medium` column: a soul's six an hour
+are per channel, and a channel is on one medium. Until `teams.owner_aad_object_id` is set no Teams message is Alex
+McRitchie's, so the thread cap never resets on Teams and his questions get no exemption (the stricter side).
 
 **What card 2 (`teams-app-kit`, Steffon) must set up**, and which steps need a
 tenant admin's click:
@@ -830,6 +828,7 @@ tenant admin's click:
 | An Entra app registration for the bot (single-tenant), a client secret | Steffon, scripted once he holds an admin credential |
 | An Azure Bot resource on that app id, messaging endpoint `https://mcritchie.studio/webhooks/teams/messages`, the Microsoft Teams channel enabled | Steffon |
 | A Teams app package (manifest: the bot id, `team`, `groupChat` and `personal` scopes, RSC `ChannelMessage.Read.Group` so the bot reads every channel message without an @mention), uploaded to the org catalog | Steffon builds it; the upload or its approval is a **tenant admin click** |
+| Files: `supportsFiles: true` on the manifest's bot entry. Before 2027-03-01, a certificate on the bot's app registration, the file-token step in `TeamsFiles` (a new task), and the RSC permission `File.ReadSelected.User` (Teams rejects it before 2027-01-15) | Steffon; a builder for the code |
 | Install the app in the McRitchie Studio team (its RSC consent) | the **team owner's click** at install (RSC is consented per team) |
 | The admin Entra app for Graph `Channel.Create` (application permission), channels mirroring Slack's layout (general + one per app) | Steffon; Graph application permissions need a **global admin's consent click** |
 | Heroku `TEAMS_BOT_APP_ID`, `TEAMS_BOT_APP_PASSWORD`, `TEAMS_TENANT_ID`; 1Password `teams.mcritchie-studio.applications` and `teams.studio.admin` | Steffon |
@@ -846,6 +845,7 @@ Docs checked 2026-10-30 (learn.microsoft.com):
 [rate limits](https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/rate-limit),
 [cards reference](https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-reference),
 [message formatting and size](https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/format-your-bot-messages).
+Files, checked 2026-12-30: [send and receive files](https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/bots-filesv4); the attachment's fields are from Microsoft's SDK (`microsoft/teams.py`).
 
 ## Memory: the context layers
 
@@ -1904,8 +1904,8 @@ bin/dispatcher ─▶ context bundle `attachments` (URLs expiring in 15 min) ─
   message's files to the designed task (the same blobs, `dependent: false`), and
   the task's description names them as data from the requester. Writing them into
   a desk at `bin/task begin` is the design's later step.
-- **Slack's files** come in through the same store ("Slack", **Files**).
-- **Not yet:** audio and video, Discord and Teams attachments, office files, a sweep of
+- **Slack's files** and a Teams personal chat's come in through the same store (**Files**, in each section).
+- **Not yet:** audio and video, Discord attachments, office files outside a Teams personal chat, a sweep of
   and uploads never sent.
 
 ## Build intake: Alex answers the public on /build

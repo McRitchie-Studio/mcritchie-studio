@@ -91,6 +91,51 @@ module TeamsFixtures
     }
   end
 
+  PERSONAL_CHAT = "a:personal-chat-1".freeze
+  DOWNLOAD_HOST = "contoso-my.sharepoint.com".freeze
+  PNG_BYTES = "\x89PNG\r\n\x1A\n#{'\0' * 32}".b.freeze
+  PDF_BYTES = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n".b.freeze
+
+  # The attachment a personal chat upload carries (bots-filesv4): the
+  # short-lived, pre-authorised downloadUrl on the tenant's SharePoint host.
+  def teams_file(name = "form.xlsx", id: "1150D938-8870-4044-9F2C-5BBDEBA70C8C", url: nil, **content)
+    url ||= "https://#{DOWNLOAD_HOST}/personal/pat/_layouts/15/download.aspx?UniqueId=#{id}&tempauth=v1.abc"
+    { "contentType" => "application/vnd.microsoft.teams.file.download.info",
+      "contentUrl" => "https://#{DOWNLOAD_HOST}/personal/pat/Documents/Microsoft%20Teams%20Chat%20Files/#{name}",
+      "name" => name,
+      "content" => { "downloadUrl" => url, "uniqueId" => id, "fileType" => File.extname(name).delete_prefix(".") }
+                     .merge(content.transform_keys(&:to_s)) }
+  end
+
+  # A personal chat message to the bot carrying `files` (and the text/html copy
+  # Teams adds to a formatted message, which is never a file).
+  def teams_file_activity(*files, text: "", id: "1761900000900", **extra)
+    html = { "contentType" => "text/html", "content" => "<p>#{text}</p>" }
+    teams_activity(text: text, id: id, channel: PERSONAL_CHAT, conversation_type: "personal",
+                   attachments: [ html, *files ], **extra)
+  end
+
+  # The smallest bytes each Office type is known by (AgentMessages::Attachments#office_type).
+  def ooxml_bytes(*names)
+    require "zip"
+    Zip::OutputStream.write_buffer do |zip|
+      names.each do |name|
+        zip.put_next_entry(name)
+        zip.write("<x/>")
+      end
+    end.string.b
+  end
+
+  def xlsx_bytes = ooxml_bytes("[Content_Types].xml", "xl/workbook.xml")
+  def docx_bytes = ooxml_bytes("[Content_Types].xml", "word/document.xml")
+
+  def ole_bytes(type)
+    AgentMessages::Attachments::OLE_MAGIC + ("\0".b * 504) + AgentMessages::Attachments::OLE_STREAMS.key(type) + ("\0".b * 62)
+  end
+
+  def xls_bytes = ole_bytes("application/vnd.ms-excel")
+  def doc_bytes = ole_bytes("application/msword")
+
   def teams_routes(channels: {}, owner: OWNER_AAD, **overrides)
     AgentMessages::TeamsRoutes.new({
       "tenant_id" => TENANT, "bot_app_id" => APP_ID, "owner_aad_object_id" => owner, "mention_soul" => "alex",

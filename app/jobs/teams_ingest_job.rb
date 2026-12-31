@@ -6,6 +6,10 @@
 class TeamsIngestJob < ApplicationJob
   queue_as :default
 
+  # An uploaded file's downloadUrl is pre-authorised (AgentMessages::TeamsFiles):
+  # the activity never goes to the log.
+  self.log_arguments = false
+
   def perform(activity)
     AgentMessages::TeamsIngest.new.call(activity)
   end
