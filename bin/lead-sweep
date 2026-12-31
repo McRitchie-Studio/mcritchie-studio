@@ -11,7 +11,7 @@
 # posts it to https://commercialwelding.llc/_studio/outreach_sweep, where new
 # companies land on the bench. Library: bin/lib/lead_sweep.rb.
 #
-#   --dry-run  no token, no GET, no POST, no state change: Claude still
+#   --dry-run  no session, no GET, no POST, no state change: Claude still
 #              researches, and the run folder holds the validated payload.
 #   --since    report events from this day on (default: the day of the last
 #              successful run, else 10 days back).
@@ -19,8 +19,11 @@
 # A run's files: <projects>/.agents/epics/lead-sweeps/<YYYY-MM-DD>/ (prompt.md,
 # claude-stream.jsonl, raw-output.json, payload.json, response.json, summary.md).
 # Its log: ~/Library/Logs/lead-sweep.log. It holds the shared keep-awake hold
-# (--by lead-sweep) while it runs. Token: 1Password item cw.outreach-sweep-token,
-# field credential, in the agent vault, read through the secret cache; never printed.
+# (--by lead-sweep) while it runs. No static token: each request runs under a
+# one-hour tooling session (soul hank, tool lead-validation-sweep, scope
+# cw:prospecting) that the hub mints with Hank's root key; bin/lib/tool_session.rb
+# keeps it, renews it once when CW says it ended, and never prints it. A missing
+# root key stops the run with a line naming the tool-root-key SOP.
 #
 # `install` renders config/launchd/studio.mcritchie.lead-sweep.plist into
 # ~/Library/LaunchAgents and loads it: Sundays at 18:00 local. Alex McRitchie runs
@@ -28,6 +31,7 @@
 #   /Users/alex/projects/.agents/bin/lead-sweep install
 #
 #   LEAD_SWEEP_ROOT, LEAD_SWEEP_LOG, LEAD_SWEEP_BASE_URL  overrides (tests)
+#   TOOL_SESSION_HUB_URL                                  the hub that mints (tests)
 #   LEAD_SWEEP_KEEP_AWAKE=off, LEAD_SWEEP_NOTIFY=off      skip the hold or the notification
 #
 # Exit: 0 ok · 1 the run failed (one line says why) · 2 usage · 3 status: not installed.
@@ -116,18 +120,11 @@ when "run"
            "Lead Sweep", line, out: File::NULL, err: File::NULL)
   end
 
-  token = lambda do
-    require_relative "lib/op_vaults"
-    require_relative "lib/secret_cache"
-    SecretCache.read_ref(OpVaults.ref(LeadSweep::ITEM, LeadSweep::FIELD), via: "lead-sweep", op_bin: "op")
-  rescue StandardError => e
-    log.puts("lead-sweep: token read failed: #{e.class}")
-    nil
-  end
+  session = ToolSession::Client.new(soul: LeadSweep::SOUL, tool: LeadSweep::TOOL, caller: "bin/lead-sweep run")
 
   base_url = ENV["LEAD_SWEEP_BASE_URL"].to_s.strip
   outcome = LeadSweep::Runner.new(
-    token: token, claude: LeadSweep::Researcher.which, base_url: base_url.empty? ? LeadSweep::BASE_URL : base_url,
+    session: session, claude: LeadSweep::Researcher.which, base_url: base_url.empty? ? LeadSweep::BASE_URL : base_url,
     log: log, keep_awake: keep_awake, notifier: notifier
   ).run(dry_run: parsed.bool?("--dry-run"), since: since)
   if outcome.ok
