@@ -274,7 +274,7 @@ cost:** a bound desk stands through the whole release cycle.
 - **Preserve, then reclaim.** A teardown first puts every commit on the desk's HEAD on an
   origin ref (`bin/lib/desk_preserve.rb`): the branch when origin has no branch of that
   name, else the tag `preserved/<desk>`. It never pushes `main`, `accepted` or `release`,
-  never forces, and leaves the desk in place when origin does not confirm the ref.
+  never forces, scans the commits for key shapes first, and leaves the desk in place on a finding or an unconfirmed ref.
   Content that landed (merged, diff-empty, or a merged PR under `--force`) owes nothing.
 - **A finished task's unmerged desk.** `remove` takes a clean desk whose task is `shipped`
   or `archived` and whose branch has no open PR, merged or not; the preserve step is what

@@ -266,6 +266,7 @@ class BinHelpFlagClassTest < Minitest::Test
     # bin/lib/cli_arg_guard.rb: it is Ruby, and this bootstrap repairs Ruby.
     # History: task docs-installer-help-publishes.
     "install-agent-docs"     => :own_guard,
+    "session-guard"          => :own_guard, # PreToolUse hook; --help prints, any other unknown argument exits 3 before stdin is read
     # The subagent-definition installer bin/install-agent-docs runs; --help exits 1.
     "install-claude-agents"  => :optparse,
     "agent-runtime"          => :own_guard,

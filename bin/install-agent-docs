@@ -1389,6 +1389,40 @@ if [ "$MODE" != "manifest" ] && command -v jq >/dev/null 2>&1; then
     fi
   fi
 
+  # Wire the session guard (bin/session-guard) as a second PreToolUse entry: it refuses a
+  # read of a key file and a hand-typed `git push` to main, before the tool runs. The
+  # matcher keeps it off the tools it has no rule for. Same discipline as the capture
+  # hook: prune every other copy, append ours once at the fixed path, leave the user's
+  # other PreToolUse hooks alone. It fails open, and the 5-second timeout bounds it.
+  # See docs/agents/modules/session-guard.md.
+  guard_cmd="$HOOK_BIN/session-guard"
+  tmp="$(mktemp)"
+  if jq --arg cmd "$guard_cmd" 'if .hooks.PreToolUse then
+        .hooks.PreToolUse |= (
+          map(.hooks = ((.hooks // []) | map(select((((.command // "") | contains("/bin/session-guard")) and ((.command // "") != $cmd)) | not))))
+          | map(select(((.hooks // []) | length) > 0))
+        )
+      else . end' "$settings" > "$tmp"; then
+    if ! cmp -s "$settings" "$tmp"; then
+      mv "$tmp" "$settings"
+      echo "  $settings (removed old PreToolUse session-guard hooks)"
+    else
+      rm -f "$tmp"
+    fi
+  else
+    rm -f "$tmp"
+  fi
+
+  if ! jq -e --arg cmd "$guard_cmd" '[(.hooks.PreToolUse // [])[]?.hooks[]?.command // empty | select(. == $cmd)] | length > 0' "$settings" >/dev/null 2>&1; then
+    tmp="$(mktemp)"
+    if jq --arg cmd "$guard_cmd" '.hooks //= {} | .hooks.PreToolUse = ((.hooks.PreToolUse // []) + [{matcher: "Bash|Read|Edit|Grep", hooks: [{type: "command", command: $cmd, timeout: 5}]}])' "$settings" > "$tmp"; then
+      mv "$tmp" "$settings"
+      echo "  $settings (added PreToolUse session-guard hook -> $guard_cmd)"
+    else
+      rm -f "$tmp"
+    fi
+  fi
+
   # Wire the SessionEnd hook so a session's last narrated activity never hangs open
   # forever: `bin/agent-activity close-open` closes any still-open activity (reading the
   # session id off the SessionEnd stdin payload) with a generic "session ended"

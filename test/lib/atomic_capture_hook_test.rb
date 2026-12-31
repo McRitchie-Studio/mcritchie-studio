@@ -906,6 +906,55 @@ class AtomicCaptureHookTest < Minitest::Test
     end
   end
 
+  # Audit 2026-12-28 finding A6, shape one: JSON nested in a JSON string. A tool
+  # response that carries a JSON document as a STRING is serialized with every inner
+  # quote escaped, so the key reads `\"api_key\":\"VALUE\"`. The old pattern masked
+  # the backslash and left the value.
+  def test_unit_redact_masks_a_key_in_escaped_quotes_inside_json
+    h = hook
+    inner = JSON.generate("api_key" => SECRET, "name" => "ok")
+    twice = JSON.generate("body" => JSON.generate("stdout" => inner))
+    [JSON.generate("stdout" => inner), twice, %({\"auth_token\": \"#{SECRET}\"})].each do |json|
+      out = h.redact_secrets(json)
+      refute_includes out, SECRET, "an escaped-quote secret must be masked: #{json.gsub(SECRET, "<secret>")}"
+      assert_includes out, "[redacted]"
+    end
+    assert_includes h.redact_secrets(JSON.generate("stdout" => inner)), "ok", "the next field survives the mask"
+
+    payload = payload_for(tool_name: "mcp__heroku__config", tool_input: { "app" => "x" },
+                          tool_response: { "stdout" => inner })
+    refute_includes payload["output"].to_s, SECRET, "end to end: serialize, redact, store"
+  end
+
+  # Finding A6, shape two: a Heroku key with no key name beside it. The current format
+  # carries the HRKU- prefix and is masked anywhere. The older format is a plain UUID,
+  # which no pattern can tell from a session id, so the commands that print one have
+  # their whole output suppressed.
+  def test_unit_redact_masks_a_bare_heroku_format_value
+    key = "HRKU-#{"aB3_" * 15}"
+    payload = payload_for(tool_name: "Bash", tool_input: { "command" => "bin/some-script" },
+                          tool_response: "using #{key} for the call\n")
+    refute_includes payload["output"].to_s, key, "a bare HRKU- value is masked with no key name beside it"
+    assert_includes payload["output"].to_s, "for the call", "the text around it survives"
+
+    legacy = "0f8fad5b-d9cb-469f-a165-70867728950e"
+    ["heroku auth:token", "heroku authorizations:create -d agent", "cd x && heroku auth:token"].each do |command|
+      payload = payload_for(tool_name: "Bash", tool_input: { "command" => command }, tool_response: "#{legacy}\n")
+      refute_includes payload["output"].to_s, legacy, "the output of `#{command}` is suppressed whole"
+    end
+  end
+
+  # The other bare formats in the shared list (bin/lib/secret_patterns.rb).
+  def test_unit_redact_masks_the_shared_bare_formats
+    {
+      "1password" => "ops_#{"e" * 60}", "anthropic" => "sk-ant-#{"f" * 40}", "google" => "GOCSPX-#{"g" * 28}",
+      "solana keypair" => "[#{(1..64).to_a.join(",")}]"
+    }.each do |label, blob|
+      payload = payload_for(tool_name: "Bash", tool_input: { "command" => "echo hi" }, tool_response: "got #{blob} ok")
+      refute_includes payload["output"].to_s, blob, "#{label} must be redacted"
+    end
+  end
+
   def test_unit_redact_leaves_ordinary_content_untouched
     # No false positives: env-ish non-secrets, normal file reads, plain output.
     command = "RAILS_ENV=test PORT=3007 bin/rails test"

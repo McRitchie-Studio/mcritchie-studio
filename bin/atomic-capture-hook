@@ -37,6 +37,7 @@ require "json"
 require "time"
 require_relative "lib/agent_api"
 require_relative "lib/session_markers"
+require_relative "lib/secret_patterns"
 
 # All logic lives on this class so the unit test can `load` the file (the main
 # guard below keeps it from executing) and exercise the pure builders directly.
@@ -764,6 +765,7 @@ class AtomicCaptureHook
       (?:\S*/)?bin/secret\b(?!\s+(?:status|refresh|forget|contingency|migrate|prewarm|warm|sets|manifest|help|-h|--help)(?:\s|\z|[|&;)]))
       | op\s+read\b | op\s+item\s+get\b |
       printenv\b | env\s*\z | gh\s+auth\s+token\b | heroku\s+config(?::get)?\b |
+      heroku\s+auth:token\b | heroku\s+authorizations\b |
       aws\s+configure\s+get\b | security\s+find-generic-password\b
     )
   }x.freeze
@@ -772,21 +774,10 @@ class AtomicCaptureHook
   # SECRET_FILE_BASENAME (checked together in secret_reader_command?).
   FILE_DUMP = /(?:\A|[|&;]|\s)\s*(?:cat|bat|less|more|head|tail|xxd|strings|nl)\s/.freeze
 
-  # An assignment whose KEY names a secret, masking the VALUE and keeping the key.
-  # Covers shell `KEY=VALUE` / `KEY="VALUE"`, YAML `KEY: VALUE`, and — crucially —
-  # JSON `"KEY":"VALUE"`. The key/separator group (2) tolerates a CLOSING QUOTE
-  # before the `[:=]` so a JSON-serialized structured tool response (an MCP tool /
-  # nested tool_response hash) can't slip a `"access_token":"…"` past: the key class
-  # excludes `"`, so without this the key's closing quote sat between the key and the
-  # separator and the match failed (the value then landed on the PUBLIC surface). The
-  # value (group 4, up to whitespace/quote/comma) is masked; groups 1–3 are kept.
-  SECRET_ASSIGNMENT = /
-    ([A-Za-z0-9_.\-]*
-     (?:SECRET|TOKEN|PASSWORD|PASSWD|API[_-]?KEY|PRIVATE[_-]?KEY|ACCESS[_-]?KEY|
-        SECRET[_-]?KEY|_KEY|CREDENTIAL|WEBHOOK|SIGNING|MNEMONIC|SEED[_-]?PHRASE)
-     [A-Za-z0-9_.\-]*)
-    (['"]?\s*[:=]\s*)(['"]?)([^\s'",]+)
-  /xi.freeze
+  # An assignment whose KEY names a secret: the key is kept and the value masked.
+  # The pattern and the bare value formats live in bin/lib/secret_patterns.rb, shared
+  # with the preserve scan and the session guard.
+  SECRET_ASSIGNMENT = SecretPatterns::SECRET_ASSIGNMENT
 
   # The field value to store: REDACTED_FIELD when the tool touched secret material
   # (and this field should be suppressed), else the pattern-redacted, truncated
@@ -842,13 +833,7 @@ class AtomicCaptureHook
     s = str.to_s
     return s if s.empty?
 
-    s = s.gsub(SECRET_ASSIGNMENT) { "#{Regexp.last_match(1)}#{Regexp.last_match(2)}#{Regexp.last_match(3)}#{REDACTED_VALUE}" }
-    s = s.gsub(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----/m, REDACTED_VALUE)
-    s = s.gsub(/\bsk_(?:live|test)_[A-Za-z0-9]{10,}/, REDACTED_VALUE)          # stripe
-    s = s.gsub(/\bAKIA[0-9A-Z]{16}\b/, REDACTED_VALUE)                         # aws access key id
-    s = s.gsub(/\b(?:ghp|gho|ghs|ghr|github_pat)_[A-Za-z0-9_]{20,}/, REDACTED_VALUE) # github
-    s = s.gsub(/\bxox[baprs]-[A-Za-z0-9-]{10,}/, REDACTED_VALUE)              # slack
-    s.gsub(/\b([Bb]earer)\s+[A-Za-z0-9._\-]{20,}/, "\\1 #{REDACTED_VALUE}")   # bearer token
+    SecretPatterns.redact(s, mask: REDACTED_VALUE)
   rescue StandardError
     REDACTED_FIELD
   end
