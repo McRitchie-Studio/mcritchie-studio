@@ -1,9 +1,12 @@
 require "test_helper"
+require_relative "../support/tool_session_helpers"
 
 # [unit] SessionRoster: one row per session from AgentActivity, SessionMascot and
 # Task, with its ending. Wrapped means /wrap sealed a span with "session wrapped";
 # the SessionEnd hook's "session ended" is not a wrap.
 class SessionRosterTest < ActiveSupport::TestCase
+  include ToolSessionHelpers
+
   setup do
     @now = Time.zone.parse("2026-11-27 12:00")
   end
@@ -129,5 +132,37 @@ class SessionRosterTest < ActiveSupport::TestCase
     assert_equal ["same instant first seq", "latest"], [by["s-a"].first_reason, by["s-a"].last_reason]
     assert_equal ["only one", "only one"], [by["s-b"].first_reason, by["s-b"].last_reason]
     assert_equal "cd /Users/alex/projects && claude --resume s-a", by["s-a"].resume_command
+  end
+
+  test "[unit] tooling sessions: newest first, with their checks counted in two queries" do
+    travel_to @now - 2.hours
+    old = tool_session(caller: "first run")
+    travel_to @now - 10.minutes
+    fresh = tool_session(tool: "lead-validation-sweep", caller: "second run")
+    3.times { ToolSessionUse.create!(agent_session: fresh, app: "commercial-welding", endpoint: "GET /x", outcome: "active") }
+    ToolSessionUse.create!(agent_session: fresh, outcome: "wrong_app", created_at: @now - 1.minute)
+    ToolSessionUse.create!(outcome: "unknown")
+    travel_to @now
+
+    queries = []
+    counter = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" || payload[:sql].match?(/SAVEPOINT|TRANSACTION/) }
+    rows = ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { SessionRoster.new(now: @now).tool_sessions }
+
+    assert_equal 2, queries.size
+    assert_equal [ fresh.slug, old.slug ], rows.map(&:slug)
+    assert_equal [ 4, @now - 1.minute ], [ rows.first.calls, rows.first.last_used_at ]
+    assert_equal [ "second run", "live" ], [ rows.first.caller, rows.first.state(@now) ]
+    assert_equal [ 0, nil, "expired" ], [ rows.last.calls, rows.last.last_used_at, rows.last.state(@now) ]
+    fresh.revoke!(by: "test")
+    assert_equal "revoked", SessionRoster.new(now: @now).tool_sessions.first.state(@now)
+  end
+
+  test "[unit] tooling sessions older than the window, and other tiers, are left out" do
+    travel_to @now - 61.days
+    tool_session
+    travel_to @now
+    AgentSession.grant_admin!(soul: "mason")
+
+    assert_empty SessionRoster.new(now: @now).tool_sessions
   end
 end

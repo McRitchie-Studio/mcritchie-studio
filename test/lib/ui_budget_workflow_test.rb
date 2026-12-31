@@ -74,9 +74,12 @@ class UiBudgetWorkflowTest < Minitest::Test
     assert_match(/"\$JOB_STATUS" = "success"/, early_exit, "a red run must always alert")
     assert_match(/grep -qE '\\\| \(OVER\|MISSING\) \\\|\$'/, early_exit, "a green run with OVER rows must alert")
     assert_includes alert["run"], %(prefix="#{PREFIX}")
-    assert_includes alert["run"], %(gh issue create --title "$prefix $(date -u +%F)")
-    assert_includes alert["run"], "gh issue comment"
-    assert_match(/startswith\(\\"\$prefix\\"\)/, alert["run"], "the search must match the prefix, not any issue mentioning it")
+    # Through the REST API: the lane image has no `gh` (test/lib/ci_container_tools_test.rb).
+    assert_includes alert["run"], %(--arg title "$prefix $(date -u +%F)")
+    assert_includes alert["run"], %(-X POST "$api/issues" -d @-), "no open alert: one dated issue is opened"
+    assert_includes alert["run"], %(-X POST "$api/issues/$existing/comments" -d @-), "an open alert takes a comment"
+    assert_match(/startswith\(\$p\)/, alert["run"], "the search must match the prefix, not any issue mentioning it")
+    refute_match(/^\s*gh /, alert["run"])
   end
 
   def test_the_alert_survives_a_table_with_no_over_rows
@@ -94,6 +97,8 @@ class UiBudgetWorkflowTest < Minitest::Test
     assert_match(/grep -qE '\\\| \(OVER\|MISSING\) \\\|\$' ui-budget-summary\.md/, guard,
                  "a green run with OVER rows must leave the alert open")
     assert_includes close["run"], %(prefix="#{PREFIX}")
-    assert_includes close["run"], "gh issue close"
+    assert_includes close["run"], %(-X PATCH "$api/issues/$n")
+    assert_includes close["run"], %("state":"closed")
+    refute_match(/^\s*gh /, close["run"])
   end
 end

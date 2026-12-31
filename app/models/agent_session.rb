@@ -14,11 +14,15 @@
 # - harness: one machine's key. At the doors a controller opens with
 #   `accepts_harness_key` it mints studio logins, reads the board, narrates,
 #   creates a task and makes its claim; it is never the session a request acts as.
+# - tool: a tooling session. A soul's root key (ToolRootKey) mints it for ONE tool
+#   that config/tools.yml registers under that soul; it carries that tool's scope
+#   and app, and the caller's name. It reaches no hub endpoint: the app the tool
+#   calls checks it at POST /api/v1/tool_sessions/verify (#tool_refusal).
 #
 # A tier is set at login and never raised: the soul decides which tiers it may
 # hold, and nothing updates a row's tier, soul or scope after create.
 class AgentSession < ApplicationRecord
-  TIERS = %w[admin studio client harness].freeze
+  TIERS = %w[admin studio client harness tool].freeze
   ADMIN_SOULS = %w[steffon mason].freeze
   # A harness key belongs to a machine, not a soul; its row names the logged-out
   # builder.
@@ -34,19 +38,24 @@ class AgentSession < ApplicationRecord
     }
   }.freeze
   CLIENT_SOULS = %w[turf-monster tyrion].freeze
-  ISSUERS = %w[task_claim review_claim operator_grant launch_phrase runtime_key].freeze
+  ISSUERS = %w[task_claim review_claim operator_grant launch_phrase runtime_key root_key].freeze
   STUDIO_ISSUERS = %w[task_claim review_claim].freeze
   # A studio session ends when its task leaves these stages.
   STUDIO_LIVE_STAGES = %w[building submitted].freeze
   # A review_claim session ends at the verdict: `reviewed`, or a block's `building`.
   REVIEW_LIVE_STAGES = %w[submitted].freeze
-  TTL = { "studio" => 24.hours, "admin" => 8.hours, "client" => 24.hours }.freeze
+  TTL = { "studio" => 24.hours, "admin" => 8.hours, "client" => 24.hours, "tool" => 1.hour }.freeze
+  TOOL_FIELDS = %i[tool tool_scope tool_app tool_caller].freeze
   # A key the operator grants once and revokes by hand (a harness key, a client
   # runtime key) carries an expiry this far out: none in effect.
   KEY_LIFETIME = 100.years
   TOKEN_PURPOSE = :agent_session
 
-  attr_readonly :slug, :soul, :tier, :task_slug, :issued_by, :issued_at, :label
+  attr_readonly :slug, :soul, :tier, :task_slug, :issued_by, :issued_at, :label, *TOOL_FIELDS, :tool_root_key_id
+
+  belongs_to :tool_root_key, optional: true
+  has_many :tool_uses, class_name: "ToolSessionUse", foreign_key: :agent_session_slug, primary_key: :slug,
+                       inverse_of: :agent_session, dependent: :delete_all
 
   validates :slug, presence: true, uniqueness: true
   validates :tier, inclusion: { in: TIERS }
@@ -162,6 +171,18 @@ class AgentSession < ApplicationRecord
     create!(soul: value, tier: "client", issued_by: "runtime_key", label: label.to_s.strip)
   end
 
+  # A tooling session for `tool`, minted by `root_key` for whoever `caller` names.
+  # The soul, scope, app and lifetime come from the registry, never the request.
+  # Raises RecordInvalid when the key's soul does not own the tool.
+  def self.mint_tool!(root_key:, tool:, caller:)
+    entry = ToolRegistry.for_soul(root_key.soul, tool)
+    now = Time.current
+    create!(soul: root_key.soul, tier: "tool", issued_by: "root_key", tool_root_key: root_key,
+            tool: tool.to_s, tool_scope: entry&.scope, tool_app: entry&.app, tool_caller: caller.to_s.strip.first(120),
+            issued_at: now, expires_at: now + (entry&.ttl || TTL["tool"]),
+            label: entry && [ root_key.soul, entry.name, entry.scope, entry.ttl_words ].join(" · "))
+  end
+
   # Why `soul` may not take a studio login to `task` by `issued_by`, or nil when it
   # may. The machine credential presents the login, so the soul is never taken from
   # the request alone: the task record names who is entitled to it.
@@ -222,6 +243,7 @@ class AgentSession < ApplicationRecord
   def studio? = tier == "studio"
   def client? = tier == "client"
   def harness? = tier == "harness"
+  def tool? = tier == "tool"
 
   def revoked? = revoked_at.present?
   def expired?(now = Time.current) = expires_at <= now
@@ -249,6 +271,23 @@ class AgentSession < ApplicationRecord
   end
 
   def live?(now = Time.current) = refusal_reason(now).nil?
+
+  # Why an app may not accept this tooling session for `scope` at `app`, as the
+  # code POST /api/v1/tool_sessions/verify answers, or nil when it may.
+  def tool_refusal(scope:, app:, now: Time.current)
+    return "revoked" if revoked?
+    return "expired" if expired?(now)
+    return "wrong_scope" unless scope.to_s == tool_scope
+    return "wrong_app" unless app.to_s == tool_app
+
+    nil
+  end
+
+  # A tooling session as the mint and the check answer it; never the token.
+  def tool_summary
+    { "slug" => slug, "soul" => soul, "tool" => tool, "scope" => tool_scope, "app" => tool_app, "caller" => tool_caller,
+      "expires_at" => expires_at&.iso8601, "label" => label }
+  end
 
   # May this session write the task named? Admin: any task. Studio: its own task
   # only. Client: none.
@@ -365,6 +404,26 @@ class AgentSession < ApplicationRecord
       if issued_by.present? && !STUDIO_ISSUERS.include?(issued_by)
         errors.add(:issued_by, "a studio session is issued by #{STUDIO_ISSUERS.join(" or ")}")
       end
+    when "tool"
+      tool_scope_matches_registry
+    end
+    return if tier == "tool"
+
+    errors.add(:issued_by, "root_key mints only a tool session") if issued_by == "root_key"
+    errors.add(:tool, "is carried only by a tool session") if TOOL_FIELDS.any? { |field| self[field].present? }
+  end
+
+  # A tool session is what the registry says of its tool, and nothing else.
+  def tool_scope_matches_registry
+    errors.add(:task_slug, "must be empty: a tool session is scoped to a tool, not a task") if task_slug.present?
+    errors.add(:issued_by, "a tool session is minted by root_key") unless issued_by == "root_key"
+    errors.add(:tool_root_key, "is required: a tool session names the root key that minted it") if tool_root_key.nil?
+    errors.add(:tool_caller, "is required: it names who or what runs the tool") if tool_caller.blank?
+    entry = ToolRegistry.for_soul(soul, tool)
+    if entry.nil?
+      errors.add(:tool, "#{tool.inspect} is not registered under #{soul} in config/tools.yml")
+    elsif tool_scope != entry.scope || tool_app != entry.app
+      errors.add(:tool_scope, "must be #{entry.scope} at #{entry.app}, as config/tools.yml registers #{tool}")
     end
   end
 end

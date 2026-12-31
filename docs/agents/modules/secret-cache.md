@@ -237,9 +237,8 @@ read fetches the new value.
 `<cache>/<soul>/` when the soul launches, and read from there. A stalled `op` then
 stops nothing until an entry expires.
 
-**Why (Alex McRitchie, 2026-11-09).** On the night of 2026-11-08 a release waited
-about four hours on one live `op item get solana.mack.agent` inside the devnet
-gauntlet. Task `soul-secret-sets`.
+**Why (Alex McRitchie, 2026-11-09).** On 2026-11-08 a release waited about four hours on
+one live `op item get solana.mack.agent` in the devnet gauntlet. Task `soul-secret-sets`.
 
 | Fact | Value |
 |---|---|
@@ -248,6 +247,7 @@ gauntlet. Task `soul-secret-sets`.
 | Admin vault | refused twice: at config load (a soul set that names an admin-vault item does not load) and at write (`AdminVaultRefused`) |
 | Bound | every `op` call goes through `OpMeter.popen`, at most 20 s an attempt (`SoulSecrets::OP_DEADLINE_CAP`; 14 s by default). After a hang the warm pass stops calling `op` |
 | Log | a cache answer is logged as `cache-hit`; a refused read as `soul-refused`; both in the read log (`bin/op-reads --by action`). Never a value |
+| Tooling sessions | a set's `tool_root_key` says where the soul's root key lives (a lane, or another account's vault with its token variable and profile). The key is read at each mint and never cached; the one-hour session it mints is kept as `tool-session.<tool>.json`, `0600` ([`tool-root-key`](../agents/steffon/sops/tool-root-key.md)) |
 
 **Today's sets.** Avi holds the two wallets the devnet gauntlet signs with
 (`solana.mack.agent`, `solana.turf.agent`). Steffon holds `heroku.studio.agents`.

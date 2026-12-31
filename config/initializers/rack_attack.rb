@@ -135,6 +135,8 @@ class Rack::Attack
   API_IP_CEILING       = 1800
   API_PERIOD           = 1.minute
   API_UNCOUNTED_PATHS  = [ "/api/v1/github/webhook" ].freeze
+  TOOL_SESSION_MINT_PATH   = "/api/v1/tool_sessions"
+  TOOL_SESSION_VERIFY_PATH = "/api/v1/tool_sessions/verify"
 
   def self.api_request?(req)
     req.path.start_with?("/api/") && !API_UNCOUNTED_PATHS.include?(req.path)
@@ -151,11 +153,31 @@ class Rack::Attack
   end
 
   throttle("api/anonymous/ip", limit: API_ANONYMOUS_LIMIT, period: API_PERIOD) do |req|
-    req.ip if api_request?(req) && api_token_key(req).nil?
+    req.ip if api_request?(req) && api_token_key(req).nil? && req.path != TOOL_SESSION_VERIFY_PATH
   end
 
   throttle("api/ip", limit: API_IP_CEILING, period: API_PERIOD) do |req|
     req.ip if api_request?(req)
+  end
+
+  ### Throttle: tooling sessions (POST /api/v1/tool_sessions and …/verify)
+  # These two count by address whatever header a call carries. The check takes
+  # no bearer and an app's server makes one check per guarded request (the
+  # engine keeps no memory of an answer), so it has its own limit, the size of
+  # the per-token one, in place of the anonymous 120; the 1,800 ceiling still
+  # counts it. An app reads a 429 here as `hub_unreachable` and answers 503: the
+  # contract has no refusal code for it. A tool mints once an hour; a loop on
+  # the mint is a caller guessing root keys.
+  TOOL_SESSION_MINT_LIMIT   = 20
+  TOOL_SESSION_VERIFY_LIMIT = API_TOKEN_LIMIT
+  TOOL_SESSION_PERIOD       = 1.minute
+
+  throttle("tool_sessions/mint/ip", limit: TOOL_SESSION_MINT_LIMIT, period: TOOL_SESSION_PERIOD) do |req|
+    req.ip if req.post? && req.path == TOOL_SESSION_MINT_PATH
+  end
+
+  throttle("tool_sessions/verify/ip", limit: TOOL_SESSION_VERIFY_LIMIT, period: TOOL_SESSION_PERIOD) do |req|
+    req.ip if req.post? && req.path == TOOL_SESSION_VERIFY_PATH
   end
 
   ### Block: the secret exchange (POST /api/v1/auth) after repeated refusals

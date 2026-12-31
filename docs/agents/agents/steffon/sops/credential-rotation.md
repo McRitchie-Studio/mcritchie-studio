@@ -10,10 +10,8 @@ the env files that SOP lists) are dropped and rewritten from it.
 credential; never merge two credentials' Phase 4. Filing a NEW credential is
 [`credential-filing`](credential-filing.md). A real exposure (money, customer data, production, a
 public leak) rotates here first; lesser issues are triaged in
-[`credential-issues`](../../../modules/credential-issues.md). **Precondition:** the admin lane,
-`OP_ADMIN_SERVICE_ACCOUNT_TOKEN`: `source ~/.zprofile.admin`, never through a pipe (the token lands
-in a subshell), then run each `op` call with `OP_SERVICE_ACCOUNT_TOKEN` set to the admin token's
-value (sourcing alone leaves `op` on the agents token, and `studio-agents-admin` "isn't a vault"); with no such file, Alex McRitchie runs `bin/setup-1pass-token --admin` once.
+[`credential-issues`](../../../modules/credential-issues.md). **Precondition:** the admin lane: `source ~/.zprofile.admin` (never through a pipe), then run each
+`op` call with `OP_SERVICE_ACCOUNT_TOKEN` set to the admin token's value; with no such file, Alex McRitchie runs `bin/setup-1pass-token --admin` once ([`credentials`](../../../modules/credentials.md), "Two ways the CHECK lies").
 **Placeholders:** `<VAR>` is the env-var name; `<item>` `<field>` `<vault>` the 1Password home;
 `<app>` `<file>` `<repo>` `<env>` one target; substitute each. This SOP assigns `$NEW`, `$OLD`,
 `$APPS`, `$ROTATED_AT`.
@@ -23,8 +21,7 @@ process, so a value passes only by stdin, a pipe or a header file: `printf` (a s
 process) into a pipe, `op item edit` reading item JSON on stdin, and
 `/Users/alex/projects/mcritchie-studio/bin/heroku-secret-set` for Heroku config (`heroku config:set`
 takes values only as arguments). `test/docs/secrets_on_argv_guard_test.rb` fails on a new argv form.
-**Never print the value** anywhere durable. List key names (`jq -r 'keys[]'`) and file names
-(`grep -rl`); hold the value in one shell variable; keep digests in the shell (the repo is
+**Never print the value** anywhere durable. List key names (`jq -r 'keys[]'`) and file names (`grep -rl`); hold the value in one shell variable; keep digests in the shell (the repo is
 public). A pushed value survives a force-push; a GitHub Support purge is Alex McRitchie's call.
 
 ### Compare by digest — and a digest of nothing is not a comparison
@@ -62,6 +59,7 @@ Before minting, list every store (where, writer, value or public half): the list
 | GitHub Dependabot | `gh secret list --app dependabot -R McRitchie-Studio/<repo>` | Alex McRitchie |
 | `.env`, primaries and desks | `grep -rl '^<VAR>=' /Users/alex/projects/*/.env /Users/alex/projects/*/.worktrees/*/.env` | you |
 | Env snapshots | `ls /Users/alex/projects/mcritchie-studio/tmp/env-snapshot-*.json` | you |
+| macOS keychain, git's copy for `git.heroku.com` | `security find-internet-password -s git.heroku.com` (attributes only, never `-g` or `-w`) | git: `osxkeychain` is its first credential helper |
 | Public half | on-chain account, provider dashboard, webhook | often a third party |
 
 ```bash
@@ -70,6 +68,9 @@ for app in $(heroku apps --all --json | jq -r '.[].name'); do
     "$(heroku config --json --app "$app" | jq 'has("<VAR>")')"
 done
 ```
+A rotated Heroku key leaves the keychain copy stale: on 2026-12-30 a QA deploy's `git push` failed
+on it until git erased it. Clear it on purpose in Phase 4:
+`printf 'protocol=https\nhost=git.heroku.com\n\n' | git credential-osxkeychain erase`.
 `keys=0` is a failed read. A lane sees only its own vaults (on `(101)`, check
 `op service-account ratelimit`). Dependabot is its own store; `studio-engine`'s `consumer-ci.yml` reads
 `MCRITCHIE_AGENT_APP_ID` and `MCRITCHIE_AGENT_PRIVATE_KEY` there. Desks hold birth-day `.env`
@@ -341,10 +342,9 @@ database); the local [secret cache](../../../modules/secret-cache.md); a desk
 host, which is outside this SOP. `heroku config --json | jq 'has("DISCORD_BOT_TOKEN_<SOUL>")'`,
 never `heroku config`, which prints every value.
 
-**The overlap window: none on the same application.** Discord keeps one token
-per application, and Reset Token kills the old one the moment it is clicked, so
-the new token cannot be verified before the old one stops; only a second
-application gives an overlap. So:
+**The overlap window: none on the same application.** Discord keeps one token per
+application, and Reset Token kills the old one at the click, so the new token cannot be
+verified before the old one stops; only a second application gives an overlap. So:
 
 - **Same application (the usual case, and every leak).** There is no overlap:
   the gap runs from the reset to the verify's release. Keep it to minutes:
@@ -382,10 +382,9 @@ shared bot, a new message stored within a minute of being posted (the
 listener's push, not the 10-minute poll), and a signed reply from it. A green
 release, a Ready card or a non-blank var is not a proof.
 
-**Phase 6, retiring the old.** The old token is already dead (same
-application) or is reset now (a new application). Archive the old 1Password item
-only after the live proof, and repoint every reference to the new item in one
-docs PR (`grep -rn "<old item>"`).
+**Phase 6, retiring the old.** The old token is already dead (same application) or is
+reset now (a new application). Archive the old 1Password item only after the live proof,
+and repoint every reference to the new item in one docs PR (`grep -rn "<old item>"`).
 
 **Transcript hygiene.** The token is never on screen, in a chat, in a log or in
 an argument:

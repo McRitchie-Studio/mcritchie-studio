@@ -325,6 +325,13 @@ class BinHelpFlagClassTest < Minitest::Test
     # Exactly one clip slug, or --whoami; --help and an unknown flag exit before
     # the API is read, and a production draft also needs --yes.
     "tiktok-draft"           => :optparse,
+    # A verb, a soul and a tool; `run` passes everything after `--` to the command
+    # untouched. --help and an unknown flag exit before a key is read or a session minted.
+    "tool-session"           => :optparse,
+    # create, rotate, check and one soul. --help prints the usage; any other extra
+    # argument is refused before 1Password or the hub is touched, and create and
+    # rotate also stop without --yes-alex-approved.
+    "tool-root-key"          => :subcommand,
     # One subject, or a fact slug with --supersede or --retire; --help and an
     # unknown flag exit before a session token is read or the hub is called.
     "fact"                   => :optparse,

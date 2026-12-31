@@ -1,0 +1,29 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/tool-root-key: create, rotate and check a soul's tooling-session root key
+# (SOP: docs/agents/agents/steffon/sops/tool-root-key.md; code: bin/lib/tool_root_key.rb).
+#
+#   bin/tool-root-key create <soul> --yes-alex-approved   the soul's first key
+#   bin/tool-root-key rotate <soul> --yes-alex-approved   a new key; the hub revokes the old
+#                                                         one and every live session it minted
+#   bin/tool-root-key check <soul>                        read-only: does 1Password's key
+#                                                         match the hub's digest
+#
+# create and rotate print what they will do first, and do nothing without the
+# flag: creating a credential needs Alex McRitchie's yes in chat. The key is
+# never printed. Needs an admin login (bin/agent-activity heartbeat steffon).
+#
+# Exit codes: 0 done · 1 refused or failed · 3 usage.
+
+require_relative "lib/tool_root_key"
+
+# `--help` prints the usage and does nothing. Any other argument the verbs do not
+# take is refused by ToolRootKeyCli#run before anything is read or written.
+if ARGV.empty? || ARGV.include?("--help") || ARGV.include?("-h")
+  puts ToolRootKeyCli::USAGE
+  puts "create and rotate print their plan and stop unless #{ToolRootKeyCli::APPROVAL} is passed. SOP: bin/sop tool-root-key"
+  exit 0
+end
+
+exit(ToolRootKeyCli.new(ARGV).run.to_i)

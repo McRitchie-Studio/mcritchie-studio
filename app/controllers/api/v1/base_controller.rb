@@ -110,6 +110,11 @@ module Api
           return render_error("Invalid or expired token#{harness_key_hint}", status: :unauthorized, error_code: "UNAUTHORIZED")
         end
 
+        if session.tool?
+          return render_error("a tooling session reaches no hub endpoint; the app its tool calls checks it at " \
+                              "POST /api/v1/tool_sessions/verify", status: :forbidden, error_code: "SESSION_FORBIDDEN")
+        end
+
         reason = session.refusal_reason
         if reason
           return render_error("#{reason}#{harness_key_hint if session.harness?}", status: :unauthorized, error_code: "SESSION_ENDED")

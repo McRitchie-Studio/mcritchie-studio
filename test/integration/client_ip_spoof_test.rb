@@ -35,6 +35,8 @@ class ClientIpSpoofTest < ActionDispatch::IntegrationTest
     "oauth_callback/ip" => ["/auth/google_oauth2/callback", "GET"],
     "chat/ip" => ["/chat", "POST"],
     "voice_takes/ip" => ["/voice/takes", "POST"],
+    "tool_sessions/mint/ip" => ["/api/v1/tool_sessions", "POST"],
+    "tool_sessions/verify/ip" => ["/api/v1/tool_sessions/verify", "POST"],
     "api/anonymous/ip" => ["/api/v1/tasks", "GET"],
     "api/ip" => ["/api/v1/tasks", "GET"]
   }.freeze

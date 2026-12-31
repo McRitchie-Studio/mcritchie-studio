@@ -153,6 +153,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Steffon `r2-backup` SOP (backup bucket, nightly run, garbage collection, restore) | `mcritchie-studio/docs/agents/agents/steffon/sops/r2-backup.md` |
 | Steffon `sheets-addon` SOP (change, test and redeploy the Studio Google Sheets editor add-on (addons/studio-sheets)) | `mcritchie-studio/docs/agents/agents/steffon/sops/sheets-addon.md` |
 | Steffon `squad-vault-ops` SOP (mainnet Squad vault transfers and upgrades: agents queue and double-sign, Alex McRitchie approves) | `mcritchie-studio/docs/agents/agents/steffon/sops/squad-vault-ops.md` |
+| Steffon `tool-root-key` SOP (create or rotate a soul's tooling-session root key, register a tool, answer a refusal code) | `mcritchie-studio/docs/agents/agents/steffon/sops/tool-root-key.md` |
 | Steffon `website-launch` SOP (hosted site: Squarespace or our app) | `mcritchie-studio/docs/agents/agents/steffon/sops/website-launch.md` |
 | Steffon `workspace-icon` SOP (badged software icons per client, /credentials matrix, 1Password vault icons) | `mcritchie-studio/docs/agents/agents/steffon/sops/workspace-icon.md` |
 | Steffon `workspace-launch` SOP (new domain to first draft, walks the operator) | `mcritchie-studio/docs/agents/agents/steffon/sops/workspace-launch.md` |

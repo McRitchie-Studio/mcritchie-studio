@@ -114,13 +114,20 @@ jobs:
 
       # Runs on a red night AND on a green night with OVER rows (OVER no longer
       # fails the run); a clean green night exits here without touching issues.
+      #
+      # NO `gh` HERE. This job runs in the lane image, which has no GitHub CLI: from
+      # 2026-11-06 both steps died on `gh: not found` (exit 127) every night and the
+      # alert issue went silent. They post through the REST API with curl and jq,
+      # which the image has (guard: test/lib/ci_container_tools_test.rb).
       - name: Alert when over or failed
         if: ${{ !cancelled() }}
+        shell: bash # the header file is a process substitution
         env:
           GH_TOKEN: ${{ github.token }}
           JOB_STATUS: ${{ job.status }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          set -o pipefail # a failed search must fail the step, not open a second issue
           if [ "$JOB_STATUS" = "success" ] && ! grep -qE '\| (OVER|MISSING) \|$' ui-budget-summary.md 2>/dev/null; then
             echo "Every row is within budget; no alert."
             exit 0
@@ -139,26 +146,51 @@ jobs:
           else
             body="The UI budget run did not produce a table (the collector failed before judging): $RUN_URL. Read the run log."
           fi
-          existing=$(gh issue list --state open --search "\"$prefix\" in:title" --json number,title \
-            --jq "[.[] | select(.title | startswith(\"$prefix\"))][0].number // empty")
+          api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
+          github() {
+            # The token is a header FILE (printf is a builtin), never an argument `ps` shows.
+            curl -fsS --retry 3 -H @<(printf 'Authorization: Bearer %s\n' "$GH_TOKEN") \
+              -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "$@"
+          }
+          query=$(jq -rn --arg q "repo:$GITHUB_REPOSITORY is:issue is:open in:title \"$prefix\"" '$q | @uri')
+          existing=$(github "$GITHUB_API_URL/search/issues?q=$query&per_page=100" |
+            jq -r --arg p "$prefix" '[.items[] | select(.title | startswith($p))][0].number // empty')
           if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "$body"
+            jq -n --arg body "$body" '{body: $body}' | github -X POST "$api/issues/$existing/comments" -d @- > /dev/null
+            echo "Commented on issue $existing."
           else
-            gh issue create --title "$prefix $(date -u +%F)" --body "$body"
+            jq -n --arg title "$prefix $(date -u +%F)" --arg body "$body" '{title: $title, body: $body}' |
+              github -X POST "$api/issues" -d @- > /dev/null
+            echo "Opened a new alert issue."
           fi
 
       - name: Close a resolved alert
         if: success()
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           # A green run can still carry OVER rows (report-only); only a clean night closes.
+          set -o pipefail
           if grep -qE '\| (OVER|MISSING) \|$' ui-budget-summary.md 2>/dev/null; then
             echo "Rows are still over budget; the alert stays open."
             exit 0
           fi
           prefix="UI budget over:"
-          for n in $(gh issue list --state open --search "\"$prefix\" in:title" --json number,title \
-            --jq ".[] | select(.title | startswith(\"$prefix\")) | .number"); do
-            gh issue close "$n" --comment "Every page is within budget again: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
+          github() {
+            # The token is a header FILE (printf is a builtin), never an argument `ps` shows.
+            curl -fsS --retry 3 -H @<(printf 'Authorization: Bearer %s\n' "$GH_TOKEN") \
+              -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "$@"
+          }
+          query=$(jq -rn --arg q "repo:$GITHUB_REPOSITORY is:issue is:open in:title \"$prefix\"" '$q | @uri')
+          # Assigned first: a failed search inside `for n in $(…)` would not fail the step.
+          numbers=$(github "$GITHUB_API_URL/search/issues?q=$query&per_page=100" |
+            jq -r --arg p "$prefix" '.items[] | select(.title | startswith($p)) | .number')
+          for n in $numbers; do
+            jq -n --arg body "Every page is within budget again: $RUN_URL" '{body: $body}' |
+              github -X POST "$api/issues/$n/comments" -d @- > /dev/null
+            github -X PATCH "$api/issues/$n" -d '{"state":"closed"}' > /dev/null
+            echo "Closed issue $n."
           done

@@ -146,7 +146,24 @@ class SoulSecretsTest < Minitest::Test
     assert_equal "studio-agents", cfg["souls"]["avi"]["items"][0]["vault"]
     moved = env(answering_op, "MCR_OP_VAULT_AGENT" => "renamed-agents")
     assert_equal "renamed-agents", SoulSecrets.manifest("avi", cfg(moved))["items"][0]["vault"]
-    refute_match(/^\s*vault:/, File.read(REAL_CONFIG), "the real config names lanes, not vault literals")
+    # No ITEM names a vault. The one place a vault is written is a `tool_root_key`
+    # in another 1Password account, which no OpVaults lane reaches: it must then
+    # name that account's own token variable (task hub-tooling-sessions).
+    souls = YAML.safe_load_file(REAL_CONFIG).fetch("souls")
+    studio_tokens = souls.values.filter_map { |set| set.dig("service_account", "token_env") } << "OP_SERVICE_ACCOUNT_TOKEN"
+    foreign = souls.values.filter_map { |set| set["tool_root_key"] }.count { |key| key.key?("vault") }
+    assert_equal foreign, File.read(REAL_CONFIG).scan(/^\s*vault:/).size,
+                 "a vault literal is written only in a tool_root_key of another account; every other entry names a lane"
+    souls.each do |soul, set|
+      set.fetch("items").each { |item| refute item.key?("vault"), "#{soul}: #{item['item']} names a vault literal, not a lane" }
+      key = set["tool_root_key"] or next
+      next unless key.key?("vault")
+
+      refute key.key?("lane"), "#{soul}: tool_root_key names a lane and a vault"
+      refute_empty key["token_env"].to_s, "#{soul}: a tool_root_key vault outside the lanes needs its account's token_env"
+      refute_includes studio_tokens, key["token_env"], "#{soul}: a Studio account token reaches its vault by a lane, not a literal"
+      %w[account profile].each { |field| refute_empty key[field].to_s, "#{soul}: a tool_root_key in another account names its #{field}" }
+    end
 
     bad = Marshal.load(Marshal.dump(CONFIG))
     bad["souls"]["avi"]["items"][0]["lane"] = "nope"
