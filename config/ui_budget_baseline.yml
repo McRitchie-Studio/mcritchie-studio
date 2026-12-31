@@ -103,14 +103,14 @@ held:
       html_raw_bytes: 584511
   https://turfmonster.media/proof-of-reserves:
     390:
-      console_errors: 9
-      failed_requests: 9
+      console_errors: 1
+      failed_requests: 1
       js_bytes: 495673
       largest_image_ratio: 4
       html_raw_bytes: 641023
     1280:
-      console_errors: 9
-      failed_requests: 9
+      console_errors: 1
+      failed_requests: 1
       js_bytes: 495371
       largest_image_ratio: 4
       html_raw_bytes: 641023

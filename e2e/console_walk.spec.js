@@ -50,29 +50,37 @@ async function settle(page, inFlight) {
     .toEqual([]);
 }
 
-// A Turbo visit, as a link click makes one, resolved when the new page has
-// rendered. A page that opts out of Turbo reloads the document instead; that
-// tears this evaluate down, and the load is then the thing to wait for.
-async function turboVisit(page, path) {
-  const rendered = page.evaluate(
-    (to) =>
-      new Promise((resolve) => {
-        document.addEventListener("turbo:load", () => resolve("turbo"), { once: true });
-        window.Turbo.visit(to);
-      }),
-    path
-  );
-  const how = await rendered.catch((error) => {
-    if (!/context was destroyed|navigation/i.test(String(error))) throw error;
-    return "reload";
-  });
-  if (how === "reload") await page.waitForLoadState("load");
+// A Turbo visit, as a link click makes one: "turbo" when Turbo rendered the new
+// page in this document, "reload" when it loaded a new document instead (a page
+// that opts out, or a tracked asset that changed). `loads()` counts document
+// loads; a reload is over when the count has moved, not before.
+async function turboVisit(page, path, loads) {
+  const before = loads();
+  const how = await page
+    .evaluate(
+      (to) =>
+        new Promise((resolve) => {
+          document.addEventListener("turbo:load", () => resolve("turbo"), { once: true });
+          document.addEventListener("turbo:reload", () => resolve("reload"), { once: true });
+          window.Turbo.visit(to);
+        }),
+      path
+    )
+    .catch((error) => {
+      if (!/context was destroyed|navigation/i.test(String(error))) throw error;
+      return "reload";
+    });
+  if (how === "reload") await expect.poll(loads, { message: `the document load of ${path}` }).toBeGreaterThan(before);
+  return how;
 }
 
 async function walk(page, paths, { onPage = async () => {} } = {}) {
   const watch = watchPageErrors(page);
   const inFlight = watchOwnRequests(page);
   const visited = [];
+  const reloads = [];
+  let documentLoads = 0;
+  page.on("load", () => { documentLoads += 1; });
   await blockThirdPartyRequests(page);
   // An embedded third-party frame (the booking calendar) is refused too: its
   // document is a navigation, which blockThirdPartyRequests lets through.
@@ -92,7 +100,7 @@ async function walk(page, paths, { onPage = async () => {} } = {}) {
   await page.goto(paths[0]);
   await arrive();
   for (const path of paths.slice(1)) {
-    await turboVisit(page, path);
+    if ((await turboVisit(page, path, () => documentLoads)) === "reload") reloads.push(path);
     await arrive();
   }
 
@@ -101,15 +109,18 @@ async function walk(page, paths, { onPage = async () => {} } = {}) {
     await settle(page, inFlight);
     expect(new URL(page.url()).pathname, "Back returns to the page before the last").toBe(paths[paths.length - 2]);
   }
-  return { ...watch, visited };
+  return { ...watch, visited, reloads };
 }
 
 test("the console stays clean across the signed-in pages", async ({ page }) => {
   test.setTimeout(90_000);
-  const { pageErrors, visited, report } = await walk(page, PAGES);
+  const { pageErrors, visited, reloads, report } = await walk(page, PAGES);
 
   // Every page answered as itself: a redirect to /signin would walk nothing.
   expect(visited).toEqual(PAGES);
+  // A page that reloads the document starts a new console: the walk would no
+  // longer prove that one document survives every page.
+  expect(reloads, "pages a Turbo visit reloaded in full").toEqual([]);
   expect(pageErrors, report()).toHaveLength(0);
 });
 
@@ -137,4 +148,23 @@ test("the walk reports a seeded console error and a seeded uncaught error", asyn
   expect(pageErrors.join("\n"), report()).toContain(consoleMarker);
   expect(pageErrors.join("\n"), report()).toContain(throwMarker);
   expect(pageErrors).toHaveLength(2);
+});
+
+test("the walk reports a page it reached by a full reload", async ({ page }) => {
+  const { reloads, visited } = await walk(page, ["/", "/profile", "/packages"], {
+    onPage: async (current) => {
+      // A tracked head tag the next page does not carry: Turbo answers that
+      // with a document load, as it does after a deploy changes an asset.
+      if (new URL(current.url()).pathname !== "/profile") return;
+      await current.evaluate(() => {
+        const tag = document.createElement("meta");
+        tag.setAttribute("data-turbo-track", "reload");
+        tag.name = "e2e-forces-a-reload";
+        document.head.appendChild(tag);
+      });
+    },
+  });
+
+  expect(visited).toEqual(["/", "/profile", "/packages"]);
+  expect(reloads).toEqual(["/packages"]);
 });

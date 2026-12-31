@@ -34,7 +34,9 @@ USAGE = <<~TXT
   --baseline    a baseline file other than config/ui_budget_baseline.yml.
 
   Prints one row per page, width and ceiling (page, width, metric, value,
-  ceiling, verdict). A RATCHET: a row past its ceiling is `held` while it is no
+  ceiling, verdict). Console errors, page errors and failed requests are
+  DISTINCT counts: nine identical failures count 1. --collect measures a page
+  once more before it judges one of them OVER. A RATCHET: a row past its ceiling is `held` while it is no
   worse than its baseline, and OVER once it grows past it. Exits 0 when every
   row is ok or held, 1 when a row is OVER or went unmeasured (MISSING), 2 on a
   usage error or a collector crash. Measures production as an anonymous visitor;
@@ -99,6 +101,28 @@ begin
 rescue Errno::ENOENT, JSON::ParserError => e
   warn("ui-budget: cannot read #{results_path}: #{e.message}")
   exit 2
+end
+
+UiBudget.unknown_baseline_keys(config, baseline).each do |key|
+  warn("ui-budget: #{baseline_path} holds #{key}, a metric config/ui_budget.yml does not judge; it holds nothing.")
+end
+
+# One transient 5xx must not redden a night: a page OVER on a console error, page
+# error or failed request is measured once more, and the second measurement is
+# the one judged. The first stays in the results file as `first_measure`.
+if collect
+  again_urls = UiBudget.remeasure_targets(UiBudget.evaluate(config, doc, only: only, baseline: baseline))
+  if again_urls.any?
+    again_path = "#{evaluate_path}.again"
+    warn("ui-budget: measuring #{again_urls.size} page(s) once more before judging: #{again_urls.join(', ')}")
+    if system("node", UiBudget::COLLECTOR, "--out", again_path, "--widths", config.widths.join(","), *again_urls) && File.exist?(again_path)
+      doc = UiBudget.merge_remeasure(doc, JSON.parse(File.read(again_path)))
+      File.write(evaluate_path, JSON.pretty_generate(doc))
+      File.delete(again_path)
+    else
+      warn("ui-budget: the second measurement failed; the first one stands.")
+    end
+  end
 end
 
 if record_path

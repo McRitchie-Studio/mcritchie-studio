@@ -27,9 +27,11 @@ widths: [390, 1280]
 # read before it counts as growth (a byte count moves a little night to night).
 # `seed: false` starts a ceiling at its number, not at today's: `--record --seed`
 # holds no row for it, so an entry in the baseline is a hand edit.
-# The one hand entry, 2026-12-31: turfmonster.media/proof-of-reserves makes 9 calls
-# to api.mainnet-beta.solana.com that answer 403 (9 console errors, in CI too). It
-# is held at 9 so the gate is not red on day one; the fix belongs to turf-monster.
+# These three are DISTINCT counts: nine identical failures count 1, so a page
+# that fails once per row of its data does not go OVER when the data grows.
+# The one hand entry, 2026-12-31: turfmonster.media/proof-of-reserves is held at 1
+# console error (and 1 failed request): its RPC calls to
+# api.mainnet-beta.solana.com all answer 403, in CI too. The fix is Turf's.
 ceilings:
   console_errors:
     label: console errors while the page loads

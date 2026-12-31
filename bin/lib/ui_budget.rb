@@ -23,6 +23,11 @@ require "yaml"
 # with `seed: false` (console and page errors) starts at its ceiling: `record
 # --seed` never holds a row for it, so an entry is always a hand edit.
 #
+# DISTINCT COUNTS. Console errors, page errors and failed requests are counted
+# once per distinct fault (bin/lib/ui_budget/distinct.cjs), so a page that fails
+# once per row of its data does not go OVER when the data grows. The raw totals
+# stay in each result's `detail.raw_totals`.
+#
 # OVER AND MISSING FAIL (exit 1). MISSING means the MEASUREMENT failed: a host
 # that is down, a page that 404s, an axe pass that never ran. A report that could
 # not measure must not read as a clean night.
@@ -55,6 +60,9 @@ module UiBudget
     "assets_cached_one_year_pct" => :percent
   }.freeze
   METRICS = UNITS.keys.freeze
+  # A fault that can be a single transient answer; a page OVER on one of these
+  # is measured once more before the verdict stands.
+  RUNTIME_COUNTS = %w[console_errors page_errors failed_requests].freeze
   # A null here means there was nothing to measure, not that measuring failed.
   NULLABLE = %w[largest_image_ratio assets_cached_one_year_pct].freeze
   SCOPES = %w[landing_phone not_sign_in].freeze
@@ -104,6 +112,30 @@ module UiBudget
     (YAML.safe_load_file(path) || {}).fetch("held", {}).each_with_object({}) do |(url, widths), out|
       widths.each { |width, metrics| metrics.each { |metric, value| out[[url, width.to_i, metric]] = value } }
     end
+  end
+
+  # Baseline entries under a metric name the config does not judge (a typo, or a
+  # ceiling since removed), as "<url> <width> <metric>". They hold nothing.
+  def unknown_baseline_keys(config, baseline)
+    baseline.keys.reject { |(_, _, metric)| config.ceilings.key?(metric) }.map { |key| key.join(" ") }.sort
+  end
+
+  # The pages to measure once more: those OVER on a runtime count.
+  def remeasure_targets(rows)
+    rows.select { |r| r.verdict == "OVER" && RUNTIME_COUNTS.include?(r.metric) }.map(&:page).uniq
+  end
+
+  # `doc` with each result `again` measured put in place of the first one, which
+  # is kept under the new result's `first_measure` for the report.
+  def merge_remeasure(doc, again)
+    fresh = (again["results"] || []).to_h { |r| [[r["url"], r["width"].to_i], r] }
+    results = (doc["results"] || []).map do |first|
+      second = fresh[[first["url"], first["width"].to_i]]
+      next first unless second
+
+      second.merge("first_measure" => first.slice("status", "error", "metrics"))
+    end
+    doc.merge("results" => results)
   end
 
   def evaluate(config, doc, only: nil, baseline: {})
@@ -170,13 +202,15 @@ module UiBudget
   # growth changes nothing. `seed` also holds rows that are past a ceiling with no
   # entry yet (the first baseline, or a new page), except under a `seed: false`
   # ceiling; without it they stay OVER.
-  # An unmeasured row keeps the entry it had.
+  # An unmeasured row keeps the entry it had, and so does an entry under a metric
+  # name the config does not judge (the CLI warns of each by name).
   def rebaseline(config, doc, baseline, seed: false)
     rows = evaluate(config, doc, baseline: baseline)
     kept = rows.select { |r| r.metric == "page" }.flat_map do |r|
       baseline.select { |(url, width, _), _| url == r.page && width == r.width }.to_a
     end
-    rows.each_with_object(kept.to_h) do |row, out|
+    unknown = baseline.reject { |(_, _, metric), _| config.ceilings.key?(metric) }
+    rows.each_with_object(unknown.merge(kept.to_h)) do |row, out|
       key = [row.page, row.width, row.metric]
       spec = config.ceilings[row.metric]
       next if spec.nil?
@@ -191,7 +225,7 @@ module UiBudget
   end
 
   def baseline_yaml(baseline, note)
-    held = baseline.sort_by { |(url, width, metric), _| [url, width, METRICS.index(metric)] }
+    held = baseline.sort_by { |(url, width, metric), _| [url, width, METRICS.index(metric) || METRICS.size, metric] }
       .each_with_object({}) { |((url, width, metric), value), out| ((out[url] ||= {})[width] ||= {})[metric] = value }
     header = "# UI budget baseline: the numbers bin/ui-budget holds each page to where it is\n" \
              "# past a ceiling in config/ui_budget.yml. Written by `bin/ui-budget --record`; a\n" \

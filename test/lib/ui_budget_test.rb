@@ -304,6 +304,98 @@ class UiBudgetTest < Minitest::Test
     assert_equal held, UiBudget.rebaseline(config, results("missing"), held)
   end
 
+  # ---- a baseline entry under an unknown metric ----
+
+  def test_an_unknown_metric_in_the_baseline_is_named_and_judges_nothing
+    held = held_at(331_776).merge([HOME, 390, "js_byte"] => 1, ["https://example.test/login", 390, "consle_errors"] => 9)
+    assert_equal ["https://example.test/ 390 js_byte", "https://example.test/login 390 consle_errors"],
+                 UiBudget.unknown_baseline_keys(config, held)
+    assert_empty UiBudget.unknown_baseline_keys(config, held_at(331_776))
+    assert_equal "held", find(UiBudget.evaluate(config, results("over"), baseline: held), HOME, 390, "js_bytes").verdict
+  end
+
+  # It crashed here: the page is MISSING, so its entries are kept, and the writer
+  # sorted the unknown name by an index it does not have.
+  def test_record_keeps_an_unknown_metric_and_writes_the_file
+    held = { ["https://example.test/login", 390, "consle_errors"] => 9, ["https://example.test/login", 390, "js_bytes"] => 300_000 }
+    kept = UiBudget.rebaseline(config, results("missing"), held)
+    assert_equal held, kept
+    Tempfile.create(%w[baseline .yml]) do |f|
+      f.write(UiBudget.baseline_yaml(kept, "a test"))
+      f.flush
+      assert_equal held, UiBudget.load_baseline(f.path)
+    end
+    assert_equal({ [HOME, 390, "js_byte"] => 1 }, UiBudget.rebaseline(config, results("under"), { [HOME, 390, "js_byte"] => 1 }),
+                 "kept on a measured page too")
+  end
+
+  def test_cli_warns_of_an_unknown_baseline_metric_by_name_and_still_judges
+    Dir.mktmpdir do |dir|
+      baseline = File.join(dir, "baseline.yml")
+      File.write(baseline, UiBudget.baseline_yaml({ ["https://example.test/login", 390, "consle_errors"] => 9 }, "a test"))
+      common = ["--config", File.join(FIXTURES, "config.yml"), "--baseline", baseline]
+      [["--evaluate", 0, "results_under.json"], ["--record", 1, "results_missing.json"]].each do |mode, exit_status, file|
+        out, err, status = run_bin(mode, File.join(FIXTURES, file), *common)
+        assert_equal exit_status, status.exitstatus, "#{mode}: #{out}#{err}"
+        assert_match(%r{holds https://example\.test/login 390 consle_errors, a metric}, err, mode)
+        assert_match(/^ui-budget: \d+ over/, out, mode)
+      end
+      assert_equal 9, UiBudget.load_baseline(baseline)[["https://example.test/login", 390, "consle_errors"]]
+    end
+  end
+
+  # ---- distinct counts, and one more measurement ----
+  # The collector counts each distinct fault once (test/javascript/ui_budget_distinct_test.js:
+  # nine identical failures count 1). Here: what the ratchet does with those counts.
+
+  def runtime_config
+    config.tap do |c|
+      c.ceilings["console_errors"] = { "label" => "console", "max" => 0, "seed" => false }
+      c.ceilings["failed_requests"] = { "label" => "failed", "max" => 0 }
+    end
+  end
+
+  def runtime_doc(console:, failed:)
+    results("under").tap do |doc|
+      doc["results"].each { |r| r["metrics"].merge!("console_errors" => 0, "failed_requests" => 0) }
+      doc["results"][0]["metrics"].merge!("console_errors" => console, "failed_requests" => failed)
+    end
+  end
+
+  def test_one_held_fault_passes_however_often_it_repeats_and_a_second_distinct_fault_is_over
+    held = { [HOME, 390, "console_errors"] => 1, [HOME, 390, "failed_requests"] => 1 }
+    same = UiBudget.evaluate(runtime_config, runtime_doc(console: 1, failed: 1), baseline: held)
+    assert_equal %w[held held], [find(same, HOME, 390, "console_errors"), find(same, HOME, 390, "failed_requests")].map(&:verdict)
+    assert_equal 0, UiBudget.exit_code(same)
+
+    second = UiBudget.evaluate(runtime_config, runtime_doc(console: 1, failed: 2), baseline: held)
+    assert_equal "OVER", find(second, HOME, 390, "failed_requests").verdict
+    assert_equal "<= 0, held at 1", find(second, HOME, 390, "failed_requests").ceiling
+    assert_equal 1, UiBudget.exit_code(second)
+  end
+
+  def test_only_a_page_over_on_a_runtime_count_is_measured_again
+    assert_empty UiBudget.remeasure_targets(rows("over")), "bytes, axe and images do not change on a second look"
+    over = UiBudget.evaluate(runtime_config, runtime_doc(console: 0, failed: 1))
+    assert_equal [HOME], UiBudget.remeasure_targets(over)
+    held = UiBudget.evaluate(runtime_config, runtime_doc(console: 0, failed: 1), baseline: { [HOME, 390, "failed_requests"] => 1 })
+    assert_empty UiBudget.remeasure_targets(held), "a held row is not OVER"
+  end
+
+  def test_the_second_measurement_is_the_one_judged_and_the_first_is_kept_for_the_report
+    first = runtime_doc(console: 0, failed: 1)
+    again = { "results" => [runtime_doc(console: 0, failed: 0)["results"][0]] }
+    merged = UiBudget.merge_remeasure(first, again)
+
+    assert_equal 4, merged["results"].size, "pages not measured again are untouched"
+    assert_equal 1, merged["results"][0].dig("first_measure", "metrics", "failed_requests")
+    assert_nil merged["results"][1]["first_measure"]
+    assert_equal 0, UiBudget.exit_code(UiBudget.evaluate(runtime_config, merged)), "one transient failure does not redden the night"
+
+    still = UiBudget.merge_remeasure(first, { "results" => [first["results"][0]] })
+    assert_equal 1, UiBudget.exit_code(UiBudget.evaluate(runtime_config, still)), "a failure seen twice is OVER"
+  end
+
   def test_the_baseline_file_round_trips
     seeded = UiBudget.rebaseline(config, results("over"), {}, seed: true)
     Tempfile.create(%w[baseline .yml]) do |f|
