@@ -1871,7 +1871,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_050000) do
     t.datetime "updated_at", null: false
     t.string "workflow_name"
     t.index ["head_sha"], name: "index_github_workflow_runs_on_head_sha"
-    t.index ["repo", "head_branch", "run_started_at"], name: "index_github_workflow_runs_on_repo_branch_started"
+    t.index ["repo", "head_branch", "run_started_at"], name: "index_github_workflow_runs_on_repo_branch_started", order: { run_started_at: "DESC NULLS LAST" }
     t.index ["run_id"], name: "index_github_workflow_runs_on_run_id", unique: true
   end
 

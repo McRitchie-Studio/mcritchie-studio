@@ -16,6 +16,14 @@ class IndexGithubWorkflowRunsOnRepoTest < ActiveSupport::TestCase
     assert_equal %w[repo head_branch run_started_at], index.columns
   end
 
+  # Every reader sorts `run_started_at DESC NULLS LAST`. An ascending index cannot give that order (read
+  # backwards it yields NULLs first), so the planner sorts every row of the branch (task audit-follow-up-sweep).
+  test "[unit] the index holds the run's start newest first, NULLs last, as its readers sort" do
+    index = ActiveRecord::Base.connection.indexes("github_workflow_runs").find { |i| i.name == NAME }
+
+    assert_equal({ run_started_at: "DESC NULLS LAST" }, index.orders.symbolize_keys)
+  end
+
   test "[unit] the planner can use it for the newest run of a repo and branch" do
     sql = GithubWorkflowRun.for_repo("McRitchie-Studio/mcritchie-studio").where(head_branch: "accepted")
                            .order(Arel.sql("run_started_at DESC NULLS LAST")).limit(1).to_sql
@@ -25,6 +33,7 @@ class IndexGithubWorkflowRunsOnRepoTest < ActiveSupport::TestCase
     end
 
     assert_includes plan, NAME
+    refute_match(/\bSort\b/, plan, "the index gives the readers' order, so the plan sorts nothing")
   end
 
   test "[unit] the migration builds it concurrently, outside a transaction" do
@@ -33,5 +42,14 @@ class IndexGithubWorkflowRunsOnRepoTest < ActiveSupport::TestCase
     assert_includes source, "disable_ddl_transaction!"
     assert_includes source, "algorithm: :concurrently"
     assert_includes source, "if_not_exists: true"
+  end
+
+  # A cancelled concurrent build leaves an INVALID index under the same name, and `if_not_exists` skips it.
+  test "[unit] the migration drops an invalid or ascending leftover before it builds" do
+    source = MIGRATION.read
+
+    assert_match(/remove_index .*algorithm: :concurrently if unusable\?\n\s+add_index/, source)
+    assert_includes source, "indisvalid"
+    assert_includes source, 'order: { run_started_at: "DESC NULLS LAST" }'
   end
 end
