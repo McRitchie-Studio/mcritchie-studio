@@ -45,7 +45,7 @@ module Api
 
       # A fault in the work queue never costs the dispatcher its ping.
       def work_waiting?
-        WorkItem.claimable.exists?
+        WorkItem.waiting?(kinds: WorkQueueConfig.current.kinds.keys)
       rescue StandardError => e
         create_error_log(e)
         false

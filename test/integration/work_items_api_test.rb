@@ -118,6 +118,51 @@ class WorkItemsApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  def chat_claim(**extra)
+    call("agent_messages/claim", { souls: %w[avi], worker: "mac-1", **extra })["meta"]["work_waiting"]
+  end
+
+  # Runs the block on each second the long poll waits, and counts them.
+  def polling(&each)
+    was = Api::V1::AgentMessagesController.long_poll_sleeper
+    count = 0
+    Api::V1::AgentMessagesController.long_poll_sleeper = lambda do |seconds|
+      travel(seconds.seconds, with_usec: true)
+      count += 1
+      each&.call(count)
+    end
+    result = @poll.call
+    [ result, count ]
+  ensure
+    Api::V1::AgentMessagesController.long_poll_sleeper = was
+  end
+
+  test "a chat claim that names its job kinds ends when one is due, and any other waits as before" do
+    @poll = -> { chat_claim(wait: 15, work_kinds: %w[runner-check lead-sweep]) }
+    assert_equal [ true, 3 ], polling { |tick| check_item! if tick == 3 }
+    assert_equal true, chat_claim(work_kinds: %w[runner-check])
+
+    [ {}, { work_kinds: %w[lead-notes] }, { work_kinds: %w[unknown] }, { work_kinds: [] } ].each do |asked|
+      @poll = -> { chat_claim(wait: 5, **asked) }
+      assert_equal [ false, 5 ], polling, asked.inspect
+    end
+  end
+
+  test "a kind at its limit hints nothing" do
+    2.times { |i| sweep_item!(i) }
+    held = claim!
+    refute chat_claim(work_kinds: %w[lead-sweep])
+    held.item.complete!(token: held.token)
+    assert chat_claim(work_kinds: %w[lead-sweep])
+  end
+
+  test "a broken queue costs a long poll one ErrorLog, not its messages" do
+    WorkQueueConfig.current = Object.new
+    @poll = -> { chat_claim(wait: 5, work_kinds: %w[runner-check]) }
+    assert_difference("ErrorLog.count", 1) { assert_equal [ false, 5 ], polling }
+    assert_response :ok
+  end
+
   test "a dead item alerts once, and clears when an operator drops it" do
     item = check_item!
     item.finish!("dead", actor: "hub", detail: { "code" => "timed_out" })

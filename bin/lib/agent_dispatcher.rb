@@ -115,8 +115,10 @@ module AgentMailbox
   # is live.
   #
   # THE WORK LANE (WorkLane; docs/agents/system/work-queue.md). Jobs from the
-  # hub's shared queue, worked by every dispatcher, primary or standby. The ping's
-  # answer says whether one waits, so an idle lane makes no request of its own.
+  # hub's shared queue, worked by every dispatcher, primary or standby. The chat
+  # claim's long poll ends early when one waits (work_kinds), so an idle primary
+  # makes no request for it; a standby, which holds no long poll, asks every
+  # STANDBY_CHECK. The ping's answer is the backstop.
   # Its board calls run on its own thread, the exception to the rule above.
   class Dispatcher
     CAP = 5
@@ -129,6 +131,8 @@ module AgentMailbox
     # The wait while only jobs are in flight: a finished job is reported within
     # this long. A chat ends the wait at once, whatever its length.
     WORK_WAIT = 5
+    # How often a standby asks whether a job waits.
+    STANDBY_CHECK = 3
     # New code waits this long for the jobs in flight, while chat goes on, before
     # they are stopped and given back.
     WORK_HOLD = 15 * 60
@@ -332,16 +336,16 @@ module AgentMailbox
         @sleeper.call(1)
         return
       end
-      if standing_by?
+      if standing_by? && work_kinds(now).empty?
         @sleeper.call([ chat_wait, 1 ].max)
         return
       end
 
-      claim_one
+      claim_one(now)
     end
 
-    # A standby while a primary pings: it claims no message (the board refuses it
-    # too, AgentDispatcher.claim_scope).
+    # A standby while a primary pings: the board gives it no message
+    # (AgentDispatcher.claim_scope), so it asks only about jobs.
     def standing_by? = @role == "standby" && @primary_live
 
     # Stop claiming; give runs GRACE to finish (a restart for new code: until
@@ -428,9 +432,11 @@ module AgentMailbox
     # One look at the work lane. A job is claimed only while a slot is left for the
     # next chat, and never while chat is paused (Claude is failing or out of usage).
     def work_beat(now)
-      room = !@stopping && !paused?(now) && chat_slots + work_slots + 1 < @cap
-      guard_work { @work&.beat(room: room) }
+      guard_work { @work&.beat(room: work_room?(now)) }
     end
+
+    def work_room?(now) = !@stopping && !paused?(now) && chat_slots + work_slots + 1 < @cap
+    def work_kinds(now) = guard_work { @work&.wanted(room: work_room?(now)) } || []
 
     def chat_slots = @runs.size + @chores.size
     def work_slots = guard_work { @work&.slots } || 0
@@ -444,19 +450,27 @@ module AgentMailbox
       nil
     end
 
+    # Short while a job is being claimed, so that a second one is not kept waiting.
     def chat_wait
-      return @busy_wait unless @runs.empty?
+      return @busy_wait if @runs.any? || guard_work { @work&.claiming? }
 
       work_slots.zero? ? @idle_wait : [ @idle_wait, WORK_WAIT ].min
     end
 
-    def claim_one
+    def claim_one(now)
       wait = chat_wait
-      answer = @client.claim(souls: @souls, worker: @worker, channel: @channel, wait: wait)
+      kinds = work_kinds(now)
+      answer = @client.claim(souls: @souls, worker: @worker, channel: @channel, wait: wait,
+                             **(kinds.empty? ? {} : { work_kinds: kinds }))
       message = answer["data"]
       unless message
+        waiting = answer.dig("meta", "work_waiting") == true
+        guard_work { @work&.hint(waiting) } if kinds.any?
+        return if waiting
+
         # The board answers a standby it has nothing for at once, however long the
         # wait asked for. Wait here, or an idle standby would ask in a tight loop.
+        wait = [ wait, STANDBY_CHECK ].min if kinds.any?
         @sleeper.call([ wait, 1 ].max) if answer.dig("meta", "reason").to_s.start_with?("standby_")
         return
       end

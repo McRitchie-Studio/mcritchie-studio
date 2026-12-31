@@ -38,9 +38,9 @@ class WorkQueueTwoWorkersTest < ActiveSupport::TestCase
     LegacyAuthUse.delete_all
   end
 
-  def start(name, seconds: 0.05, ok: true)
+  def start(name, seconds: 0.05, ok: true, idle: 0.1)
     log = Tempfile.new(name)
-    pid = Process.spawn({ "TEST_TOKEN" => @token }, RbConfig.ruby, WORKER, @url, name, seconds.to_s, ok.to_s, out: log.path, err: log.path)
+    pid = Process.spawn({ "TEST_TOKEN" => @token }, RbConfig.ruby, WORKER, @url, name, seconds.to_s, ok.to_s, idle.to_s, out: log.path, err: log.path)
     @workers[name] = { pid: pid, log: log }
   end
 
@@ -68,6 +68,48 @@ class WorkQueueTwoWorkersTest < ActiveSupport::TestCase
     share = WorkItem.group(:claimed_by).count
     assert_equal %w[twin-a twin-b], share.keys.sort
     assert_operator share.values.min, :>=, 5, share.inspect
+  end
+
+  test "an idle worker, in its 20-second chat poll, starts a new job within seconds" do
+    start("twin-a", idle: 20)
+    wait_for("the first ping") { AgentDispatcher.exists?(worker_id: "twin-a") }
+    times = 5.times.map do |i|
+      sleep 1.1 + (i * 0.23) # a different point of the one-second tick each time
+      item = check_item!(i)
+      wait_for("the pickup") { item.reload.claimed_at }
+      wait_for("the end", seconds: 10) { item.reload.status == "done" }
+      item.claimed_at - item.created_at
+    end
+    puts "pickup: #{times.map { |t| t.round(2) }.join(', ')} s" if ENV["SHOW_TIMES"]
+    assert_operator times.max, :<, 5, times.inspect
+  end
+
+  test "of a kind limited to one, two workers never hold two" do
+    items = 12.times.map { |i| sweep_item!(i) }
+    start("twin-a")
+    start("twin-b")
+    wait_for("12 done") { WorkItem.where(status: "done").count == 12 }
+
+    trail = WorkItemEvent.where(work_item: items, kind: %w[claimed completed]).order(:id).pluck(:kind)
+    assert_equal %w[claimed completed] * 12, trail, "each claim follows the last one's end"
+  end
+
+  test "eight claims at the same instant on a kind limited to one take one item" do
+    5.times do |round|
+      8.times { |i| sweep_item!((round * 10) + i) }
+      gate = Queue.new
+      threads = 4.times.map do |i|
+        Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do
+            gate.pop
+            2.times.map { WorkItem.claim!(worker: "twin-#{i}", kinds: %w[runner-check lead-sweep]).item }
+          end
+        end
+      end
+      4.times { gate << :go }
+      assert_equal 1, threads.flat_map(&:value).compact.size
+      WorkItem.delete_all
+    end
   end
 
   # The takeover's two halves. The lease is wound back instead of waited out.

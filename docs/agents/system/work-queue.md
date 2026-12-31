@@ -36,6 +36,10 @@ queued ── expires, or a newer slot of its schedule ──▶ skipped
   digest. Renew, complete and release check the token under the row lock. The
   worker's name proves nothing, because two processes can share one. A Mac that
   wakes after its job was taken over is refused (409 `NOT_HOLDER`).
+- **Limit per kind.** `max_running` is the most items of a kind claimed at once, on all
+  Macs together; without it there is no limit. The count and the claim happen under one
+  lock. A lapsed claim still counts, and only its takeover is allowed. The sweep,
+  research and validate kinds need 1.
 - **Attempts.** Three. After a failure the item waits 1 minute, then 5. A usage
   limit, a signed-out Claude or a stopping dispatcher returns the attempt, three
   times at most.
@@ -73,14 +77,19 @@ It answers 201 for a new item, 200 for a known one, and 422 with a code
 
 ## On the Mac
 
-- **How it hears.** The dispatcher's minute ping answers `meta.work_waiting`. The
-  Mac claims then, and again at once while the claim answers `more`. So a new job
-  starts within about a minute, and the lane never holds a web thread open.
-- **What it costs.** An idle Mac sends no extra request; each ping runs one more
-  short query. A job adds one claim, one report, and one renewal each 3 minutes.
-  While only jobs run, the chat long poll shortens from 20 seconds to 5, so that a
-  finished job is reported soon: about 12 requests a minute instead of 3, one at a
-  time. Each request holds a database connection only while its query runs.
+- **How it hears.** The chat claim's long poll names the kinds this Mac could start
+  now (`work_kinds`). The hub looks for one each second and ends the poll early with
+  `meta.work_waiting`, so an idle Mac starts a job in about a second. A message always
+  wins. A standby holds no long poll while a primary is live: it asks every 3 seconds.
+  The minute ping says the same thing, as a backstop.
+- **It cannot spin.** A Mac names no kinds while it is claiming, full, paused or holding
+  for new code, and leaves out a kind that rests. After 3 claims in a row that found
+  nothing, it names none for 30 seconds. The hub hints at no kind that is at its limit.
+- **What it costs.** An idle primary sends no extra request; its poll runs one more
+  indexed query a second, about 63 a minute. A standby sends 20 short requests a minute.
+  A job adds one claim, one report, and one renewal each 3 minutes. While only jobs
+  run, the chat long poll shortens from 20 seconds to 5, so that a finished job is
+  reported soon. Each request holds a database connection only while its query runs.
 - **Chat first.** At most 2 jobs run beside the chats, inside the shared cap of 5,
   and a job starts only while a slot stays free for the next chat. So with 2 jobs
   running, 3 chats are answered at once and a fourth waits for a slot. Board calls for
@@ -106,14 +115,14 @@ and register it with `DOMAINS=none`, so that it takes jobs and never a chat. Two
 primaries would split the chats.
 
 Check it: `heroku run -a mcritchie-studio --no-tty -- bin/rails work_items:check` queues
-one harmless job, and `work_items:list` shows it `done` within about two minutes, with
+one harmless job, and `work_items:list` shows it `done` within seconds, with
 the Mac that ran it. The log on each Mac says what happened:
 
 | Log line | Means |
 |---|---|
 | `work #N given back (<code>)` | It failed here; either Mac may retry it |
 | `work #N dropped: its claim is over (NOT_HOLDER)` | This Mac slept and lost the job; the other has it |
-| `work claim failed (HTTP …)` | The hub did not answer; it tries again after the next ping |
+| `work claim failed (HTTP …)` | The hub did not answer; it tries again within a minute |
 | `work lane off after <Class>; chat goes on` | A bug in the lane. Jobs stop on this Mac until it restarts; file it |
 
 ## Schedules
@@ -148,8 +157,9 @@ hour comes twice.
   give the far end the item's `unique_key`, and let it refuse a second one.
 - **`tools`, `side_effects` are declarations.** The queue passes `tools` on; the
   handler must obey it.
-- **Two jobs of one kind can run at once**, on one Mac or two. A kind that cannot
-  bear that needs its own guard in the app it writes to.
+- **`max_running` counts claims, not processes.** It holds one kind to that many claims
+  across all Macs. A Mac that slept through its lease can still be running the job it
+  lost, until its next renewal is refused.
 - **With every Mac off, work waits.** With the hub down, nothing is queued or
   claimed, and a finished job's report is retried for 8 minutes.
 

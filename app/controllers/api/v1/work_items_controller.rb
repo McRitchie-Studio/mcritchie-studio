@@ -18,7 +18,8 @@ module Api
     # POST /api/v1/app_work_items and has no other call.
     #
     # A claim answers at once. There is no long poll here: the dispatcher learns
-    # that work waits from its minute ping (meta.work_waiting).
+    # that work waits from its chat claim (work_kinds) and its minute ping, both as
+    # meta.work_waiting.
     class WorkItemsController < BaseController
       include Api::WorkItemRefusals
 

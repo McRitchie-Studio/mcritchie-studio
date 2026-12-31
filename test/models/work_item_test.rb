@@ -37,6 +37,28 @@ class WorkItemTest < ActiveSupport::TestCase
     assert_nil claim!.item
   end
 
+  test "a kind at its limit gives no second item, on any Mac, until the first one ends" do
+    sweeps = 2.times.map { |i| sweep_item!(i) }
+    first = claim!
+    refute first.more
+    refute WorkItem.waiting?(kinds: %w[lead-sweep])
+    assert_nil claim!(worker: "mac-2").item
+    assert_equal "runner-check", check_item!.then { claim!(worker: "mac-2").item.kind }, "another kind is free"
+
+    first.item.complete!(token: first.token)
+    assert_equal sweeps.last, claim!(worker: "mac-2").item
+  end
+
+  test "a lapsed claim of a limited kind is taken over, and still counts" do
+    sweeps = 2.times.map { |i| sweep_item!(i) }
+    first = claim!
+    second = claim!(worker: "mac-2", now: LAPSED.from_now)
+
+    assert_equal [ sweeps.first, 2 ], [ second.item, second.item.attempts ]
+    assert_nil claim!(worker: "mac-3", now: LAPSED.from_now).item
+    assert_refused("NOT_HOLDER") { first.item.reload.renew!(token: first.token) }
+  end
+
   test "a customer's words fit in no field, and no refusal repeats them" do
     text = "Jane Doe jane@example.com 555 1212"
     { "UNKNOWN_KIND" => { kind: text }, "UNKNOWN_APP" => { app: text }, "BAD_POINTER" => { pointer: text },

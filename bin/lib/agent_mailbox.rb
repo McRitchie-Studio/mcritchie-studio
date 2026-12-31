@@ -61,11 +61,14 @@ module AgentMailbox
     # One soul (`soul:`) or several (`souls:`, bin/dispatcher). `wait:` long-polls:
     # the board holds the request up to that many seconds (it caps the wait) and
     # answers the moment a message is claimable, else data null.
-    def claim(worker:, channel:, soul: nil, souls: nil, wait: nil)
+    # work_kinds: end the wait early when a job of one of these kinds is due
+    # (meta.work_waiting; WorkLane#wanted).
+    def claim(worker:, channel:, soul: nil, souls: nil, wait: nil, work_kinds: nil)
       body = { "worker" => worker, "channel" => channel }
       body["soul"] = soul if soul
       body["souls"] = souls if souls
       body["wait"] = wait if wait
+      body["work_kinds"] = work_kinds if work_kinds
       call(:post, "/api/v1/agent_messages/claim", body)
     end
 

@@ -89,19 +89,96 @@ class AgentDispatcherWorkLaneTest < ActionDispatch::IntegrationTest
     assert_match(/work ##{items.first.id} claimed \(runner-check, attempt 1\)/, @out.string)
   end
 
-  test "an idle lane asks the board nothing: the ping carries the news" do
-    paths = []
-    @api.define_singleton_method(:http_json) { |method, path, body, bearer:| paths << path; super(method, path, body, bearer: bearer) }
+  # Every call the dispatcher makes, as [path, body].
+  def record_calls
+    calls = []
+    @api.define_singleton_method(:http_json) do |method, path, body, bearer:|
+      calls << [ path, body ]
+      super(method, path, body, bearer: bearer)
+    end
+    calls
+  end
+
+  def job_claims(calls) = calls.count { |path, _| path.end_with?("work_items/claim") }
+  def asks(calls) = calls.count { |_, body| body.to_h["work_kinds"] }
+
+  test "an idle lane makes no request of its own: the chat claim carries the news" do
+    calls = record_calls
     disp = dispatcher(lane)
     10.times { disp.tick }
-    assert_empty paths.grep(/work_items/)
+    assert_equal [ 0, 10 ], [ job_claims(calls), asks(calls) ]
 
     check_item!
-    5.times { disp.tick }
-    assert_empty paths.grep(/work_items/), "it hears at the next ping"
-    @now += 61
+    3.times { disp.tick }
+    assert_equal "claimed", WorkItem.sole.status unless WorkItem.sole.status == "done"
     drive(disp) { WorkItem.sole.status == "done" }
-    assert_equal 1, paths.grep(/claim\z/).grep(/work_items/).size, "one item, one claim, no empty one after it"
+    assert_equal 1, job_claims(calls), "one item, one claim, no empty one after it"
+  end
+
+  test "a hint that never leads to a job does not spin the poll" do
+    check_item!
+    calls = record_calls
+    client = AgentMailbox::WorkClient.new(api: @api)
+    empty = 0
+    client.define_singleton_method(:claim_work) { |**| empty += 1; { "data" => nil } }
+    message = agent_message!(soul: "alex")
+    disp = dispatcher(lane(client: client))
+
+    60.times { disp.tick }
+    limit = AgentMailbox::WorkLane::MISS_LIMIT
+    assert_equal limit, empty
+    assert_operator asks(calls), :<=, limit + 1
+    drive(disp) { answered?(message) }
+
+    @now += AgentMailbox::WorkLane::HINT_REST + 1
+    60.times { disp.tick }
+    assert_operator empty, :<=, limit + 1, "one more try after each rest"
+  end
+
+  test "it asks for no hint it could not act on" do
+    calls = record_calls
+    jobs = Gate.new(DONE, open: false)
+    disp = dispatcher(lane(runner: jobs))
+    3.times { check_item! }
+    drive(disp) { WorkItem.where(status: "claimed").count == 2 }
+    calls.clear
+    10.times { disp.tick }
+    assert_equal [ 0, 0 ], [ asks(calls), job_claims(calls) ], "two jobs run, so a third may wait"
+    jobs.open!
+    drive(disp) { WorkItem.where(status: "done").count == 3 }
+
+    calls.clear
+    failing = dispatcher(lane(runner: Gate.new("", status: 1)), worker: "disp-2")
+    check_item!
+    drive(failing) { WorkItem.where(status: "queued", attempts: 1).exists? }
+    WorkItem.update_all(run_after: 1.minute.ago)
+    calls.clear
+    10.times { failing.tick }
+    assert_equal 0, job_claims(calls), "its kind rests here"
+    refute(calls.any? { |_, body| Array(body["work_kinds"]).include?("runner-check") })
+  end
+
+  test "a standby asks about jobs every few seconds, and only while it could take one" do
+    AgentDispatcher.ping!({ "worker" => "mac-1", "host" => "mac" })
+    AgentDispatcher.ping!({ "worker" => "mini-0", "host" => "mini" })
+    AgentDispatcher.set_role!(host: "mini", role: "standby", domains: %w[none])
+    message = agent_message!(soul: "alex")
+    calls = record_calls
+    disp = dispatcher(lane, worker: "mini-1", host: "mini")
+    disp.instance_variable_set(:@idle_wait, 20)
+
+    4.times { disp.tick }
+    assert_equal [ 3 ], @sleeps.uniq
+    assert_equal 4, asks(calls)
+    check_item!
+    drive(disp) { WorkItem.sole.status == "done" }
+    assert_equal "received", message.reload.status
+
+    @sleeps.clear
+    calls.clear
+    disp.instance_variable_get(:@work).hold
+    3.times { disp.tick }
+    assert_equal [ [ 20 ], 0 ], [ @sleeps.uniq, calls.count { |path, _| path.include?("claim") } ]
   end
 
   test "jobs never fill the cap: at most two run, and a waiting chat always finds a slot" do
@@ -239,7 +316,7 @@ class AgentDispatcherWorkLaneTest < ActionDispatch::IntegrationTest
   end
 
   test "a lane that raises anything is switched off, and chat goes on" do
-    %i[beat hear slots].each do |broken|
+    %i[beat hear slots wanted hint claiming?].each do |broken|
       work = lane
       work.define_singleton_method(broken) { |*, **| raise NoMethodError, "bug" }
       message = agent_message!(soul: "alex")

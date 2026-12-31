@@ -11,9 +11,9 @@ require_relative "../../lib/work_queue_config"
 # primary or standby.
 #
 # CHAT COMES FIRST, by construction:
-#   - The dispatcher's loop calls only #beat, #hear, #slots and #hold, and none of
-#     them waits. Every board call for a job is made on the lane's own thread, with
-#     the lane's own client, so a slow or broken queue never holds up a chat.
+#   - None of the methods the dispatcher's loop calls waits, #shutdown apart. Every
+#     board call for a job is made on the lane's own thread, with the lane's own
+#     client, so a slow or broken queue never holds up a chat.
 #   - A job is a child process (bin/work-handler), so a handler that crashes,
 #     exits or hangs takes nothing with it.
 #   - At most JOB_CAP jobs run at once, and one is claimed only while a slot stays
@@ -48,6 +48,10 @@ module AgentMailbox
     FAILURE_PAUSE = 5 * 60
     # After a Claude limit that names no reset, or a signed-out CLI.
     LIMIT_PAUSE = 15 * 60
+    # After this many claims in a row that found nothing, no hint is asked for
+    # during HINT_REST. The ping still brings work.
+    MISS_LIMIT = 3
+    HINT_REST = 30
     # Past the time limit, run_command stops the child itself. This is the margin
     # after which the lane stops waiting for that.
     OVERDUE = (2 * KILL_GRACE) + 60
@@ -84,6 +88,8 @@ module AgentMailbox
       @claiming = false
       @paused_until = nil
       @kind_paused = {}
+      @misses = 0
+      @rest_until = nil
     end
 
     # The dispatcher's own worker id, clock and log.
@@ -95,6 +101,22 @@ module AgentMailbox
 
     # The ping's answer: does work wait?
     def hear(waiting) = @due = waiting == true
+
+    # The kinds this lane could claim on its next beat, for the chat claim to watch
+    # (work_kinds). None while it is claiming, full, paused or resting, so a hint is
+    # asked for only when it can be acted on, and the long poll cannot spin.
+    def wanted(room:)
+      now = @clock.call
+      return [] if @claiming || !room || @due || @held || @jobs.size >= JOB_CAP || paused?
+      return [] if @rest_until && now < @rest_until
+
+      open_kinds(now)
+    end
+
+    # The chat claim's answer to #wanted. A quiet one shows that hints do end.
+    def hint(waiting) = waiting ? @due = true : @misses = 0
+
+    def claiming? = @claiming
 
     # Slots this lane holds of the dispatcher's cap, one being claimed included.
     def slots = @jobs.size + (@claiming ? 1 : 0)
@@ -216,20 +238,25 @@ module AgentMailbox
 
     def claim_one
       now = @clock.call
-      @kind_paused.delete_if { |_, till| now >= till }
-      kinds = @kinds.keys - @kind_paused.keys
+      kinds = open_kinds(now)
       # Nothing more until the next ping, unless this answer says more waits.
       @due = false
       return if kinds.empty?
 
+      @misses += 1
+      @rest_until = now + HINT_REST if @misses >= MISS_LIMIT
       answer = @client.claim_work(worker: @worker, kinds: kinds)
       return unless answer["data"]
 
+      @misses = 0
+      @rest_until = nil
       @due = answer.dig("meta", "more") == true
       start(answer["data"], answer.dig("meta", "claim_token"), now)
     rescue ApiError => e
-      @log.call("work claim failed (HTTP #{e.status || 'none'}); trying again after the next ping")
+      @log.call("work claim failed (HTTP #{e.status || 'none'}); trying again later")
     end
+
+    def open_kinds(now) = @kinds.keys.reject { |kind| @kind_paused[kind]&.> now }
 
     def start(item, token, now)
       kind = @kinds.fetch(item["kind"])

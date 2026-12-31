@@ -20,8 +20,9 @@ class WorkQueueConfig
 
   class Invalid < StandardError; end
 
-  Kind = Struct.new(:name, :handler, :apps, :enqueue_by, :daily_cap, :pointer, :tools, :time_limit, :side_effects,
-                    :priority, :result, keyword_init: true)
+  # max_running: claims of the kind held at once across every Mac, or nil for no limit.
+  Kind = Struct.new(:name, :handler, :apps, :enqueue_by, :daily_cap, :max_running, :pointer, :tools, :time_limit,
+                    :side_effects, :priority, :result, keyword_init: true)
   # late_by: seconds, or nil under catch_up: once.
   Schedule = Struct.new(:name, :kind, :app, :cron, :starts_on, :catch_up, :late_by, keyword_init: true)
 
@@ -73,9 +74,11 @@ class WorkQueueConfig
     check((enqueue_by - apps).empty?, "#{at}.enqueue_by names an app that is not in its apps")
     cap = row["daily_cap"]
     check(cap.nil? || (cap.is_a?(Integer) && cap.positive?), "#{at}.daily_cap must be a positive number")
+    running = row["max_running"]
+    check(running.nil? || (running.is_a?(Integer) && running.positive?), "#{at}.max_running must be a positive number")
     check(enqueue_by.empty? || cap, "#{at} is queued by an app, so it needs a daily_cap")
     Kind.new(name: name, handler: row["handler"].to_s, apps: apps, enqueue_by: enqueue_by, daily_cap: cap,
-             pointer: list(row, "pointer", at, WORD), tools: list(row, "tools", at, TOOL), time_limit: limit,
+             max_running: running, pointer: list(row, "pointer", at, WORD), tools: list(row, "tools", at, TOOL), time_limit: limit,
              side_effects: row["side_effects"].to_s.strip, priority: priority,
              result: list(row, "result", at, WORD)).freeze
   end

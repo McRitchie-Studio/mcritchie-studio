@@ -12,6 +12,9 @@
 #                   (POST /api/v1/app_work_items). [] = the hub and agents only
 #     daily_cap     the most items one app may queue in a Denver day; required
 #                   when enqueue_by names an app
+#     max_running   the most items of this kind running at once, on all Macs
+#                   together. Left out = no limit. A job that must not overlap
+#                   itself (a sweep, a research run) says 1
 #     pointer       the record types an item may point at, as `<type>:<id>`, with
 #                   a number or a UUID as the id. [] = the kind takes no pointer
 #     tools         the Claude tools the handler uses. [] = none

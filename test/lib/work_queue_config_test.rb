@@ -21,7 +21,7 @@ class WorkQueueConfigTest < ActiveSupport::TestCase
 
   test "it refuses a kind or a schedule that leaves something unsaid" do
     { { "handler" => "../evil" } => /handler/, { "side_effects" => " " } => /side_effects/, { "time_limit" => 7201 } => /time_limit/,
-      { "apps" => [] } => /apps/, { "enqueue_by" => %w[tax-studio] } => /enqueue_by/, { "daily_cap" => nil } => /daily_cap/,
+      { "apps" => [] } => /apps/, { "enqueue_by" => %w[tax-studio] } => /enqueue_by/, { "daily_cap" => nil } => /daily_cap/, { "max_running" => 0 } => /max_running/,
       { "pointer" => [ "A Lead" ] } => /pointer/, { "tools" => [ "rm -rf" ] } => /tools/ }.each do |bad, message|
       assert_match message, assert_raises(WorkQueueConfig::Invalid, bad.to_s) { build(kind: bad) }.message
     end

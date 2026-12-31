@@ -38,6 +38,8 @@ class WorkItem < ApplicationRecord
   POINTER = /\A(?<type>[a-z][a-z0-9_]{0,39}):(?:\d{1,18}|\h{8}-\h{4}-\h{4}-\h{4}-\h{12})\z/
   # What tells two events on one record apart: a number, a time or a digest.
   REVISION = /\A(?:\d{1,18}|\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d))?|\h{16,64})\z/
+  # Held while a claim counts the running items of a kind with a max_running.
+  LIMIT_LOCK = "work_items.max_running".freeze
   WORKER = /\A[A-Za-z0-9][A-Za-z0-9._-]{0,199}\z/
   ERROR_CLASS = /\A[A-Z][A-Za-z0-9_:]{0,79}\z/
 
@@ -92,27 +94,44 @@ class WorkItem < ApplicationRecord
     end
 
     # What a worker that runs `kinds` may take now: queued and due, or claimed
-    # under a lapsed lease with attempts left.
+    # under a lapsed lease with attempts left. Of a kind at its max_running, only
+    # the lapsed ones: a takeover adds none.
     def claimable(kinds: WorkQueueConfig.current.kinds.keys, now: Time.current)
-      where(kind: kinds).unexpired(now)
+      limited(kinds).inject(where(kind: kinds), &:below_limit).unexpired(now)
                         .where("(work_items.status = 'queued' AND work_items.run_after <= :now) OR " \
                                "(work_items.status = 'claimed' AND work_items.lease_expires_at < :now " \
                                "AND work_items.attempts < :cap)", now: now, cap: MAX_ATTEMPTS)
                         .order(priority: :desc, run_after: :asc, id: :asc)
     end
 
+    # May a worker that runs `kinds` claim something now? Uncached: the long poll
+    # asks again and again in one request.
+    def waiting?(kinds:, now: Time.current)
+      kinds = known(kinds)
+      kinds.any? && uncached { claimable(kinds: kinds, now: now).exists? }
+    end
+
+    # Every claim held counts, a lapsed one too, because its holder may still renew.
+    def below_limit(spec)
+      where("work_items.status = 'claimed' OR work_items.kind <> :kind OR " \
+            "(SELECT COUNT(*) FROM work_items held WHERE held.kind = :kind AND held.status = 'claimed') < :max",
+            kind: spec.name, max: spec.max_running)
+    end
+
     # One item, or none. FOR UPDATE SKIP LOCKED: two workers calling at once
-    # neither wait for each other nor get the same row.
+    # neither wait for each other nor get the same row. When a kind has a
+    # max_running, they take turns: the count and the claim happen under one lock.
     def claim!(worker:, kinds:, now: Time.current)
       worker = worker!(worker)
-      kinds = Array(kinds).map(&:to_s) & WorkQueueConfig.current.kinds.keys
+      kinds = known(kinds)
       token = LeaseKey.mint
       item = transaction do
+        connection.execute("SELECT pg_advisory_xact_lock(hashtext('#{LIMIT_LOCK}'))") if limited(kinds).any?
         row = claimable(kinds: kinds, now: now).lock("FOR UPDATE SKIP LOCKED").first
         row&.take!(worker, token, now)
         row
       end
-      Claimed.new(item: item, token: (token if item), more: !item.nil? && claimable(kinds: kinds, now: now).exists?)
+      Claimed.new(item: item, token: (token if item), more: !item.nil? && waiting?(kinds: kinds, now: now))
     end
 
     # The minute's housekeeping (WorkQueueTickJob): what expired unrun, what ran
@@ -131,6 +150,9 @@ class WorkItem < ApplicationRecord
     def refuse!(code, message) = raise(Refused.new(message, code: code))
 
     private
+
+    def known(kinds) = Array(kinds).map(&:to_s) & WorkQueueConfig.current.kinds.keys
+    def limited(kinds) = WorkQueueConfig.current.kinds.values_at(*kinds).compact.select(&:max_running)
 
     def spec!(kind, app)
       spec = WorkQueueConfig.current.kind(kind)
