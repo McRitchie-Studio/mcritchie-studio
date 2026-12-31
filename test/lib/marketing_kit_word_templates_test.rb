@@ -148,6 +148,7 @@ class MarketingKitWordTemplatesTest < ActiveSupport::TestCase
       assert_equal ["Landlord", "Tenant"], p.dig(:agreement, :parties).map(&:first)
       assert_equal ["Tenant", spec.legal_name], p.dig(:agreement, :signers)
       assert_equal "Key terms", p.dig(:agreement, :schedule, :title)
+      refute_includes p.to_json, "Client", "a lease names a Tenant, in its placeholder clauses too"
       [MarketingKit::Guidelines.new(spec).html, MarketingKit::KitDocs.new(spec).start_here.html].each do |html|
         assert_includes html, "Lease Agreement"
         refute_includes html, "Services Agreement"

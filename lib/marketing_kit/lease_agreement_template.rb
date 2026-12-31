@@ -21,5 +21,6 @@ module MarketingKit
     def section = @spec.lease_agreement || {}
     def words = WORDS
     def default_schedule = KEY_TERMS
+    def placeholder_clauses = PLACEHOLDER_TERMS.merge(intro: ["[What these terms cover, and how the Tenant accepts them]"])
   end
 end

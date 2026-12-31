@@ -46,7 +46,7 @@ module MarketingKit
                                            "by their authorized officers.",
           signers: Array(s[:signers]).map(&:to_s).presence || [s.dig(:client, :name).presence || words[:other_role], @spec.legal_name]
         }.merge(schedule),
-        clauses: terms(s[:clauses]) || PLACEHOLDER_TERMS
+        clauses: terms(s[:clauses]) || placeholder_clauses
       )
     end
 
@@ -63,5 +63,6 @@ module MarketingKit
     end
 
     def default_schedule = nil
+    def placeholder_clauses = PLACEHOLDER_TERMS
   end
 end
