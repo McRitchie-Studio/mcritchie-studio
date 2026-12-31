@@ -231,6 +231,8 @@ module SessionGuard
 
     full = expand(word, ctx)
     full ? Dir.glob(full, File::FNM_DOTMATCH).first(200) : []
+  rescue SystemCallError
+    [] # a folder macOS will not list (TemporaryItems) is not a key file; keep reading the rest
   end
 
   # True when a grep pattern asks for a secret, or for every line.

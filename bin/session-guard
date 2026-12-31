@@ -60,7 +60,8 @@ module SessionGuardHook
     check = argv.include?("--check")
     event = nil
     refusal = Timeout.timeout(LIMIT_SECONDS) do
-      event = JSON.parse(stdin.read.to_s)
+      # A session with no LANG reads stdin as US-ASCII; one non-ASCII character then crashed the parse.
+      event = JSON.parse(stdin.read.to_s.force_encoding(Encoding::UTF_8).scrub)
       next :skipped if OFF.include?(env[KILL_SWITCH].to_s.downcase)
 
       require_relative "lib/session_guard"

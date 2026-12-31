@@ -259,6 +259,16 @@ class SessionGuardTest < Minitest::Test
     end
   end
 
+  # macOS answers EPERM for a glob in a folder it guards; that word passes, the rest is still read.
+  def test_unit_a_glob_the_system_will_not_list_does_not_end_the_reading
+    real_glob = Dir.method(:glob)
+    Dir.define_singleton_method(:glob) { |*| raise Errno::EPERM }
+    assert_nil bash("cp /var/folders/T/TemporaryItems/shot*.png .")
+    assert_equal "key-file", bash("cp /var/folders/T/TemporaryItems/shot*.png . && cat ~/.netrc")&.rule
+  ensure
+    Dir.define_singleton_method(:glob, real_glob)
+  end
+
   def test_unit_a_refusal_never_quotes_file_content
     refusal = bash("cat .env")
     refute_includes refusal.message, FAKE
@@ -452,6 +462,14 @@ class SessionGuardTest < Minitest::Test
     assert status.success?
     assert_empty out
     assert_match(/CRASHED session=- tool=- JSON::ParserError/, File.read(@log))
+  end
+
+  # launchd starts a session with no LANG, and a commit message is rarely plain ASCII.
+  def test_integration_a_non_ascii_command_is_still_guarded_with_no_locale
+    event = pre_tool_use("Bash", { "command" => "echo \"café — ✓\" && cat ~/.netrc" })
+    out, err, status = run_hook(event, env: { "LANG" => nil, "LC_ALL" => nil, "LC_CTYPE" => nil, "RUBYOPT" => nil })
+    assert status.success?, err
+    assert_equal "deny", JSON.parse(out).dig("hookSpecificOutput", "permissionDecision")
   end
 
   # A crash inside the rules is the same: allow, and say so in the log.
