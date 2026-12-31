@@ -291,8 +291,8 @@ commercial-welding:
 `POST <app production_url>/_studio/prospect_news`
 
 **Auth.**
-- No app holds a static tool secret (Alex McRitchie, 2026-12-30; this replaces the static write token first drafted here). The caller sends a one-hour tooling session, and the app checks it at the hub with studio-engine's `Studio::RequiresToolSession`.
-- Register the tool and its scope in `config/tools.yml` first. A refusal is JSON with a `code`: [`tool-root-key`](../agents/steffon/sops/tool-root-key.md).
+- The caller sends a tooling session, not a static token; the app checks it with studio-engine's `Studio::RequiresToolSession`. The rule and the refusal codes: [`tool-root-key`](../agents/steffon/sops/tool-root-key.md).
+- Register the tool and its scope in `config/tools.yml` first.
 
 **Headers:** `Content-Type: application/json` and `Idempotency-Key: <batch_id>`.
 
