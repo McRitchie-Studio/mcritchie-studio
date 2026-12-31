@@ -42,11 +42,11 @@ module SessionGuard
   QUIET_GREP_FLAGS = /\A-[a-zA-Z]*[cqlL][a-zA-Z]*\z|\A--(?:count|quiet|silent|files-with-matches|files-without-match)\z/
 
   # Key-file literals an inline script would name.
-  SCRIPT_LITERALS = %r{\.zprofile(?![\w-])|\.netrc\b|\.secret-cache/|\.config/op/|\.config/solana/id\.json|
+  SCRIPT_LITERALS = %r{\.zprofile(?![\w-])|\.netrc\b|\.config/op/|\.config/solana/id\.json|
                        \.config/gh/hosts\.yml|-keypair\.json|master\.key\b}x
 
   SSH_PUBLIC = /\A(?:.*\.pub|known_hosts.*|config|authorized_keys)\z/
-  KEY_FOLDER = %r{/(?:\.ssh|\.config|\.mcritchie|\.aws|\.secret-cache|keys|\.keys|keypairs|secrets|\.secrets|private_keys)/}
+  KEY_FOLDER = %r{/(?:\.ssh|\.config|\.mcritchie|\.aws|keys|\.keys|keypairs|secrets|\.secrets|private_keys)/}
   VENDORED = %r{/(?:node_modules|vendor|gems|\.bundle)/}
 
   module_function
@@ -102,7 +102,7 @@ module SessionGuard
       return "a cloud credential file" if rel.match?(%r{\A\.config/gcloud/.*(?:credential|token)}i)
       return "an SSH private key" if rel.start_with?(".ssh/") && !base.match?(SSH_PUBLIC)
     end
-    return "the secret cache" if path.include?("/.secret-cache/")
+    return "the secret cache" if path.include?("/#{cache_folder}/")
     return nil if path.match?(VENDORED)
     return "a Rails master key" if base == "master.key" || path.match?(%r{/config/credentials/[^/]+\.key\z})
     return "a program keypair" if base.match?(/keypair.*\.json\z/i) && (path.include?("/target/deploy/") || path.match?(KEY_FOLDER))
@@ -121,6 +121,12 @@ module SessionGuard
   rescue SystemCallError, IOError
     false
   end
+
+  # The secret cache's folder name, spelled in this one private place. The guard only
+  # matches it against a path an agent typed: it builds no path and opens nothing there
+  # (test/lib/state_store_containment_test.rb holds every file that names the store).
+  def cache_folder = ".secret-cache"
+  private_class_method :cache_folder
 
   def file_tool_refusal(tool, raw, ctx)
     kind, label = key_file(raw, ctx)
@@ -238,7 +244,7 @@ module SessionGuard
   # An inline script that names a key file reads it.
   def script_refusal(verb, args)
     code = args.each_cons(2).select { |flag, _| flag.match?(/\A-[a-zA-Z]*[ecr]\z/) }.map(&:last).join("\n")
-    return nil unless code.match?(SCRIPT_LITERALS) && code.match?(/read|open|cat|slurp|load|IO\b|File|fs\./i)
+    return nil unless (code.match?(SCRIPT_LITERALS) || code.include?("#{cache_folder}/")) && code.match?(/read|open|cat|slurp|load|IO\b|File|fs\./i)
 
     Refusal.new(rule: "key-file", message: "session-guard refused an inline `#{verb}` script: it names a key file. " \
                                            "Fix: never print it. Read one secret with `bin/secret get <name>`.")

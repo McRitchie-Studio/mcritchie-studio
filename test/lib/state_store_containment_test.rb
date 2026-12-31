@@ -147,6 +147,9 @@ class StateStoreContainmentTest < Minitest::Test
     "bin/lib/secret_cache.rb" => [:ruby, "the secret cache (<projects>/.secret-cache), the SECOND real root: " \
                                          "location and folder_name are PRIVATE; the exported dir enforce!s and " \
                                          "readable_dir answers nil to a sandboxed read"],
+    "bin/lib/session_guard.rb" => [:ruby, "READ-ONLY matcher (task agent-session-guard): it names the secret cache " \
+                                          "folder to REFUSE an agent's read of it. cache_folder is PRIVATE and is only " \
+                                          "compared with a path string; the file builds no store path and opens nothing there"],
     "bin/secret" => [:bash, "READ-ONLY in bash: it greps the cache manifest for an op-item entry and " \
                             "writes nothing; every cache write is the Ruby half's (bin/lib/secret_cache_cli.rb " \
                             "through SecretCache.dir), and test/commands/secret_cli_test.rb drives it pinned"],
@@ -209,6 +212,9 @@ class StateStoreContainmentTest < Minitest::Test
     "bin/lib/agent_api.rb" => {
       "token_cache_path" => "BUILDER — private; guarded_token_cache_path is what mutations use",
       "read_cached_token" => "READ — returns the cached token, never writes"
+    },
+    "bin/lib/session_guard.rb" => {
+      "cache_folder" => "BUILDER — private; the folder's name, compared with a typed path and never joined into one"
     },
     "bin/lib/secret_cache.rb" => {
       "folder_name" => "BUILDER — private; the folder's name, used only by location",
