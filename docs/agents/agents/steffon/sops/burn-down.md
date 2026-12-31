@@ -30,6 +30,16 @@ Only Alex McRitchie can do these seven. Ask for each one once, in this order. Th
 
 The two-token model: [`credentials.md`](../../../modules/credentials.md#1password-service-account). Chrome: [`chrome-profiles`](chrome-profiles.md).
 
+**Mac settings and prompts no script can answer** (learned on the daily Mac, 2026-11-28). Each needs a click, a password or Touch ID. Count them apart from the seven, and finish them before agents run unattended.
+
+| When | Touch | How |
+|------|-------|-----|
+| Before the build | FileVault, the firewall, Software Update | FileVault on. Firewall on with stealth mode on and "block all incoming" off. Automatic security updates on; install the pending update |
+| During the build | "ruby" or "node" wants to accept incoming connections | **Deny**. Localhost still works |
+| After the services phase | "ruby would like to access data from other apps" | **Allow**, once for Homebrew ruby (it runs the dispatcher) and once for each terminal app. Until then each `op` call hangs. The prompt returns after a Homebrew ruby upgrade. Undo: `tccutil reset SystemPolicyAppData` |
+| Any time | Office file types | Sign in to Word, Excel and PowerPoint. In Finder: Get Info on a `.docx`, Open with Word, **Change All**; repeat for `.xlsx` and `.pptx` |
+| Any time | Egnyte, Docker Desktop | Install the Egnyte app, never Egnyte Connect. Approve Docker's helper once |
+
 ## Step 2: go
 
 ```bash
@@ -99,6 +109,7 @@ Re-run the build after the fix: each phase detects before it acts.
 | 6 | the hub stops here with no Spotrac contracts: the red line names the R2 keys and `bin/rails db:seed` |
 | 6b, 6c | [`ecosystem-build.md`](../../../system/ecosystem-build.md#how-6b-and-6c-decide-they-failed) |
 | 8 | `tail -50 <app>/log/development.log` |
+| any, `op` hangs | the "data from other apps" prompt (Step 1) is waiting: `log show --last 1h --predicate 'process == "tccd" AND eventMessage CONTAINS "AppData"'` shows `AUTHREQ_PROMPTING` with no `AUTHREQ_RESULT`. Ask Alex McRitchie to answer it; an agent never clicks it |
 | 10 | `bin/local-services list`; [`agent-dispatcher`](agent-dispatcher.md), [`client-build-launcher.md`](../../../system/client-build-launcher.md) |
 
 ## Step 6: close the run, notes become fixes

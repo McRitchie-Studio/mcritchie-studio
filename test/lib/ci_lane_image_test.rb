@@ -3,7 +3,7 @@
 # Guard: NO CI STEP FETCHES FROM AN APT MIRROR. The lanes that need packages run
 # inside the lane image (.github/ci-image/Dockerfile, built weekly by
 # mirror-ci-images.yml). The apt mirror stall was the top red-then-green cause
-# (12 hub jobs in the two weeks to 2026-11-06), and a red a re-run turns green is a
+# (measured 2026-11-06), and a red a re-run turns green is a
 # defect with a cause, not a retry (Alex McRitchie, 2026-11-06). Replaced
 # test/lib/ci_apt_step_timeout_test.rb. Task: deterministic-ci.
 require "minitest/autorun"

@@ -14,7 +14,7 @@ that path at this commit. The Rex pages and briefs are under `agents/rex/`.
 
 Nothing private stays in this tree: the hub is a public repo. The acquisition-studio
 prototype bundle and the June-July audits moved to the private agent tree
-(`.agents/epics/audits/2026-06-legacy/`) on 2026-12-20; the agents backup carries them.
+(`.agents/`, outside every repo) on 2026-12-20; the agents backup carries them.
 
 The delete-later ledger and its archive of closed rows were retired on 2026-11-01. They stay in
 git history; [`parking-lot.md`](../maintenance/parking-lot.md#retired-delete-later-ledger) has the commands.

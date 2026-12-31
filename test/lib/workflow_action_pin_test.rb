@@ -5,8 +5,8 @@
 # Per `uses:` line under .github: `./path` is this tree and passes. A same-org workflow may sit
 # at `main` (the org trust boundary already, moved only by a ship) or a SHA. `docker://` needs
 # an `@sha256:` digest. Anything else needs `owner/repo@<40 hex>` and a `# v1.2.3` comment.
-# To move a pin: `git ls-remote --tags https://github.com/<owner>/<repo>` (the `^{}` line for
-# an annotated tag), then change the SHA and the comment together. Task: lock-repos-and-mail.
+# To move a pin: `bin/action-pins bump <owner/repo> <tag>` moves the SHA and the comment together
+# on every line (`bin/action-pins outdated` lists pins behind). Task: lock-repos-and-mail.
 require "minitest/autorun"
 require "yaml"
 

@@ -17,7 +17,7 @@ is open"; it never answers "why is this one still here". Every row below carries
 a disposition and the evidence behind it, grouped by CAUSE rather than by repo,
 because one cause usually explains many PRs and a per-repo list hides that.
 
-> **Read the causes first, then the table.** Eight of these PRs were red four
+> **Read the causes first.** Eight of these PRs were red four
 > hours before this record was written and are green now, for a reason that has
 > nothing to do with what they bump. A red Dependabot PR is not evidence about
 > its own bump until you have named the cause.
@@ -192,7 +192,7 @@ itself, dropping the merge commit and returning it to the Dependabot secret
 store. dce79349 is what keeps it green then, and #461/#462 are the proof.
 
 **Disposition: the reds in this group are resolved.** Each member now stands or
-falls on its own bump — see the table.
+falls on its own bump.
 
 ### CAUSE-E · The red the shared cause was hiding
 
@@ -240,56 +240,15 @@ No API surface, no migration, within-major. Nothing to decide beyond taking them
 
 ## The table
 
-Disposition vocabulary: **MERGE** (take it) · **CLOSE** (do not take it, reason
-recorded) · **HOLD** (needs its own task; do not take it from a Dependabot PR).
-
-### mcritchie-studio — 13 open
-
-| PR | Package | Change | Major | CI | Behind | Cause | Disposition |
-|----|---------|--------|-------|-----|--------|-------|-------------|
-| #971 | actions/cache | 4 → 6 | MAJOR | STALE-GREEN | 1095 | CAUSE-F | MERGE |
-| #557 | actions/setup-node | 4 → 7 | MAJOR | STALE-GREEN (retired gen) | 2144 | CAUSE-F | MERGE |
-| #556 | actions/download-artifact | 4 → 8 | MAJOR | STALE-GREEN (retired gen) | 2144 | CAUSE-F | MERGE |
-| #1199 | omniauth-google-oauth2 | 1.2.2 → 1.2.3 | patch | STALE-GREEN | 426 | CAUSE-G | MERGE |
-| #1098 | selenium-webdriver | 4.32.0 → 4.48.0 | minor | STALE-GREEN | 426 | CAUSE-G | MERGE (superseded: 4.55.0 landed by `hub-gem-security-updates`) |
-| #1099 | resend | 1.6.0 → 1.13.0 | minor | STALE-GREEN | 757 | CAUSE-G | MERGE |
-| #1246 | sentry-rails (+ sentry-ruby) | 6.7.0 → 7.0.0 | MAJOR | STALE-GREEN | 180 | CAUSE-C | HOLD |
-| #1245 | sentry-ruby | 6.7.0 → 7.0.0 | MAJOR | STALE-GREEN | 322 | CAUSE-C | CLOSE |
-| #1247 | image_processing | 1.14.0 → 2.1.0 | MAJOR | STALE-GREEN | 322 | CAUSE-G | HOLD (superseded: 2.3.1 landed by `hub-gem-security-updates`) |
-| #1056 | brakeman | 7.1.1 → 8.0.6 | MAJOR | STALE-GREEN | 868 | CAUSE-G | HOLD |
-| #708 | puma | 7.2.0 → 8.0.2 | MAJOR | STALE-GREEN (retired gen) | 1782 | CAUSE-G | HOLD |
-| #1058 | redis | 5.4.1 → 6.0.0 | MAJOR | STALE-GREEN | 180 | CAUSE-A | CLOSE |
-| #707 | minitest | 5.27.0 → 6.0.6 | MAJOR | RED (retired gen) | 1442 | CAUSE-A | CLOSE |
-
-### turf-monster — 13 open
-
-| PR | Package | Change | Major | CI | Behind | Cause | Disposition |
-|----|---------|--------|-------|-----|--------|-------|-------------|
-| #258 | omniauth-rails_csrf_protection | 1.0.2 → 2.0.1 | MAJOR | FRESH-GREEN | 46 | CAUSE-D | MERGE |
-| #371 | actions/cache | 4 → 6 | MAJOR | FRESH-GREEN | 46 | CAUSE-F | MERGE |
-| #370 | actions/download-artifact | 4 → 8 | MAJOR | FRESH-GREEN | 46 | CAUSE-F | MERGE |
-| #179 | actions/setup-node | 4 → 7 | MAJOR | FRESH-GREEN | 46 | CAUSE-F | MERGE |
-| #457 | bootsnap | 1.23.0 → 1.25.0 | minor | FRESH-GREEN | 46 | CAUSE-G | MERGE |
-| #458 | selenium-webdriver | 4.32.0 → 4.47.0 | minor | FRESH-GREEN | 46 | CAUSE-G | MERGE |
-| #461 | simplecov | 0.22.0 → 1.2.0 | MAJOR | FRESH-GREEN | 36 | CAUSE-G | MERGE |
-| #462 | sidekiq | 7.3.10 → 8.1.7 | MAJOR | FRESH-GREEN | 36 | CAUSE-G | HOLD |
-| #463 | brakeman | 7.1.1 → 8.0.6 | MAJOR | FRESH-GREEN | 46 | CAUSE-G | HOLD |
-| #459 | puma | 7.2.0 → 8.0.2 | MAJOR | FRESH-GREEN | 46 | CAUSE-G | HOLD |
-| #261 | sidekiq-cron | 1.12.0 → 2.4.0 | MAJOR | RED | 46 | CAUSE-E | HOLD |
-| #460 | redis | 5.4.1 → 6.0.0 | MAJOR | FRESH-GREEN | 62 | CAUSE-A | CLOSE |
-| #253 | minitest | 5.27.0 → 6.0.6 | MAJOR | RED (retired gen) | 1112 | CAUSE-A | CLOSE |
-
-### rolio — 1 open
-
-| PR | Package | Change | Major | CI | Behind | Cause | Disposition |
-|----|---------|--------|-------|-----|--------|-------|-------------|
-| #26 | selenium-webdriver | 4.32.0 → 4.46.0 | minor | RED | 17 | CAUSE-B | CLOSE |
+The per-PR table (27 rows, measured 2026-09-10) left this page on 2026-12-30: scheduled
+Dependabot is off, and `rolio` is deleted. Read it with `git log --follow` on this file.
+Dispositions: **MERGE** · **CLOSE** (reason recorded) · **HOLD** (needs its own task).
 
 ---
 
 ## Migration cost — one sentence per major
 
-Every MAJOR above, with what it would actually cost. Sorted cheapest first.
+Every MAJOR in the backlog, with what it would actually cost. Sorted cheapest first.
 
 | PR | Major | Migration cost |
 |----|-------|----------------|
@@ -312,7 +271,7 @@ Every MAJOR above, with what it would actually cost. Sorted cheapest first.
 
 ## Config findings — these are not PR findings
 
-Fixing any PR above leaves all of these in place.
+Fixing any PR in the backlog leaves all of these in place.
 
 ### CONFIG-1 · Dependabot security alerts are DISABLED on all six repos
 
@@ -384,13 +343,6 @@ explains no stuck bump today. Recorded so the next reader does not re-derive it 
 it becomes live only for a dependency that ships more often than every three
 days, which is never bumpable under the default.
 
-### CONFIG-5 · rolio has no `dependabot.yml`, and its actions are frozen
-
-`GET /repos/McRitchie-Studio/rolio/contents/.github/dependabot.yml` returns **404
-on both `accepted` and `main`**. #26 is an orphan and no further bumps are coming.
-rolio's workflows still pin `actions/checkout@v4` in four places while
-mcritchie-studio and turf-monster are on `@v7`.
-
 ### CONFIG-6 · turf-monster's Gemfile has no redis ceiling
 
 | Repo | Declaration |
@@ -449,8 +401,7 @@ buys a slot only until the next release.** Every CLOSE below is paired with eith
    image_processing 2 (#1247, a variant eyeball) · redis 6 across both apps,
    after CONFIG-6.
 5. **File the follow-ons**: upload-artifact waits at v4 in both apps until
-   Dependabot proposes v8 (CONFIG-7), and rolio needs a `dependabot.yml` plus a CI generation
-   refresh (CONFIG-5).
+   Dependabot proposes v8 (CONFIG-7).
 
 ## What this record cannot tell you
 
