@@ -122,7 +122,7 @@ jobs:
       # The hub's script, from this workflow's own commit (job.workflow_sha), for the hub
       # and for every caller in another repo alike.
       - name: Fetch the prior-green rules
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: McRitchie-Studio/mcritchie-studio
           ref: ${{ job.workflow_sha }}
@@ -182,13 +182,13 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # A caller with no copy of its own runs the hub's script, from this workflow's own
       # commit (job.workflow_sha): the hub is public, so the caller's token reads it.
       - name: Fetch the hub's RubyGems await script
         if: ${{ inputs.await-gem-propagation && hashFiles('.github/scripts/await-gem-propagation.sh') == '' }}
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: McRitchie-Studio/mcritchie-studio
           ref: ${{ job.workflow_sha }}
@@ -207,7 +207,7 @@ jobs:
           exit "$status"
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: .ruby-version
           rubygems: ${{ inputs.rubygems }}
@@ -276,13 +276,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # A caller with no copy of its own runs the hub's script, from this workflow's own
       # commit (job.workflow_sha): the hub is public, so the caller's token reads it.
       - name: Fetch the hub's RubyGems await script
         if: ${{ inputs.await-gem-propagation && hashFiles('.github/scripts/await-gem-propagation.sh') == '' }}
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: McRitchie-Studio/mcritchie-studio
           ref: ${{ job.workflow_sha }}
@@ -301,14 +301,14 @@ jobs:
           exit "$status"
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: .ruby-version
           rubygems: ${{ inputs.rubygems }}
           bundler-cache: true
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: ${{ hashFiles('.tool-versions') != '' && '.tool-versions' || '' }}
           node-version: ${{ hashFiles('.tool-versions') == '' && '22' || '' }}
@@ -340,12 +340,12 @@ jobs:
       options: --init --shm-size=2g --user 1001
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Python 3.12 is the lane image's own python3 (Ubuntu 24.04), the version
       # tools/island-background-animator/pyproject.toml requires.
       - name: Set up uv
-        uses: astral-sh/setup-uv@v10.0.1
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           enable-cache: true
           cache-dependency-glob: tools/island-background-animator/uv.lock
@@ -441,13 +441,13 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # A caller with no copy of its own runs the hub's script, from this workflow's own
       # commit (job.workflow_sha): the hub is public, so the caller's token reads it.
       - name: Fetch the hub's RubyGems await script
         if: ${{ inputs.await-gem-propagation && hashFiles('.github/scripts/await-gem-propagation.sh') == '' }}
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: McRitchie-Studio/mcritchie-studio
           ref: ${{ job.workflow_sha }}
@@ -466,7 +466,7 @@ jobs:
           exit "$status"
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: .ruby-version
           rubygems: ${{ inputs.rubygems }}
@@ -474,7 +474,7 @@ jobs:
 
       # Node's major from the caller's .tool-versions, else 22 (see the javascript job).
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: ${{ hashFiles('.tool-versions') != '' && '.tool-versions' || '' }}
           node-version: ${{ hashFiles('.tool-versions') == '' && '22' || '' }}
@@ -507,7 +507,7 @@ jobs:
       # The apt libraries headless Chromium needs to launch are in the lane image, so
       # a restored browser starts without an install step.
       - name: Cache the Playwright browser
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -588,7 +588,7 @@ jobs:
       # its receipt to count it. Uploading only on failure would mean the gate could only ever
       # audit the runs that were already red.
       - name: Upload this shard's executed-set receipt
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: e2e-report-shard-${{ matrix.shard }}
@@ -596,7 +596,7 @@ jobs:
           if-no-files-found: error
 
       - name: Keep the Playwright report from a failed shard
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: playwright-report-shard-${{ matrix.shard }}
@@ -634,17 +634,17 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: .ruby-version
           rubygems: ${{ inputs.rubygems }}
           bundler-cache: false
 
       - name: Download every shard's receipt
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: e2e-report-shard-*
           path: e2e-reports
@@ -699,12 +699,12 @@ jobs:
       # catalog row 1.6; test/lib/rails_lane_checkout_pin_test.rb). A pull_request's
       # default ref is the merge ref GitHub recomputes when the base moves.
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: .ruby-version
           rubygems: ${{ inputs.rubygems }}
@@ -787,7 +787,7 @@ jobs:
       # stable thing to point at. Every shard gets the full history. It costs a few
       # seconds; guessing costs a red build nobody can reproduce.
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -796,7 +796,7 @@ jobs:
       # commit (job.workflow_sha): the hub is public, so the caller's token reads it.
       - name: Fetch the hub's RubyGems await script
         if: ${{ inputs.await-gem-propagation && hashFiles('.github/scripts/await-gem-propagation.sh') == '' }}
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: McRitchie-Studio/mcritchie-studio
           ref: ${{ job.workflow_sha }}
@@ -815,7 +815,7 @@ jobs:
           exit "$status"
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: .ruby-version
           rubygems: ${{ inputs.rubygems }}
@@ -841,7 +841,7 @@ jobs:
       # see its receipt to count it. Uploading only on failure would mean the gate could
       # audit only the runs that were already red.
       - name: Upload this shard's executed-set receipt
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: rails-report-shard-${{ matrix.shard }}
@@ -874,19 +874,19 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: .ruby-version
           rubygems: ${{ inputs.rubygems }}
           bundler-cache: false
 
       - name: Download every shard's receipt
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: rails-report-shard-*
           path: rails-reports
@@ -963,7 +963,7 @@ jobs:
       # the hard way that something in boot wanted it. Measure that nothing does, and
       # delete it.
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -998,7 +998,7 @@ jobs:
       # stops sending '*' or Studio::SystemTestCase patches reset! for every app.
       - name: Install Chrome (Chrome for Testing), no bundled chromedriver
         id: chrome
-        uses: browser-actions/setup-chrome@v2
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
         with:
           chrome-version: "157"
           install-chromedriver: false
@@ -1034,7 +1034,7 @@ jobs:
       # commit (job.workflow_sha): the hub is public, so the caller's token reads it.
       - name: Fetch the hub's RubyGems await script
         if: ${{ inputs.await-gem-propagation && hashFiles('.github/scripts/await-gem-propagation.sh') == '' }}
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: McRitchie-Studio/mcritchie-studio
           ref: ${{ job.workflow_sha }}
@@ -1053,7 +1053,7 @@ jobs:
           exit "$status"
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: .ruby-version
           rubygems: ${{ inputs.rubygems }}
@@ -1063,7 +1063,7 @@ jobs:
       # satellite whose JS unit tests run inside this lane gets the pinned major, not
       # whatever Node the runner image happens to ship.
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: ${{ hashFiles('.tool-versions') != '' && '.tool-versions' || '' }}
           node-version: ${{ hashFiles('.tool-versions') == '' && '22' || '' }}
@@ -1090,7 +1090,7 @@ jobs:
           ls -la "$HOME/.cache/selenium" "$HOME/.cache/selenium"/* 2>&1 | head -40
 
       - name: Keep screenshots from failed system tests
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: screenshots

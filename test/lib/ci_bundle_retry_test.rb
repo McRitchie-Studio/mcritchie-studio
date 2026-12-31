@@ -121,7 +121,7 @@ class CiBundleRetryTest < Minitest::Test
     assert_operator sites.size, :>=, 1, "no await steps found in reusable-ci.yml"
 
     sites.each do |job_name, fetch, await|
-      assert_equal "actions/checkout@v7", fetch["uses"], "#{job_name}: the hub-script fetch must precede the await"
+      assert_match(/\Aactions\/checkout@\h{40}\z/, fetch["uses"], "#{job_name}: the hub-script fetch must precede the await")
       assert_equal "McRitchie-Studio/mcritchie-studio", fetch.dig("with", "repository"), job_name
       assert_equal "${{ job.workflow_sha }}", fetch.dig("with", "ref"), "#{job_name}: the workflow's own commit"
       assert_includes fetch["if"].to_s, "hashFiles('.github/scripts/#{AWAIT_SCRIPT}') == ''",
