@@ -218,7 +218,6 @@ Studio.configure do |config|
   config.prospecting_interaction_kinds = %w[note call voicemail email meeting]
   config.prospecting_icp     = Rails.root.join("config/prospecting_icp.md")  # sent to the hub
   config.prospecting_convert = ->(org, user) { Outreach::Convert.call(org, user) }  # returns a URL
-  config.prospecting_token   = nil       # falls back to ENV["STUDIO_PROSPECTING_TOKEN"]
 end
 ```
 
@@ -252,7 +251,7 @@ commercial-welding:
   watch_list: profile    # also query each organization name from the app's profile
 ```
 
-**The split.** The hub owns sources, because fetching is its job. The app owns who it wants: the hub reads `GET /_studio/prospect_profile` (same bearer token), which returns:
+**The split.** The hub owns sources, because fetching is its job. The app owns who it wants: the hub reads `GET /_studio/prospect_profile` (same tooling session), which returns:
 - `icp` (markdown text),
 - `segments`,
 - and `organizations: [{slug, name, domain}]` for matching and watch-list queries.
@@ -292,10 +291,8 @@ commercial-welding:
 `POST <app production_url>/_studio/prospect_news`
 
 **Auth.**
-- The hub sends `Authorization: Bearer <ENV PROSPECT_NEWS_TOKEN_<SLUG>>`, named the same way as `HEALTH_TOKEN_<SLUG>`.
-- The app compares it to `Studio.prospecting_token`, else `ENV["STUDIO_PROSPECTING_TOKEN"]`, in constant time.
-- No token configured gives 404 and a wrong token gives 401.
-- It uses a separate token from the health token, because this endpoint writes.
+- No app holds a static tool secret (Alex McRitchie, 2026-12-30; this replaces the static write token first drafted here). The caller sends a one-hour tooling session, and the app checks it at the hub with studio-engine's `Studio::RequiresToolSession`.
+- Register the tool and its scope in `config/tools.yml` first. A refusal is JSON with a `code`: [`tool-root-key`](../agents/steffon/sops/tool-root-key.md).
 
 **Headers:** `Content-Type: application/json` and `Idempotency-Key: <batch_id>`.
 
@@ -339,7 +336,7 @@ commercial-welding:
 The hub marks accepted and duplicate items `pushed` and rejected items `failed`, with the reason.
 
 **What the app does on receipt.**
-1. It checks the token, then caps the batch at 100 items (larger gives 413).
+1. It checks the session, then caps the batch at 100 items (larger gives 413).
 2. For each item it finds the organization by `organization_slug`, then by `subject_domain`, then by name. No match leaves `organization_id` null.
 3. It creates a `NewsItem` with `origin: "hub"`, touching the organization so the list's Recent news column updates.
 4. It does not change status, rank or pitch. The hub only informs; a person decides.
@@ -380,8 +377,7 @@ Each step is one card, done in order. Each ships through the normal release flow
 - If Alex finds a problem in the window, rolling back means redeploying the release before Step 3. The old tables still hold the data from before the switch. Anything written during the window has to be copied back by hand, so keep the window short.
 
 **Step 5. Add the hub push endpoint and profile endpoint to CW.**
-- Add `/_studio/prospect_news` and `/_studio/prospect_profile` to CW (section 4), with `STUDIO_PROSPECTING_TOKEN`.
-- They answer 404 until the token is set.
+- Add `/_studio/prospect_news` and `/_studio/prospect_profile` to CW (section 4), each guarded by a tooling session.
 
 **Step 6. Drop the old tables and models.**
 - Wait until the window from Step 4 ends.
@@ -411,8 +407,8 @@ Each step is one card, done in order. Each ships through the normal release flow
 | 1 | `outreach-drop-person-columns` | commercial-welding | One migration plus a model line. Waits for the contacts release in production |
 | 2 | `prospect-tables-and-copy` | commercial-welding | Create the 4 tables and copy the data with a count check and a test |
 | 3 | `prospect-models-and-pages` | commercial-welding | Models, controllers and views on the new tables, slug URLs, 301 from ids, old models read-only, Playwright for both tabs |
-| 4 | `prospect-push-endpoint` | commercial-welding | `/_studio/prospect_news` and `/_studio/prospect_profile`, token gate, insert-only on external_id, request tests (401, 404, duplicate, unmatched) |
-| 5 | `prospect-news-worker` | mcritchie-studio | Hub tables, `config/prospect_news.yml`, Fetch, Process and Push jobs, recurring.yml entry, cost guard, `PROSPECT_NEWS_TOKEN_COMMERCIAL_WELDING` |
+| 4 | `prospect-push-endpoint` | commercial-welding | `/_studio/prospect_news` and `/_studio/prospect_profile`, tooling-session guard, insert-only on external_id, request tests (refusal codes, duplicate, unmatched) |
+| 5 | `prospect-news-worker` | mcritchie-studio | Hub tables, `config/prospect_news.yml`, Fetch, Process and Push jobs, recurring.yml entry, cost guard, the tool's row in `config/tools.yml` |
 | 6 | `prospect-news-unmatched-flow` | commercial-welding | News tab filters, dismiss, attach, and "Add as client" from an item |
 | 7 | `outreach-convert-to-client` | commercial-welding | "Make client" → `Client` (prospect) plus contacts, `client_ref` |
 | 8 | `outreach-drop-old-tables` | commercial-welding | After 14 days / 2 releases: drop the outreach_* tables and models |
@@ -434,7 +430,7 @@ The remaining defaults stand until he says otherwise:
 
 5. "Prospecting" in code; CW's page title stays "Outreach".
 6. Push at 05:30 and 12:30 Denver, threshold 60.
-7. A separate write token, `PROSPECT_NEWS_TOKEN_<SLUG>`, not the health token.
+7. A tooling session guards the write endpoint (ruled 2026-12-30), not a static token.
 8. Slug URLs, with a permanent 301 from the old ids.
 9. "Make client" makes a provisional `Client` only, never a project.
 10. Statuses stay in code config; revisit `Studio::Enumeral` when a second app wants its own.
