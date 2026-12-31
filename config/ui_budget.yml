@@ -1,14 +1,15 @@
 # UI budget: the public pages every app keeps under a ceiling, and the ceilings.
 # Read by bin/ui-budget (evaluator: bin/lib/ui_budget.rb; collector:
 # bin/lib/ui_budget/collect.cjs) and run nightly by .github/workflows/ui-budget.yml,
-# which opens an issue titled "UI budget over: <date>" when any page is over. Over
-# budget REPORTS (the run stays green) until these ceilings are ratified; only a
-# page that could not be measured fails the run.
+# which fails and opens an issue titled "UI budget over: <date>" when a row is OVER.
 #
-# Epic: .agents/epics/ui-consistency-program.md (piece 4). Method and first
-# numbers: .agents/epics/audits/platform-audit-2026-10-24/lane-ui-infrastructure.md,
-# "Browser evidence". Alex McRitchie, 2026-10-24: "a big fan" of budgets; the numbers are
-# proposed, not yet ratified, so a change to one is a one-line edit here.
+# A RATCHET (Alex McRitchie, 2026-12-30: budgets start at today's size and only go
+# down; console errors start at 0). The ceilings below are the targets. A row that
+# was past one when the baseline was measured is `held` at that number in
+# config/ui_budget_baseline.yml, and fails only when it grows. After a drop, run
+# `bin/ui-budget --record <results.json>` to lower the held numbers; it raises
+# none. Method and first numbers:
+# .agents/epics/audits/platform-audit-2026-10-24/lane-ui-infrastructure.md.
 #
 # Sizes are bytes as the wire carries them (encoded, from Playwright's
 # request.sizes()), except html_raw_bytes, which is the decoded document. KB is
@@ -22,21 +23,38 @@ widths: [390, 1280]
 
 # Each ceiling is a `max` (over when the value is above it) or a `min` (over when
 # below). `applies_to` narrows one to landing pages, phone width, or pages that
-# are not sign-in flows.
+# are not sign-in flows. `slack_pct` is how far past its held number a row may
+# read before it counts as growth (a byte count moves a little night to night).
+# `seed: false` starts a ceiling at its number, not at today's: `--record --seed`
+# holds no row for it, so an entry in the baseline is a hand edit.
 ceilings:
+  console_errors:
+    label: console errors while the page loads
+    max: 0
+    seed: false
+  page_errors:
+    label: uncaught JavaScript errors
+    max: 0
+    seed: false
+  failed_requests:
+    label: requests that failed or answered 4xx or 5xx
+    max: 0
   axe_serious_critical:
     label: axe serious + critical nodes (WCAG 2.0/2.1 A, AA)
     max: 0
   js_bytes:
     label: JavaScript, encoded
     max: 256000 # 250 KB
+    slack_pct: 5
   third_party_js_bytes:
     label: third-party JavaScript, encoded
     max: 0
+    slack_pct: 5
     applies_to: not_sign_in
   total_bytes:
     label: total page weight, encoded
     max: 1048576 # 1 MB
+    slack_pct: 5
     applies_to: landing_phone
   largest_image_ratio:
     label: largest image vs its rendered box
@@ -44,9 +62,11 @@ ceilings:
   html_raw_bytes:
     label: HTML document, raw
     max: 204800 # 200 KB
+    slack_pct: 5
   css_bytes:
     label: CSS, encoded
     max: 153600 # 150 KB
+    slack_pct: 5
   assets_cached_one_year_pct:
     label: /assets/ served with max-age of one year
     min: 100

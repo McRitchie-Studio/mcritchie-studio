@@ -1,0 +1,123 @@
+# UI budget baseline: the numbers bin/ui-budget holds each page to where it is
+# past a ceiling in config/ui_budget.yml. Written by `bin/ui-budget --record`; a
+# number here only goes down. Raising one is a hand edit a reviewer sees.
+recorded: 2026-12-31T04:27:26.136Z from local-1.json
+held:
+  https://cyvasse.xyz/about:
+    390:
+      largest_image_ratio: 3.24
+  https://cyvasse.xyz/leaderboard:
+    390:
+      largest_image_ratio: 10.67
+    1280:
+      largest_image_ratio: 10.67
+  https://cyvasse.xyz/pieces:
+    390:
+      largest_image_ratio: 4.13
+  https://cyvasse.xyz/rules:
+    390:
+      largest_image_ratio: 32
+    1280:
+      largest_image_ratio: 2.34
+  https://mcritchie.studio/:
+    390:
+      js_bytes: 440684
+      third_party_js_bytes: 10474
+      largest_image_ratio: 3.54
+    1280:
+      js_bytes: 440704
+      third_party_js_bytes: 10474
+  https://mcritchie.studio/build:
+    390:
+      js_bytes: 428414
+      third_party_js_bytes: 10461
+      largest_image_ratio: 3.71
+    1280:
+      js_bytes: 428407
+      third_party_js_bytes: 10474
+      largest_image_ratio: 4.66
+  https://mcritchie.studio/nfl:
+    390:
+      axe_serious_critical: 3
+      js_bytes: 432427
+      third_party_js_bytes: 10474
+    1280:
+      axe_serious_critical: 3
+      js_bytes: 432677
+      third_party_js_bytes: 10474
+  https://mcritchie.studio/packages:
+    390:
+      axe_serious_critical: 3
+      js_bytes: 431915
+      third_party_js_bytes: 10474
+      largest_image_ratio: 6.4
+      html_raw_bytes: 220170
+    1280:
+      axe_serious_critical: 3
+      js_bytes: 432076
+      third_party_js_bytes: 10474
+      largest_image_ratio: 6.4
+      html_raw_bytes: 220170
+  https://mcritchie.studio/signin:
+    390:
+      js_bytes: 428313
+    1280:
+      js_bytes: 471653
+  https://turfmonster.media/:
+    390:
+      axe_serious_critical: 2
+      js_bytes: 495368
+      largest_image_ratio: 4
+      html_raw_bytes: 1061288
+    1280:
+      axe_serious_critical: 2
+      js_bytes: 495686
+      largest_image_ratio: 4
+      html_raw_bytes: 1061288
+  https://turfmonster.media/contests:
+    390:
+      js_bytes: 499115
+      html_raw_bytes: 601638
+    1280:
+      js_bytes: 499118
+      html_raw_bytes: 601638
+  https://turfmonster.media/getting-started:
+    390:
+      axe_serious_critical: 8
+      js_bytes: 498806
+      largest_image_ratio: 3.41
+      html_raw_bytes: 596104
+    1280:
+      axe_serious_critical: 8
+      js_bytes: 499098
+      largest_image_ratio: 3.15
+      html_raw_bytes: 596104
+  https://turfmonster.media/help:
+    390:
+      js_bytes: 498826
+      largest_image_ratio: 4
+      html_raw_bytes: 584511
+    1280:
+      js_bytes: 498756
+      largest_image_ratio: 4
+      html_raw_bytes: 584511
+  https://turfmonster.media/proof-of-reserves:
+    390:
+      failed_requests: 9
+      js_bytes: 495710
+      largest_image_ratio: 4
+      html_raw_bytes: 641023
+    1280:
+      failed_requests: 9
+      js_bytes: 495407
+      largest_image_ratio: 4
+      html_raw_bytes: 641023
+  https://turfmonster.media/signin:
+    390:
+      js_bytes: 495720
+      largest_image_ratio: 4
+      html_raw_bytes: 588403
+    1280:
+      js_bytes: 495725
+      largest_image_ratio: 4
+      html_raw_bytes: 588403

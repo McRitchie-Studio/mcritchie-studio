@@ -3,8 +3,9 @@
 # [unit] The UI budget evaluator (bin/lib/ui_budget.rb): it reads the collector's JSON and
 # config/ui_budget.yml and decides, row by row, whether a page is over. Fixtures live under
 # test/fixtures/files/ui_budget/. An unmeasured page must fail the run, or a dead host reads
-# clean.
-# History: task ui-budget-nightly-pass.
+# clean. The budget is a ratchet: a row past its ceiling is held at its baseline and fails
+# only when it grows.
+# History: tasks ui-budget-nightly-pass, console-and-budget-gate.
 require "minitest/autorun"
 require "json"
 require "open3"
@@ -59,9 +60,9 @@ class UiBudgetTest < Minitest::Test
     over = rows("over")
     assert UiBudget.over?(over)
     refute UiBudget.missing?(over)
-    assert_equal 0, UiBudget.exit_code(over), "OVER reports; it does not fail the run"
+    assert_equal 1, UiBudget.exit_code(over), "OVER with no baseline fails the run"
     flagged = over.select { |r| r.verdict == "OVER" }
-    assert_equal UiBudget::METRICS.sort, flagged.map(&:metric).sort
+    assert_equal config.ceilings.keys.sort, flagged.map(&:metric).sort
     assert(flagged.all? { |r| r.page == "https://example.test/" && r.width == 390 })
   end
 
@@ -148,7 +149,7 @@ class UiBudgetTest < Minitest::Test
 
   # ---- the real config ----
 
-  def test_the_real_config_names_three_apps_and_the_eight_ceilings
+  def test_the_real_config_names_three_apps_and_the_eleven_ceilings
     real = UiBudget.load_config(UiBudget::CONFIG)
     assert_equal UiBudget::METRICS.sort, real.ceilings.keys.sort
     assert_equal [390, 1280], real.widths
@@ -159,6 +160,158 @@ class UiBudgetTest < Minitest::Test
     assert_equal 0, real.ceilings.dig("axe_serious_critical", "max")
     assert_equal 256_000, real.ceilings.dig("js_bytes", "max")
     assert_equal 1_048_576, real.ceilings.dig("total_bytes", "max")
+  end
+
+  # Alex McRitchie, 2026-12-30: console errors start at 0, not at today's count.
+  def test_the_real_console_ceilings_are_zero_and_never_seeded
+    real = UiBudget.load_config(UiBudget::CONFIG)
+    %w[console_errors page_errors].each do |metric|
+      assert_equal 0, real.ceilings.dig(metric, "max"), metric
+      assert_equal false, real.ceilings.dig(metric, "seed"), metric
+    end
+    assert_equal 0, real.ceilings.dig("failed_requests", "max")
+  end
+
+  # The day-one promise: the numbers the baseline was recorded from pass under it.
+  def test_the_real_baseline_holds_only_rows_the_real_config_judges
+    real = UiBudget.load_config(UiBudget::CONFIG)
+    held = UiBudget.load_baseline(UiBudget::BASELINE)
+    refute_empty held, "config/ui_budget_baseline.yml holds nothing: every row past a ceiling would fail"
+    urls = real.pages.map(&:url)
+    held.each do |(url, width, metric), value|
+      assert_includes urls, url
+      assert_includes real.widths, width
+      spec = real.ceilings.fetch(metric)
+      assert UiBudget.past?(spec, value, spec["max"] || spec["min"]), "#{url} #{width} #{metric} is held within its ceiling"
+    end
+  end
+
+  # ---- the ratchet ----
+
+  HOME = "https://example.test/"
+
+  # results_over.json has every metric past its ceiling on / at 390: js_bytes is 331,776.
+  def held_at(value, metric = "js_bytes") = { [HOME, 390, metric] => value }
+  def js_row(baseline, **metrics)
+    doc = results("over")
+    doc["results"][0]["metrics"].merge!(metrics.transform_keys(&:to_s))
+    find(UiBudget.evaluate(config_with_slack, doc, baseline: baseline), HOME, 390, "js_bytes")
+  end
+
+  def config_with_slack
+    config.tap do |c|
+      c.ceilings["js_bytes"]["slack_pct"] = 5
+      c.ceilings["axe_serious_critical"]["seed"] = false
+    end
+  end
+
+  def test_a_row_at_its_baseline_is_held_and_passes
+    row = js_row(held_at(331_776))
+    assert_equal "held", row.verdict
+    assert_equal "<= 250 KB, held at 324 KB", row.ceiling
+    assert_equal 0, UiBudget.exit_code([row])
+  end
+
+  def test_the_ratchet_refuses_growth
+    row = js_row(held_at(300_000))
+    assert_equal "OVER", row.verdict
+    assert_equal "<= 250 KB, held at 293 KB", row.ceiling
+    assert_equal 1, UiBudget.exit_code([row])
+  end
+
+  def test_the_ratchet_accepts_a_drop
+    assert_equal "held", js_row(held_at(400_000)).verdict
+    assert_equal "ok", js_row(held_at(400_000), js_bytes: 200_000).verdict
+  end
+
+  def test_slack_absorbs_noise_and_nothing_more
+    assert_equal "held", js_row(held_at(331_776), js_bytes: (331_776 * 1.05).floor).verdict
+    assert_equal "OVER", js_row(held_at(331_776), js_bytes: (331_776 * 1.05).ceil + 1).verdict
+  end
+
+  def test_a_count_has_no_slack
+    doc = results("over")
+    rows = UiBudget.evaluate(config, doc, baseline: held_at(3, "axe_serious_critical"))
+    assert_equal "held", find(rows, HOME, 390, "axe_serious_critical").verdict
+    doc["results"][0]["metrics"]["axe_serious_critical"] = 4
+    rows = UiBudget.evaluate(config, doc, baseline: held_at(3, "axe_serious_critical"))
+    assert_equal "OVER", find(rows, HOME, 390, "axe_serious_critical").verdict
+  end
+
+  def test_a_min_ceiling_is_held_while_it_does_not_fall
+    doc = results("over")
+    doc["results"][0]["metrics"]["assets_cached_one_year_pct"] = 80.0
+    held = held_at(80.0, "assets_cached_one_year_pct")
+    assert_equal "held", find(UiBudget.evaluate(config, doc, baseline: held), HOME, 390, "assets_cached_one_year_pct").verdict
+    doc["results"][0]["metrics"]["assets_cached_one_year_pct"] = 70.0
+    assert_equal "OVER", find(UiBudget.evaluate(config, doc, baseline: held), HOME, 390, "assets_cached_one_year_pct").verdict
+  end
+
+  def test_a_baseline_never_excuses_a_row_within_its_ceiling_or_an_unmeasured_one
+    assert_equal "ok", find(UiBudget.evaluate(config, results("under"), baseline: held_at(900_000)), HOME, 390, "js_bytes").verdict
+    missing = UiBudget.evaluate(config, results("missing"), baseline: held_at(9, "axe_serious_critical"))
+    assert_equal "MISSING", find(missing, HOME, 390, "axe_serious_critical").verdict
+  end
+
+  def test_one_console_error_is_over_and_a_page_without_the_metric_is_missing
+    strict = config.tap { |c| c.ceilings["console_errors"] = { "label" => "console", "max" => 0, "seed" => false } }
+    doc = results("under")
+    assert_equal "MISSING", find(UiBudget.evaluate(strict, doc), HOME, 390, "console_errors").verdict
+    doc["results"].each { |r| r["metrics"]["console_errors"] = 0 }
+    assert_equal "ok", find(UiBudget.evaluate(strict, doc), HOME, 390, "console_errors").verdict
+    doc["results"][0]["metrics"]["console_errors"] = 1
+    rows = UiBudget.evaluate(strict, doc)
+    assert_equal "OVER", find(rows, HOME, 390, "console_errors").verdict
+    assert_equal 1, UiBudget.exit_code(rows)
+    assert_empty UiBudget.rebaseline(strict, doc, {}, seed: true), "a console error is never seeded into the baseline"
+  end
+
+  # ---- record ----
+
+  def test_seeding_holds_every_row_past_a_ceiling_and_then_the_same_numbers_pass
+    seeded = UiBudget.rebaseline(config, results("over"), {}, seed: true)
+    assert_equal UiBudget::METRICS.select { |m| config.ceilings.key?(m) }.sort, seeded.keys.map(&:last).sort
+    again = UiBudget.evaluate(config, results("over"), baseline: seeded)
+    assert_equal 0, UiBudget.exit_code(again)
+    assert_equal 8, again.count { |r| r.verdict == "held" }
+  end
+
+  def test_a_seed_false_ceiling_is_never_seeded
+    seeded = UiBudget.rebaseline(config_with_slack, results("over"), {}, seed: true)
+    refute seeded.key?([HOME, 390, "axe_serious_critical"])
+    assert seeded.key?([HOME, 390, "js_bytes"])
+  end
+
+  def test_record_without_seed_holds_nothing_new
+    assert_empty UiBudget.rebaseline(config, results("over"), {})
+  end
+
+  def test_record_lowers_after_a_drop_and_never_raises
+    lowered = UiBudget.rebaseline(config, results("over"), held_at(400_000))
+    assert_equal 331_776, lowered[[HOME, 390, "js_bytes"]]
+    grown = UiBudget.rebaseline(config, results("over"), held_at(300_000))
+    assert_equal 300_000, grown[[HOME, 390, "js_bytes"]], "growth must not move the baseline up"
+    grown_seeded = UiBudget.rebaseline(config, results("over"), held_at(300_000), seed: true)
+    assert_equal 300_000, grown_seeded[[HOME, 390, "js_bytes"]], "--seed must not raise an entry either"
+  end
+
+  def test_record_drops_an_entry_once_the_row_is_within_its_ceiling
+    assert_empty UiBudget.rebaseline(config, results("under"), held_at(400_000))
+  end
+
+  def test_record_keeps_the_entries_of_a_page_it_could_not_measure
+    held = { ["https://example.test/login", 390, "js_bytes"] => 300_000, [HOME, 390, "axe_serious_critical"] => 2 }
+    assert_equal held, UiBudget.rebaseline(config, results("missing"), held)
+  end
+
+  def test_the_baseline_file_round_trips
+    seeded = UiBudget.rebaseline(config, results("over"), {}, seed: true)
+    Tempfile.create(%w[baseline .yml]) do |f|
+      f.write(UiBudget.baseline_yaml(seeded, "2026-12-30 from a test"))
+      f.flush
+      assert_equal seeded, UiBudget.load_baseline(f.path)
+    end
+    assert_empty UiBudget.load_baseline("/nonexistent/baseline.yml")
   end
 
   def test_a_ceiling_with_an_unknown_scope_is_refused
@@ -172,7 +325,9 @@ class UiBudgetTest < Minitest::Test
 
   # ---- the CLI ----
 
-  def run_bin(*args) = Open3.capture3("ruby", BIN, *args)
+  # Every CLI test names a baseline, so the real one never judges a fixture.
+  NO_BASELINE = ["--baseline", "/nonexistent/baseline.yml"].freeze
+  def run_bin(*args) = Open3.capture3("ruby", BIN, *args, *(args.include?("--baseline") || args.empty? ? [] : NO_BASELINE))
 
   def test_cli_evaluate_exits_zero_when_under
     out, _err, status = run_bin("--evaluate", File.join(FIXTURES, "results_under.json"), "--config", File.join(FIXTURES, "config.yml"))
@@ -180,14 +335,47 @@ class UiBudgetTest < Minitest::Test
     assert_match(/ui-budget: 0 over, 0 missing/, out)
   end
 
-  # REPORT-ONLY (task ui-budget-report-never-gates): the ceilings are not ratified,
-  # so a page over budget is printed, not failed. The nightly's red run on main's
-  # head blocked a cleared production ship; this pins that it cannot recur.
-  def test_cli_evaluate_exits_zero_when_over_and_still_prints_the_over_rows
+  def test_cli_evaluate_exits_one_when_over_with_no_baseline
     out, _err, status = run_bin("--evaluate", File.join(FIXTURES, "results_over.json"), "--config", File.join(FIXTURES, "config.yml"))
-    assert_equal 0, status.exitstatus, out
+    assert_equal 1, status.exitstatus, out
     assert_match(/ui-budget: 8 over, 0 missing/, out)
     assert_match(/\bOVER\z/, out.lines.grep(/OVER/).first.to_s.strip, "the OVER rows stay in the log")
+  end
+
+  # The whole ratchet through the CLI: seed, pass, grow, fail, and a record that raises nothing.
+  def test_cli_record_seeds_a_baseline_that_then_gates_growth
+    Dir.mktmpdir do |dir|
+      baseline = File.join(dir, "baseline.yml")
+      common = ["--config", File.join(FIXTURES, "config.yml"), "--baseline", baseline]
+      over = File.join(FIXTURES, "results_over.json")
+
+      out, _err, status = run_bin("--record", over, "--seed", *common)
+      assert_equal 0, status.exitstatus, out
+      assert_match(/8 held \(8 changed\)/, out)
+      assert_match(/ui-budget: 0 over, 0 missing, 8 held/, out)
+
+      out, _err, status = run_bin("--evaluate", over, *common)
+      assert_equal 0, status.exitstatus, out
+
+      grown = JSON.parse(File.read(over))
+      grown["results"][0]["metrics"]["axe_serious_critical"] += 1
+      grown_path = File.join(dir, "grown.json")
+      File.write(grown_path, JSON.generate(grown))
+      out, _err, status = run_bin("--evaluate", grown_path, *common)
+      assert_equal 1, status.exitstatus, out
+      assert_match(/ui-budget: 1 over, 0 missing, 7 held/, out)
+
+      before = File.read(baseline)
+      out, _err, status = run_bin("--record", grown_path, *common)
+      assert_equal 1, status.exitstatus, "a record cannot turn growth green: #{out}"
+      assert_equal YAML.safe_load(before)["held"], YAML.safe_load_file(baseline)["held"]
+    end
+  end
+
+  def test_cli_seed_without_record_runs_nothing
+    _out, err, status = run_bin("--evaluate", File.join(FIXTURES, "results_over.json"), "--seed", "--config", File.join(FIXTURES, "config.yml"))
+    assert_equal 2, status.exitstatus
+    assert_match(/NOTHING ran/, err)
   end
 
   def test_cli_evaluate_exits_one_when_a_page_went_unmeasured
@@ -222,7 +410,7 @@ class UiBudgetTest < Minitest::Test
   end
 
   def test_cli_refuses_both_modes_or_neither
-    [[], ["--collect", "--evaluate", "x.json"]].each do |args|
+    [[], ["--collect", "--evaluate", "x.json"], ["--evaluate", "x.json", "--record", "x.json"]].each do |args|
       _out, _err, status = run_bin(*args)
       assert_equal 2, status.exitstatus, args.inspect
     end

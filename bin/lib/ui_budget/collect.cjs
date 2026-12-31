@@ -75,6 +75,21 @@ async function measure(browser, url, width, userAgent) {
     })().catch(() => {}));
   });
 
+  // The console is a measured surface: what a visitor's DevTools would show in
+  // red. A failed request is one the network dropped or the server answered
+  // with a 4xx or 5xx; a request the page itself cancelled is not one.
+  const consoleErrors = [];
+  const pageErrors = [];
+  const failedRequests = [];
+  const clip = (text) => String(text).split("\n")[0].slice(0, 200);
+  page.on("console", (msg) => { if (msg.type() === "error") consoleErrors.push(clip(msg.text())); });
+  page.on("pageerror", (err) => pageErrors.push(clip(err && err.message || err)));
+  page.on("requestfailed", (req) => {
+    const why = (req.failure() || {}).errorText || "failed";
+    if (!/ERR_ABORTED/.test(why)) failedRequests.push(clip(`${why} ${req.url()}`));
+  });
+  page.on("response", (resp) => { if (resp.status() >= 400) failedRequests.push(clip(`HTTP ${resp.status()} ${resp.url()}`)); });
+
   const result = { url, width, status: null, error: null, warnings: [], metrics: {}, detail: {} };
   let doc = null;
   try {
@@ -96,6 +111,10 @@ async function measure(browser, url, width, userAgent) {
     return { src: img.currentSrc || img.src, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight,
       renderedWidth: Math.round(box.width), renderedHeight: Math.round(box.height), fit: getComputedStyle(img).objectFit };
   })).catch(() => []);
+
+  // Counted before axe is injected: the audit's own script is not the page's.
+  const runtime = { console_errors: consoleErrors.length, page_errors: pageErrors.length, failed_requests: failedRequests.length };
+  const seen = { console_errors: consoleErrors.slice(0, 10), page_errors: pageErrors.slice(0, 10), failed_requests: failedRequests.slice(0, 10) };
 
   let axe = null;
   try {
@@ -135,6 +154,7 @@ async function measure(browser, url, width, userAgent) {
   const largest = sized[0] || null;
 
   result.metrics = {
+    ...runtime,
     axe_serious_critical: axe ? axe.filter((v) => v.impact === "serious" || v.impact === "critical").reduce((a, v) => a + v.nodes, 0) : null,
     js_bytes: byType.js || 0,
     third_party_js_bytes: sum(thirdPartyJs),
@@ -145,6 +165,7 @@ async function measure(browser, url, width, userAgent) {
     assets_cached_one_year_pct: assets.length ? Math.round((cachedYear.length / assets.length) * 1000) / 10 : null,
   };
   result.detail = {
+    ...seen,
     bytes_by_type: byType,
     requests: reqs.length,
     assets: assets.length,
