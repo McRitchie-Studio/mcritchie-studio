@@ -189,7 +189,7 @@ What `remove` does not do, so do it first:
 - **Dirty tree** — `remove` refuses. Read the diff. Commit it to a tag and push it, compare
   the tag's tree with the desk, then reset the desk:
   `git push origin <commit>:refs/tags/preserved/<slug>-wip`.
-- **A secret in the work, in a public repo** — never push it. Leave the desk and report it.
+- **A secret in the work** — `remove` scans first and refuses. By hand: `bin/session-guard --scan-unpushed <dir>`; on a finding never push, report it.
 - **Stashes** are per repo, not per desk, and other sessions share the stack: never pop or
   drop one. Preserve with `git push origin <stash-sha>:refs/tags/preserved/stash-<repo>-<n>`.
 - **A local branch with no desk** can hold unpushed commits too:

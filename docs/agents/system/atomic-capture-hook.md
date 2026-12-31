@@ -60,41 +60,27 @@ can't know them; the model fills its defaults and derives `seq` per session.
 
 ### Secret redaction (never ship a secret off the box)
 
-`input`/`output` are the **only** source of the captured tool I/O, and they render
-on the **public** `/mason/heartbeat` surface — so the hook redacts **at the source**,
-before the POST, so a secret never leaves the machine. Two layers:
+`input` and `output` render on the **public** `/mason/heartbeat` surface, so the hook
+redacts before the POST and a secret never leaves the machine. Two layers:
 
-- **Whole-field suppression** when the call touches secret **material** — a Bash
-  command that prints a secret (`bin/secret get`, the classic `bin/secret <vault>
-  <item>`, `op read`, `printenv`, `gh auth token`, `heroku config`, `cat`/`head` of
-  a `.env` / `credentials` / `*.pem` / `*.key` / `id_rsa`), or a Read/Write/Edit of a
-  secret **file path**. A bare value (e.g. `bin/secret get` output) has no key to
-  pattern-match, so the whole field becomes `[redacted: secret material]`.
-  `bin/secret status`, `refresh`, `forget`, `contingency`, `migrate`, `prewarm` and
-  `help` print names and times only, so they skip this layer and stay legible.
-- **Pattern redaction** on whatever survives — `KEY=VALUE` / `KEY: VALUE` /
-  `"KEY":"VALUE"` pairs whose key names a secret (`*SECRET*`, `*TOKEN*`,
-  `*PASSWORD*`, `*_KEY`, `*CREDENTIAL*`, `*WEBHOOK*`, `*MNEMONIC*`, …) have the
-  **value** masked (key kept, so the trajectory stays legible), plus standalone
-  credential formats (PEM private-key blocks, `sk_live`/`sk_test`, `AKIA…`,
-  `ghp_`/`github_pat_`, `xox…`, `Bearer …`). The JSON `"KEY":"VALUE"` form is
-  covered because `tool_input`/`tool_response` are JSON-serialized before redaction,
-  so a **structured** tool response (an MCP tool, a nested hash) with a secret-named
-  key is caught too.
+- **Whole-field suppression** when the call touches secret material: a Bash command
+  that prints a secret (`bin/secret get`, `op read`, `printenv`, `gh auth token`,
+  `heroku config`, `heroku auth:token`, `heroku authorizations`, `cat`/`head` of a
+  `.env` / `credentials` / `*.pem` / `*.key` / `id_rsa`), or a Read, Write or Edit of a
+  secret file path. The whole field becomes `[redacted: secret material]`. The
+  `bin/secret` subcommands that print names and times only stay legible.
+- **Pattern redaction** on what survives, from the one shared list in
+  `bin/lib/secret_patterns.rb`: an assignment whose key names a secret keeps the key
+  and loses the value (`KEY=VALUE`, `KEY: VALUE`, `"KEY":"VALUE"`, and the same with
+  escaped quotes, which is JSON carried inside a JSON string), and each bare provider
+  format is masked wherever it stands (`SecretPatterns::VALUE_FORMATS`: PEM blocks,
+  Stripe, AWS, GitHub, Slack, Heroku `HRKU-`, 1Password `ops_`, and the rest).
 
-Redaction runs **before** truncation, so a secret near the ~3 KB cut can't survive
-as a prefix. This is defense at the producer; broadening who can *read* the (now
-secret-free) telemetry is a separate concern.
+Redaction runs before truncation, so a secret near the cut cannot survive as a prefix.
 
-> **Best-effort, not a guarantee.** Pattern redaction catches secrets that carry a
-> recognizable **key** or **format**. A **bare, space-separated value with no key
-> and no known format is NOT caught** — e.g. `echo $SECRET`, `--password <val>`,
-> `cut -d= .env`, a raw `op read` value, a Solana keypair `*.json` byte-array, or
-> creds embedded in a `DATABASE_URL`. The **whole-field suppression** layer is the
-> backstop for the common cases (secret-reader commands + secret file reads); the
-> "never ship a secret off the box" headline holds for those, but a novel bare-value
-> path can still slip. Widening coverage (keypair reads, URL creds) is tracked as a
-> follow-up.
+> **Best-effort.** A bare value with no key and no known format is not caught:
+> `echo $SECRET`, `--password <val>`, an older Heroku key (a plain UUID), credentials
+> inside a `DATABASE_URL`. Whole-field suppression is the backstop for those.
 
 ### What it DROPS (never a row)
 
@@ -194,33 +180,13 @@ same secret for free on any provisioned machine; it stays in the chain for a
 fresh machine mid-bootstrap, which has no `.env` yet. The minted bearer token is then sent as
 `Authorization: Bearer <token>` to `/api/v1/agent_actions`.
 
-## Install — hook snippets
+## Install
 
-The hook command names the **fixed-path tooling** (`/Users/alex/projects/.agents/bin`,
-see [`../modules/fast-lane.md`](../modules/fast-lane.md)), never a checkout: a
-worktree is cleaned up, and a `git checkout` in the hub primary hides a script for
-the length of the checkout. Add to `~/.claude/settings.json`:
-
-```jsonc
-{
-  "hooks": {
-    "PostToolUse": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "ATOMIC_CAPTURE_URL=https://mcritchie.studio /Users/alex/projects/.agents/bin/atomic-capture-hook",
-            "timeout": 5
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-No `matcher` ⇒ it fires for every tool. (A `"matcher": "Read|Edit|Write|Bash"`
-would scope it.)
+`bin/install-agent-docs` wires the hook into `~/.claude/settings.json` under
+`PostToolUse` and `PreToolUse`, with the ship. The command names the fixed-path tooling
+(`/Users/alex/projects/.agents/bin`, see [`../modules/fast-lane.md`](../modules/fast-lane.md)),
+never a checkout, has a 5-second timeout and no `matcher`, so it fires for every tool.
+The session guard is a second `PreToolUse` entry: [`../modules/session-guard.md`](../modules/session-guard.md).
 
 ## PreToolUse hook — the turn-driven span lifecycle
 
