@@ -14,125 +14,43 @@
 #   4. POST the payload (skipped by --dry-run), then write summary.md and
 #      advance the state file.
 #
+# The parts it shares with bin/research and bin/validate are in bin/lib/lead_job.rb;
+# bin/lib/lead_research.rb reuses Payload and Runner from here.
+#
 # Everything a run produced stays in <projects>/.agents/epics/lead-sweeps/<date>/.
 # Runbook: the SOP above, section "The weekly runner".
 
-require "date"
-require "fileutils"
-require "json"
-require "net/http"
-require "open3"
-require "openssl"
-require "time"
-require "uri"
-require_relative "projects_root"
-require_relative "http_retry"
-require_relative "tool_session"
-require_relative "../../lib/task_usage_sandbox"
+require_relative "lead_job"
 
 module LeadSweep
   LABEL = "studio.mcritchie.lead-sweep"
-  BASE_URL = "https://commercialwelding.llc"
+  BASE_URL = LeadJob::BASE_URL
   ENDPOINT = "/_studio/outreach_sweep"
-  # The tooling session the sweep runs under (config/tools.yml): no static token.
-  # The hub mints it with the soul's root key; CW checks it at the hub.
-  SOUL = "hank"
-  TOOL = "lead-validation-sweep"
-  ROOT_KEY_SOP = "the tool-root-key SOP (`bin/sop tool-root-key`)"
+  SOUL = LeadJob::SOUL
+  TOOL = LeadJob::TOOL
   SOP_REL = "docs/agents/agents/alex/sops/lead-sweep.md"
   MAX_LEADS = 150
   MAX_NEWS = 300
-  # A first run, or a lost state file, looks back this far.
-  DEFAULT_LOOKBACK_DAYS = 10
-  CLAUDE_TIMEOUT = 90 * 60
-  KILL_GRACE = 10
 
   module_function
 
-  def projects_dir(env = ENV)
-    dir = env["CLAUDE_PROJECTS_DIR"].to_s.strip
-    dir.empty? ? ProjectsRoot.default_projects_dir : dir
-  end
+  def projects_dir(env = ENV) = LeadJob.projects_dir(env)
 
   STORE = "lead-sweeps"
 
-  # Where run folders and the state file live. The one seam: a sandboxed (test)
-  # process that has not pinned LEAD_SWEEP_ROOT or CLAUDE_PROJECTS_DIR aborts
-  # rather than write the operator's real <projects>/.agents.
-  def out_root(env = ENV)
-    TaskUsageSandbox.enforce!(store_location(env), store: STORE, env: TaskUsageSandbox.guard_env(env))
-  end
-
-  def store_location(env)
-    root = env["LEAD_SWEEP_ROOT"].to_s.strip
-    root.empty? ? File.join(projects_dir(env), ".agents/epics/lead-sweeps") : File.expand_path(root)
-  end
-  private_class_method :store_location
+  def out_root(env = ENV) = LeadJob.out_root(store: STORE, root_env: "LEAD_SWEEP_ROOT", env: env)
 
   def log_path(env = ENV, home: Dir.home)
     path = env["LEAD_SWEEP_LOG"].to_s.strip
     path.empty? ? File.join(home, "Library/Logs/lead-sweep.log") : path
   end
 
-  # The SOP is the prompt. The installed tooling copy carries no SOP files, so
-  # it reads the hub checkout's.
-  def sop_path(repo_root = ProjectsRoot::REPO_ROOT)
-    own = File.join(repo_root, SOP_REL)
-    File.file?(own) ? own : File.join(ProjectsRoot.hub_checkout(repo_root), SOP_REL)
-  end
+  def sop_path = LeadJob.sop_path(SOP_REL)
 
   def batch_id(date) = "lead-sweep-#{date.iso8601}"
 
-  # ---------------------------------------------------------------- state file
-  # { "last_success_at", "last_batch_id", "last_since", "last_run_dir" }.
-  # Written only after a POST the server accepted, so a failed run keeps the
-  # window open for the next one.
-  class State
-    attr_reader :path
-
-    def initialize(path)
-      @path = path
-    end
-
-    def read
-      return {} unless File.file?(@path)
-
-      data = JSON.parse(File.read(@path, encoding: "UTF-8"))
-      data.is_a?(Hash) ? data : {}
-    rescue JSON::ParserError
-      {}
-    end
-
-    # The first day a run covers: --since, else the day of the last success,
-    # else DEFAULT_LOOKBACK_DAYS before today.
-    def since(today:, override: nil)
-      return Date.iso8601(override) if override
-
-      last = read["last_success_at"]
-      last ? Time.iso8601(last).getlocal.to_date : today - DEFAULT_LOOKBACK_DAYS
-    rescue ArgumentError
-      today - DEFAULT_LOOKBACK_DAYS
-    end
-
-    def record_success!(ran_at:, batch_id:, since:, run_dir:)
-      save(read.merge("last_success_at" => ran_at.iso8601, "last_batch_id" => batch_id,
-                      "last_since" => since.iso8601, "last_run_dir" => run_dir))
-    end
-
-    # The Mac has no error log a person reads, so `status` shows the last failure
-    # beside the last success. It never moves the window.
-    def record_failure!(ran_at:, reason:, run_dir:)
-      save(read.merge("last_failure_at" => ran_at.iso8601, "last_failure" => reason, "last_failure_dir" => run_dir))
-    end
-
-    def save(data)
-      FileUtils.mkdir_p(File.dirname(@path))
-      tmp = "#{@path}.tmp"
-      File.write(tmp, "#{JSON.pretty_generate(data)}\n")
-      File.rename(tmp, @path)
-      data
-    end
-  end
+  State = LeadJob::State
+  Researcher = LeadJob::Claude
 
   # ---------------------------------------------------------------- validation
   # The CW inbox contract (commercial-welding, task outreach-sweep-inbox-endpoint).
@@ -157,7 +75,12 @@ module LeadSweep
     #
     # existing: the companies CW Outreach already holds (the GET). A "new" lead
     # for one of them is not sent as a lead: its dated news goes in `news`.
-    def validate(raw, batch_id:, ran_at:, today:, since:, existing: [])
+    #
+    # news_required: whether every new lead must carry a dated news item (the
+    # weekly sweep's rule; CW itself imports a lead without one). A block sees
+    # each new lead with the row it came from, may complete the lead, and returns
+    # the reason to drop it, or nil to keep it.
+    def validate(raw, batch_id:, ran_at:, today:, since:, existing: [], max_leads: MAX_LEADS, news_required: true)
       errors = []
       dropped = []
       unless raw.is_a?(Hash)
@@ -170,24 +93,29 @@ module LeadSweep
       errors << "news is not an array" unless news_in.is_a?(Array)
       return Result.new(payload: nil, errors: errors, dropped: []) unless errors.empty?
 
-      errors << "#{leads_in.size} leads is over the limit of #{MAX_LEADS}" if leads_in.size > MAX_LEADS
+      errors << "#{leads_in.size} leads is over the limit of #{max_leads}" if leads_in.size > max_leads
       errors << "#{news_in.size} news items is over the limit of #{MAX_NEWS}" if news_in.size > MAX_NEWS
 
       held = existing.to_h { |name| [ name.to_s.strip.downcase, name.to_s.strip ] }
       moved = []
       seen = {}
       leads = leads_in.each_with_index.filter_map do |row, i|
-        lead = lead_row(row, "leads[#{i}]", errors, today)
+        lead = lead_row(row, "leads[#{i}]", errors, today, news_required)
         next unless lead
 
         key = lead["company"].downcase
         if held[key]
-          moved << { "company" => held[key] }.merge(lead["news"])
-          dropped << "#{lead['company']}: already in CW Outreach; its news is sent as news instead"
+          moved << { "company" => held[key] }.merge(lead["news"]) if lead["news"]
+          dropped << "#{lead['company']}: already in CW Outreach; " \
+                     "#{lead['news'] ? 'its news is sent as news instead' : 'it brought no news'}"
           next
         end
         if seen[key]
           dropped << "#{lead['company']}: a repeat of an earlier lead in this run"
+          next
+        end
+        if block_given? && (reason = yield(lead, row))
+          dropped << "#{lead['company']}: #{reason}"
           next
         end
         seen[key] = true
@@ -211,7 +139,7 @@ module LeadSweep
       Result.new(payload: errors.empty? ? payload : nil, errors: errors, dropped: dropped)
     end
 
-    def lead_row(row, at, errors, today)
+    def lead_row(row, at, errors, today, news_required)
       return add(errors, "#{at} is not an object") unless row.is_a?(Hash)
 
       company = text(row["company"])
@@ -230,6 +158,8 @@ module LeadSweep
       lead["sources"] = sources if sources
       contacts = Array(row["contacts"]).each_with_index.filter_map { |c, j| contact(c, "#{at}.contacts[#{j}]", errors) }
       lead["contacts"] = contacts unless contacts.empty?
+      return lead if !news_required && [ nil, {} ].include?(row["news"])
+
       # The dated-event rule: every new lead carries its dated news item.
       return add(errors, "#{at}.news is required (the dated event)") unless row["news"].is_a?(Hash)
 
@@ -314,12 +244,7 @@ module LeadSweep
       lines.empty? ? nil : lines.join("\n")
     end
 
-    def http_url?(value)
-      uri = URI.parse(value)
-      %w[http https].include?(uri.scheme) && !uri.host.to_s.empty?
-    rescue URI::InvalidURIError
-      false
-    end
+    def http_url?(value) = LeadJob::Json.http_url?(value)
 
     def text(value)
       return nil if value.nil?
@@ -333,196 +258,12 @@ module LeadSweep
       nil
     end
 
-    # Claude's output: sweep.json when it wrote one, else the last JSON object in
-    # its final text (fenced or bare).
-    def extract(file_text: nil, result_text: nil)
-      [ file_text, *fenced(result_text), result_text ].compact.each do |candidate|
-        parsed = JSON.parse(candidate)
-        return parsed if parsed.is_a?(Hash)
-      rescue JSON::ParserError
-        next
-      end
-      nil
-    end
-
-    def fenced(text)
-      text.to_s.scan(/```(?:json)?\s*\n(.*?)```/m).flatten.reverse
-    end
+    def extract(**texts) = LeadJob::Json.extract(**texts)
   end
 
   # ---------------------------------------------------------------- the inbox
-  class Inbox
-    Error = Class.new(StandardError)
-
-    # session: anything with ToolSession::Client#call. It hands each request a
-    # live token, mints again and retries once when CW says the session ended,
-    # and raises ToolSession::Refused with the fix on a refusal a retry cannot cure.
-    def initialize(base_url:, session:, open_timeout: 10, read_timeout: 60)
-      @uri = URI.join(base_url, ENDPOINT)
-      @session = session
-      @open_timeout = open_timeout
-      @read_timeout = read_timeout
-    end
-
-    def fetch
-      call(Net::HTTP::Get.new(@uri))
-    end
-
-    def post(payload)
-      request = Net::HTTP::Post.new(@uri)
-      request["Content-Type"] = "application/json"
-      request.body = JSON.generate(payload)
-      call(request)
-    end
-
-    private
-
-    def call(request)
-      request["Accept"] = "application/json"
-      response = @session.call do |token|
-        request["Authorization"] = "Bearer #{token}"
-        Net::HTTP.start(@uri.host, @uri.port, use_ssl: @uri.scheme == "https",
-                                              open_timeout: @open_timeout, read_timeout: @read_timeout) do |http|
-          HttpRetry.call { http.request(request) }
-        end
-      end
-      body = begin
-        JSON.parse(response.body.to_s)
-      rescue JSON::ParserError
-        nil
-      end
-      return body if response.code == "200" && body.is_a?(Hash)
-
-      raise Error, "#{request.method} #{ENDPOINT} answered #{response.code}#{reason(response.code, body)}"
-    rescue ToolSession::Refused => e
-      raise Error, "#{request.method} #{ENDPOINT} has no tooling session (#{e.code}): #{refusal(e)}"
-    rescue SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError, SocketError => e
-      raise Error, "#{request.method} #{ENDPOINT} failed: #{e.class}: #{e.message}"
-    end
-
-    # The helper's own message. A root key that could not be read also names the
-    # SOP that files one, because that is the only fix.
-    def refusal(error)
-      return error.message unless error.code == "root_key_unreadable"
-
-      "#{error.message.chomp('.')}. Fix: run #{ROOT_KEY_SOP}; `bin/tool-root-key check #{SOUL}` shows what is filed."
-    end
-
-    def reason(code, body)
-      detail = body.is_a?(Hash) ? [ body["error"], body["company"] ].compact.join(": ") : ""
-      hint = { "401" => "CW refused the tooling session", "404" => "the CW app does not serve the sweep inbox",
-               "413" => "the batch is too big", "422" => "a row was refused; nothing was saved" }[code]
-      [ hint, detail ].reject { |s| s.nil? || s.empty? }.then { |parts| parts.empty? ? "" : " (#{parts.join('; ')})" }
-    end
-  end
-
-  # ---------------------------------------------------------------- claude
-  # The researcher: headless `claude -p` in the run folder. Tools are WebSearch,
-  # WebFetch, Read and Write; Read and Write are allowed on the run folder only,
-  # and --permission-prompts none denies anything that would ask. The child's
-  # environment is an allow-list, so no API key or token reaches it: Claude bills
-  # the claude.ai subscription the Mac is signed in to.
-  module Researcher
-    module_function
-
-    TOOLS = %w[WebSearch WebFetch Read Write].freeze
-    DENIED = %w[Bash Edit Glob Grep Task NotebookEdit].freeze
-    ENV_ALLOW = %w[HOME USER LOGNAME SHELL TMPDIR TERM TZ __CF_USER_TEXT_ENCODING].freeze
-
-    Result = Struct.new(:ok, :exit_status, :result_text, :reason, keyword_init: true)
-
-    # The allow rules name the run folder by its absolute path. A rule's path with
-    # ONE leading slash is relative to the settings root, so an absolute path takes
-    # two (`//Users/...`). A bare `Read` or `Write` would allow every path, so the
-    # file tools appear only in this scoped form; dontAsk denies whatever no rule
-    # allows. --restricted ignores the user, project and local settings files, so
-    # no ambient allow rule (e.g. a Read(//Users/...) in a settings.local.json)
-    # can widen these.
-    def allowed(dir)
-      root = File.realpath(dir)
-      [ "WebSearch", "WebFetch", "Read(/#{root}/**)", "Edit(/#{root}/**)", "Write(/#{root}/**)" ]
-    end
-
-    def settings(dir)
-      { "permissions" => { "allow" => allowed(dir), "deny" => DENIED.dup, "defaultMode" => "dontAsk" },
-        "enableAllProjectMcpServers" => false }
-    end
-
-    def argv(claude, dir)
-      [ claude, "-p", "--safe-mode", "--restricted", "--strict-mcp-config", "--no-session-persistence",
-        "--tools", TOOLS.join(","), "--allowedTools", allowed(dir).join(","), "--disallowedTools", DENIED.join(","),
-        "--permission-mode", "dontAsk", "--permission-prompts", "none",
-        "--settings", JSON.generate(settings(dir)), "--output-format", "stream-json", "--verbose" ]
-    end
-
-    # `claude` on the caller's PATH, as an absolute path, or nil.
-    def which(name = "claude", path: ENV.fetch("PATH", ""))
-      path.split(":").map { |dir| File.join(dir, name) }.find { |f| File.file?(f) && File.executable?(f) }
-    end
-
-    def env(claude, source = ENV)
-      kept = ENV_ALLOW.each_with_object({}) { |name, out| out[name] = source[name] if source.key?(name) }
-      kept["PATH"] = [ File.dirname(claude), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin" ].uniq.join(":")
-      kept["LANG"] = "en_US.UTF-8"
-      kept["LC_ALL"] = "en_US.UTF-8"
-      kept
-    end
-
-    # Writes claude-stream.jsonl and claude-stderr.txt into dir. Never raises
-    # for the child's own failure.
-    def run(claude:, prompt:, dir:, timeout: CLAUDE_TIMEOUT, source_env: ENV)
-      result_text = nil
-      error = nil
-      stream = File.open(File.join(dir, "claude-stream.jsonl"), "w")
-      Open3.popen3(env(claude, source_env), *argv(claude, dir), chdir: dir, unsetenv_others: true,
-                                                            pgroup: true) do |stdin, stdout, stderr, wait|
-        begin
-          stdin.write(prompt)
-        rescue Errno::EPIPE
-          nil
-        end
-        stdin.close
-        err = Thread.new { stderr.read.to_s }
-        reader = Thread.new do
-          stdout.each_line do |line|
-            stream.write(line)
-            event = JSON.parse(line) rescue nil
-            next unless event.is_a?(Hash) && event["type"] == "result"
-
-            result_text = event["result"].to_s
-            error = event["subtype"] if event["is_error"]
-          end
-        end
-        timed_out = !wait.join(timeout)
-        stop(wait.pid) if timed_out
-        reader.join(5)
-        File.write(File.join(dir, "claude-stderr.txt"), err.join(5)&.value.to_s)
-        status = wait.value.exitstatus
-        reason = if timed_out then "claude ran past #{timeout / 60} minutes and was stopped"
-                 elsif status != 0 then "claude exited #{status}#{tail(File.read(File.join(dir, 'claude-stderr.txt')))}"
-                 elsif error then "claude reported an error (#{error})"
-                 end
-        Result.new(ok: reason.nil?, exit_status: status, result_text: result_text, reason: reason)
-      end
-    rescue SystemCallError, IOError => e
-      Result.new(ok: false, exit_status: 127, result_text: nil, reason: "could not run #{claude}: #{e.message}")
-    ensure
-      stream&.close
-    end
-
-    def stop(pid)
-      Process.kill("TERM", -pid)
-      sleep(KILL_GRACE)
-      Process.kill("KILL", -pid)
-    rescue Errno::ESRCH, Errno::EPERM
-      nil
-    end
-
-    def tail(text)
-      line = text.to_s.strip.lines.last.to_s.strip
-      line.empty? ? "" : ": #{line[0, 200]}"
-    end
-  end
+  HINTS = { "404" => "the CW app does not serve the sweep inbox", "413" => "the batch is too big",
+            "422" => "a row was refused; nothing was saved" }.freeze
 
   # The prompt: the SOP, then this run's facts and the output contract.
   def prompt(sop_text:, today:, since:, existing:)
@@ -575,39 +316,31 @@ module LeadSweep
   end
 
   # ---------------------------------------------------------------- the run
-  class Runner
-    Outcome = Struct.new(:ok, :line, :run_dir, keyword_init: true)
-
-    # session: the tooling session (ToolSession::Client, or anything with its
-    # #call). keep_awake and notifier: lambdas the tests replace. clock: the run's Time.
-    def initialize(session:, claude:, base_url: BASE_URL, root: LeadSweep.out_root, sop_path: LeadSweep.sop_path,
-                   log: $stdout, keep_awake: ->(_action) { }, notifier: ->(_line) { }, clock: -> { Time.now },
-                   claude_timeout: CLAUDE_TIMEOUT, source_env: ENV)
-      @session = session
-      @claude = claude
-      @base_url = base_url
-      @root = root
-      @sop_path = sop_path
-      @log = log
-      @keep_awake = keep_awake
-      @notifier = notifier
-      @clock = clock
-      @claude_timeout = claude_timeout
-      @source_env = source_env
+  # bin/research runs the same steps (LeadResearch::Runner); what differs between
+  # the two is the hooks below.
+  class Runner < LeadJob::Runner
+    def initialize(root: LeadSweep.out_root, sop_path: LeadSweep.sop_path, **options)
+      super
     end
+
+    def name = "lead-sweep"
+    def batch_id(ran_at) = LeadSweep.batch_id(ran_at.to_date)
+    def folder(ran_at) = ran_at.to_date.iso8601
+    def prompt(**facts) = LeadSweep.prompt(**facts)
+    def check(raw, **facts) = Payload.validate(raw, **facts)
 
     def state = State.new(File.join(@root, "state.json"))
 
     def run(dry_run: false, since: nil)
       ran_at = @clock.call
       today = ran_at.to_date
-      run_dir = File.join(@root, today.iso8601)
+      run_dir = File.join(@root, folder(ran_at))
       outcome = begin
         @keep_awake.call(:start)
         sweep(ran_at, today, run_dir, dry_run: dry_run, since_override: since)
       rescue Failure => e
         state.record_failure!(ran_at: ran_at, reason: e.message, run_dir: run_dir) unless dry_run
-        Outcome.new(ok: false, line: "lead-sweep: FAILED #{today.iso8601}: #{e.message}", run_dir: run_dir)
+        Outcome.new(ok: false, line: "#{name}: FAILED #{today.iso8601}: #{e.message}", run_dir: run_dir)
       ensure
         @keep_awake.call(:stop)
       end
@@ -616,45 +349,39 @@ module LeadSweep
       outcome
     end
 
-    Failure = Class.new(StandardError)
-
     private
 
     def sweep(ran_at, today, run_dir, dry_run:, since_override:)
       since = state.since(today: today, override: since_override)
-      batch = LeadSweep.batch_id(today)
+      batch = batch_id(ran_at)
       FileUtils.mkdir_p(run_dir)
-      log("lead-sweep: #{batch}#{' (dry run)' if dry_run}; events since #{since.iso8601}; folder #{run_dir}")
+      log("#{name}: #{batch}#{' (dry run)' if dry_run}; events since #{since.iso8601}; folder #{run_dir}")
 
-      raise Failure, "no claude on PATH" unless @claude
-      raise Failure, "the SOP is missing at #{@sop_path}" unless File.file?(@sop_path)
+      preflight!
 
       existing = { "leads" => [] }
       inbox = nil
       unless dry_run
-        inbox = Inbox.new(base_url: @base_url, session: @session)
+        inbox = LeadJob::Inbox.new(base_url: @base_url, session: @session, endpoint: ENDPOINT, hints: HINTS)
         existing = guarded { inbox.fetch }
-        log("lead-sweep: CW Outreach holds #{Array(existing['leads']).size} lead(s)")
+        log("#{name}: CW Outreach holds #{Array(existing['leads']).size} lead(s)")
       end
       write(run_dir, "existing-leads.json", JSON.pretty_generate(existing))
 
-      text = LeadSweep.prompt(sop_text: File.read(@sop_path, encoding: "UTF-8"), today: today, since: since,
-                              existing: existing)
+      text = prompt(sop_text: File.read(@sop_path, encoding: "UTF-8"), today: today, since: since, existing: existing)
       write(run_dir, "prompt.md", text)
       FileUtils.rm_f(File.join(run_dir, "sweep.json"))
-      log("lead-sweep: claude is researching (up to #{@claude_timeout / 60} minutes)")
+      log("#{name}: claude is researching (up to #{@claude_timeout / 60} minutes)")
       result = Researcher.run(claude: @claude, prompt: text, dir: run_dir, timeout: @claude_timeout,
                               source_env: @source_env)
       raise Failure, result.reason unless result.ok
 
-      sweep_file = File.join(run_dir, "sweep.json")
-      raw = Payload.extract(file_text: File.file?(sweep_file) ? File.read(sweep_file, encoding: "UTF-8") : nil,
-                            result_text: result.result_text)
+      raw = LeadJob::Json.read(run_dir, "sweep.json", result.result_text)
       raise Failure, "claude wrote no JSON sweep (no sweep.json, no JSON in its answer)" if raw.nil?
 
       write(run_dir, "raw-output.json", JSON.pretty_generate(raw))
       held = Array(existing["leads"]).filter_map { |l| l["company"] if l.is_a?(Hash) }
-      checked = Payload.validate(raw, batch_id: batch, ran_at: ran_at, today: today, since: since, existing: held)
+      checked = check(raw, batch_id: batch, ran_at: ran_at, today: today, since: since, existing: held)
       unless checked.ok?
         write(run_dir, "errors.txt", "#{checked.errors.join("\n")}\n")
         raise Failure, "the sweep JSON is invalid, nothing was posted (#{checked.errors.size} error(s), " \
@@ -673,23 +400,23 @@ module LeadSweep
       Outcome.new(ok: true, line: line(batch, payload, response, dry_run), run_dir: run_dir)
     end
 
-    def guarded
-      yield
-    rescue Inbox::Error => e
-      raise Failure, e.message
-    end
-
     def line(batch, payload, response, dry_run)
       found = "#{payload['leads'].size} lead(s), #{payload['news'].size} news"
-      return "lead-sweep: ok #{batch} (dry run): #{found} validated, nothing posted" if dry_run
+      return "#{name}: ok #{batch} (dry run): #{found} validated, nothing posted" if dry_run
 
       dup = response["duplicate"] ? " (a repeat batch: nothing new saved)" : ""
-      "lead-sweep: ok #{batch}: #{found} sent; #{response['leads_created'].to_i} new on the bench, " \
+      "#{name}: ok #{batch}: #{found} sent; #{response['leads_created'].to_i} new on the bench, " \
         "#{response['news_created'].to_i} news saved#{dup}"
     end
 
+    def lead_line(lead)
+      return "- **#{lead['company']}** (#{lead['segment']}): #{lead['hook']}" unless lead["news"]
+
+      "- **#{lead['company']}** (#{lead.dig('news', 'published_on')}): #{lead.dig('news', 'headline')}"
+    end
+
     def summary(batch, since, payload, dropped, response, dry_run)
-      out = [ "# Lead sweep #{batch}", "",
+      out = [ "# #{name.capitalize.tr('-', ' ')} #{batch}", "",
               "- Events since: #{since.iso8601}",
               "- Leads found: #{payload['leads'].size}; news on existing leads: #{payload['news'].size}" ]
       if dry_run
@@ -703,113 +430,20 @@ module LeadSweep
         out << "- News with no matching lead: #{unmatched.join('; ')}" unless unmatched.empty?
       end
       out += [ "", "## New leads", "" ]
-      out += payload["leads"].map { |l| "- **#{l['company']}** (#{l.dig('news', 'published_on')}): #{l.dig('news', 'headline')}" }
+      out += payload["leads"].map { |l| lead_line(l) }
       out += [ "", "## News on existing leads", "" ]
       out += payload["news"].map { |n| "- **#{n['company']}** (#{n['published_on']}): #{n['headline']}" }
       out += [ "", "## Dropped by the runner", "", *dropped.map { |d| "- #{d}" } ] unless dropped.empty?
       "#{out.join("\n")}\n"
     end
-
-    def write(dir, name, content)
-      File.write(File.join(dir, name), content.end_with?("\n") ? content : "#{content}\n")
-    end
-
-    def log(line)
-      @log.puts("#{Time.now.utc.iso8601} #{line}")
-      @log.flush if @log.respond_to?(:flush)
-    end
   end
 
   # ---------------------------------------------------------------- launchd
-  # `bin/lead-sweep install|uninstall|status`. The plist in config/launchd is a
-  # TEMPLATE; install fills it and bootstraps it. It runs the fixed-path tooling
-  # copy (<projects>/.agents/bin/lead-sweep) through a login zsh, as
-  # agents-backup does, so ~/.zprofile supplies the agent vault's
-  # OP_SERVICE_ACCOUNT_TOKEN and Homebrew's PATH (claude, op).
-  class LaunchAgent
-    TEMPLATE = File.join(ProjectsRoot::REPO_ROOT, "config/launchd/#{LABEL}.plist")
-
-    def initialize(home: Dir.home, projects: LeadSweep.projects_dir, repo_root: ProjectsRoot::REPO_ROOT,
-                   uid: Process.uid, launchctl: nil, out: $stdout, template: TEMPLATE)
-      @home = home
-      @projects = projects
-      @repo_root = repo_root
-      @uid = uid
-      @launchctl = launchctl || ->(*args) { Open3.capture2e("launchctl", *args) }
-      @out = out
-      @template = template
-    end
-
-    def plist_path = File.join(@home, "Library/LaunchAgents/#{LABEL}.plist")
-    def bin_dir = File.join(@projects, ".agents/bin")
-    def log_path = File.join(@home, "Library/Logs/lead-sweep.launchd.log")
-    def target = "gui/#{@uid}/#{LABEL}"
-
-    def render
-      values = { "LABEL" => LABEL, "BIN" => bin_dir, "HOME" => @home, "PROJECTS" => @projects, "LOG" => log_path }
-      File.read(@template, encoding: "UTF-8").gsub(/\{\{([A-Z_]+)\}\}/) do
-        key = Regexp.last_match(1)
-        raise ArgumentError, "template names unknown {{#{key}}}" unless values.key?(key)
-
-        values[key].to_s.gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;").gsub('"', "&quot;")
-      end
-    end
-
-    def install
-      if @repo_root.include?("/.worktrees/")
-        @out.puts "refused: #{@repo_root} is a task desk. Run #{bin_dir}/lead-sweep install; nothing was installed."
-        return 2
-      end
-      unless File.executable?(File.join(bin_dir, "lead-sweep"))
-        @out.puts "refused: #{bin_dir}/lead-sweep is not installed yet (the production ship installs it); " \
-                  "nothing was installed."
-        return 1
-      end
-
-      FileUtils.mkdir_p(File.dirname(plist_path))
-      FileUtils.mkdir_p(File.dirname(log_path))
-      File.write(plist_path, render)
-      @launchctl.call("bootout", target)
-      output, status = @launchctl.call("bootstrap", "gui/#{@uid}", plist_path)
-      unless status.success?
-        @out.puts "launchctl bootstrap failed: #{output.to_s.strip}. The job is NOT loaded."
-        return 1
-      end
-      @out.puts "installed #{plist_path}: Sundays 18:00 local; run log #{LeadSweep.log_path(ENV, home: @home)}"
-      0
-    end
-
-    def uninstall
-      @launchctl.call("bootout", target)
-      existed = File.exist?(plist_path)
-      FileUtils.rm_f(plist_path)
-      @out.puts existed ? "uninstalled #{LABEL}; removed #{plist_path}" : "#{LABEL} was not installed"
-      0
-    end
-
-    # 0 loaded · 1 installed but not loaded · 3 not installed. A calendar job is
-    # idle between runs, so "loaded" is the healthy state, not "running".
-    def status_report(state: nil)
-      unless File.exist?(plist_path)
-        @out.puts "#{LABEL}: not installed (no #{plist_path})"
-        return 3
-      end
-      output, status = @launchctl.call("print", target)
-      unless status.success?
-        @out.puts "#{LABEL}: installed but not loaded (launchctl print failed)"
-        return 1
-      end
-      runs = output[/^\s*runs = (\d+)/, 1]
-      last_exit = output[/last exit code = (.+)$/, 1]&.strip
-      @out.puts "#{LABEL}: loaded, Sundays 18:00 local#{runs ? "; #{runs} run(s)" : ''}" \
-                "#{last_exit ? "; last exit #{last_exit}" : ''}"
-      last = state&.read || {}
-      @out.puts(last["last_success_at"] ? "last success #{last['last_success_at']} (#{last['last_batch_id']})" : "no successful run recorded yet")
-      if last["last_failure_at"] && (last["last_success_at"].nil? ||
-                                     Time.iso8601(last["last_failure_at"]) > Time.iso8601(last["last_success_at"]))
-        @out.puts "LAST RUN FAILED #{last['last_failure_at']}: #{last['last_failure']}"
-      end
-      0
+  # `bin/lead-sweep install|uninstall|status` (LeadJob::LaunchAgent has the how).
+  class LaunchAgent < LeadJob::LaunchAgent
+    def initialize(home: Dir.home, **options)
+      super(label: LABEL, script: "lead-sweep", template: "#{LABEL}.plist", schedule: "Sundays 18:00 local",
+            run_log: LeadSweep.log_path(ENV, home: home), home: home, **options)
     end
   end
 end

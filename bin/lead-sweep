@@ -76,49 +76,10 @@ when "run"
   # The subscription, never an API key: the child gets an allow-listed environment.
   ENV.delete("ANTHROPIC_API_KEY")
 
-  # The log file always; the terminal too when a person runs it by hand.
-  log_path = LeadSweep.log_path
-  FileUtils.mkdir_p(File.dirname(log_path))
-  log_file = File.open(log_path, "a")
-  log = Object.new
-  log.define_singleton_method(:puts) do |line|
-    log_file.puts(line)
-    log_file.flush
-    $stdout.puts(line) if $stdout.tty?
-  end
-
-  bin = __dir__
-  keep_awake = lambda do |action|
-    next if ENV["LEAD_SWEEP_KEEP_AWAKE"] == "off"
-
-    args = if action == :start
-             [ "start", "--by", "lead-sweep", "--reason", "weekly CW warm-lead sweep (bin/lead-sweep run)", "--for", "45m" ]
-           else
-             [ "stop", "--by", "lead-sweep" ]
-           end
-    system(File.join(bin, "keep-awake"), *args, out: File::NULL, err: File::NULL)
-    if action == :start
-      # The lease lasts 45 minutes; a sweep can run 90. Renew it while we run.
-      $lead_sweep_renewer = Thread.new do
-        loop do
-          sleep(20 * 60)
-          system(File.join(bin, "keep-awake"), "renew", "--by", "lead-sweep", "--for", "45m",
-                 out: File::NULL, err: File::NULL)
-        end
-      end
-    else
-      $lead_sweep_renewer&.kill
-    end
-  end
-
-  notifier = lambda do |line|
-    next if ENV["LEAD_SWEEP_NOTIFY"] == "off" || !File.executable?("/usr/bin/osascript")
-
-    # The line travels as an osascript ARGUMENT, never interpolated into the script.
-    system("/usr/bin/osascript", "-e", "on run argv",
-           "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run",
-           "Lead Sweep", line, out: File::NULL, err: File::NULL)
-  end
+  log = LeadJob.logger(LeadSweep.log_path)
+  keep_awake = LeadJob.keep_awake(bin: __dir__, by: "lead-sweep", off: ENV["LEAD_SWEEP_KEEP_AWAKE"] == "off",
+                                  reason: "weekly CW warm-lead sweep (bin/lead-sweep run)")
+  notifier = LeadJob.notifier("Lead Sweep", off: ENV["LEAD_SWEEP_NOTIFY"] == "off")
 
   session = ToolSession::Client.new(soul: LeadSweep::SOUL, tool: LeadSweep::TOOL, caller: "bin/lead-sweep run")
 

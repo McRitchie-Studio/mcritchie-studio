@@ -1,0 +1,76 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/validate run [--dry-run]
+# bin/validate poll [--dry-run]
+# bin/validate install | uninstall | status
+#
+# Checks Commercial Welding's unvalidated leads, on Alex McRitchie's Mac, and posts
+# one verdict a lead to https://commercialwelding.llc/_studio/lead_validation, with
+# a reason and checked_by "validate". It never shares a session with bin/research.
+# SOP, which is also the prompt: docs/agents/agents/alex/sops/validate.md. Library:
+# bin/lib/lead_validate.rb.
+#
+#   run        website requests and researched leads.
+#   poll       website requests only: one GET, and Claude starts only when a new
+#              request waits.
+#   --dry-run  no session, no GET, no POST, no state change: Claude checks two
+#              made-up leads, and the run folder holds what it wrote.
+#
+# `install` loads two launchd jobs: `run` on even days at 04:30 local, and `poll`
+# every 15 minutes. Alex McRitchie runs it himself (a launchd job is persistence),
+# from the fixed-path copy:
+#   /Users/alex/projects/.agents/bin/validate install
+#
+# Files: <projects>/.agents/epics/lead-validation/. Log: ~/Library/Logs/validate.log.
+#
+#   VALIDATE_ROOT, VALIDATE_LOG, VALIDATE_BASE_URL  overrides (tests)
+#   TOOL_SESSION_HUB_URL                            the hub that mints (tests)
+#   VALIDATE_KEEP_AWAKE=off, VALIDATE_NOTIFY=off    skip the hold or the notification
+#
+# Exit: 0 ok · 1 the pass failed (one line says why) · 2 usage · 3 status: not installed.
+
+require_relative "lib/process_encoding"
+ProcessEncoding.force_utf8!
+
+require_relative "lib/cli_arg_guard"
+require_relative "lib/lead_validate"
+
+USAGE = <<~TEXT
+  Usage:
+    bin/validate run [--dry-run]
+    bin/validate poll [--dry-run]
+    bin/validate install | uninstall | status
+TEXT
+
+command = ARGV.first
+spec = case command
+       when "run", "poll" then { bool: %w[--dry-run] }
+       when "install", "uninstall", "status" then {}
+       end
+if spec.nil?
+  CliArgGuard.guard!(ARGV, program: "bin/validate", usage: USAGE, consequence: "nothing ran or was installed.")
+  warn USAGE
+  exit 2
+end
+parsed = CliArgGuard.guard!(ARGV.drop(1), program: "bin/validate #{command}", usage: USAGE,
+                                          consequence: "nothing ran or was installed.", **spec)
+
+case command
+when "install" then exit LeadValidate::LaunchAgents.new.install
+when "uninstall" then exit LeadValidate::LaunchAgents.new.uninstall
+when "status" then exit LeadValidate::LaunchAgents.new.status_report(root: LeadValidate.out_root)
+when "run", "poll"
+  base_url = ENV["VALIDATE_BASE_URL"].to_s.strip
+  outcome = LeadValidate::Runner.new(
+    session: ToolSession::Client.new(soul: LeadJob::SOUL, tool: LeadJob::TOOL, caller: "bin/validate #{command}"),
+    claude: LeadJob::Claude.which,
+    base_url: base_url.empty? ? LeadJob::BASE_URL : base_url,
+    log: LeadJob.logger(LeadValidate.log_path),
+    keep_awake: LeadJob.keep_awake(bin: __dir__, by: "validate", reason: "CW lead validation (bin/validate #{command})",
+                                   off: ENV["VALIDATE_KEEP_AWAKE"] == "off"),
+    notifier: LeadJob.notifier("Lead Validation", off: ENV["VALIDATE_NOTIFY"] == "off")
+  ).public_send(command, dry_run: parsed.bool?("--dry-run"))
+  (outcome.ok ? $stdout : $stderr).puts(outcome.line) unless $stdout.tty?
+  exit(outcome.ok ? 0 : 1)
+end

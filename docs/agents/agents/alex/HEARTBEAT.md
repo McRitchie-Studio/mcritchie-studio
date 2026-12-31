@@ -32,6 +32,8 @@ Five more of Alex's SOPs run only when Alex McRitchie names them, or on a schedu
   doc and slide templates, tracker, from one spec (`bin/marketing-kit`).
 - [`lead-sweep`](sops/lead-sweep.md) - the weekly Commercial Welding warm-lead research. `bin/lead-sweep`
   runs it each Sunday at 18:00 and posts new leads to the CW Outreach bench.
+- [`research`](sops/research.md) - find new Commercial Welding leads by buyer group (odd days, 04:30).
+- [`validate`](sops/validate.md) - check each lead and post a verdict (even days; website leads in 15 minutes).
 - [`email-to-prospect`](sops/email-to-prospect.md) - turn a quote email in team@commercialwelding.llc into a
   Commercial Welding prospect, after Alex McRitchie's go (`bin/email-to-prospect` in commercial-welding).
 

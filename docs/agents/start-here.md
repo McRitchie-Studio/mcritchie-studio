@@ -102,6 +102,8 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Alex `launch-warmup` SOP (gated rollout of a new app, domain or email list) | `mcritchie-studio/docs/agents/agents/alex/sops/launch-warmup.md` |
 | Alex `lead-sweep` SOP (weekly warm-lead research for Commercial Welding, posted to the CW Outreach bench) | `mcritchie-studio/docs/agents/agents/alex/sops/lead-sweep.md` |
 | Alex `marketing-kit` SOP (build a brand's marketing kit (guidelines PDF, doc and slide templates, tracker) in Drive from one spec) | `mcritchie-studio/docs/agents/agents/alex/sops/marketing-kit.md` |
+| Alex `research` SOP (find new Commercial Welding leads by buyer group and post them to CW Outreach, unvalidated) | `mcritchie-studio/docs/agents/agents/alex/sops/research.md` |
+| Alex `validate` SOP (check each unvalidated Commercial Welding lead against its sources and post one verdict) | `mcritchie-studio/docs/agents/agents/alex/sops/validate.md` |
 | `Avi Heartbeat` launcher | `mcritchie-studio/docs/agents/agents/avi/HEARTBEAT.md` |
 | Avi `arbitrate-block` SOP (a builder contested a review block; Avi rules) | `mcritchie-studio/docs/agents/agents/avi/sops/arbitrate-block.md` |
 | Avi `deploy-with-task` SOP | `mcritchie-studio/docs/agents/agents/avi/sops/deploy-with-task.md` |
