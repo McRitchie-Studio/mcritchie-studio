@@ -277,8 +277,7 @@ The production ship's `install --if-changed` refresh does nothing on a Mac with
 no plist installed, so ships from the laptop never reinstall the agents there.
 The laptop could later become a registered standby
 ([`agent-dispatcher`](agent-dispatcher.md), "Standby on a second machine"); that
-is a separate decision. A standby also shares the hub's job queue (the same SOP,
-"Two Macs, one queue").
+is a separate decision. It would share the hub's [job queue](../../../system/work-queue.md).
 
 ## Rollback
 

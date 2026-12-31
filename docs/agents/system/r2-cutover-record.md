@@ -5,8 +5,7 @@
 
 The record of the two public-object cutovers from AWS S3 to Cloudflare R2
 (asset-library Wave 2, [`asset-library-plan.md`](asset-library-plan.md)): what ran,
-what was measured, and the step 7 checklist that was owed around 2026-10-07
-(done; see **Close-out** below).
+what was measured, and how it closed (**Close-out** below).
 Industries and moms-app followed the plan's recipe earlier; this page covers the
 two apps whose objects are public and which needed the DNS move first.
 
@@ -45,9 +44,6 @@ here:
 - The undo for a delete is now the trash (three days, `StudioTrashS3`) and the
   nightly backup (30 days), not an S3 mirror.
 
-The **Step 7** and **Still owed** sections are kept as written; the QA passes
-and the DeskCapture move they list are done.
-
 ## Close-out — 2026-10-11
 
 The move is complete as of 2026-10-11 09:20 MDT.
@@ -70,17 +66,6 @@ The move is complete as of 2026-10-11 09:20 MDT.
   embed their URLs.
 - The rest of the AWS exit, and what Alex McRitchie kept: the plan's
   [Wave 7 record](asset-library-plan.md#wave-7--the-aws-exit-record).
-
-## Where each app stood, 2026-09-30
-
-| App | Heroku | Stage | Since | Release |
-|---|---|---|---|---|
-| `mcritchie-studio` | `mcritchie-studio` | `STUDIO_S3_BACKEND=r2`, `ACTIVE_STORAGE_BACKEND=mirror_to_s3` | 2026-09-30 | v530 |
-| `turf-monster` | `turf-monster-mainnet` | `STUDIO_S3_BACKEND=r2`, `ACTIVE_STORAGE_BACKEND=mirror_to_s3` | 2026-09-30 | v297 |
-
-Both serve public objects from `assets.<domain>` (`R2_PUBLIC_URL`), R2 is the
-Active Storage primary, and every Active Storage write is still mirrored to S3.
-QA (`mcritchie-studio-qa`, `turf-monster-qa`) is untouched and still on S3.
 
 ## Rules that apply to both
 
@@ -137,44 +122,8 @@ rewrite step.
 | 5. Re-scan for stored bucket URLs: the pre-step-1 column scan less its per-service lines (`.bucket` raises on a `MirrorService`), run at `r2`/`mirror_to_r2` | 0 URLs naming either bucket or the assets domain (only 251 old Redis errors in `error_logs` mention `amazonaws.com`); no record of the runbook's `SiteSetting.bust_og_defaults_cache!`, a no-op today |
 | 6. `ACTIVE_STORAGE_BACKEND=mirror_to_s3` | v297; probe on R2 at once and mirrored to S3; a contest image's signed URL answers 200 |
 
-## Step 7 — owed around 2026-10-07 (Steffon)
+## Cut on 2026-12-31
 
-For each app, after a clean week (no Active Storage job in retry, dead, or
-failed; `/up` 200):
-
-1. **Final copy, Active Storage keys only**, with metadata:
-   `rclone copy -M --update --files-from <keys> s3:<bucket> r2:<bucket>`, where
-   `<keys>` is `ActiveStorage::Blob.pluck(:key)` from a one-off dyno. Not the
-   whole bucket: after step 4, `Studio::S3` writes and deletes happen only on
-   R2, so a whole-bucket copy would resurrect deleted objects.
-2. **Pre-check `r2`** on a one-off dyno, then set `ACTIVE_STORAGE_BACKEND=r2`.
-   Hub: confirm no pending or failed `ActiveStorage::MirrorJob` in Solid Queue
-   first. Turf: none in Sidekiq retry or dead.
-3. **Hub only:** a last `s3_urls:rewrite` dry run, expecting all 0.
-4. **Enable nightly backups** per [`r2-backup`](../agents/steffon/sops/r2-backup.md):
-   its §2 Enable creates the `<app>-backup` bucket and the `r2-<app>-backup`
-   token; then repo secrets `R2_BACKUP_<APP>_*`, a row in the workflow matrix,
-   and its §5 drill.
-5. Update this page and the census in
-   [`../modules/object-storage.md`](../modules/object-storage.md).
-
-**Rollback after step 7** (R2 alone): `rclone copy -M --update` R2 → S3 for all
-blob keys first (new uploads exist only on R2), then set
-`ACTIVE_STORAGE_BACKEND=mirror_to_s3`. Rolling back `Studio::S3` as well needs
-the step 4 reverse copy above.
-
-## Still owed
-
-- **QA passes.** `mcritchie-studio-qa` and `turf-monster-qa` both hold no AWS
-  keys (measured on one-off dynos 2026-09-30), so there is no mirror stage to
-  run: each goes `s3` → `r2` in one move on its dev bucket. Each needs a public
-  URL on its R2 dev bucket (for example `assets-dev.<domain>`, never the
-  production domain), a catch-up `rclone copy -M` of the dev bucket, a
-  key-presence check, and one `config:set` of all six variables (`R2_ENDPOINT`,
-  `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL`,
-  `STUDIO_S3_BACKEND=r2`, `ACTIVE_STORAGE_BACKEND=r2`) after a one-off-dyno
-  pre-check.
-- **DeskCapture** stays on its own S3 bucket (`mcritchie-studio-desk`) until
-  `DESK_CAPTURE_BACKEND=r2`, a separate step in the plan's open decisions.
-- **AWS keys stay** on both apps until the AWS exit: the S3 half of the mirror
-  and DeskCapture still use them.
+The step 7 checklist, the mid-move table and the "still owed" list were cut: all of it is
+done (**Close-out**). Read them with
+`git show d4415d685414:docs/agents/system/r2-cutover-record.md`.

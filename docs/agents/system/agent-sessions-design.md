@@ -231,9 +231,8 @@ through the conductor, not the API.
 **The API is rate-limited** (`config/initializers/rack_attack.rb`). A call is
 counted by its bearer token (600 a minute), a call with no token by its address
 (120 a minute), and one address by a ceiling of 1,800 a minute. Ten refused
-exchanges of the secret from one address inside a minute bar that address from
-`POST /api/v1/auth` for the next minute; a correct exchange is never counted. A
-limited call answers 429 with `Retry-After`.
+exchanges of the secret from one address in a minute bar it from `POST /api/v1/auth`
+for the next minute; a correct one is never counted. A limited call answers 429 with `Retry-After`.
 
 | Transition | Who may make it under a session | Checked |
 |---|---|---|

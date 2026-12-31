@@ -47,10 +47,9 @@ Alex McRitchie starts this SOP by saying only `agent-dispatcher`. Run this defau
 
 Never start a second copy with `bin/dispatcher run` while the service is
 installed: two primaries split the messages and nobody can tell which one
-answered. A second Mac is registered as a standby first
-([Two Macs, one queue](#two-macs-one-queue)). `bin/dispatcher install`, `status` and `uninstall` are allow-listed in
-Alex McRitchie's `~/.claude/settings.json` and need no prompt; `bin/agent-inbox` and the log
-reads are not allow-listed.
+answered. A second Mac is registered as a standby first (below); it then shares the
+[job queue](../../../system/work-queue.md#two-macs-one-queue). `bin/dispatcher install`, `status` and
+`uninstall` need no prompt; `bin/agent-inbox` and the log reads are not allow-listed.
 
 ## The split: read this before running anything
 
@@ -134,8 +133,7 @@ Run from the hub's primary checkout, which the release moves to the shipped
 code. `bin/dispatcher install`, `status` and `uninstall` are allow-listed in Alex McRitchie's
 `~/.claude/settings.json`, by bare name from the hub and by the absolute path
 `<projects>/mcritchie-studio/bin/dispatcher`, so Steffon installs and repairs the
-service with no permission prompt. The rules were added by hand on 2026-10-14;
-they are now tracked in `config/claude_allow_rules.json`, and the services phase
+service with no permission prompt. The rules are tracked in `config/claude_allow_rules.json`, and the services phase
 merges them into the user settings on every build (`bin/local-services
 allow-rules`: adds only, keeps every other key and rule). Nothing
 else is: `install --if-changed` belongs to the ship, and `run` belongs to launchd. The dispatcher runs from the checkout it was installed from; `install`
@@ -167,8 +165,8 @@ A release needs no step from anyone, two mechanisms between them:
 - **New code restarts it by itself.** At startup the dispatcher digests its own
   files: `bin/dispatcher`, every file it required from the repo
   (`bin/lib/agent_dispatcher.rb`, `agent_mailbox.rb`, `agent_api.rb`,
-  `cli_arg_guard.rb` and what they load) and `config/agent_routes.yml`
-  (`AgentMailbox::CodeFingerprint`). It re-reads the digest on the minute ping. A new
+  `cli_arg_guard.rb` and what they load) and its config, `config/work_queue.yml`
+  included (`AgentMailbox::CodeFingerprint`). It re-reads the digest on the minute ping. A new
   digest seen on two checks in a row (so a checkout read half-way through a move
   cannot start a restart loop) logs one line,
   `code changed (<old> -> <new>); restarting on the new code: …`, stops claiming,
@@ -294,46 +292,14 @@ gateway is failing before READY, so read the worker log's
 | **Unrouted**: a reply to a kept message that named no soul | The row reads `unrouted` | Nothing: it addressed no agent. A message that addresses nobody is not stored at all. Routing changes go through `discord-bot-setup` |
 | **Held**: someone asked why an agent did not answer, or the row reads `held` | `/admin/agent_messages?status=held` or `bin/agent-inbox list --status held`; the row's event says why: `held`, the owner-only guard (the sender's role is not one `config/agent_answerers.yml` answers, owner only today), or `confirm_refused`, a non-owner's `go`, `no` or `change:` on an open proposal (only the owner confirms). No claim will ever take either ([loop doc](../../../system/agent-message-loop.md), "Held") | Leave it, unless Alex McRitchie wants it answered. To answer that one message: **Release and answer** on its page (admin), or `bin/rails agent_people:release MESSAGE=<id>` on the hub. To answer a sender for good: only if Alex McRitchie says so, give them an answered role (the **Wrong audience** row); to answer a whole role, add it to the yml and ship it. Never flip the status by hand |
 
-## Two Macs, one queue
-
-Beside the messages, the dispatcher works the hub's shared job queue
-([`work-queue.md`](../../../system/work-queue.md)). There is nothing to install.
-
-| | Chat messages | Jobs |
-|---|---|---|
-| The primary Mac | answers them all | takes the next one |
-| A standby Mac | none while the primary pings; after that, only its registered domains | takes the next one |
-
-One Mac holds a job at a time, for 10 minutes, and renews it while it runs. If a
-Mac dies or sleeps, the other takes the job when the lease lapses. The late Mac's
-result is refused. With both Macs off, jobs wait.
-
-To add a second Mac that shares the jobs and never answers a chat, follow the
-standby steps below and register it with `DOMAINS=none` in step 4. Do not leave
-two primaries running: they would split the chats.
-
-**Check it**, on the hub: `heroku run -a mcritchie-studio --no-tty -- bin/rails
-work_items:check` queues one harmless job, and `work_items:list` shows it `done`
-within about two minutes, with the Mac that ran it.
-
-| Log line | Means |
-|---|---|
-| `work #N claimed (<kind>, attempt 1)`, `work #N done` | A job ran |
-| `work #N given back (<code>)` | It failed here. This Mac leaves that kind alone for 5 minutes; either Mac may retry it |
-| `work #N dropped: its claim is over (NOT_HOLDER)` | This Mac lost the job while it slept. The other Mac has it |
-| `work claim failed (HTTP …)` | The hub did not answer. It tries again after the next ping; chat is unaffected |
-| `work lane off after <Class>; chat goes on` | A bug in the lane. Jobs stop on this Mac until it restarts; file it |
-
 ## Standby on a second machine
 
 A standby dispatcher on Alex McRitchie's work machine takes over a warm domain's session
 when this Mac's lease lapses, and hands it back between turns
 ([loop doc](../../../system/agent-message-loop.md), "Warm sessions"). The code
-ships; **nothing is registered**, so today there is one dispatcher and the rule
-above stands: never a second copy unless it is registered as a standby first.
-To answer chats it needs a domain with `warm_session: true` (a reviewed config
-change); for jobs only it needs none. Either way it needs Alex McRitchie's
-OK to install on the work machine. The setup:
+ships; **nothing is registered** today. To answer chats it needs a domain with
+`warm_session: true` (a reviewed config change); for shared jobs only, it needs none.
+Either way it needs Alex McRitchie's OK to install on the work machine. The setup:
 
 1. On the work machine: clone the hub to `/Users/<user>/projects/mcritchie-studio`,
    `bundle install`, and sign the `claude` CLI in to the same claude.ai account
@@ -347,8 +313,8 @@ OK to install on the work machine. The setup:
 3. Let it ping once so the board knows its host: `bin/dispatcher run` in a
    terminal for a minute, then Ctrl-C. Until step 4 it is a primary, so do this
    while this Mac's dispatcher is paused or stopped, never alongside it.
-4. Register it on the hub (for jobs only, `DOMAINS=none`; its short hostname is the `host=` that
-   `bin/rails agent_dispatchers:list` shows):
+4. Register it on the hub (its short hostname is the `host=` that
+   `bin/rails agent_dispatchers:list` shows), with `DOMAINS=none` for jobs only:
    `heroku run -a mcritchie-studio --no-tty -- bin/rails agent_dispatchers:role HOST=<host> ROLE=standby DOMAINS=mcritchie_studio`.
    Only warm domains are accepted. `ROLE=primary` undoes it.
 5. `bin/dispatcher install` there, as on this Mac. Its log reads `board role:

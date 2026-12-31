@@ -82,7 +82,8 @@ It answers 201 for a new item, 200 for a known one, and 422 with a code
   finished job is reported soon: about 12 requests a minute instead of 3, one at a
   time. Each request holds a database connection only while its query runs.
 - **Chat first.** At most 2 jobs run beside the chats, inside the shared cap of 5,
-  and a job starts only while a slot stays free for the next chat. Board calls for
+  and a job starts only while a slot stays free for the next chat. So with 2 jobs
+  running, 3 chats are answered at once and a fourth waits for a slot. Board calls for
   jobs run on their own thread, and each job is its own process. A fault in the
   lane switches the lane off and leaves chat as it was.
 - **Pauses.** A failed job rests its kind for 5 minutes on that Mac. A usage limit
@@ -91,6 +92,29 @@ It answers 201 for a new item, 200 for a known one, and 422 with a code
 - **New code.** The dispatcher waits up to 15 minutes for running jobs before it
   restarts, and answers chat meanwhile. A job still running then is stopped and
   given back with its attempt.
+
+## Two Macs, one queue
+
+| | Chat messages | Jobs |
+|---|---|---|
+| The primary Mac | answers them all | takes the next one |
+| A standby Mac | none while the primary pings; after that, only its registered domains | takes the next one |
+
+To add a second Mac, follow
+[`agent-dispatcher`](../agents/steffon/sops/agent-dispatcher.md#standby-on-a-second-machine)
+and register it with `DOMAINS=none`, so that it takes jobs and never a chat. Two
+primaries would split the chats.
+
+Check it: `heroku run -a mcritchie-studio --no-tty -- bin/rails work_items:check` queues
+one harmless job, and `work_items:list` shows it `done` within about two minutes, with
+the Mac that ran it. The log on each Mac says what happened:
+
+| Log line | Means |
+|---|---|
+| `work #N given back (<code>)` | It failed here; either Mac may retry it |
+| `work #N dropped: its claim is over (NOT_HOLDER)` | This Mac slept and lost the job; the other has it |
+| `work claim failed (HTTP …)` | The hub did not answer; it tries again after the next ping |
+| `work lane off after <Class>; chat goes on` | A bug in the lane. Jobs stop on this Mac until it restarts; file it |
 
 ## Schedules
 
