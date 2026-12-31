@@ -30,6 +30,9 @@ module MarketingKit
       ARCHIVE => "Superseded files. Move, never delete"
     }.freeze
 
+    # The kit's own list of templates names the agreement it builds: a lease kit's says Lease Agreement.
+    def self.for_offering(text, spec) = spec.offering == "lease" ? text.sub("Services Agreement", "Lease Agreement") : text
+
     def self.top_level(path) = path.split("/").first
 
     # Every kit template is named "<SHORT> <Kind> Template" (MS Sheet Template,
@@ -37,7 +40,7 @@ module MarketingKit
     # person or agent, reads what it is from the name alone. Alex McRitchie's
     # naming ruling, 2026-11-10.
     TEMPLATE_KINDS = { doc: "Doc", proposal: "Proposal", slides: "Slides", sheet: "Sheet", process: "Process Standard", rates: "Rate Sheet",
-                       agreement: "Services Agreement", terms: "Terms of Service" }.freeze
+                       agreement: "Services Agreement", lease: "Lease Agreement", terms: "Terms of Service" }.freeze
 
     def self.template_name(short, kind) = "#{short} #{TEMPLATE_KINDS.fetch(kind)} Template"
 
@@ -61,7 +64,7 @@ module MarketingKit
     # The name a template carried before that ruling ("MS Template — General"),
     # which the publisher renames in place so links and gallery entries survive.
     LEGACY_KIND = { "Doc" => "General", "Proposal" => "Proposal", "Slides" => "Slides", "Sheet" => "Sheet", "Process Standard" => "Process Standard", "Rate Sheet" => "Rate Sheet",
-                    "Services Agreement" => "Services Agreement", "Terms of Service" => "Terms of Service" }.freeze
+                    "Services Agreement" => "Services Agreement", "Lease Agreement" => "Lease Agreement", "Terms of Service" => "Terms of Service" }.freeze
 
     def self.legacy_template_name(name)
       m = name.match(/\A(\w+) (#{TEMPLATE_KINDS.values.join('|')}) Template\z/) or return nil

@@ -100,6 +100,8 @@ module MarketingKit
       end
       { services_agreement: [ServicesAgreementTemplate, :agreement, "Services agreement%s: the parties, the clauses and a signature " \
                                                                        "block for each party. Fill the [fields]"],
+        lease_agreement: [LeaseAgreementTemplate, :lease, "Lease agreement%s: the parties, the key terms, the clauses and a signature " \
+                                                          "block for each party. Fill the [fields]"],
         terms_document: [TermsTemplate, :terms, "Terms of service%s, on one page, for work done on a work order. Update the revised date"] }
         .each do |key, (klass, kind, about)|
           section = spec.public_send(key) or next
