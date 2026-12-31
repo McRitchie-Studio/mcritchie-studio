@@ -139,7 +139,7 @@ class LeadJobsRunTest < Minitest::Test
 
   # CW: lists the leads still waiting; a verdict takes a lead off the list unless
   # it leaves it unvalidated, and its reason comes back as rule_notes.
-  def validate_door(leads, post: nil, **options)
+  def validate_door(leads, post: nil, refuse: nil, **options)
     @leads = leads.map(&:dup)
     gets = 0
     @door = StubCwDoor.new(**options) do |method, body|
@@ -147,7 +147,7 @@ class LeadJobsRunTest < Minitest::Test
         @on_get&.call(gets += 1)
         next [ 200, { "leads" => @leads } ]
       end
-      next post if post
+      next post if post && (refuse.nil? || JSON.parse(body)["id"] == refuse)
 
       verdict = JSON.parse(body)
       row = @leads.find { |r| r.values_at("kind", "id") == verdict.values_at("kind", "id") }
@@ -262,6 +262,13 @@ class LeadJobsRunTest < Minitest::Test
     outcome = validator.run
     refute outcome.ok
     assert_match(/answered 422 \(CW refused the verdict; reason is too long\)/, outcome.line)
+  end
+
+  def test_a_verdict_cw_refuses_does_not_stop_the_other_leads
+    validate_door([ WEBSITE, WEBSITE.merge("id" => 13), RESEARCH, RESEARCH.merge("id" => 14) ], refuse: 12, post: [ 422, { "error" => "bad row" } ])
+    outcome = validator.run
+    refute outcome.ok
+    assert_match(/website:12: .*422.*and 1 more.*2 validated/, outcome.line)
   end
 
   def test_validate_renews_an_ended_session_once_and_stops_on_a_refusal

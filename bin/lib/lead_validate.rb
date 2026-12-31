@@ -429,6 +429,7 @@ module LeadValidate
 
     def post(rows, verdicts, now, done)
       waiting = fetch.to_h { |row| [ LeadValidate.key(row), LeadValidate.digest(row) ] }
+      refused = []
       rows.each do |row|
         key = LeadValidate.key(row)
         verdict = verdicts.find { |v| LeadValidate.key(v) == key }
@@ -439,6 +440,8 @@ module LeadValidate
         begin
           @inbox.post(verdict)
         rescue LeadJob::Inbox::Error => e
+          # A 422 is about this lead only: the others still get their verdicts.
+          next refused << "#{key}: #{e.message}" if e.code == "422"
           raise DoorFailure, e.message unless e.code == "404"
 
           @ledger.forget!(row)
@@ -448,6 +451,7 @@ module LeadValidate
         @ledger.verdict!(row, verdict["status"], now: now)
         done[:posted] << verdict
       end
+      raise Failure, refused.join("; ") if refused.any?
     end
 
     def counted(verdicts)
