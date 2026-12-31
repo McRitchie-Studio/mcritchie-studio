@@ -169,7 +169,7 @@ class StateStoreContainmentTest < Minitest::Test
     "bin/lib/keep_awake.rb" => [:ruby, "the shared keep-the-Mac-awake hold: location is PRIVATE and dir, the " \
                                        "one seam every state, lock, history and indicator path hangs off, " \
                                        "enforce!s"],
-    "bin/lib/lead_sweep.rb" => [:ruby, "the weekly CW lead sweep's run folders and state.json: store_location is " \
+    "bin/lib/lead_job.rb" => [:ruby, "the CW lead jobs' run folders and state files (lead-sweep, research, validate): store_location is " \
                                        "PRIVATE and out_root, the one seam every run path hangs off, enforce!s"],
     "bin/lib/saddle_eval.rb" => [:ruby, "the saddle evals' run folders and quiz.json: store_location is PRIVATE; " \
                                         "out_root, the one seam every path hangs off, enforce!s, and quiz_state " \
@@ -267,10 +267,10 @@ class StateStoreContainmentTest < Minitest::Test
     "bin/agents-backup" => {
       "default_sources" => "READ — the roots a backup copies FROM; nothing writes under them"
     },
-    "bin/lib/lead_sweep.rb" => {
+    "bin/lib/lead_job.rb" => {
       "store_location" => "BUILDER — private; out_root launders it, and every run path is built from out_root",
       "bin_dir" => "READ — the fixed tooling path (<projects>/.agents/bin) the plist names; install only " \
-                   "checks that lead-sweep is executable there and writes nothing under it"
+                   "checks that the job's script is executable there and writes nothing under it"
     },
     "bin/lib/saddle_eval.rb" => {
       "store_location" => "BUILDER — private; out_root launders it",

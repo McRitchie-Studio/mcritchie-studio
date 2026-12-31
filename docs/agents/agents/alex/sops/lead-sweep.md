@@ -116,7 +116,8 @@ exactly as the run lists it. Do not add a held lead again.
 
 ## The weekly runner
 
-`bin/lead-sweep` runs this SOP on Alex McRitchie's Mac. Library: `bin/lib/lead_sweep.rb`.
+`bin/lead-sweep` runs this SOP on Alex McRitchie's Mac. Library: `bin/lib/lead_sweep.rb`,
+on `bin/lib/lead_job.rb`, which [`research`](research.md) and [`validate`](validate.md) share.
 
 | Step | What happens |
 |---|---|

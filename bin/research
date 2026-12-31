@@ -1,0 +1,80 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/research run [--dry-run] [--since YYYY-MM-DD]
+# bin/research install | uninstall | status
+#
+# Finds new companies for Commercial Welding to call, on Alex McRitchie's Mac, and
+# posts them to https://commercialwelding.llc/_studio/outreach_sweep, where they
+# land on the CW Outreach bench as unvalidated. bin/validate checks them, in a
+# session of its own. SOP, which is also the prompt:
+# docs/agents/agents/alex/sops/research.md. Library: bin/lib/lead_research.rb, on
+# bin/lead-sweep's runner.
+#
+#   --dry-run  no session, no GET, no POST, no state change: Claude still
+#              researches, and the run folder holds the checked payload.
+#   --since    take news on held companies from this day on (default: the day of
+#              the last successful run, else 10 days back).
+#
+# `install` loads the launchd job: odd days at 04:30 local. Alex McRitchie runs it
+# himself (a launchd job is persistence), from the fixed-path copy:
+#   /Users/alex/projects/.agents/bin/research install
+#
+# Files: <projects>/.agents/epics/lead-research/. Log: ~/Library/Logs/research.log.
+#
+#   RESEARCH_ROOT, RESEARCH_LOG, RESEARCH_BASE_URL  overrides (tests)
+#   TOOL_SESSION_HUB_URL                            the hub that mints (tests)
+#   RESEARCH_KEEP_AWAKE=off, RESEARCH_NOTIFY=off    skip the hold or the notification
+#
+# Exit: 0 ok · 1 the run failed (one line says why) · 2 usage · 3 status: not installed.
+
+require_relative "lib/process_encoding"
+ProcessEncoding.force_utf8!
+
+require_relative "lib/cli_arg_guard"
+require_relative "lib/lead_research"
+
+USAGE = <<~TEXT
+  Usage:
+    bin/research run [--dry-run] [--since YYYY-MM-DD]
+    bin/research install | uninstall | status
+TEXT
+
+command = ARGV.first
+spec = case command
+       when "run" then { value: %w[--since], bool: %w[--dry-run] }
+       when "install", "uninstall", "status" then {}
+       end
+if spec.nil?
+  CliArgGuard.guard!(ARGV, program: "bin/research", usage: USAGE, consequence: "nothing ran or was installed.")
+  warn USAGE
+  exit 2
+end
+parsed = CliArgGuard.guard!(ARGV.drop(1), program: "bin/research #{command}", usage: USAGE,
+                                          consequence: "nothing ran or was installed.", **spec)
+
+case command
+when "install" then exit LeadResearch::LaunchAgent.new.install
+when "uninstall" then exit LeadResearch::LaunchAgent.new.uninstall
+when "status"
+  exit LeadResearch::LaunchAgent.new.status_report(state: LeadJob::State.new(File.join(LeadResearch.out_root, "state.json")))
+when "run"
+  since = parsed.first("--since")
+  if since && !(Date.iso8601(since) rescue nil)
+    warn "bin/research: --since takes YYYY-MM-DD (got #{since.inspect}); nothing ran."
+    exit 2
+  end
+
+  base_url = ENV["RESEARCH_BASE_URL"].to_s.strip
+  outcome = LeadResearch::Runner.new(
+    session: ToolSession::Client.new(soul: LeadJob::SOUL, tool: LeadJob::TOOL, caller: "bin/research run"),
+    claude: LeadJob::Claude.which,
+    base_url: base_url.empty? ? LeadJob::BASE_URL : base_url,
+    log: LeadJob.logger(LeadResearch.log_path),
+    keep_awake: LeadJob.keep_awake(bin: __dir__, by: "research", reason: "CW lead research (bin/research run)",
+                                   off: ENV["RESEARCH_KEEP_AWAKE"] == "off"),
+    notifier: LeadJob.notifier("Lead Research", off: ENV["RESEARCH_NOTIFY"] == "off")
+  ).run(dry_run: parsed.bool?("--dry-run"), since: since)
+  (outcome.ok ? $stdout : $stderr).puts(outcome.line) unless $stdout.tty?
+  exit(outcome.ok ? 0 : 1)
+end

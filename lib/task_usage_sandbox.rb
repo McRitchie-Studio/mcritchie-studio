@@ -126,9 +126,12 @@ module TaskUsageSandbox
     # flock, history.log, op-probe.log + op-probe.noted, the compiled menu-bar
     # indicator)
     "keep-awake" => %w[MCR_KEEP_AWAKE_DIR CLAUDE_PROJECTS_DIR],
-    # bin/lib/lead_sweep.rb — the weekly CW lead sweep's run folders and state.json
-    # (<projects>/.agents/epics/lead-sweeps)
+    # bin/lib/lead_job.rb (LeadJob.out_root) — the CW lead jobs' run folders and state
+    # files, each in <projects>/.agents/epics/<store>: the weekly sweep, bin/research
+    # and bin/validate
     "lead-sweeps" => %w[LEAD_SWEEP_ROOT CLAUDE_PROJECTS_DIR],
+    "lead-research" => %w[RESEARCH_ROOT CLAUDE_PROJECTS_DIR],
+    "lead-validation" => %w[VALIDATE_ROOT CLAUDE_PROJECTS_DIR],
     # bin/lib/saddle_eval.rb — the saddle evals' run folders and the quiz's last
     # result, quiz.json (<projects>/.agents/saddle-evals)
     "saddle-evals" => %w[SADDLE_EVAL_ROOT CLAUDE_PROJECTS_DIR],
