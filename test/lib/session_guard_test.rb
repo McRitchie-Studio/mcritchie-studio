@@ -481,6 +481,32 @@ class SessionGuardTest < Minitest::Test
     assert_includes out, "MCR_SESSION_GUARD=off"
   end
 
+  def test_integration_an_unknown_argument_is_refused_before_anything_runs
+    out, err, status = run_hook(pre_tool_use("Bash", { "command" => "cat ~/.netrc" }), args: ["--chek"])
+    assert_equal 3, status.exitstatus
+    assert_empty out, "no verdict on a mistyped flag"
+    assert_match(/unknown argument/, err)
+  end
+
+  # The same scan the preserve push runs, for a push made by hand.
+  def test_integration_scan_unpushed_names_the_file_and_shape_only
+    key = "sk_live_#{"a" * 24}"
+    out, _, status = run_hook("", args: ["--scan-unpushed", @desk])
+    assert_equal 0, status.exitstatus, out
+    assert_match(/no key shapes/, out)
+
+    File.write(File.join(@desk, "leak.rb"), "KEY = '#{key}'\n")
+    git!(@desk, "add", "leak.rb")
+    git!(@desk, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "leak")
+    out, _, status = run_hook("", args: ["--scan-unpushed", @desk])
+    assert_equal 1, status.exitstatus
+    assert_equal "leak.rb: stripe-key\n", out
+    refute_includes out, key
+
+    _, _, status = run_hook("", args: ["--scan-unpushed", File.join(@root, "nowhere")])
+    assert_equal 2, status.exitstatus
+  end
+
   # The guard runs before every Bash call, so it must be quick.
   def test_integration_it_answers_well_inside_the_limit
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)

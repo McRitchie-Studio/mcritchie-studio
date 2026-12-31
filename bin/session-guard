@@ -29,6 +29,12 @@
 #   bin/session-guard --help     this text
 #   bin/session-guard --check    read a PreToolUse event on stdin, print ALLOW or the
 #                                refusal line, exit 0 or 1. Writes no log.
+#   bin/session-guard --scan-unpushed [dir]
+#                                the preserve scan, for a push made by hand: read the
+#                                commits on HEAD that no origin ref holds, print each
+#                                `file: key shape` (never a value), exit 1 on a finding,
+#                                2 when git cannot read the folder.
+# Any other argument is refused (exit 3) and nothing runs.
 
 require "json"
 require "timeout"
@@ -43,8 +49,13 @@ module SessionGuardHook
 
   def run(argv, stdin: $stdin, stdout: $stdout, env: ENV)
     if argv.intersect?(%w[--help -h])
-      stdout.puts File.readlines(__FILE__)[3..31].map { |line| line.sub(/\A# ?/, "") }
+      stdout.puts File.readlines(__FILE__)[3..37].map { |line| line.sub(/\A# ?/, "") }
       return 0
+    end
+    return scan_unpushed(argv[1] || Dir.pwd, stdout) if argv.first == "--scan-unpushed" && argv.length <= 2
+    unless argv.empty? || argv == ["--check"]
+      warn "session-guard: unknown argument(s) #{argv.join(" ")}; nothing ran. See --help."
+      return 3
     end
     check = argv.include?("--check")
     event = nil
@@ -71,6 +82,17 @@ module SessionGuardHook
     # The class and the place only: an error message can quote the command it choked on.
     log(env, event, "CRASHED", "#{e.class} at #{File.basename(e.backtrace&.first.to_s)}") unless check
     check ? 2 : 0
+  end
+
+  def scan_unpushed(dir, stdout)
+    require_relative "lib/desk_preserve"
+    found = DeskPreserve.secret_findings(dir, DeskPreserve.unpreserved_count(dir))
+    if found.nil?
+      stdout.puts "session-guard: git could not read #{dir}; nothing was scanned"
+      return 2
+    end
+    stdout.puts(found.empty? ? "no key shapes in the unpushed commits of #{dir}" : found)
+    found.empty? ? 0 : 1
   end
 
   def report_check(refusal, stdout)

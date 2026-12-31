@@ -36,7 +36,7 @@ module SecretPatterns
   VALUE_FORMATS = {
     "private-key-block" => PRIVATE_KEY_BLOCK,
     "stripe-key" => /\b[sr]k_(?:live|test)_[A-Za-z0-9]{10,}/,
-    "aws-access-key-id" => /\bAKIA[0-9A-Z]{16}\b/,
+    "aws-access-key-id" => /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/,
     "github-token" => /\b(?:ghp|gho|ghs|ghr|ghu|github_pat)_[A-Za-z0-9_]{20,}/,
     "slack-token" => /\bxox[baprs]-[A-Za-z0-9-]{10,}/,
     "heroku-api-key" => /\bHRKU-[A-Za-z0-9_-]{20,}/,
