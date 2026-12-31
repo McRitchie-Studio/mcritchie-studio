@@ -10,7 +10,6 @@
 <html lang="en"<%= safe_join([" ", tag.attributes(class: ("dark" if page_theme == "dark"), data: { theme_context: page_theme, surface_style: surface_style })]) if page_theme || surface_style %>>
   <head>
     <title><%= content_for(:title) || "McRitchie Studio" %></title>
-    <%= csrf_meta_tags %>
     <%= render "layouts/studio/head" %>
     <%= javascript_include_tag "theme_context" if page_theme %>
     <%# A page's own head tags (content_for :head). %>

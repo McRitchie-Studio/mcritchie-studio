@@ -2,8 +2,8 @@
 
 # [unit] Guard test for .github/workflows/ui-budget.yml, the nightly alarm: it runs every night
 # off the hour over the whole config (no --only); an OVER row or failure opens or comments on
-# one "UI budget over:" issue and only a clean night closes it; OVER rows report without failing
-# the run; the table reaches the job summary and the JSON an artifact even on failure; the token
+# one "UI budget over:" issue and only a clean night closes it; a held row passes and an OVER
+# row fails the run (the ratchet, task console-and-budget-gate); the table reaches the job summary and the JSON an artifact even on failure; the token
 # writes issues only. Modelled on test/lib/ci_service_images_test.rb and
 # r2_backup_workflow_test.rb.
 # History: task ui-budget-report-never-gates.
@@ -66,8 +66,8 @@ class UiBudgetWorkflowTest < Minitest::Test
 
   def test_an_over_night_or_a_failure_opens_or_comments_one_dated_issue
     alert = step("Alert when over or failed")
-    # Not failure(): OVER exits 0 now, so a failure() alert would go silent on the
-    # very nights it exists for. !cancelled() runs on green and red alike.
+    # !cancelled() runs on green and red alike, so the alert never depends on which
+    # exit status a bad night has.
     assert_equal "${{ !cancelled() }}", alert["if"]
     assert_equal "${{ job.status }}", alert.dig("env", "JOB_STATUS")
     early_exit = alert["run"].lines.first(4).join

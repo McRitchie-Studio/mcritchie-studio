@@ -3,19 +3,17 @@
 # bin/lib/ui_budget/collect.cjs; evaluator: bin/lib/ui_budget.rb). Epic:
 # .agents/epics/ui-consistency-program.md, piece 4.
 #
-# REPORT, NOT GATE (task ui-budget-report-never-gates). The ceilings are not
-# ratified yet, so a page OVER budget is a finding, not a failure: the run stays
-# green and the OVER rows reach the log, the job summary and the alert issue. Only
-# a broken MEASUREMENT fails the run: a page it could not measure (MISSING) or a
-# collector that crashed. That matters beyond this file: this run attaches a check
-# to main's head, and a red one there once blocked a cleared production ship
-# (bin/lib/ci_status.rb now ignores schedule-triggered runs when it judges a SHA,
-# but the report should not be red for a finding in the first place).
+# A RATCHET (task console-and-budget-gate; Alex McRitchie's ruling, 2026-12-30). A
+# row past its ceiling is `held` at the number in config/ui_budget_baseline.yml and
+# passes while it is no worse; a row that GROWS past it is OVER and fails the run,
+# as does a page that could not be measured (MISSING) or a collector that crashed.
+# Console errors and page errors start at 0. A red run here cannot block a ship:
+# bin/lib/ci_status.rb ignores schedule-triggered runs when it judges a SHA.
 #
-# SILENCE MEANS UNDER BUDGET, so anything else is loud. A night with an OVER or
+# SILENCE MEANS NOTHING GREW, so anything else is loud. A night with an OVER or
 # MISSING row, or a failed run, opens an issue titled "UI budget over: <date>"
 # (the UTC date it first went over). Later such nights comment on that open issue
-# rather than open another; the next clean night (every row ok) closes it. Same
+# rather than open another; the next clean night (no OVER, no MISSING) closes it. Same
 # alert shape as r2-backup.yml.
 #
 # The run reads production as an anonymous visitor: GET requests only, no
@@ -112,8 +110,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      # Runs on a red night AND on a green night with OVER rows (OVER no longer
-      # fails the run); a clean green night exits here without touching issues.
+      # Runs on a red night (an OVER or MISSING row fails the run); a clean green
+      # night exits here without touching issues.
       #
       # NO `gh` HERE. This job runs in the lane image, which has no GitHub CLI: from
       # 2026-11-06 both steps died on `gh: not found` (exit 127) every night and the
@@ -171,7 +169,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          # A green run can still carry OVER rows (report-only); only a clean night closes.
+          # Belt and braces: an OVER row fails the run, so success() already means clean.
           set -o pipefail
           if grep -qE '\| (OVER|MISSING) \|$' ui-budget-summary.md 2>/dev/null; then
             echo "Rows are still over budget; the alert stays open."

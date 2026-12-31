@@ -14,6 +14,8 @@ const { chromium } = require("@playwright/test");
 const fs = require("fs");
 const path = require("path");
 
+const { summarise } = require("./distinct.cjs");
+
 const AXE_PATH = require.resolve("axe-core/axe.min.js");
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const UA_MARK = "ui-budget";
@@ -75,6 +77,21 @@ async function measure(browser, url, width, userAgent) {
     })().catch(() => {}));
   });
 
+  // The console is a measured surface: what a visitor's DevTools would show in
+  // red. A failed request is one the network dropped or the server answered
+  // with a 4xx or 5xx; a request the page itself cancelled is not one. These are
+  // the raw sightings; distinct.cjs turns them into the distinct counts judged.
+  const consoleErrors = [];
+  const pageErrors = [];
+  const failedRequests = [];
+  page.on("console", (msg) => { if (msg.type() === "error") consoleErrors.push(msg.text()); });
+  page.on("pageerror", (err) => pageErrors.push(String(err && err.message || err)));
+  page.on("requestfailed", (req) => {
+    const why = (req.failure() || {}).errorText || "failed";
+    if (!/ERR_ABORTED/.test(why)) failedRequests.push({ url: req.url(), outcome: why });
+  });
+  page.on("response", (resp) => { if (resp.status() >= 400) failedRequests.push({ url: resp.url(), outcome: `HTTP ${resp.status()}` }); });
+
   const result = { url, width, status: null, error: null, warnings: [], metrics: {}, detail: {} };
   let doc = null;
   try {
@@ -96,6 +113,9 @@ async function measure(browser, url, width, userAgent) {
     return { src: img.currentSrc || img.src, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight,
       renderedWidth: Math.round(box.width), renderedHeight: Math.round(box.height), fit: getComputedStyle(img).objectFit };
   })).catch(() => []);
+
+  // Counted before axe is injected: the audit's own script is not the page's.
+  const runtime = summarise({ consoleErrors: [...consoleErrors], pageErrors: [...pageErrors], failedRequests: [...failedRequests] });
 
   let axe = null;
   try {
@@ -135,6 +155,7 @@ async function measure(browser, url, width, userAgent) {
   const largest = sized[0] || null;
 
   result.metrics = {
+    ...runtime.metrics,
     axe_serious_critical: axe ? axe.filter((v) => v.impact === "serious" || v.impact === "critical").reduce((a, v) => a + v.nodes, 0) : null,
     js_bytes: byType.js || 0,
     third_party_js_bytes: sum(thirdPartyJs),
@@ -145,6 +166,7 @@ async function measure(browser, url, width, userAgent) {
     assets_cached_one_year_pct: assets.length ? Math.round((cachedYear.length / assets.length) * 1000) / 10 : null,
   };
   result.detail = {
+    ...runtime.detail,
     bytes_by_type: byType,
     requests: reqs.length,
     assets: assets.length,
