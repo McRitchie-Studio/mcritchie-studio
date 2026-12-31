@@ -1,0 +1,73 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# bin/action-pins: read and move the GitHub Actions SHA pins under .github.
+# Library: bin/lib/action_pins.rb. SOP: docs/agents/modules/dependency-update.md.
+#
+#   bin/action-pins list                          each action, its pinned SHA and release, and how many lines
+#   bin/action-pins outdated                      actions whose pin is behind the newest vX.Y.Z tag (reads GitHub)
+#   bin/action-pins bump <owner/repo> <tag> [--dry-run]
+#       resolve <tag> to its commit (git ls-remote, the peeled line of an annotated
+#       tag) and move EVERY pin of that action to it: SHA and `# <tag>` together
+#
+# It runs in the tree you stand in (a desk), reads GitHub without a token, and
+# never commits. Scheduled Dependabot stays off by ruling: run this when the
+# dependency-update SOP's trigger asks, then `ruby -Itest test/lib/workflow_action_pin_test.rb`.
+#
+# Exit: 0 ok · 1 failed (one line says why), or `outdated` found one · 2 usage.
+
+require_relative "lib/cli_arg_guard"
+require_relative "lib/action_pins"
+
+USAGE = <<~TEXT
+  Usage:
+    bin/action-pins list
+    bin/action-pins outdated
+    bin/action-pins bump <owner/repo> <tag> [--dry-run]
+TEXT
+
+command = ARGV.first
+spec = { "list" => {}, "outdated" => {}, "bump" => { bool: %w[--dry-run], allow_positional: true } }[command]
+if spec.nil?
+  CliArgGuard.guard!(ARGV, program: "bin/action-pins", usage: USAGE, consequence: "no pin was read or moved.")
+  warn USAGE
+  exit 2
+end
+parsed = CliArgGuard.guard!(ARGV.drop(1), program: "bin/action-pins #{command}", usage: USAGE,
+                                          consequence: "no pin was read or moved.", **spec)
+root = Dir.pwd
+
+begin
+  case command
+  when "list"
+    ActionPins.summary(root).sort.each do |action, pins|
+      pins.each { |(sha, version), count| puts format("%-34s %-9s %s  (%d line%s)", action, version || "NO TAG", sha, count, count == 1 ? "" : "s") }
+    end
+  when "outdated"
+    behind = ActionPins.summary(root).sort.filter_map do |action, pins|
+      newest = ActionPins.latest(action)
+      held = pins.keys.map(&:last).compact.uniq
+      next if newest.nil? || held == [ newest ]
+
+      puts format("%-34s pinned %-18s newest %s", action, held.join(", "), newest)
+      action
+    end
+    puts "every pin is at its action's newest release" if behind.empty?
+    exit(behind.empty? ? 0 : 1)
+  when "bump"
+    action, tag, *extra = parsed.positionals
+    if tag.nil? || extra.any?
+      warn USAGE
+      exit 2
+    end
+    dry = parsed.bool?("--dry-run")
+    sha = ActionPins.resolve(action, tag)
+    changed = ActionPins.bump(root, action, tag: tag, sha: sha, write: !dry)
+    changed.each { |pin| puts "#{pin.file}:#{pin.line}  #{pin.action}#{pin.path}@#{pin.sha} # #{pin.version}" }
+    puts "#{dry ? 'would move' : 'moved'} #{changed.size} pin(s) of #{action} to #{tag} (#{sha})"
+    puts "no pin of #{action} needed a change" if changed.empty?
+  end
+rescue ActionPins::Error => e
+  warn "bin/action-pins: #{e.message}"
+  exit 1
+end
