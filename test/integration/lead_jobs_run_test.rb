@@ -61,7 +61,8 @@ class LeadJobsRunTest < Minitest::Test
     File.write(path, <<~RUBY)
       #!#{RbConfig.ruby}
       require "json"
-      prompt = $stdin.read
+      # A Linux runner may lack the en_US.UTF-8 locale the job sets; the real SOP is not ASCII.
+      prompt = $stdin.set_encoding("UTF-8").read
       File.write(#{File.join(@work, 'claude-calls').inspect}, Dir.pwd + "\\n", mode: "a")
       File.write("args-seen.json", JSON.generate(ARGV))
       File.write("env-seen.json", JSON.generate(ENV.to_h))
