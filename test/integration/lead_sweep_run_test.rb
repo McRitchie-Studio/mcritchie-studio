@@ -1,16 +1,12 @@
 # frozen_string_literal: true
 
 # [integration] bin/lead-sweep's run across its I/O boundaries: a stub `claude`
-# executable (run as a real child process in the run folder, under the runner's
-# allow-listed environment) and a local HTTP server standing in for BOTH the hub
-# (POST /api/v1/tool_sessions, the mint) and the CW inbox (GET and POST
-# /_studio/outreach_sweep under the minted session). Proves the GET reaches the
-# prompt, a valid sweep is posted and advances the state file, an invalid one
-# posts nothing, a refused POST fails the run and keeps the window, a session CW
-# says ended is minted again ONCE, a refusal a retry cannot cure stops with the
-# helper's fix, a missing root key names the tool-root-key SOP, and the script
-# itself runs a --dry-run end to end with no session. No static token is read.
-# The root key is a FAKE served by a stub `op` (ToolSessionSandbox).
+# (a real child process under the runner's allow-listed environment) and one local
+# HTTP server standing in for the hub's mint (POST /api/v1/tool_sessions) and the
+# CW inbox (GET and POST /_studio/outreach_sweep under the minted session). The
+# root key is a FAKE served by a stub `op` (ToolSessionSandbox). Covers the sweep
+# itself, the session's one just-in-time renewal, each refusal that stops the run,
+# the missing root key, and the script's --dry-run. No static token is read.
 
 require "minitest/autorun"
 require "tmpdir"
