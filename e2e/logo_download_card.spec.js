@@ -288,24 +288,27 @@ test("every tab puts the logo beside Edit and Download beside the controls; one 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
-// The control for `settled` (task audit-follow-up-sweep). The web font is held back for 1.5 s on the guides page
-// view only, so that view first draws in the fallback font and, under `font-display: optional`, would keep it. Read
-// after images and `document.fonts.ready` alone, the guides card is 2 px shorter than the plain one every time.
+// The control for `settled` (task audit-follow-up-sweep). The web font is held back on the guides page view until
+// that view has painted, so it first draws in the fallback font and, under `font-display: optional`, would keep it.
+// Read after images and `document.fonts.ready` alone, the guides card is 2 px shorter than the plain one every time.
 test("Show and Hide measure the same when the web font reaches one page view late", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loginWithMagicLink(page, "alex@test.com");
-  let hold = false;
+  let painted = Promise.resolve();
   await page.route(/\.woff2(\?|$)/, async (route) => {
-    if (hold) await new Promise((resolve) => setTimeout(resolve, 1500));
+    await painted;
     await route.continue();
   });
 
   await page.goto("/logos/industries");
   await settled(page);
   const plain = await page.locator("[data-test='logo-example']").boundingBox();
-  hold = true;
-  await page.goto("/logos/industries?guides=1");
-  expect(await drawnInWebFont(page)).toBe(false); // the held font missed the first paint: the reproduction is live
+  let release;
+  painted = new Promise((resolve) => { release = resolve; });
+  await page.goto("/logos/industries?guides=1", { waitUntil: "commit" }); // `load` would wait for the held font
+  await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint").length > 0);
+  expect(await drawnInWebFont(page)).toBe(false); // the font missed the first paint: the reproduction is live
+  release();
   await settled(page);
   const guides = await page.locator("[data-test='logo-example']").boundingBox();
   expect(Math.abs(guides.height - plain.height)).toBeLessThan(2);
