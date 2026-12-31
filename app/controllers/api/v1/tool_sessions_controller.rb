@@ -14,7 +14,8 @@ module Api
     #
     # A refusal is JSON `{ error, code }`. A root key reaches the mint and nothing
     # else; the hub holds only its digest (ToolRootKey). The check answers live from
-    # the row on every call and logs one ToolSessionUse. No token and no key is
+    # the row on every call and logs one ToolSessionUse per session checked (an
+    # unknown token gets a log line, not a row). No token and no key is
     # logged: `token` is a filtered parameter and the log lines name slugs only.
     # Both doors are throttled per address (config/initializers/rack_attack.rb).
     class ToolSessionsController < BaseController
@@ -56,8 +57,14 @@ module Api
         session = AgentSession.from_token(params[:token])
         session = nil unless session&.tool?
         code = session ? session.tool_refusal(scope: params[:scope], app: params[:app]) : "unknown"
-        ToolSessionUse.create!(agent_session: session, app: params[:app], endpoint: params[:endpoint],
-                               outcome: code || ToolSessionUse::ACTIVE)
+        # A token that names no tooling session writes no row: this door takes no
+        # bearer, so a row per junk token would let any caller fill the table.
+        if session
+          ToolSessionUse.create!(agent_session: session, app: params[:app], endpoint: params[:endpoint],
+                                 outcome: code || ToolSessionUse::ACTIVE)
+        else
+          Rails.logger.info("[tool-session] check of an unknown token for #{params[:app].to_s.first(80).inspect}")
+        end
         return render(json: { active: false, code: code, message: MESSAGES.fetch(code) }) if code
 
         # `scope` is the string the caller asked for; the two are equal here.

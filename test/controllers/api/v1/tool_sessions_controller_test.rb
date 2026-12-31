@@ -125,7 +125,7 @@ module Api
         }
 
         cases.each do |code, call|
-          assert_difference -> { ToolSessionUse.where(outcome: code).count }, 1, code do
+          assert_difference -> { ToolSessionUse.count }, (code == "unknown" ? 0 : 1), code do
             call.call
           end
           assert_response :ok
@@ -133,7 +133,7 @@ module Api
           assert json["message"].present?
           refute json.key?("session")
         end
-        assert_nil ToolSessionUse.find_by!(outcome: "unknown").agent_session_slug
+        assert_empty ToolSessionUse.where(agent_session_slug: nil), "an unknown token fills no table"
         assert_equal session.slug, ToolSessionUse.find_by!(outcome: "revoked").agent_session_slug
       end
 
