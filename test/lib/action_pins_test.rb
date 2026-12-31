@@ -103,6 +103,20 @@ class ActionPinsTest < Minitest::Test
     assert_equal TAGGED, ActionPins.resolve("actions/checkout", "v7.1.0", ls_remote: ->(*) { "#{TAGGED}\trefs/tags/v7.1.0\n" })
   end
 
+  # The lookup is by the EXACT ref. A remote may answer more rows than were asked for; a row whose ref only starts
+  # or ends like the tag (a longer tag, a release candidate, a nested ref) is not the tag, in any row order.
+  def test_resolve_reads_only_the_exact_ref_whatever_else_the_remote_answers
+    near = [ "#{OLD}\trefs/tags/v7.1.0-rc1", "#{OLD}\trefs/tags/v7.1.0-rc1^{}", "#{OLD}\trefs/tags/v7.1.00",
+             "#{OLD}\trefs/tags/v7.1", "#{OLD}\trefs/tags/nested/refs/tags/v7.1.0^{}", "#{OLD}\trefs/heads/v7.1.0" ]
+    exact = [ "#{TAGGED}\trefs/tags/v7.1.0", "#{NEW}\trefs/tags/v7.1.0^{}" ]
+    [ near + exact, exact + near, [ near[0], exact[1], near[1], exact[0], *near[2..] ] ].each do |rows|
+      assert_equal NEW, ActionPins.resolve("actions/checkout", "v7.1.0", ls_remote: ->(*) { "#{rows.join("\n")}\n" })
+    end
+    assert_equal TAGGED, ActionPins.resolve("actions/checkout", "v7.1.0", ls_remote: ->(*) { "#{[ *near, exact[0] ].join("\n")}\n" })
+    error = assert_raises(ActionPins::Error) { ActionPins.resolve("actions/checkout", "v7.1.0", ls_remote: ->(*) { "#{near.join("\n")}\n" }) }
+    assert_equal "actions/checkout has no tag v7.1.0", error.message
+  end
+
   def test_resolve_refuses_a_missing_tag_a_branch_and_a_bad_name
     error = assert_raises(ActionPins::Error) { ActionPins.resolve("actions/checkout", "v9.9.9", ls_remote: ->(*) { "" }) }
     assert_equal "actions/checkout has no tag v9.9.9", error.message
