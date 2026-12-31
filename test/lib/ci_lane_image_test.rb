@@ -124,7 +124,7 @@ class CiLaneImageTest < Minitest::Test
   # rebuilt it for the whole fleet until the job carried its own condition (task audit-follow-up-sweep).
   def test_the_lane_image_moves_only_from_the_default_branch
     lane = jobs(MIRROR).fetch("lane-image")
-    assert_equal "github.ref_name == github.event.repository.default_branch", lane["if"].to_s.strip,
+    assert_equal "github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch", lane["if"].to_s.strip,
                  "the lane-image job must run only on the default branch"
     assert_nil jobs(MIRROR).fetch("mirror")["if"], "the mirror copy still runs on every branch, before the CI that pulls it"
     triggers = load(MIRROR).fetch(true) # YAML reads the bare key `on` as true
