@@ -102,7 +102,7 @@ module Api
 
         assert_response :ok
         assert_equal({ "active" => true, "session" => session.slug, "soul" => "hank", "tool" => "email-to-prospect",
-                       "scope" => "cw:prospect_intake", "caller" => "lead sweep",
+                       "scope" => "cw:prospect_intake", "app" => "commercial-welding", "caller" => "lead sweep",
                        "expires_at" => session.expires_at.iso8601,
                        "label" => "hank · email-to-prospect · cw:prospect_intake · 1 hour" }, json)
         use = ToolSessionUse.last

@@ -8,8 +8,7 @@ hub mints a one-hour session for one registered tool and scope, labelled
 `<soul> · <tool> · <scope> · <ttl>`. The app the tool calls checks it at the hub on every
 call. Each mint and check is logged; `/devops/sessions` lists them beside agent sessions.
 
-**Who:** Steffon creates a key; the owning soul rotates its own. Both need Alex
-McRitchie's yes in chat first: `--yes-alex-approved` records that yes, it does not replace it.
+**Who:** Steffon creates a key; the owning soul rotates its own. Both need Alex McRitchie's yes in chat first: `--yes-alex-approved` records that yes, it does not replace it.
 
 ## The owner map
 
@@ -39,9 +38,8 @@ Planned, not registered: Hank `cw:qbo_read`, `cw:files_write`; Mack `books:read`
 Rotation is the owning soul's chore: on exposure, when a person or machine that could
 read the vault leaves, or when Alex McRitchie asks. Do steps 1 to 3 with `rotate`, then:
 
-4. Run `bin/tool-root-key rotate <soul> --yes-alex-approved`. The hub revokes the
-   old key and every live session it minted. Each tool mints again on its next call.
-   If a run stops after 1Password and before the hub, run `rotate` again.
+4. Run `bin/tool-root-key rotate <soul> --yes-alex-approved`. The hub revokes the old key and every live session it
+   minted; each tool mints again on its next call. If a run stops after 1Password and before the hub, run `rotate` again.
 5. `bin/tool-root-key check <soul>` compares the two digests at any time. It is read-only.
 
 ## Register a tool
@@ -57,8 +55,7 @@ read the vault leaves, or when Alex McRitchie asks. Do steps 1 to 3 with `rotate
 
 ## Refusal codes
 
-A refusal is JSON with a `code`. Mint: `POST /api/v1/tool_sessions`; check: `POST /api/v1/tool_sessions/verify`
-(contract: the header of `app/controllers/api/v1/tool_sessions_controller.rb`).
+A refusal is JSON with a `code`; the contract is the header of `app/controllers/api/v1/tool_sessions_controller.rb`.
 
 | Code | Meaning | What to do |
 |---|---|---|
@@ -68,4 +65,7 @@ A refusal is JSON with a `code`. Mint: `POST /api/v1/tool_sessions`; check: `POS
 | `tool_not_registered` | The key's soul does not own the tool | Register the tool, then ship the hub |
 | `bad_root_key` | The hub does not know the key | `check`, then rotate |
 | `hub_unreachable` | The app could not ask the hub | Stop. Run it again when the hub answers |
-| HTTP 429 | Over 20 mints or 120 checks a minute from one address | Wait for `Retry-After` |
+| HTTP 429 | Over 20 mints or 600 checks a minute from one address. An app makes one check per guarded request and reads a 429 as `hub_unreachable` (it answers 503) | Wait for `Retry-After` |
+
+**Known property.** A session carries the app slug, not an environment: a token minted for an app also checks from that app's QA, a desk or local dev, which all ask the production hub. The fix would be an environment field.
+**Steffon:** keep any Cloudflare challenge off `/api/v1/tool_sessions` and `/api/v1/tool_sessions/verify`, or every app answers 503.

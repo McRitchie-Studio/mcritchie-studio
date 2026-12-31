@@ -8,7 +8,7 @@ module Api
     #        201 { token, session: { slug, soul, tool, scope, app, caller, expires_at, label } }
     #        401 bad_root_key · 403 tool_not_registered · 422 bad_body, wrong_scope
     #   POST /api/v1/tool_sessions/verify   no bearer; { token, scope, app, endpoint }
-    #        200 { active: true, session, soul, tool, scope, caller, expires_at, label }
+    #        200 { active: true, session, soul, tool, scope, app, caller, expires_at, label }
     #        200 { active: false, code, message }
     #            code: expired, revoked, unknown, wrong_scope, wrong_app
     #
@@ -60,7 +60,9 @@ module Api
                                outcome: code || ToolSessionUse::ACTIVE)
         return render(json: { active: false, code: code, message: MESSAGES.fetch(code) }) if code
 
-        render json: session.tool_summary.except("slug", "app").merge("active" => true, "session" => session.slug)
+        # `scope` is the string the caller asked for; the two are equal here.
+        render json: session.tool_summary.except("slug").merge("active" => true, "session" => session.slug,
+                                                               "scope" => params[:scope].to_s)
       end
 
       private

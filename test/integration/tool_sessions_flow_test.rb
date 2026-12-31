@@ -76,8 +76,13 @@ class ToolSessionsFlowTest < ActionDispatch::IntegrationTest
   end
 
   test "the check is limited per address, whatever bearer a call carries" do
-    assert_equal Rack::Attack::API_ANONYMOUS_LIMIT, Rack::Attack::TOOL_SESSION_VERIFY_LIMIT
+    # One check per guarded request: the anonymous 120 does not count this door.
+    assert_equal Rack::Attack::API_TOKEN_LIMIT, Rack::Attack::TOOL_SESSION_VERIFY_LIMIT
     with_throttles do
+      with_limit("api/anonymous/ip", 1) do
+        2.times { |n| check("guess-#{n}", ip: "203.0.113.20") }
+        assert_response :ok, "the anonymous API limit must not count the check"
+      end
       with_limit("tool_sessions/verify/ip", 3) do
         3.times do |n|
           check("guess-#{n}", headers: { "Authorization" => "Bearer new-bearer-#{n}" })
