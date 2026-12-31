@@ -28,6 +28,10 @@ module FormFill
     end
 
     def fields
+      if @controls.size + @paragraphs.size > Limits::MAX_CELLS
+        raise Unsupported, "the document holds more paragraphs and controls than a form does; the engine does not read it"
+      end
+
       fields = control_fields + cell_fields + blank_fields
       fields.sort_by! { |f| f[:at] }
       Classify.mark_signature_dates(fields) { |a, b| (a[:at][0] - b[:at][0]).abs <= 2 || (a[:row] && a[:row] == b[:row]) }
@@ -153,14 +157,24 @@ module FormFill
       fields
     end
 
+    # A control's label is its alias (the form author's own name for it), else
+    # the words printed before it, else its tag. WHO MAY ANSWER is read from all
+    # three: an alias such as "Text7" or "Vendor rep" can sit on the line the
+    # printed words call "Authorized Signature", and the printed words are what
+    # the person signing reads.
     def control_field(sdt, number)
+      Limits.tick!
       pr = sdt.at_xpath("w:sdtPr", NS)
-      label = pr&.at_xpath("w:alias", NS)&.attribute_with_ns("val", W)&.value
-      label = words_before(sdt) if label.to_s.strip.empty?
-      label = pr&.at_xpath("w:tag", NS)&.attribute_with_ns("val", W)&.value if label.to_s.strip.empty?
+      named = pr&.at_xpath("w:alias", NS)&.attribute_with_ns("val", W)&.value.to_s
+      printed = words_before(sdt).to_s
+      tag = pr&.at_xpath("w:tag", NS)&.attribute_with_ns("val", W)&.value.to_s
+      said = [ named, printed, tag ].reject { |text| text.strip.empty? }
+      label = said.first
       kind = kind_of(sdt)
-      kind = Classify.kind(label) || kind if kind == "text"
-      field = build("sdt:#{number}", label, kind, sdt)
+      kind = said.filter_map { |text| Classify.kind(text) }.then { |kinds| kinds.include?("signature") ? "signature" : kinds.first } || kind if kind == "text"
+      field = build("sdt:#{number}", label, kind, sdt, printed == label.to_s ? {} : { "printed" => printed })
+      field["owner_only"] ||= said.filter_map { |text| Classify.owner_only(text) }.first
+      field.delete("owner_only") if field["owner_only"].nil?
       if kind == "choice"
         field["options"] = pr.xpath(".//w:listItem", NS).filter_map do |item|
           text = item.attribute_with_ns("displayText", W)&.value || item.attribute_with_ns("value", W)&.value
@@ -203,6 +217,7 @@ module FormFill
         rows = table.xpath("w:tr", NS).map { |tr| tr.xpath("w:tc", NS).to_a }
         rows.each_with_index.flat_map do |cells, r|
           cells.each_with_index.filter_map do |tc, c|
+            Limits.tick!
             next unless empty_cell?(tc)
 
             left = c.positive? ? cell_text(cells[c - 1]).strip : ""
@@ -224,6 +239,7 @@ module FormFill
 
     def blank_fields
       @paragraphs.each_with_index.flat_map do |para, p|
+        Limits.tick!
         text = own_text(para)
         last = 0
         text.enum_for(:scan, BLANK).map { Regexp.last_match }.each_with_index.filter_map do |match, k|

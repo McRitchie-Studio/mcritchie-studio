@@ -72,9 +72,22 @@ module FormFill
       out.puts "wrote #{path}"
     end
 
+    # --out never names a file the step reads: `extract FORM --out FORM` would
+    # replace the form with its own field list. A link to the same file counts.
+    def guard_out!(out, inputs)
+      return if out.nil?
+
+      target = File.expand_path(out)
+      inputs.compact.each do |input|
+        same = target == File.expand_path(input) || (File.exist?(target) && File.exist?(input) && File.identical?(target, input))
+        raise Error, "--out must not be #{File.basename(input)}: the step reads that file and would overwrite it" if same
+      end
+    end
+
     def extract(argv, opts, **)
       return nil unless argv.size == 1
 
+      guard_out!(opts[:out], argv)
       opts[:out_json] = opts[:out]
       Extract.call(argv.first)
     end
@@ -82,6 +95,7 @@ module FormFill
     def plan(argv, opts, plan_runner:, **)
       return nil unless argv.size == 1 && opts[:facts]
 
+      guard_out!(opts[:out], [ argv.first, opts[:facts] ])
       opts[:out_json] = opts[:out]
       extraction = JSON.parse(File.read(argv.first))
       raise Error, "#{argv.first} is not the output of bin/form-fill extract" unless extraction.is_a?(Hash) && extraction["fields"].is_a?(Array)
@@ -92,6 +106,7 @@ module FormFill
     def fill(argv, opts, **)
       return nil unless argv.size == 2 && opts[:out]
 
+      guard_out!(opts[:out], [ argv[1] ])
       Fill.call(source: argv[0], plan: JSON.parse(File.read(argv[1])), out: opts[:out])
     end
 

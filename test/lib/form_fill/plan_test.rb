@@ -26,7 +26,8 @@ class FormFillPlanTest < ActiveSupport::TestCase
     assert_equal "", cmd[cmd.index("--tools") + 1], "--tools \"\" is the whole point"
     assert_includes cmd, "--safe-mode"
     assert_equal %w[claude -p], cmd.first(2)
-    assert_same AgentMailbox::Responder::DEFAULT_CLAUDE_CMD, cmd, "the chat's own no-tools command, not a copy"
+    assert_equal AgentMailbox::Responder::DEFAULT_CLAUDE_CMD + [ "--no-session-persistence" ], cmd,
+                 "the chat's own no-tools command, plus the flag that keeps the facts pack off the disk"
   end
 
   test "[unit] the real runner sends the prompt on stdin and reads only the envelope's result" do
@@ -38,7 +39,7 @@ class FormFillPlanTest < ActiveSupport::TestCase
 
       assert_equal "{}", FormFill::Plan.run_claude("the prompt", cmd: cmd)
       assert_equal "the prompt", File.read(File.join(dir, "stdin"))
-      assert_equal "-p --safe-mode --tools  --output-format json ", File.read(File.join(dir, "argv"))
+      assert_equal "-p --safe-mode --tools  --output-format json --no-session-persistence ", File.read(File.join(dir, "argv"))
 
       File.write(script, "#!/bin/sh\necho '{\"type\":\"result\",\"is_error\":true,\"result\":\"out of usage\"}'\n")
       assert_raises(FormFill::Plan::RunFailed) { FormFill::Plan.run_claude("x", cmd: cmd) }
@@ -133,8 +134,9 @@ class FormFillPlanTest < ActiveSupport::TestCase
              "facts" => [ { "key" => "legal_name", "value" => "Example Fabrication LLC" },
                           { "key" => "loan_terms", "value" => "private", "audience" => [ "owner" ] } ] }
 
-    assert_equal %w[legal_name loan_terms], FormFill::FactsPack.new(data).facts.map(&:key)
+    assert_equal %w[legal_name], FormFill::FactsPack.new(data).facts.map(&:key), "no audience named: the default, never every fact"
     assert_equal %w[legal_name], FormFill::FactsPack.new(data, audience: "office_admin").facts.map(&:key)
+    assert_equal %w[loan_terms], FormFill::FactsPack.new(data, audience: "owner").facts.map(&:key)
     assert_raises(FormFill::Error) { FormFill::FactsPack.new(data.merge("applicant" => " ")) }
     assert_raises(FormFill::Error) { FormFill::FactsPack.new(data.merge("facts" => data["facts"] * 2)) }
     assert_raises(FormFill::Error) { FormFill::FactsPack.new(data.merge("facts" => [ { "key" => "Bad Key", "value" => "x" } ])) }

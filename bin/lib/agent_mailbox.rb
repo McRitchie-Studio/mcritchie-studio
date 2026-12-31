@@ -465,6 +465,24 @@ module AgentMailbox
     rescue SystemCallError, IOError
       [ nil, "no_transcript" ]
     end
+
+    # Deletes the transcript of `session_id`, when one was written. For a run
+    # whose prompt must not stay on disk (a form's plan run: its prompt holds
+    # the company's facts pack). Such a run is started with
+    # NO_PERSISTENCE, so this finds nothing; it is the second lock, for a CLI
+    # that ignores the flag. Returns the paths removed.
+    def self.forget(session_id, claude_home: File.join(Dir.home, ".claude"))
+      return [] unless session_id.to_s.match?(/\A[0-9A-Za-z-]{8,100}\z/)
+
+      paths = Dir.glob(File.join(claude_home, "projects", "*", "#{session_id}{.jsonl,}"))
+      paths.each { |path| FileUtils.rm_rf(path) }
+      paths
+    rescue SystemCallError, IOError
+      []
+    end
+
+    # The CLI flag that keeps a `-p` run's session off the disk.
+    NO_PERSISTENCE = "--no-session-persistence"
   end
 
   # Claude's "you are out of usage" notice, read deterministically from a FAILED

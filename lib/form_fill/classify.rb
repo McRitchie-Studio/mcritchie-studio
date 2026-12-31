@@ -4,7 +4,9 @@ module FormFill
   # What kind of answer a field wants, and whether only the owner may give it,
   # read from the words printed beside it. docs/agents/modules/form-fill.md §5,
   # "Never fill": signatures, initials, dates beside a signature, attestations.
-  # The engine adds ownership statements (the epic's ruling of 2026-12-30).
+  # The engine adds ownership statements (the epic's ruling of 2026-12-30) and
+  # agreement boxes ("I agree", "I accept the terms"): ticking one binds the
+  # company, so it is the owner's to tick.
   #
   # These patterns are the CODE's floor. The model may list more fields as
   # owner-only; it can never list fewer (FormFill::Plan::Validator).
@@ -12,6 +14,10 @@ module FormFill
     SIGNATURE = /\bsignatures?\b|\bsigned\b|\bsign here\b|\binitials?\b|\bautograph\b/i
     DATE = /\bdated?\b/i
     SWORN = /\bcertify\b|\bcertifies\b|\bhereby\b|\battest|\bsworn\b|\bswear\b|\bperjury\b|\baffirm|\bdeclare/i
+    AGREEMENT = Regexp.union(
+      /\b(?:I|we)\s+(?:\(we\)\s+)?(?:hereby\s+)?(?:agree|accept|acknowledge|consent|understand|have\s+read)\b/i,
+      /\bagrees?\s+(?:to|that|with)\b/i, /\bterms\s+and\s+conditions\b/i, /\backnowledge?ments?\b/i
+    )
     OWNERSHIP = Regexp.union(
       /\b(?:woman|women|minority|veteran|indigenous|disabled|family)[- ]owned\b/i, /\bowned by\b/i, /\bownership\b/i,
       /\b[WMD]BE\b/, /business enterprise/i, /\brelated to an?\b/i, /\bbusiness interest\b/i, /\bconflict of interest\b/i
@@ -21,6 +27,7 @@ module FormFill
       signature: "signature or initials",
       signature_date: "date beside a signature",
       sworn: "sworn or certified statement",
+      agreement: "agreement or acknowledgement",
       ownership: "ownership statement"
     }.freeze
 
@@ -38,6 +45,7 @@ module FormFill
     def owner_only(text)
       return REASONS[:signature] if SIGNATURE.match?(text.to_s)
       return REASONS[:sworn] if SWORN.match?(text.to_s)
+      return REASONS[:agreement] if AGREEMENT.match?(text.to_s)
 
       REASONS[:ownership] if OWNERSHIP.match?(text.to_s)
     end

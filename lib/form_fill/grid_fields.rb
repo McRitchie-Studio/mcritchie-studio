@@ -78,11 +78,17 @@ module FormFill
 
       def find_slots
         slots = lined_slots
-        slots.empty? ? colon_slots : slots
+        slots = colon_slots if slots.empty?
+        if slots.size > Limits::MAX_SLOTS
+          raise Unsupported, "sheet #{@sheet.name.inspect} has #{slots.size} places to write; that is not a form the engine fills"
+        end
+
+        slots
       end
 
       def lined_slots
         @sheet.cells.keys.sort.filter_map do |row, col|
+          Limits.tick!
           r1, c1, r2, c2 = unit(row, col)
           next unless [ r1, c1 ] == [ row, col ]
 
@@ -164,6 +170,7 @@ module FormFill
 
       def text_fields(blanks)
         blanks.filter_map do |slot|
+          Limits.tick!
           left = left_text(slot.row, slot.col)
           label = left || caption_above(slot) || below_text(slot)
           next if label.nil? # the same line carried on, or a blank no words point at
@@ -175,6 +182,7 @@ module FormFill
 
       def checkbox_fields(boxes)
         groups(boxes).map do |group|
+          Limits.tick!
           first = group.first
           question = left_text(first.row, first.col) || caption_above(first)
           question = carried_line(first, question)

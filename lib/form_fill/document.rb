@@ -19,7 +19,7 @@ module FormFill
 
     def initialize(bytes)
       @bytes = bytes.b
-      @format, @reader = detect
+      @format, @reader = Limits.guard { detect }
     end
 
     def sha256 = Digest::SHA256.hexdigest(@bytes)
@@ -28,7 +28,7 @@ module FormFill
 
     # The owner-only floor reads option labels too ("Check all that apply: [ ] Woman-owned").
     def fields
-      found = grid? ? GridFields.call(@reader.sheets) : @reader.fields
+      found = Limits.guard { grid? ? GridFields.call(@reader.sheets) : @reader.fields }
       found.each do |field|
         next if field["owner_only"] || field["options"].nil?
 
@@ -37,7 +37,7 @@ module FormFill
       end
     end
 
-    def text_map = grid? ? GridFields.text_map(@reader.sheets) : @reader.text_map
+    def text_map = Limits.guard { grid? ? GridFields.text_map(@reader.sheets) : @reader.text_map }
 
     # values: { address => text }. Returns the bytes of the filled copy.
     def write(values) = @reader.write(values)
