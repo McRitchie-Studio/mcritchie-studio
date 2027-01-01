@@ -25,6 +25,11 @@ module AgentMessages
   #                         of submitted. It recovers when the build starts, a
   #                         builder run submits it, or the card leaves that stage.
   #
+  # A third per-subject kind watches the shared work queue (WorkItem):
+  #
+  #   work_item_dead        a job ran out of attempts. It recovers when an operator
+  #                         requeues or drops it.
+  #
   # One more floor-wide check reads the dispatcher's harness health, which
   # bin/dispatcher measures on the Mac each beat and carries on its ping:
   #
@@ -74,7 +79,8 @@ module AgentMessages
       "db_backup_missing" => "Database backup missing",
       "db_backup_sweep_failed" => "Database backup sweep failed",
       "submitted_unclaimed" => "Review not started",
-      "change_build_refused" => "Change build not started"
+      "change_build_refused" => "Change build not started",
+      "work_item_dead" => "Work item dead"
     }.freeze
 
     Check = Struct.new(:kind, :failing, :detail, :subject, keyword_init: true)
@@ -93,7 +99,8 @@ module AgentMessages
       AgentDispatcher.prune!(now: now)
       checks = [ dispatcher_check(now), waiting_check(now), harness_check(now) ]
       checks.each { |check| reconcile(check, now) }
-      per_card = { "submitted_unclaimed" => unclaimed_checks(now), "change_build_refused" => refused_checks(now) }
+      per_card = { "submitted_unclaimed" => unclaimed_checks(now), "change_build_refused" => refused_checks(now),
+                   "work_item_dead" => dead_item_checks }
       per_card.each { |kind, failing| reconcile_subjects(kind, failing, now) }
       announce(now)
       escalate(now)
@@ -138,6 +145,16 @@ module AgentMessages
                   detail: { "slug" => task.slug, "builder" => true, "reason" => builder["reason"].to_s[0, 300],
                             "attempts" => builder["attempts"].to_i, "max_attempts" => ChangeBuilds.builder_max_attempts,
                             "desk" => ChangeBuilds.run_of(task)["desk"], "log" => builder["log"] }.compact)
+      end
+    end
+
+    # One failing Check per dead work item. Ids and codes only.
+    def dead_item_checks
+      WorkItem.where(status: "dead").order(:id).includes(:events).map do |item|
+        code = item.events.reverse.find { |event| event.kind == "dead" }&.detail&.dig("code")
+        Check.new(kind: "work_item_dead", failing: true, subject: item.id.to_s,
+                  detail: { "id" => item.id, "kind" => item.kind, "app" => item.app, "attempts" => item.attempts,
+                            "code" => code }.compact)
       end
     end
 
@@ -218,6 +235,11 @@ module AgentMessages
         "Change build not started: the launcher could not run bin/task begin for `#{d['slug']}` (#{d['reason']}). " \
           "The card stays designed; attempt #{d['attempts']} of #{d['max_attempts']}. By hand: " \
           "`cd #{HUB} && /Users/alex/projects/.agents/bin/task begin #{d['slug']} --agent pokemon`."
+      when "work_item_dead"
+        "Work item dead: ##{d['id']} (#{d['kind']} for #{d['app']}) stopped after #{d['attempts']} attempts" \
+          "#{d['code'] ? ", last code #{d['code']}" : ''}. Nobody will run it again until someone does " \
+          "`bin/rails work_items:requeue ID=#{d['id']}` or `work_items:drop ID=#{d['id']}` on the hub. " \
+          "Steffon: SOP agent-dispatcher."
       else DbBackupSweep.alert_text(incident)
       end
     end
@@ -233,6 +255,7 @@ module AgentMessages
       when "change_build_refused"
         "`#{incident.subject}` no longer waits for its build: it started, its builder submitted it, or it left " \
           "the stage (incident lasted #{lasted} min)."
+      when "work_item_dead" then "Work item ##{incident.subject} is no longer dead: it was requeued or dropped (incident lasted #{lasted} min)."
       else DbBackupSweep.recovery_text(incident, lasted)
       end
     end

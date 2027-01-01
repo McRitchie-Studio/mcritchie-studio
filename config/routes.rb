@@ -982,6 +982,17 @@ Rails.application.routes.draw do
           post :typing
         end
       end
+      # The shared work queue (WorkItemsController): bin/dispatcher claims, renews,
+      # completes and releases; an app queues its own items over a signed request.
+      resources :work_items, only: [:index, :show, :create] do
+        collection { post :claim }
+        member do
+          post :renew
+          post :complete
+          post :release
+        end
+      end
+      resources :app_work_items, only: [:create]
       # The warm-session lease per domain (AgentDomainSessionsController): bin/dispatcher
       # acquires, renews, checkpoints, restores, consolidates and releases it.
       resources :agent_domain_sessions, only: [:index], param: :domain do

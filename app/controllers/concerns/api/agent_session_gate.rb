@@ -52,7 +52,8 @@ module Api
       "api/v1/change_builds" => "bin/client-build-launcher",
       "api/v1/client_builds" => "bin/client-build-launcher",
       "api/v1/devops_shifts" => "bin/devops-shift (a lane lease)",
-      "api/v1/release_conductor_claims" => "bin/release (the run's claim; reassign also needs the operator secret)"
+      "api/v1/release_conductor_claims" => "bin/release (the run's claim; reassign also needs the operator secret)",
+      "api/v1/work_items" => "bin/dispatcher (every holder verb also needs the claim token)"
     }.freeze
 
     class_methods do

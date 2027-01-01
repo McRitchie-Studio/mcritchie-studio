@@ -21,7 +21,7 @@ module Api
     test "[unit] the shared token passes the admin gate only on the listed machine doors" do
       assert_equal %w[
         api/v1/agent_domain_sessions api/v1/change_builds api/v1/client_builds
-        api/v1/devops_shifts api/v1/release_conductor_claims
+        api/v1/devops_shifts api/v1/release_conductor_claims api/v1/work_items
       ], Api::AgentSessionGate::SHARED_TOKEN_ADMIN_DOORS.keys.sort
 
       assert_equal Api::AgentSessionGate::SHARED_TOKEN_ADMIN_DOORS.keys.sort, controllers_declaring(SHARED)

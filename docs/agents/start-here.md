@@ -36,12 +36,13 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Static apps on Cloudflare R2 (the `static_cloudflare` strategy, `bin/static-downgrade`, how the showcase apps move) | `mcritchie-studio/docs/agents/modules/static-cloudflare.md` |
 | The Incubator design (one app for seeds of ideas; accepted 2026-11-28, not built) | `mcritchie-studio/docs/agents/system/incubator-design.md` |
 | Asset library plan (storage tiers, Wave 2 cutover recipe, asset catalog, AWS exit) | `mcritchie-studio/docs/agents/system/asset-library-plan.md` |
-| R2 cutover record: the hub and Turf Monster cutovers as run, and the step 7 checklist | `mcritchie-studio/docs/agents/system/r2-cutover-record.md` |
+| R2 cutover record: the hub and Turf Monster cutovers as run | `mcritchie-studio/docs/agents/system/r2-cutover-record.md` |
 | Music video pipeline plan (four pipelines, pipeline 3 stages, data model, R2 tree) | `mcritchie-studio/docs/agents/system/music-video-pipeline-plan.md` |
 | Business facts quick reference (when to pull from and add to `FACTS.md`) | `mcritchie-studio/docs/agents/modules/knowledge-capture.md` |
 | Parallel DevOps and QA graduation | `mcritchie-studio/docs/agents/modules/parallel-agent-devops.md` |
 | Agent presence (who is working, machine headroom) | `mcritchie-studio/docs/agents/system/agent-presence.md` |
 | Agent mailbox (Discord messages to agents, bin/heartbeat, bin/agent-inbox) | `mcritchie-studio/docs/agents/system/agent-message-loop.md` |
+| Shared work queue (jobs any Mac may take: kinds, schedules, the claim token, adding a kind) | `mcritchie-studio/docs/agents/system/work-queue.md` |
 | Agent usage (run summaries, tiers, the CTO allowance and meter) | `mcritchie-studio/docs/agents/system/agent-usage.md` |
 | Report destinations (deliver a report to a Discord channel Alex McRitchie picks: `ReportDestinations.deliver`) | `mcritchie-studio/docs/agents/system/report-destinations.md` |
 | App owners (who owns which app; the owner's app page and CTO settings, 404 for everyone else) | `mcritchie-studio/docs/agents/system/app-owners.md` |
