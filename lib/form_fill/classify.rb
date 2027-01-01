@@ -30,8 +30,8 @@ module FormFill
     )
 
     MAX_CAPTION = 120
-    # The most words in a caption that ends in a full stop.
-    CAPTION_WORDS = 3
+    # A paper someone signed, named in an instruction; it asks for no signature here.
+    SIGNED_PAPER = /\bsigned\s+(?:and\s+dated\s+)?(?:forms?|cop(?:y|ies)|documents?|originals?|agreements?|contracts?|applications?|pages?|orders?|quotes?|proposals?|w-?9)\b/i
 
     REASONS = {
       signature: "signature or initials",
@@ -61,13 +61,11 @@ module FormFill
     end
 
     # Whether a line beside a blank (under it, under its label, or heading it)
-    # names it a signature. A full sentence that mentions one ("Return the
-    # signed form to purchasing.") does not; "Authorized Signature." does.
+    # names it a signature. "Signature of Authorized Representative." does; an
+    # instruction about a signed paper ("Return the signed form") does not.
     def signature_caption?(text)
       line = text.to_s.strip
-      return false if line.length > MAX_CAPTION || !SIGNATURE.match?(line)
-
-      !line.end_with?(".") || line.split.size <= CAPTION_WORDS
+      line.length <= MAX_CAPTION && SIGNATURE.match?(line.gsub(SIGNED_PAPER, ""))
     end
 
     # Who may answer, from EVERY word printed about a field, unclipped: a label

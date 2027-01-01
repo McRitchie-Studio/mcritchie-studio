@@ -270,6 +270,16 @@ class FormFillHardeningTest < ActiveSupport::TestCase
     end
     assert_equal [ false ], signed.(fields_by_address(docx_bytes(para("The signed form goes to purchasing.") + para("Name: ______"))))
 
+    named = ->(text) { "<w:p>#{words(text)}#{control}</w:p>" }
+    assert_equal [ true, false ], signed.(fields_by_address(docx_bytes(para("SIGNATURE") + named.("Name: ") + named.("Title: "))))
+    assert_equal [ true, false ], signed.(fields_by_address(docx_bytes(named.("By: ") + para("Authorized Signature") + named.("Name: "))))
+    assert_equal [ true, false ], signed.(fields_by_address(docx_bytes(table([ "SIGNATURE" ], [ "Name", "" ], [ "Title", "" ]))))
+    assert_equal [ false, false ], signed.(fields_by_address(docx_bytes(table([ "VENDOR" ], [ "Name", "" ], [ "Title", "" ]))))
+
+    [ "Signature of Authorized Representative.", "To be signed by an officer", "Signed by" ].each { |t| assert FormFill::Classify.signature_caption?(t), t }
+    [ "Please return the signed form to purchasing", "Attach a signed copy:", "Signed W-9 required" ].each { |t| assert_not FormFill::Classify.signature_caption?(t), t }
+    assert_equal [ false, true ], signed.(sheet_fields([ [ "Email", :l ], [], [ "Signature" ], [ :l ] ])), "the heading of the next blank"
+
     assert_equal [ true ], signed.(sheet_fields([ [ "Vendor rep", :l ], [], [ "(Authorized Signature)" ] ]))
     assert_equal [ true ], signed.(sheet_fields([ [ "Vendor rep", :l ], [], [ nil, "Authorized Signature" ] ]))
     assert_equal [ true ], signed.(sheet_fields([ [ "Vendor rep", :l ], [ "Authorized Signature." ] ]))

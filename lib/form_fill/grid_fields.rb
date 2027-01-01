@@ -160,12 +160,13 @@ module FormFill
       # The lines that may caption a blank without sitting right under it: under
       # its LABEL ("Vendor rep ____" over "(Authorized Signature)" in the label's
       # column), and either place one empty row lower. A row with a blank of its
-      # own holds other fields' labels, not a caption.
+      # own holds other fields' labels, not a caption; and a line an empty row
+      # away with a blank right under it heads THAT blank.
       def captions(slot, left)
         row = slot.last_row + 1
         gap = !slot_rows[row] && row_text(row).empty?
         row += 1 if gap
-        return [] if slot_rows[row]
+        return [] if slot_rows[row] || (gap && slot_rows[row + 1])
 
         label = (slot.col - 1).downto(0).find { |c| text(slot.row, c) } if left
         under = (slot.col..slot.last_col).filter_map { |c| text(row, c) }.first if gap

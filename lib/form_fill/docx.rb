@@ -215,7 +215,7 @@ module FormFill
       said = [ named, printed, tag ].reject { |text| text.strip.empty? }
       label = said.first
       kind = kind_of(sdt)
-      verdict = Classify.verdict(said + [ words_after(sdt) ], caption: caption_under(sdt))
+      verdict = Classify.verdict(said + [ words_after(sdt), heading_over_control(sdt) ], caption: caption_under(sdt))
       if kind == "text"
         kind = verdict.first ? "signature" : said.filter_map { |text| Classify.kind(text) }.first || kind
       end
@@ -310,7 +310,7 @@ module FormFill
             next if label.nil?
 
             below = rows[r + 1]&.[](c) ? cell_text(rows[r + 1][c]).strip : ""
-            verdict = Classify.verdict([ label ], caption: below)
+            verdict = Classify.verdict([ label, heading_row(rows, r, c) ], caption: below)
             build("cell:#{t + 1}.#{r + 1}.#{c + 1}", label, verdict.first ? "signature" : Classify.kind(label) || "text", tc, verdict.last,
                   "left" => left, "above" => above)
           end
@@ -362,6 +362,23 @@ module FormFill
 
       above = words_over(at)
       para_text(at).strip unless above && holds_field?(above)
+    end
+
+    # The same heading, over a line whose first field is a control.
+    def heading_over_control(sdt)
+      para = up(sdt, "p")
+      heading_over(position(para)) if para && around(para).keys.first == sdt.pointer_id
+    end
+
+    # The same heading as a table row of its own ("SIGNATURE" over "Name | "),
+    # for the first blank of the row under it. A heading right under a row with
+    # an empty cell is that row's caption.
+    def heading_row(rows, row, col)
+      return nil unless row.positive? && col <= 1 && rows[row - 1].size == 1
+      return nil if row > 1 && rows[row - 2].any? { |cell| empty_cell?(cell) }
+
+      text = cell_text(rows[row - 1].first).strip
+      text if Classify.signature_caption?(text)
     end
 
     # Whether a line has a blank or a control of its own: it is a field, not a heading.
