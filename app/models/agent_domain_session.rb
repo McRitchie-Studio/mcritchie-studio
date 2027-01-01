@@ -115,22 +115,18 @@ class AgentDomainSession < ApplicationRecord
       changed = previous != worker
       attrs = { holder: worker, lease_expires_at: now + LEASE, heartbeat_at: now }
       attrs.merge!(handback_requested_at: nil, handback_requested_by: nil) if changed
-      key = holds ? nil : SecureRandom.urlsafe_base64(32)
+      key = holds ? nil : LeaseKey.mint
       attrs[:lease_key_digest] = digest(key) if key
       row.update!(attrs)
       Acquired.new(row: row, taken_over_from: changed ? previous : nil, lease_key: key)
     end
   end
 
-  def self.digest(key) = Digest::SHA256.hexdigest(key.to_s)
+  def self.digest(key) = LeaseKey.digest(key)
 
   # Does `key` open this row's lease? A row with no key (never taken, released,
   # reset) opens to nobody.
-  def key_matches?(key)
-    return false if lease_key_digest.blank? || key.to_s.empty?
-
-    ActiveSupport::SecurityUtils.secure_compare(lease_key_digest, self.class.digest(key))
-  end
+  def key_matches?(key) = LeaseKey.match?(lease_key_digest, key)
 
   # The domain's row, made on first use. Two first acquirers racing on the
   # unique index: the loser reads the winner's row.

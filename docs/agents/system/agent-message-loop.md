@@ -2421,9 +2421,9 @@ board as `standby` for a list of warm domains: `agent_dispatchers.role` and
 a second machine"). The role belongs to the host, so a restart inherits it. While
 a primary pings (and its last ping is not `stopping`), the board answers a
 standby's claim empty at once (`standby_primary_live`, no long poll), and the
-dispatcher does not ask. When the primary is silent for 5 minutes, the standby
-claims its domains' souls only, takes each lapsed lease, restores the checkpoint
-and answers. **Handback is only between turns.** A primary refused by a standby's
+dispatcher does not ask. (Messages only: it still works the [shared job queue](work-queue.md).)
+When the primary is silent for 5 minutes, the standby claims its domains' souls only,
+takes each lapsed lease, restores the checkpoint and answers. **Handback is only between turns.** A primary refused by a standby's
 lease marks the row `handback_requested`; the standby releases after its current
 turn checkpoints (or on its next ping when idle, and whenever a primary is live
 again), and the primary's next turn restores that checkpoint. Neither side ever

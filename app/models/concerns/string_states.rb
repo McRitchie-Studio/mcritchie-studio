@@ -65,6 +65,8 @@ module StringStates
                                   "not by AddStateChecks, whose frozen list REGISTRY must equal",
     "form_threads.status" => "CHECK form_threads_status_known is created with the table (20261231230000), " \
                              "not by AddStateChecks; test/models/form_thread_test.rb pins it to FormThread::STATUSES",
+    "work_items.status" => "CHECK work_items_status_known is created with the table (20261231224917), " \
+                           "not by AddStateChecks; test/models/work_item_test.rb pins it to WorkItem::STATUSES",
     "book_closes.status" => "CHECK book_closes_status_known is created with the table (20261027200000), " \
                             "not by AddStateChecks; test/models/book_close_test.rb pins it to BookClose::STATUSES",
     "agent_setups.status" => "CHECK agent_setups_status_known is created with the table (20261028120000), " \

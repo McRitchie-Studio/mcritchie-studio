@@ -107,74 +107,16 @@ recipe and `DeskCapture`'s private R2 bucket were proposals too; both have run.
 | 6 | large media | proposed: video on Cloudflare Stream, CAD in the business-document tier, when the first one arrives |
 | 7 | leave AWS | **done 2026-10-10**; record and what was kept below |
 
-## Readiness review — measured 2026-09-28
-
-A read-only pass before Wave 2 execution: bucket listings with the admin AWS key,
-`SELECT`s against each production database, config-var **names** per Heroku
-app, and a grep of each app's `origin/main`. Numbers are true for that day.
-
-| S3 bucket | Objects | Size | What the database tracks |
-|---|---|---|---|
-| `mcritchie-studio-production` | 9,303 | 1.04 GB | 3 blobs, 6,146 `ImageCache` rows; the other ~3,150 objects (Pokémon sprites, broadcasts, character sheets) are referenced by stored URL or by nothing |
-| `mcritchie-studio-dev` | 11,131 | 1.46 GB | local desks only: `mcritchie-studio-qa` holds no AWS keys |
-| `turf-monster-production` | 8,416 | 1.06 GB | 17 blobs (all service `amazon`; none on `amazon_public` today), 8,399 `ImageCache` rows |
-| `turf-monster-dev` | 8,457 | 1.07 GB | local desks only: `turf-monster-qa` holds no AWS keys |
-| `mcritchie-industries-production` | 120 | 21 MB | 120 `KnowledgeDoc` rows, 0 blobs |
-| `moms-app-production` | 3 | 648 MB | 3 blobs (two covers, one audio file, a multipart object) |
-| `mcritchie-studio-desk` (`us-east-1`) | 80 | 17 MB | `DeskCapture` |
-| `commercial-welding-*`, `mcritchie-industries-dev` | 0 | 0 | nothing; no Commercial Welding app exists on Heroku |
-
-There is no `moms-app-dev` S3 bucket. Only `mcritchie-studio`,
-`turf-monster-mainnet`, `mcritchie-industries` (and its QA app) and `moms-app`
-hold AWS keys. No app holds `SES_SMTP_*`, so none can select SES: the hub,
-`turf-monster-mainnet` and `mcritchie-industries` hold `RESEND_API_KEY`, and
-`moms-app` holds no mail credential at all.
-
-**Hard-coded S3 URLs** (columns whose text contains `amazonaws.com`, scanned in
-every text and JSON column): only the hub has any.
-
-| Hub column | Rows | Points at |
-|---|---|---|
-| `task_events.metadata` → `mascot` | 14,707 | `mcritchie-studio-production/pokemon/…` sprites, snapshotted per board event |
-| `pokemons` (8 URL columns: sprite, avatar, fallbacks, shiny, female) | 494 per column | the same `pokemon/` prefix, written by `lib/tasks/pokemon.rake` before it moved to `Studio::S3` |
-| `artifacts.image_url` | 3 | `character-sheets/` |
-| `agent_actions`, `agent_activities`, `action_grades`, `tasks.metadata` | a few hundred | URLs quoted inside agent logs and notes: history, not served; leave them |
-
-*Outcome:* the hub's step 5 rewrote the served ones on 2026-09-30
-([`r2-cutover-record.md`](r2-cutover-record.md)), before any bucket was
-deleted. The plan as written that day follows. They keep resolving while the S3 bucket stays public. Before S3 is retired
-(Wave 7) the served ones need a rewrite to `assets.mcritchie.studio`. The hub's
-Wave 2 task built it: `S3UrlRewrite` (`rake s3_urls:rewrite`) covers the
-`pokemons` columns, the mascot avatar, `artifacts.image_url` and
-`contents.hook_image_url`/`final_video_url`, touching only URLs that start with
-our bucket's host. `pokemon.rake` now builds its URLs from `Studio::S3`. At the
-hub's cutover, after the objects are on R2 and `assets.` answers:
-
-```bash
-heroku run -a mcritchie-studio -- bin/rails "s3_urls:rewrite[https://assets.mcritchie.studio]"          # dry run: counts per column
-heroku run -a mcritchie-studio -- APPLY=1 bin/rails "s3_urls:rewrite[https://assets.mcritchie.studio]"  # write; re-run is a no-op
-APPLY=1 bin/rails "s3_urls:rewrite_seed_json[https://assets.mcritchie.studio]"  # locally, then commit pokemon.json so a re-seed keeps them
-```
-
-**Per-app verdict, as of 2026-09-30.** Every row below has since finished:
-all four apps served from R2 alone from 2026-10-03 and run R2-only code since
-2026-10-10, and `commercial-welding`'s S3 pair was deleted on 2026-10-10.
-
-| App | Verdict (2026-09-30) | Why |
-|---|---|---|
-| `moms-app` | **cutting over**: `ACTIVE_STORAGE_BACKEND=mirror_to_s3` (R2 primary), soaking before step 9 (2026-09-29) | Active Storage only, no `Studio::S3`; now registered in `config/release_repos.yml` (profile `standalone-heroku`) and on `studio-engine` 0.77.3 |
-| `commercial-welding` | nothing to migrate | empty buckets, no writer; retire the S3 pair in Wave 7 |
-| `mcritchie-industries` | **cutting over**: `ACTIVE_STORAGE_BACKEND=mirror_to_s3` and `STUDIO_S3_BACKEND=r2`, soaking before step 9 (2026-09-29) | on `studio-engine` 0.77.4. Private objects only |
-| `mcritchie-studio` | **cutting over**: `STUDIO_S3_BACKEND=r2` and `ACTIVE_STORAGE_BACKEND=mirror_to_s3`, soaking before step 9 (2026-09-30, release v530) | DNS for `assets.` cleared 2026-09-30; the URL rewrite above precedes Wave 7 |
-| `turf-monster` | **cutting over**: `STUDIO_S3_BACKEND=r2` and `ACTIVE_STORAGE_BACKEND=mirror_to_s3`, soaking before step 9 (2026-09-30, release v297) | DNS for `assets.` cleared 2026-09-30; no stored S3 URL, so no rewrite |
+The readiness review of 2026-09-28 (object counts, stored S3 URLs, a verdict per app) was
+cut on 2026-12-31, after every row in it finished. Read it with
+`git show d4415d685414:docs/agents/system/asset-library-plan.md`.
 
 ## Wave 2 — the per-app cutover recipe
 
 *Done.* Every app has run steps 1–11; the recipe is kept as the record of how
 the move ran and as the pattern for a future store move.
 
-The hub and Turf Monster cutovers of 2026-09-30, as run and measured, and the
-runbooks' step 7 they still owe (this recipe's steps 9–11): [`r2-cutover-record.md`](r2-cutover-record.md).
+The hub and Turf Monster cutovers of 2026-09-30, as run and measured: [`r2-cutover-record.md`](r2-cutover-record.md).
 
 One task per app. An app has **two kinds of writer**, and they move by
 different mechanisms:
@@ -405,7 +347,7 @@ consent), then content (the generating services write through the catalog).
 - **The account sweep.** `agents-admin`, with `ViewOnlyAccess` (granted by
   Alex McRitchie 2026-10-07), swept the whole account and found nothing beyond S3, IAM
   and the SES identities. That covers the check the 2026-09-29 measurement
-  below left to Alex McRitchie's root login (EC2, Lambda, RDS, Route 53, CloudFront).
+  left to Alex McRitchie's root login (EC2, Lambda, RDS, Route 53, CloudFront).
 
 **Kept on purpose** (Alex McRitchie's decisions):
 
@@ -421,77 +363,9 @@ consent), then content (the generating services write through the catalog).
 token holds Item Read on `<app>-production` and Item Write only on
 `<app>-dev`, and a missing key answers it 404.
 
-### The inventory, as planned before the exit (2026-09-29)
-
-Kept as written; every row is now retired or in the kept list above.
-
-| AWS piece | Used for | Replacement |
-|---|---|---|
-| S3 app buckets (`<app>-dev`, `<app>-production`) | Active Storage, `Studio::S3` | R2 (Wave 2) |
-| S3 desk-capture bucket `mcritchie-studio-desk` (`us-east-1` by default) and the **SES inbound** fallback | `team@mcritchie.studio` capture (`DeskCapture`); the main path is already Resend inbound, which writes into this bucket | a private R2 bucket for `DeskCapture` alone (provisioned 2026-09-29), then retire the SES fallback (`DeskCapturePollJob`) with the AWS exit: SES inbound drops into S3 only, so once the desk reads R2 the poll has nothing to read. **Retired 2026-10-10:** the bucket, the SES identities and `DeskCapturePollJob` are gone |
-| **SES outbound** (`agent.aws.mcritchie-ses`) | nothing: on 2026-09-28 no app held `SES_SMTP_*`; the three apps that send mail hold `RESEND_API_KEY` | retire the credential and the SES identity |
-| **S3 URLs already handed out** | full `amazonaws.com` URLs outside the key-to-URL path: stored columns (`Content#hook_image_url` and `#final_video_url` keep what `Studio::S3.upload` returned; the `pokemons` URL columns `pokemon.rake` wrote before it moved to `Studio::S3`), images in broadcasts already sent, and og:image URLs unfurlers cached | before deleting a bucket, rewrite stored URLs to `assets.<domain>` and decide whether sent mail's `email/` images keep an S3 copy; none of these move with the Wave 2 config |
-| IAM users (`mcritchie-s3`, `mcr-*`, `mcritchie-ses`, and the admin key's user, which answers as `agents-admin`) | the keys above | delete after their buckets are gone; `mcritchie-ses` now (see **IAM users** below) |
-| 1Password items (`agent.aws`, `AWS`, `mcritchie-industries.aws`, `agent.aws.mcritchie-ses`) | the keys above | mark RETIRED in the inventory's name or vault cell |
-
-### Measured from the account, 2026-09-29
-
-Read-only, account `<account id, in 1Password>`, with the admin key (`AWS` in
-`studio-agents-admin`) and, for SES, `agent.aws.mcritchie-ses`. A snapshot of
-that day: the "mid-cutover" rows finished on 2026-10-03, and every bucket,
-user and SES identity below is deleted except what the kept list above names.
-
-**Buckets (10: nine in `us-east-2`, `mcritchie-studio-desk` in `us-east-1`).**
-R2 copy state is from an `rclone copy` S3 → R2 the same morning; `rclone size` matched on both sides unless noted.
-
-| Bucket | S3 versioning | On R2 |
-|---|---|---|
-| `mcritchie-studio-production` | Enabled | 9,313 objects, 1.05 GB, equal |
-| `mcritchie-studio-dev` | none | all 11,131 S3 objects copied; R2 holds 14 objects (about 144 MB) that S3 does not; `rclone copy` never deletes, and the extras are not yet traced. The bucket's archive lifecycle gives old objects a storage class R2 refuses, so the copy needs `storage_class = STANDARD` on the R2 side |
-| `turf-monster-production` | Enabled | 8,416 objects, 1.06 GB, equal |
-| `turf-monster-dev` | none | 8,457 objects, 1.07 GB, equal |
-| `mcritchie-industries-production` / `-dev` | Enabled / none | production mid-cutover: R2 primary, S3 still mirrored (`ACTIVE_STORAGE_BACKEND=mirror_to_s3` on Heroku) |
-| `moms-app-production` | Enabled | mid-cutover: R2 primary, S3 still mirrored (`ACTIVE_STORAGE_BACKEND=mirror_to_s3` on Heroku). There is no `moms-app-dev` on S3 |
-| `commercial-welding-production` / `-dev` | Enabled / none | empty; nothing to copy |
-| `mcritchie-studio-desk` | none | `DeskCapture`'s bucket; its R2 replacement is the private desk bucket |
-
-These copies are a head start, not a cutover: every app still writes to S3
-until its Wave 2 steps run, so each cutover still runs its own catch-up copy.
-
-**IAM users (5).** Access-key last use, as AWS reports it:
-
-| User | Path | Last used | Retire when |
-|---|---|---|---|
-| `mcritchie-s3` | `/` | 2026-09-29, S3 | every app's Active Storage is on `r2`, every `Studio::S3` is on `r2`, the hub's `DeskCapture` is on `DESK_CAPTURE_BACKEND=r2` (on S3 all three sign with this key through `AWS_ACCESS_KEY_ID`), and the AWS config vars are unset |
-| `mcr-mcritchie-industries-prod` | `/mcr/` | 2026-09-28, S3 | Industries' Active Storage is on `r2`, its `Studio::S3` (`KnowledgeDoc`, `Slack::ChannelIngest`) is on `STUDIO_S3_BACKEND=r2` (on S3 both sign through `AWS_ACCESS_KEY_ID`), and its AWS config vars are unset |
-| `mcr-mcritchie-industries-dev` | `/mcr/` | 2026-09-03, S3 | with the prod user |
-| `mcritchie-ses` | `/` | 2026-07-16, SES (before this audit, whose own SES read now shows as its last use) | now: SES inbound delivers as the service, not as this user (see SES below) |
-| `agents-admin` | `/` | 2026-09-29, S3 | last, after the buckets are gone |
-
-No roles outside AWS's own service roles.
-
-**SES.** In `us-east-2`, two domain identities, `mcritchie.studio` and
-`turfmonster.media`, neither enabled for sending; production access is on. In
-`us-east-1` (still in the sandbox), `mcritchie.studio` is not enabled for
-sending and the address `alex@mcritchie.studio` is. Neither region sent
-anything in the last 24 hours.
-Outbound mail rides Resend. The one live use is the inbound fallback into
-`mcritchie-studio-desk` (the row above).
-
-**Spend.** Cost Explorer reports about $0.01 a month for S3 in August and
-September, and no other service above half a cent. The exit buys nimbleness, not savings.
-
-**Not visible to the admin key.** Its policy grants S3, IAM reads and Cost
-Explorer, and refuses EC2, Lambda, RDS, Route 53 (zones and registered domains),
-CloudFront and SES. *Resolved:* Alex McRitchie granted the key `ViewOnlyAccess` on
-2026-10-07, and the exit's account sweep found nothing beyond S3, IAM and SES
-identities.
-The paragraph below is as written on 2026-09-29. Cost Explorer shows no measurable spend on any of them, which argues
-they are empty but does not prove it: Route 53 domain registrations bill once a
-year, and free-tier resources cost nothing, so either can tie the account
-without showing in August or September. Before closing the account,
-Alex McRitchie checks those consoles with his root login, or grants the admin key
-read-only on them for one audit.
+The inventory and the account measurement of 2026-09-29 were cut on 2026-12-31: everything
+in them is retired or in the kept list above. Read them with
+`git show d4415d685414:docs/agents/system/asset-library-plan.md`.
 
 ## Open decisions and blockers
 

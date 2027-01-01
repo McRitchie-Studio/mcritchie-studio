@@ -32,7 +32,8 @@ class Admin::AiBuilderMultipleControllerTest < ActionDispatch::IntegrationTest
     log_in_as(@admin)
     create_backtest_snapshot
 
-    get admin_ai_builder_multiple_path
+    # The header leaves the year out only during that year.
+    travel_to(Time.utc(2026, 6, 15)) { get admin_ai_builder_multiple_path }
 
     assert_response :success
     assert_select "h1", "AI Builder Multiple"

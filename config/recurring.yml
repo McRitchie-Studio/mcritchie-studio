@@ -99,6 +99,13 @@ production:
     class: AgentDispatcherAlertJob
     schedule: every minute
     args: []
+  # The shared work queue's minute: make the schedule slots that are due (none is
+  # live), close items that expired or ran out of attempts. See WorkQueueTickJob
+  # and docs/agents/system/work-queue.md.
+  work_queue_tick:
+    class: WorkQueueTickJob
+    schedule: every minute
+    args: []
   # The Discord channel directory behind /admin/report_destinations: every
   # channel and active thread of each guild in config/agent_routes.yml, upserted
   # into discord_channels, the unseen ones archived. Inert (one log line) until

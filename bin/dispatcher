@@ -14,6 +14,10 @@
 # spending an attempt and pauses claiming until the reset. SIGTERM stops claiming
 # and lets runs finish (or gives their messages back). It posts nothing itself.
 #
+# Beside the messages it works the hub's shared job queue, at most 2 jobs of the 5
+# runs (AgentMailbox::WorkLane; docs/agents/system/work-queue.md). Every dispatcher
+# works jobs, a standby included.
+#
 # New code restarts it with nobody's help: on the ping beat it re-reads a digest
 # of its own files (this script, everything it required from the repo, and
 # config/agent_routes.yml). A new digest seen twice in a row stops claiming, lets
@@ -46,6 +50,7 @@ ProcessEncoding.force_utf8!
 require "shellwords"
 require_relative "lib/cli_arg_guard"
 require_relative "lib/agent_dispatcher"
+require_relative "lib/agent_work_lane"
 
 USAGE = <<~TEXT
   Usage:
@@ -113,7 +118,9 @@ when "run"
     # Taken here, after every require, so the digest covers all the code it runs.
     fingerprint: AgentMailbox::CodeFingerprint.for_process(entry: __FILE__),
     # op, gh and power on each beat, carried on the ping (AgentMailbox::HarnessProbe).
-    harness_probe: AgentMailbox::HarnessProbe.new(repo_root: AgentMailbox::REPO_ROOT)
+    harness_probe: AgentMailbox::HarnessProbe.new(repo_root: AgentMailbox::REPO_ROOT),
+    # Jobs from the hub's shared queue, beside the messages (AgentMailbox::WorkLane).
+    work_lane: AgentMailbox::WorkLane.build
   )
   %w[TERM INT].each { |sig| Signal.trap(sig) { dispatcher.stop! } }
   dispatcher.run
