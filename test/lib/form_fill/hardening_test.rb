@@ -216,6 +216,33 @@ class FormFillHardeningTest < ActiveSupport::TestCase
     [ "ISO certification number", "Certification No.", "Business phone", "Payment terms" ].each { |t| assert_nil FormFill::Classify.owner_only(t), t }
   end
 
+  test "[unit] a By / Name / Title / Date block is a signature block with no word signature in it" do
+    lines = fields_by_address(docx_bytes([ "Example Fabrication LLC", "By: ______", "Name: ______", "Title: ______", "Date: ______" ].map { |t| para(t) }.join))
+    assert_equal [ SIGNED, nil, nil, "date beside a signature" ], lines.values.map { |f| f["owner_only"] }
+
+    sheet = sheet_fields([ [ "By:", :l ], [ "Name:", :l ], [ "Title:", :l ], [ "Date:", :l ] ])
+    assert_equal [ SIGNED, nil, nil, "date beside a signature" ], sheet.values.map { |f| f["owner_only"] }
+
+    [ "Authorized signatory", "Sign", "Sign name:", "Accepted by:", "Approved by", "Authorized by", "Accepted and agreed" ].each do |text|
+      assert FormFill::Classify.verdict([ text ]).first, text
+    end
+    [ "Shipped by", "Date established", "Name", "Title" ].each { |text| assert_not FormFill::Classify.verdict([ text ]).first, text }
+  end
+
+  test "[unit] an agreement binds its boxes past an empty line and past the first stacked box, in any party's words" do
+    yes = "<w:p>#{FormFillFixtures::CHECKBOX}#{words(' Yes')}</w:p>"
+    no = "<w:p>#{FormFillFixtures::CHECKBOX}#{words(' No')}</w:p>"
+    spaced = fields_by_address(docx_bytes(para("I agree to the terms") + "<w:p/>" + yes))
+    stacked = fields_by_address(docx_bytes(para("I agree to the terms") + yes + no))
+    assert_equal [ AGREED ], spaced.values.map { |f| f["owner_only"] }
+    assert_equal [ AGREED ], stacked.values.map { |f| f["owner_only"] }.uniq
+
+    [ "I authorize a credit check", "Vendor accepts all purchase terms", "Vendor represents and warrants the above", "Applicant consents to a check" ].each do |text|
+      assert_equal AGREED, FormFill::Classify.owner_only(text), text
+    end
+    [ "Certifications held", "Welding certifications (AWS)", "Certification type", "Company name" ].each { |t| assert_nil FormFill::Classify.owner_only(t), t }
+  end
+
   test "[unit] a field keeps its own answerer: the question above, and the signature line below, do not spread" do
     sheet = sheet_fields([ [ "Minority owned?", :b, "Yes", :b, "No" ], [ "Need a 1099?", :b, "Yes", :b, "No" ] ])
     assert_equal [ "ownership statement", nil ], [ sheet["F!B1"]["owner_only"], sheet["F!B2"]["owner_only"] ]

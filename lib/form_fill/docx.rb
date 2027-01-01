@@ -37,7 +37,7 @@ module FormFill
       @built = 0
       fields = control_fields + cell_fields + blank_fields
       fields.sort_by! { |f| f[:at] }
-      Classify.mark_signature_dates(fields) { |a, b| (a[:at][0] - b[:at][0]).abs <= 2 || (a[:row] && a[:row] == b[:row]) }
+      Classify.mark_signature_dates(fields) { |a, b| (a[:at][0] - b[:at][0]).abs <= Classify.date_reach(a) || (a[:row] && a[:row] == b[:row]) }
       fields.each do |field|
         field.delete(:at)
         field.delete(:row)
@@ -263,11 +263,18 @@ module FormFill
 
     # The line over a group of boxes, unless it holds boxes or a blank itself.
     def statement_above(node)
-      at = position(node)
-      return "" unless at.positive?
+      (1..CAPTION_REACH).each do |step|
+        at = position(node) - step
+        return "" if at.negative?
 
-      above = @paragraphs[at - 1]
-      BLANK.match?(para_text(at - 1)) || above.at_xpath(".//w:sdt", NS) ? "" : para_text(at - 1)
+        text = para_text(at)
+        boxes = @paragraphs[at].at_xpath(".//w:sdt", NS)
+        return "" if BLANK.match?(text)
+        next if text.strip.empty? || (boxes && text.strip.length <= 20)
+
+        return boxes ? "" : text
+      end
+      ""
     end
 
     def checkbox_field(group, numbered)

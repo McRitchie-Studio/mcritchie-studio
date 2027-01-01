@@ -55,7 +55,7 @@ module FormFill
         boxes, blanks = @slots.partition(&:checkbox)
         fields = checkbox_fields(boxes) + text_fields(blanks)
         fields.sort_by! { |f| f.delete(:order) }
-        Classify.mark_signature_dates(fields) { |a, b| (row_of(a) - row_of(b)).abs <= 2 }
+        Classify.mark_signature_dates(fields) { |a, b| (row_of(a) - row_of(b)).abs <= Classify.date_reach(a) }
         fields
       end
 

@@ -12,15 +12,15 @@ module FormFill
   # owner-only; it can never list fewer (FormFill::Plan::Validator).
   module Classify
     # A lone "X" before a line is where a person signs.
-    SIGNATURE = /\bsignatures?\b|\bsigned\b|\bsign here\b|\binitials?\b|\bautograph\b|\A\s*x\s*:?\s*\z/i
+    SIGNATURE = /\bsignatures?\b|\bsigned\b|\bsign here\b|\binitials?\b|\bautograph\b|\bsignator(?:y|ies)\b|\A\s*(?:x|by|sign(?:\s+name)?)\s*:?\s*\z|\b(?:accepted|approved|authorized|agreed)(?:\s+(?:and|&)\s+\w+)?(?:\s+by)?\s*:?\s*\z/i
     DATE = /\bdated?\b/i
     # "Certification" alone heads a sworn block; "ISO certification number" asks for a record.
     SWORN = Regexp.union(
       /\bcertify\b|\bcertifies\b|\bhereby\b|\battest|\bsworn\b|\bswear\b|\bperjury\b|\baffirm|\bdeclare/i,
-      /\bcertifications?\b(?!\s*(?:no\b|num|#|date|expir))/i, /\bundersigned\b/i, /\bnotar(?:y|ized)\b/i, /\bpenalty of law\b/i
+      /\A\s*certifications?\s*:?\s*\z|\bcertification\s+(?:of|statement|by)\b/i, /\bundersigned\b/i, /\bnotar(?:y|ized)\b/i, /\bpenalty of law\b/i
     )
     AGREEMENT = Regexp.union(
-      /\b(?:I|we)\s+(?:\(we\)\s+)?(?:hereby\s+)?(?:agree|accept|acknowledge|consent|understand|have\s+read)\b/i,
+      /\b(?:I|we|vendor|supplier|seller|applicant|company|contractor|subcontractor)\s+(?:\(we\)\s+)?(?:hereby\s+)?(?:(?:agree|accept|acknowledge|consent|understand|authorize|confirm|represent|warrant)s?|have\s+read)\b/i,
       /\bagrees?\s+(?:to|that|with)\b/i, /\bterms\s+and\s+conditions\b/i, /\backnowledge?ments?\b/i
     )
     OWNERSHIP = Regexp.union(
@@ -70,6 +70,9 @@ module FormFill
       signed = said.any? { |text| SIGNATURE.match?(text) } || (under.length <= MAX_CAPTION && SIGNATURE.match?(under))
       [ signed, signed ? REASONS[:signature] : said.filter_map { |text| owner_only(text) }.first ]
     end
+
+    # A bare "Date" closes a By / Name / Title / Date block; a named date must sit closer.
+    def date_reach(field) = field["label"].to_s.match?(/\A\s*date\s*:?\s*\z/i) ? 4 : 2
 
     # Marks every date field that sits beside a signature. `near` answers
     # whether two fields are neighbours; each format has its own geometry.
