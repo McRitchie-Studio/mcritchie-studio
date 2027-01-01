@@ -45,5 +45,21 @@ kinds:
     time_limit: 60
     side_effects: none
     result: [ok]
+  # Reads a note typed on a Commercial Welding lead and proposes the changes it
+  # calls for; an admin there saves them (commercial-welding README, "Leads").
+  lead-note:
+    handler: lead_note
+    apps: [commercial-welding]
+    enqueue_by: [commercial-welding]
+    daily_cap: 150
+    max_running: 1
+    pointer: [lead_note]
+    tools: []
+    time_limit: 240
+    priority: 10
+    side_effects: >-
+      Posts one proposal to the note in Commercial Welding, which refuses a second
+      answer to the same asking. Changes no lead. One short Claude run, two at most.
+    result: [read, changes, left_out, failed]
 
 schedules: {}

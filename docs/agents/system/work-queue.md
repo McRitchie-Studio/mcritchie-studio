@@ -6,7 +6,12 @@
 dies or sleeps, another takes the job over. Solid Queue is a different thing: it
 runs jobs on the hub's own dynos.
 
-It ships with one harmless kind, `runner-check`, and no live schedule.
+Two kinds are live, and no schedule:
+
+| Kind | What it does | Queued by |
+|---|---|---|
+| `runner-check` | Proves the path. Touches nothing | an operator |
+| `lead-note` | Reads one note on a Commercial Welding lead, proposes changes to it, and posts them back there. An admin saves them | Commercial Welding, 150 a day at most |
 
 | Piece | Where |
 |---|---|
@@ -136,6 +141,22 @@ item per slot, and the slot is in the key, so two Macs cannot make it twice.
 
 Choose an hour outside 1 to 3 AM. When the clocks go back, a slot in the repeated
 hour comes twice.
+
+## The lead-note kind
+
+1. An admin saves a note in Commercial Welding's lead sidebar. The app queues
+   `lead_note:<id>`; the revision is the time of that asking, and "Try again" sends
+   a new one.
+2. `bin/lib/work_handlers/lead_note.rb` mints a `lead-notes` session under Hank, and
+   reads the note and its lead from `GET /_studio/lead_notes/:id/proposal`.
+3. One `claude -p` run with no tools, settings or saved session reads them on stdin
+   and answers in JSON.
+4. The handler posts the answer. Commercial Welding checks each change.
+
+A model that times out or answers nonsense is reported there as failed, and the item
+is **done** (`failed: true`): one bad note never rests the kind. The item fails only
+when Commercial Welding or the hub cannot be reached. To point the handler at a
+desk, set `LEAD_NOTES_BASE_URL` and `TOOL_SESSION_HUB_URL` in its own process.
 
 ## Adding a kind
 

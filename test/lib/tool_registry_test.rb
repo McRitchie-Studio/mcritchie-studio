@@ -33,12 +33,14 @@ class ToolRegistryTest < ActiveSupport::TestCase
     end
   end
 
-  test "the owner map: Hank's two Commercial Welding tools" do
+  test "the owner map: Hank's three Commercial Welding tools" do
     intake = ToolRegistry.find("email-to-prospect")
     sweep = ToolRegistry.find("lead-validation-sweep")
 
     assert_equal %w[hank cw:prospect_intake commercial-welding], [ intake.soul, intake.scope, intake.app ]
     assert_equal %w[hank cw:prospecting commercial-welding], [ sweep.soul, sweep.scope, sweep.app ]
+    notes = ToolRegistry.find("lead-notes")
+    assert_equal %w[hank cw:prospecting commercial-welding], [ notes.soul, notes.scope, notes.app ]
     assert_equal 3600, intake.ttl
     assert_equal "1 hour", intake.ttl_words
     assert_includes intake.endpoints, "POST /_studio/prospects"
