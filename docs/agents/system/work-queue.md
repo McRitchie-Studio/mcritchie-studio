@@ -57,9 +57,9 @@ An item is a pointer, never a copy. No field takes a sentence:
 | `result` | only the names the kind declares, only numbers and true/false |
 | release `code`, `error` | a code from `WorkItem::RELEASE_CODES`, an exception's class name |
 
-A refusal never repeats what was sent, and the Mac's log carries ids, kinds and
-codes. A handler's other output is dropped. A shape cannot tell a phone number
-from a record number, so send the record's own id.
+A refusal never repeats what was sent, the hub's request log masks `pointer` and
+`revision`, and the Mac's log carries ids, kinds and codes. A handler's other output is
+dropped. A shape cannot tell a phone number from a record number, so send the record's own id.
 
 ## Who may call it
 
@@ -95,12 +95,16 @@ It answers 201 for a new item, 200 for a known one, and 422 with a code
   running, 3 chats are answered at once and a fourth waits for a slot. Board calls for
   jobs run on their own thread, and each job is its own process. A fault in the
   lane switches the lane off and leaves chat as it was.
-- **Pauses.** A failed job rests its kind for 5 minutes on that Mac. A usage limit
-  or a signed-out Claude pauses all jobs there. While chat itself is paused, no job
-  is claimed.
+- **Pauses.** A handler that ran and failed, or ran out of time, rests its item alone
+  (**Attempts**). The kind rests 5 minutes on that Mac when its handler will not load,
+  raises `NotReady`, crashes or answers nonsense, and when two different items fail with
+  no success between them; until one succeeds, each failure rests it again. A usage limit
+  or a signed-out Claude pauses all jobs there. While chat is paused, no job is claimed.
 - **New code.** The dispatcher waits up to 15 minutes for running jobs before it
-  restarts, and answers chat meanwhile. A job still running then is stopped and
-  given back with its attempt.
+  restarts, and answers chat meanwhile. Then it stops them.
+- **A stop.** The jobs' processes end before any board call, and each job goes back with
+  its attempt. If the hub does not answer, the lease lapses and the attempt is spent. A
+  job also ends itself within about a second of its dispatcher's death.
 
 ## Two Macs, one queue
 
@@ -122,6 +126,7 @@ the Mac that ran it. The log on each Mac says what happened:
 |---|---|
 | `work #N given back (<code>)` | It failed here; either Mac may retry it |
 | `work #N dropped: its claim is over (NOT_HOLDER)` | This Mac slept and lost the job; the other has it |
+| `work kind <kind> rests 300s here (…)` | The kind, not one item, looks broken on this Mac; see **Pauses** |
 | `work claim failed (HTTP …)` | The hub did not answer; it tries again within a minute |
 | `work lane off after <Class>; chat goes on` | A bug in the lane. Jobs stop on this Mac until it restarts; file it |
 
@@ -141,7 +146,8 @@ hour comes twice.
 
 1. Write `bin/lib/work_handlers/<handler>.rb`: a module under `WorkHandlers` with
    `call(item)`. It returns the result Hash. It raises `WorkHandler::UsageLimit` or
-   `WorkHandler::SignedOut` for those two cases, and anything else to fail.
+   `WorkHandler::SignedOut` for those two cases, `WorkHandler::NotReady` for a missing
+   credential or bad config, and anything else to fail this item.
 2. Read the record from its own app, under a tooling session
    ([`tool-root-key`](../agents/steffon/sops/tool-root-key.md)), and post the answer
    back there. Run Claude with `AgentMailbox.run_command`, which strips API keys and
@@ -163,7 +169,5 @@ hour comes twice.
 - **With every Mac off, work waits.** With the hub down, nothing is queued or
   claimed, and a finished job's report is retried for 8 minutes.
 
-Tests: `test/integration/work_queue_two_workers_test.rb` (two processes, one
-killed, one asleep), `test/integration/agent_dispatcher_work_lane_test.rb` (chat
-is never delayed), `test/models/work_item_test.rb`,
-`test/services/work_schedules_test.rb`, `test/integration/work_items_api_test.rb`.
+Tests: `test/integration/work_queue_two_workers_test.rb` (two processes) and
+`test/integration/agent_dispatcher_work_lane_test.rb` (chat first, stops, rests).

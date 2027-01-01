@@ -380,8 +380,8 @@ module AgentMailbox
         @chores.each { |chore| chore.thread.join(5) }
         @chores.clear
       end
-      # After the chats, and bounded: a job never lengthens the stop by more than
-      # WorkLane::SHUTDOWN_WAIT.
+      # The jobs' give-backs, under way since halt. The lane never lengthens the stop
+      # by more than WorkLane::SHUTDOWN_WAIT.
       guard_work { @work&.shutdown }
       # Every warm lease goes back, so a restart (a new worker id) or the
       # standby takes the session at once instead of after the lease lapses.
