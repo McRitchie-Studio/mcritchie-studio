@@ -80,7 +80,7 @@ again at `fill`:
   content control is read by its alias, its tag AND its printed words. Every
   label is read whole, not as it is clipped to show. A caption under a blank
   ("By: ____" over "Authorized Signature"), or under its label, or a signature
-  heading over a bare blank, makes it a signature, and a statement
+  heading over a blank, makes it a signature, and a statement
   over a row of boxes binds the boxes.
   The model may add to that list. It cannot remove from it.
 - A value is at most 500 characters. A checkbox value is one of its options.

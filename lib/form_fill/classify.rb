@@ -30,6 +30,8 @@ module FormFill
     )
 
     MAX_CAPTION = 120
+    # The most words in a caption that ends in a full stop.
+    CAPTION_WORDS = 3
 
     REASONS = {
       signature: "signature or initials",
@@ -58,6 +60,16 @@ module FormFill
       REASONS[:ownership] if OWNERSHIP.match?(text.to_s)
     end
 
+    # Whether a line beside a blank (under it, under its label, or heading it)
+    # names it a signature. A full sentence that mentions one ("Return the
+    # signed form to purchasing.") does not; "Authorized Signature." does.
+    def signature_caption?(text)
+      line = text.to_s.strip
+      return false if line.length > MAX_CAPTION || !SIGNATURE.match?(line)
+
+      !line.end_with?(".") || line.split.size <= CAPTION_WORDS
+    end
+
     # Who may answer, from EVERY word printed about a field, unclipped: a label
     # is shortened to be shown, and the words past the cut still bind. `said`
     # is what asks for the answer. `caption` is the line just under the blank,
@@ -66,8 +78,7 @@ module FormFill
     # Returns [signature?, reason or nil].
     def verdict(said, caption: nil)
       said = said.map(&:to_s)
-      under = caption.to_s.strip
-      signed = said.any? { |text| SIGNATURE.match?(text) } || (under.length <= MAX_CAPTION && SIGNATURE.match?(under))
+      signed = said.any? { |text| SIGNATURE.match?(text) } || Array(caption).any? { |text| signature_caption?(text) }
       [ signed, signed ? REASONS[:signature] : said.filter_map { |text| owner_only(text) }.first ]
     end
 

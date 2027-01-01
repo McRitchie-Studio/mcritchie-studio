@@ -339,7 +339,7 @@ module FormFill
 
           # Words after a blank are its own when no other blank follows, or when bracketed: "____ (signature)".
           own = k == last ? after : after[/\A\([^)]*\)/]
-          heading = before.empty? && after.empty? ? heading_over(p) : nil
+          heading = k.zero? ? heading_over(p) : nil
           verdict = Classify.verdict([ label, own, heading ], caption: under)
           build("blank:#{p + 1}.#{k + 1}", label, verdict.first ? "signature" : Classify.kind(label) || "text", para, verdict.last,
                 "line" => para_clip(p))
@@ -353,14 +353,23 @@ module FormFill
       text.length <= 40 && !BLANK.match?(text) ? text : ""
     end
 
-    # A signature heading over a bare blank ("SIGNATURE" over "________", empty
-    # lines between them or not), unless it is the caption of the blank above it.
+    # A signature heading over a blank ("SIGNATURE" over "________" or over
+    # "Name: ________", empty lines between them or not), unless it is the
+    # caption of a blank above it.
     def heading_over(index)
-      at = (1..CAPTION_REACH).map { |step| index - step }.find { |i| i >= 0 && !para_text(i).strip.empty? }
-      return nil if at.nil? || (at.positive? && BLANK.match?(para_text(at - 1)))
+      at = words_over(index)
+      return nil if at.nil? || holds_field?(at) || !Classify.signature_caption?(para_text(at))
 
-      text = previous_caption(at + 1)
-      text if text.length <= Classify::MAX_CAPTION && Classify::SIGNATURE.match?(text)
+      above = words_over(at)
+      para_text(at).strip unless above && holds_field?(above)
+    end
+
+    # Whether a line has a blank or a control of its own: it is a field, not a heading.
+    def holds_field?(index) = BLANK.match?(para_text(index)) || !@paragraphs[index].at_xpath(".//w:sdt", NS).nil?
+
+    # The nearest line of words above a line, within reach, or nil.
+    def words_over(index)
+      (1..CAPTION_REACH).map { |step| index - step }.find { |i| i >= 0 && !para_text(i).strip.empty? }
     end
 
     def previous_caption(index)

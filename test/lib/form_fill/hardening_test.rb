@@ -259,6 +259,24 @@ class FormFillHardeningTest < ActiveSupport::TestCase
     assert_equal [ SIGNED, nil ], block.values.map { |f| f["owner_only"] }, "a caption does not head the blank after it"
   end
 
+  test "[unit] a signature heading over a Name line, and an Excel caption two rows down or ending in a full stop, keep the blank for the owner" do
+    signed = ->(fields) { fields.values.map { |f| f["owner_only"] == SIGNED } }
+
+    assert_equal [ true, false ], signed.(fields_by_address(docx_bytes(para("AUTHORIZED SIGNATURE") + para("Name: ______") + para("Title: ______"))))
+    assert_equal [ true ], signed.(fields_by_address(docx_bytes(para("Signature") + "<w:p/>" + para("Name: ______"))))
+    [ "", "<w:p/>" ].each do |gap|
+      block = fields_by_address(docx_bytes(para("By: ______") + gap + para("Authorized Signature") + para("Name: ______")))
+      assert_equal [ true, false ], signed.(block), "the caption of the blank above does not head the Name line"
+    end
+    assert_equal [ false ], signed.(fields_by_address(docx_bytes(para("The signed form goes to purchasing.") + para("Name: ______"))))
+
+    assert_equal [ true ], signed.(sheet_fields([ [ "Vendor rep", :l ], [], [ "(Authorized Signature)" ] ]))
+    assert_equal [ true ], signed.(sheet_fields([ [ "Vendor rep", :l ], [], [ nil, "Authorized Signature" ] ]))
+    assert_equal [ true ], signed.(sheet_fields([ [ "Vendor rep", :l ], [ "Authorized Signature." ] ]))
+    assert_equal [ false, true ], signed.(sheet_fields([ [ "Title:", :l ], [], [ "Signature:", :l ] ])), "the next field's label is not a caption"
+    assert_equal [ false ], signed.(sheet_fields([ [ "Email", :l ], [], [ "Return the signed form to purchasing." ] ]))
+  end
+
   test "[unit] a field keeps its own answerer: the question above, and the signature line below, do not spread" do
     sheet = sheet_fields([ [ "Minority owned?", :b, "Yes", :b, "No" ], [ "Need a 1099?", :b, "Yes", :b, "No" ] ])
     assert_equal [ "ownership statement", nil ], [ sheet["F!B1"]["owner_only"], sheet["F!B2"]["owner_only"] ]
