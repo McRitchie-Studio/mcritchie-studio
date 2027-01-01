@@ -28,7 +28,8 @@ module AgentMessages
     def bot_app_id = ENV[APP_ID_ENV].to_s.strip.presence || @bot_app_id
 
     # Alex McRitchie's Entra object id (an activity's from.aadObjectId), linked
-    # to the owner person (AgentPerson.seed_owner!). Empty until the tenant exists.
+    # to the owner person (AgentPerson.seed_owner!; the LinkOwnerTeamsIdentity
+    # migration in production).
     def owner_aad_object_id = @owner_aad_object_id
 
     # The owner's id as the noise caps read it (Media::Limits#owner_user_id).

@@ -18,8 +18,27 @@ class AgentMessagesTeamsRoutesTest < ActiveSupport::TestCase
     assert_equal slack.recognized, teams.recognized
     assert_equal slack.core_souls, teams.core_souls
     assert_equal slack.mention_soul, teams.mention_soul
-    assert_empty teams.channels, "no channels until teams-app-kit creates them"
-    assert_nil teams.owner_aad_object_id, "empty until the tenant exists"
+    assert_empty teams.channels, "no Teams channel is set up yet"
+  end
+
+  # The Commercial Welding sandbox bot (registered 2026-12-31). These are
+  # identifiers, not secrets; the client secret is only ever an env value.
+  test "[unit] the shipped teams block carries the Commercial Welding tenant, the bot app id and the owner's Entra object id" do
+    yaml = YAML.safe_load_file(AgentMessages::ChannelRoutes::PATH, aliases: false)
+    teams = AgentMessages::TeamsRoutes.new(yaml["teams"])
+
+    with_env("TEAMS_TENANT_ID", nil) do
+      with_env("TEAMS_BOT_APP_ID", nil) do
+        assert_equal "cc1b309c-e8eb-4cc9-ad0e-c6773566aff6", teams.tenant_id
+        assert_equal "3cba9c60-0a95-4881-a8cf-ebe77c6eec49", teams.bot_app_id
+        assert teams.bot?("28:3cba9c60-0a95-4881-a8cf-ebe77c6eec49")
+        assert teams.tenant?("CC1B309C-E8EB-4CC9-AD0E-C6773566AFF6"), "the tenant is read from the block when the env is unset"
+        refute teams.tenant?(TENANT)
+      end
+    end
+    assert_equal "70e306f9-1ec9-4588-a9e7-db2dda46cde9", teams.owner_aad_object_id
+    assert_equal teams.owner_aad_object_id, teams.owner_user_id, "the noise caps read the same id"
+    yaml["teams"].each_value { |v| refute_match(/secret|password/i, v.to_s) if v.is_a?(String) }
   end
 
   test "[unit] SlackRoutes and TeamsRoutes are both ChannelRoutes and read the same text the same way" do
