@@ -250,6 +250,11 @@ class FormFillHardeningTest < ActiveSupport::TestCase
 
     headed = fields_by_address(docx_bytes(para("SIGNATURE") + para("________") + para("Vendor")))
     assert_equal [ "signature", SIGNED ], headed["blank:2.1"].values_at("kind", "owner_only")
+    spaced = fields_by_address(docx_bytes(para("SIGNATURE") + "<w:p/>" + para("________") + para("Vendor")))
+    assert_equal [ SIGNED ], spaced.values.map { |f| f["owner_only"] }
+    agreed = fields_by_address(docx_bytes(para("The supplier agrees to send invoices monthly.") + para("________") + para("Company name")))
+    assert_equal [ nil ], agreed.values.map { |f| f["owner_only"] }
+    assert_nil sheet_fields([ [ "Email", :l ], [ "Return the signed form to purchasing." ] ])["F!B1"]["owner_only"]
     block = fields_by_address(docx_bytes(para("________") + para("Signature") + para("________") + para("Printed name")))
     assert_equal [ SIGNED, nil ], block.values.map { |f| f["owner_only"] }, "a caption does not head the blank after it"
   end

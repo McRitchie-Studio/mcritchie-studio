@@ -164,7 +164,8 @@ module FormFill
         return nil if slot_rows[row]
 
         col = (slot.col - 1).downto(0).find { |c| text(slot.row, c) }
-        text(row, col) if col
+        under = text(row, col) if col
+        under unless under.to_s.strip.end_with?(".") # a sentence is not a caption
       end
 
       def row_text(row)

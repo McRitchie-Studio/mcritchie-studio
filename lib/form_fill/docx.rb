@@ -353,10 +353,14 @@ module FormFill
       text.length <= 40 && !BLANK.match?(text) ? text : ""
     end
 
-    # The line over a bare blank ("SIGNATURE" over "________"), unless that line
-    # is itself the caption of the blank above it.
+    # A signature heading over a bare blank ("SIGNATURE" over "________", empty
+    # lines between them or not), unless it is the caption of the blank above it.
     def heading_over(index)
-      index > 1 && BLANK.match?(para_text(index - 2)) ? nil : previous_caption(index)
+      at = (1..CAPTION_REACH).map { |step| index - step }.find { |i| i >= 0 && !para_text(i).strip.empty? }
+      return nil if at.nil? || (at.positive? && BLANK.match?(para_text(at - 1)))
+
+      text = previous_caption(at + 1)
+      text if text.length <= Classify::MAX_CAPTION && Classify::SIGNATURE.match?(text)
     end
 
     def previous_caption(index)

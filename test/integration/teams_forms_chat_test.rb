@@ -176,7 +176,7 @@ class TeamsFormsChatTest < ActionDispatch::IntegrationTest
     @runner.plans << plan_json(fills: [ [ "Form!C1", "Example Fabrication LLC", "legal-name" ] ])
     answer!(upload)
 
-    assert_match(/could not file it.*403, no permission.*say "file it" to try again/, posted_card(upload))
+    assert_match(/could not file it.*403: no permission.*say "file it" to try again/, posted_card(upload))
     assert_equal [ "asking", 0 ], [ thread.status, @drive.uploads.size ]
 
     @drive.failure = nil

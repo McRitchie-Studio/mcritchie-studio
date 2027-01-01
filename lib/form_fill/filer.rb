@@ -24,13 +24,22 @@ module FormFill
     # `subject` when not given (needs the Rails app).
     def call(path:, folder_id:, subject:, name: nil, client: nil)
       raise Error, "no such file: #{path}" unless File.file?(path)
-      raise Error, "--drive-folder is a Drive folder id" unless FOLDER_ID.match?(folder_id.to_s)
-      raise Error, "--subject is the Workspace address to upload as" unless SUBJECT.match?(subject.to_s)
+      raise NotFiled, "The Drive folder id is not valid (--drive-folder). Nothing was filed" unless FOLDER_ID.match?(folder_id.to_s)
+      raise NotFiled, "The address to upload as is not valid (--subject). Nothing was filed" unless SUBJECT.match?(subject.to_s)
 
       type = TYPES[File.extname(path).downcase] or raise Unsupported, "the engine files .xls, .xlsx, .docx and .pdf"
       client ||= Workspace::DriveClient.new(subject: subject)
+      sign_in(client)
       file = upload(client, name || File.basename(path), folder_id, FormFill.read_file(path), type)
       { "id" => file.id, "name" => file.name, "link" => file.web_view_link }
+    end
+
+    # DriveClient builds its login on first use. Built here, before the create,
+    # a credential it refuses is a certain "nothing was filed".
+    def sign_in(client)
+      client.service if client.respond_to?(:service)
+    rescue StandardError
+      raise NotFiled, "The Google account that uploads could not sign in. Nothing was filed"
     end
 
     # A create is not retried, because it may have landed. A 4xx, or a refused
@@ -53,7 +62,7 @@ module FormFill
       status = error.respond_to?(:status_code) ? error.status_code.to_i : 0
       return nil unless (400..499).cover?(status) && status != 408
 
-      { 403 => "403, no permission to write to the folder", 404 => "404, the folder was not found" }.fetch(status, status.to_s)
+      { 403 => "403: no permission to write to the folder, or its storage is full", 404 => "404: the folder was not found" }.fetch(status, status.to_s)
     end
   end
 end
