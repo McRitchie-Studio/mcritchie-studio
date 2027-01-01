@@ -13,6 +13,7 @@ require Rails.root.join("bin/lib/agent_work_lane").to_s
 class AgentDispatcherWorkLaneTest < ActionDispatch::IntegrationTest
   include AgentMessageFixtures
   include WorkQueueFixtures
+  include ActiveSupport::Testing::ConstantStubbing
 
   DONE = JSON.generate("outcome" => "done", "result" => { "ok" => true })
   Finished = Struct.new(:alive?)
@@ -382,5 +383,219 @@ class AgentDispatcherWorkLaneTest < ActionDispatch::IntegrationTest
     assert_equal [ "queued", 0 ], item.reload.values_at(:status, :attempts)
     assert_equal "worker_stopping", item.events.last.detail["code"]
     assert_empty AgentMailbox::Children.pids
+  end
+
+  THREADED = ->(&work) { Thread.new(&work) }
+
+  # Real job processes, so a stop is proved on a pid.
+  def process_lane(script: "sleep 60", client: AgentMailbox::WorkClient.new(api: @api), threader: INLINE)
+    AgentMailbox::WorkLane.new(client: client, config: WorkQueueFixtures.config, threader: threader,
+                               command: [ RbConfig.ruby, "--disable-gems", "-e", script ])
+  end
+
+  def job_pid
+    wait_until("the job's process") { AgentMailbox::Children.pids.any? }
+    AgentMailbox::Children.pids.sole
+  end
+
+  def wait_until(what, seconds: 15)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+    until yield
+      flunk "#{what} never came; log:\n#{@out.string}" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.02
+    end
+  end
+
+  def running?(pid)
+    Process.kill(0, pid)
+    true
+  rescue Errno::ESRCH
+    false
+  end
+
+  # A claim of item 7 and then, per call, what the test gives it.
+  def stub_client(**calls)
+    client = Object.new
+    claims = [ { "data" => { "id" => 7, "kind" => "lead-notes", "attempts" => 1 }, "meta" => { "claim_token" => "t" } } ]
+    client.define_singleton_method(:claim_work) { |**| claims.shift || { "data" => nil } }
+    calls.each { |name, body| client.define_singleton_method(name, &body) }
+    client
+  end
+
+  # The first tick's ping says the real queue is empty, so the word comes after it.
+  def claim_stubbed(disp)
+    disp.tick
+    disp.instance_variable_get(:@work).hear(true)
+    disp.tick
+  end
+
+  test "a stop that cuts off a long chat gives the running job its attempt back" do
+    item = long_item!
+    message = agent_message!(soul: "alex")
+    claude = lambda do |argv, stdin:, **options|
+      stdin.nil? ? [ "board", 0 ] : AgentMailbox.run_command([ RbConfig.ruby, "-e", "sleep 60" ], stdin: stdin, **options)
+    end
+    disp = dispatcher(process_lane, claude: claude)
+    drive(disp) { item.reload.status == "claimed" && disp.runs.any? && AgentMailbox::Children.pids.size == 2 }
+
+    disp.instance_variable_set(:@sleeper, ->(seconds) { @now += seconds })
+    disp.stop!
+    disp.shutdown
+
+    assert_equal [ "queued", 0 ], item.reload.values_at(:status, :attempts)
+    assert_equal "worker_stopping", item.events.last.detail["code"]
+    assert_equal "received", message.reload.status
+    assert_empty AgentMailbox::Children.pids
+  end
+
+  test "a chat that finishes while the jobs are being stopped is answered, not given back" do
+    message = agent_message!(soul: "alex")
+    claude = Gate.new("Two tasks.", open: false)
+    work = lane
+    disp = dispatcher(work, claude: claude)
+    drive(disp) { disp.runs.any? && !claude.calls.empty? }
+    thread = disp.runs.sole.thread
+    work.define_singleton_method(:halt) do
+      claude.open!
+      thread.join(10)
+      super()
+    end
+
+    disp.instance_variable_set(:@sleeper, ->(seconds) { @now += seconds })
+    disp.stop!
+    disp.shutdown
+    assert answered?(message), @out.string
+    assert_equal 1, claude.calls.size
+  end
+
+  test "the handler is told which process started it" do
+    check_item!
+    jobs = Gate.new(DONE)
+    disp = dispatcher(lane(runner: jobs))
+    drive(disp) { !jobs.calls.empty? }
+    assert_equal Process.pid, JSON.parse(jobs.calls.pop[:stdin])["dispatcher_pid"]
+  end
+
+  test "a job that finished during the stop is reported done" do
+    item = long_item!
+    disp = dispatcher(process_lane(script: "trap('TERM') { puts %q(#{DONE}); exit!(0) if $stdout.flush }; sleep 60"))
+    drive(disp) { item.reload.status == "claimed" }
+    job_pid
+    sleep 0.3
+    disp.stop!
+    disp.shutdown
+    assert_equal [ "done", { "ok" => true } ], item.reload.values_at(:status, :result)
+  end
+
+  test "a hub call that hangs during a stop leaves no job process, and the job is still given back" do
+    stuck = Queue.new
+    released = Queue.new
+    client = stub_client(renew_work: ->(*, **) { stuck.pop },
+                         release_work: ->(id, token:, code:, error: nil) { released << [ id, token, code, error ] })
+    disp = dispatcher(process_lane(client: client, threader: THREADED, script: "trap('TERM', 'IGNORE'); sleep 60"))
+    claim_stubbed(disp)
+    pid = job_pid
+    sleep 0.3
+    @now += AgentMailbox::WorkLane::RENEW_EVERY + 1
+    disp.tick
+    wait_until("the hung renew") { stuck.num_waiting == 1 }
+
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    disp.stop!
+    disp.shutdown
+    refute running?(pid), "the job outlived its dispatcher"
+    assert_equal [ 7, "t", "worker_stopping", nil ], released.pop(timeout: 0)
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, AgentMailbox::WorkLane::SHUTDOWN_WAIT
+  ensure
+    Process.kill("KILL", pid) if pid && running?(pid)
+    stuck << nil
+  end
+
+  test "a hub that hangs on the report still leaves no job process, and the stop ends" do
+    stuck = Queue.new
+    disp = dispatcher(process_lane(client: stub_client(release_work: ->(*, **) { stuck.pop }), threader: THREADED))
+    claim_stubbed(disp)
+    pid = job_pid
+
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    disp.stop!
+    stub_const(AgentMailbox::WorkLane, :SHUTDOWN_WAIT, 2) { disp.shutdown }
+    refute running?(pid)
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 10
+  ensure
+    stuck << nil
+  end
+
+  test "a claim the hub answers after the stop starts no process and is given back" do
+    answer = Queue.new
+    released = Queue.new
+    client = stub_client(release_work: ->(id, code:, **) { released << [ id, code ] })
+    claim = client.method(:claim_work)
+    client.define_singleton_method(:claim_work) { |**options| answer.pop && claim.call(**options) }
+    work = process_lane(client: client, threader: THREADED)
+    disp = dispatcher(work)
+    claim_stubbed(disp)
+    wait_until("the claim") { answer.num_waiting == 1 }
+
+    disp.stop!
+    work.halt
+    answer << true
+    disp.shutdown
+    assert_equal [ 7, "worker_stopping" ], released.pop(timeout: 0)
+    assert_empty AgentMailbox::Children.pids
+  end
+
+  def failure(fault) = JSON.generate({ "outcome" => "handler_failed", "error" => "ArgumentError", "fault" => fault }.compact)
+
+  # Answers per item: the JSON for an id it lists, DONE for any other.
+  def answers(by_id)
+    lambda do |_argv, stdin:, **|
+      [ by_id.fetch(JSON.parse(stdin)["id"], DONE), 0, "" ]
+    end
+  end
+
+  test "one item's own failure rests that item alone: the next of its kind runs at once" do
+    bad, good = 2.times.map { check_item! }
+    disp = dispatcher(lane(runner: answers(bad.id => failure("item"))))
+    drive(disp) { good.reload.status == "done" }
+
+    assert_equal [ "queued", 1 ], bad.reload.values_at(:status, :attempts)
+    assert_operator bad.run_after, :>, Time.current
+  end
+
+  test "a failure that is the kind's rests the kind after one item" do
+    [ failure("kind"), failure(nil), "not json" ].each do |answer|
+      items = 2.times.map { check_item! }
+      disp = dispatcher(lane(runner: answers(items.to_h { |i| [ i.id, answer ] })))
+      drive(disp) { items.first.reload.attempts == 1 && items.first.status == "queued" }
+      10.times { disp.tick }
+      assert_equal 0, items.last.reload.attempts, answer
+      WorkItem.delete_all
+    end
+  end
+
+  test "two items in a row that fail rest the kind, and one more failure after the rest does too" do
+    items = 4.times.map { check_item! }
+    disp = dispatcher(lane(runner: answers(items.to_h { |i| [ i.id, failure("item") ] })))
+    tried = -> { items.sum { |i| i.reload.events.count { |e| e.kind == "claimed" } } }
+    drive(disp) { tried.call >= 2 && items.none? { |i| i.status == "claimed" } }
+    # Both jobs may be in flight at once, so the count before the rest is the lane's own cap at most.
+    before = tried.call
+    10.times { disp.tick }
+    assert_equal before, tried.call
+    assert_operator before, :<=, 3
+
+    @now += AgentMailbox::WorkLane::FAILURE_PAUSE + 1
+    drive(disp) { tried.call > before && items.none? { |i| i.status == "claimed" } }
+    after = tried.call
+    10.times { disp.tick }
+    assert_equal after, tried.call
+  end
+
+  test "a success between two failures clears the count" do
+    first, good, second, last = 4.times.map { check_item! }
+    disp = dispatcher(lane(runner: answers(first.id => failure("item"), second.id => failure("item"))))
+    drive(disp) { last.reload.status == "done" }
+    assert_equal "done", good.reload.status
   end
 end

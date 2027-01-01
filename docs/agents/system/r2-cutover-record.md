@@ -18,8 +18,8 @@ back what `Studio::S3` wrote only to R2 (the plan's rollback table).
 
 Steps here are the runbooks' own numbering, not the recipe's: runbook step 2 is
 the recipe's step 3, step 3 its steps 4–5, step 4 its step 7 (flip
-`Studio::S3`), step 6 its step 8, and the **step 7 owed here is the recipe's
-steps 9–11** (drop S3, backup, record). Step 5 is each app's URL pass.
+`Studio::S3`), step 6 its step 8, and step 7 its steps 9–11 (drop S3, backup,
+record), which are done (**Close-out** below). Step 5 is each app's URL pass.
 
 ## Final state — AWS retired, 2026-10-10
 

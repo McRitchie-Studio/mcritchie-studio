@@ -5,7 +5,7 @@
 #
 # Runs one job of the shared work queue: bin/dispatcher starts it, once per job,
 # with the item as JSON on stdin (id, kind, app, pointer, unique_key, attempts,
-# tools). It loads bin/lib/work_handlers/<handler>.rb, calls it, and prints one
+# tools) and the dispatcher's pid. It loads bin/lib/work_handlers/<handler>.rb, calls it, and prints one
 # JSON object: {"outcome": "done", "result": {…}}, or the outcome that gives the
 # job back. A handler is a module with `call(item)`; docs/agents/system/work-queue.md
 # has the contract.
@@ -42,5 +42,6 @@ rescue JSON::ParserError
   warn "bin/work-handler: the item on stdin is not JSON"
   exit 2
 end
+WorkHandler.follow_dispatcher(item.delete("dispatcher_pid"))
 answer.puts JSON.generate(WorkHandler.run(name, item))
 answer.flush

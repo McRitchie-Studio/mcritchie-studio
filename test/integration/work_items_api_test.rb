@@ -182,6 +182,63 @@ class WorkItemsApiTest < ActionDispatch::IntegrationTest
     assert_match(/no longer dead/, AgentMessages::FloorAlert.recovery_text(incident))
   end
 
+  # The params Rails logs, for the requests the block makes, and the rendered log.
+  def logged
+    io = StringIO.new
+    payloads = []
+    was = ActionController::Base.logger
+    ActionController::Base.logger = ActiveSupport::Logger.new(io)
+    ActiveSupport::Notifications.subscribed(->(*, payload) { payloads << payload[:params] }, "start_processing.action_controller") { yield }
+    [ payloads, io.string ]
+  ensure
+    ActionController::Base.logger = was
+  end
+
+  test "the request log holds no pointer and no revision, whatever their type, and an operator still reads both" do
+    body = { kind: "lead-notes", app: "commercial-welding", pointer: "lead:424242", revision: 737373 }
+    payloads, log = logged do
+      call("work_items", body)
+      signed(body.merge(revision: "737373"))
+      signed({ kind: "lead-notes", pointer: "Jane Doe", revision: [ "Jane Doe" ], work_item: { pointer: "Jane Doe" } })
+    end
+
+    assert_equal 3, payloads.size
+    payloads.each { |params| assert_equal %w[[FILTERED] [FILTERED] lead-notes], params.values_at("pointer", "revision", "kind") }
+    refute_match(/424242|737373|Jane/, log + payloads.to_s)
+    assert_match(/Parameters: /, log)
+
+    item = WorkItem.sole
+    assert_equal "lead:424242", call_get("work_items/#{item.id}").dig("data", "pointer")
+    assert_includes item.inspect, "lead:424242"
+    line = ActionDispatch::Request.new(Rails.application.env_config.merge(Rack::MockRequest.env_for("/api/v1/work_items?pointer=lead:1&revision=2&kind=x")))
+    assert_equal "/api/v1/work_items?pointer=[FILTERED]&revision=[FILTERED]&kind=x", line.filtered_path
+    global = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    assert_equal({ "pointer" => "x", "revision" => "y" }, global.filter("pointer" => "x", "revision" => "y"))
+  end
+
+  def call_get(path)
+    get "/api/v1/#{path}", headers: @shared
+    response.parsed_body
+  end
+
+  test "a fault reading the dead items is reported, resolves nothing, and leaves the dispatcher alert working" do
+    check_item!.finish!("dead", actor: "hub")
+    alert = AgentMessages::FloorAlert.new
+    alert.call
+    AgentDispatcher.ping!({ "worker" => "mac-1", "host" => "mac" })
+    AgentDispatcher.update_all(last_seen_at: 1.hour.ago)
+
+    announced = false
+    alert.define_singleton_method(:dead_item_checks) { |*| raise ActiveRecord::StatementInvalid, "relation is gone" }
+    alert.define_singleton_method(:announce) { |now| announced = true; super(now) }
+    assert_difference("ErrorLog.count", 1) { alert.call }
+
+    assert announced
+    assert AgentMailboxIncident.unresolved.exists?(kind: "dispatcher_silent")
+    assert AgentMailboxIncident.unresolved.exists?(kind: "work_item_dead"), "an unread list clears no alert"
+    ErrorLog.stub(:capture!, ->(*) { raise "no log either" }) { alert.call }
+  end
+
   test "the minute's job runs the shipped schedules and the sweep" do
     item = check_item!
     item.update!(expires_at: 1.minute.ago)
