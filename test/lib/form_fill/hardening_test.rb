@@ -271,6 +271,22 @@ class FormFillHardeningTest < ActiveSupport::TestCase
     assert_equal [ false ], signed.(fields_by_address(docx_bytes(para("The signed form goes to purchasing.") + para("Name: ______"))))
 
     named = ->(text) { "<w:p>#{words(text)}#{control}</w:p>" }
+    gap = "<w:p/>" # a field an empty line above the heading may own it too, so both are kept: the safe side
+    { para("Title: ____") + gap + para("SIGNATURE") + para("________") + para("Vendor") => [ true, true ],
+      para("Phone: ____") + gap + para("AUTHORIZED SIGNATURE") + para("Name: ______") => [ true, true ],
+      named.("Phone: ") + gap + para("AUTHORIZED SIGNATURE") + named.("Name: ") => [ true, true ],
+      table([ "Phone", "" ], [ "SIGNATURE" ], [ "Name", "" ], [ "Title", "" ]) => [ false, true, false ],
+      table([ "By", "" ], [ "Authorized Signature" ], [ "Name", "" ]) => [ true, false ],
+      table([ "SIGNATURE" ], [ "Name", "______" ]) => [ true ],
+      para("SIGNATURES") + para("________    ________") + para("Vendor    Buyer") => [ true, true ] }.each do |body, expected|
+      assert_equal expected, signed.(fields_by_address(docx_bytes(body))), body.gsub(/<[^>]+>/, " ").squeeze(" ")
+    end
+    in_cell = "<w:tbl><w:tr><w:tc>#{para('SIGNATURE')}</w:tc></w:tr><w:tr><w:tc>#{para('Name')}</w:tc><w:tc><w:p>#{control}</w:p></w:tc></w:tr></w:tbl>"
+    assert_equal [ true ], signed.(fields_by_address(docx_bytes(in_cell)))
+    [ [ "(Authorized Signature)" ], [ nil, "(Authorized Signature)" ] ].each do |caption|
+      assert_equal [ true, false ], signed.(sheet_fields([ [ "Vendor rep", :l ], [], caption, [ "Title", :l ] ]))
+    end
+
     assert_equal [ true, false ], signed.(fields_by_address(docx_bytes(para("SIGNATURE") + named.("Name: ") + named.("Title: "))))
     assert_equal [ true, false ], signed.(fields_by_address(docx_bytes(named.("By: ") + para("Authorized Signature") + named.("Name: "))))
     assert_equal [ true, false ], signed.(fields_by_address(docx_bytes(table([ "SIGNATURE" ], [ "Name", "" ], [ "Title", "" ]))))

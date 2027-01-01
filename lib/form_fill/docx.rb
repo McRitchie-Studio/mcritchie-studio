@@ -310,7 +310,7 @@ module FormFill
             next if label.nil?
 
             below = rows[r + 1]&.[](c) ? cell_text(rows[r + 1][c]).strip : ""
-            verdict = Classify.verdict([ label, heading_row(rows, r, c) ], caption: below)
+            verdict = Classify.verdict([ label, heading_row(tc) ], caption: below)
             build("cell:#{t + 1}.#{r + 1}.#{c + 1}", label, verdict.first ? "signature" : Classify.kind(label) || "text", tc, verdict.last,
                   "left" => left, "above" => above)
           end
@@ -339,7 +339,7 @@ module FormFill
 
           # Words after a blank are its own when no other blank follows, or when bracketed: "____ (signature)".
           own = k == last ? after : after[/\A\([^)]*\)/]
-          heading = k.zero? ? heading_over(p) : nil
+          heading = (heading_over(p) || heading_row(para)) if k.zero? || (before.empty? && after.empty?)
           verdict = Classify.verdict([ label, own, heading ], caption: under)
           build("blank:#{p + 1}.#{k + 1}", label, verdict.first ? "signature" : Classify.kind(label) || "text", para, verdict.last,
                 "line" => para_clip(p))
@@ -354,31 +354,50 @@ module FormFill
     end
 
     # A signature heading over a blank ("SIGNATURE" over "________" or over
-    # "Name: ________", empty lines between them or not), unless it is the
-    # caption of a blank above it.
+    # "Name: ________", empty lines between them or not). It is a caption
+    # instead, and heads nothing, when a field above it is a signature already
+    # or sits as close to it as this one.
     def heading_over(index)
       at = words_over(index)
       return nil if at.nil? || holds_field?(at) || !Classify.signature_caption?(para_text(at))
 
       above = words_over(at)
-      para_text(at).strip unless above && holds_field?(above)
+      used = above && holds_field?(above) && (signature_words?(para_text(above)) || at - above <= index - at)
+      para_text(at).strip unless used
     end
 
     # The same heading, over a line whose first field is a control.
     def heading_over_control(sdt)
       para = up(sdt, "p")
-      heading_over(position(para)) if para && around(para).keys.first == sdt.pointer_id
+      return heading_row(sdt) if para.nil?
+
+      heading_over(position(para)) || heading_row(para) if around(para).keys.first == sdt.pointer_id
     end
 
-    # The same heading as a table row of its own ("SIGNATURE" over "Name | "),
-    # for the first blank of the row under it. A heading right under a row with
-    # an empty cell is that row's caption.
-    def heading_row(rows, row, col)
-      return nil unless row.positive? && col <= 1 && rows[row - 1].size == 1
-      return nil if row > 1 && rows[row - 2].any? { |cell| empty_cell?(cell) }
+    # The same heading as a table row of its own, over the first blank of the
+    # next row ("SIGNATURE" over "Name | "). Under a signature field, or a bare
+    # "____", it is that field's caption.
+    def heading_row(node)
+      cell = node.name == "tc" ? node : up(node, "tc")
+      left = cell && prior(cell, "tc")
+      head = cell && prior(up(cell, "tr"), "tr")
+      return nil if head.nil? || (left && prior(left, "tc"))
 
-      text = cell_text(rows[row - 1].first).strip
-      text if Classify.signature_caption?(text)
+      cells = head.xpath("w:tc", NS)
+      text = cell_text(cells.first).strip if cells.size == 1
+      return nil if text.nil? || BLANK.match?(text) || !Classify.signature_caption?(text)
+
+      above = prior(head, "tr")&.xpath("w:tc", NS).to_a.map { |tc| cell_text(tc).strip }
+      text unless above.any? { |words| signature_words?(words) || (BLANK.match?(words) && words.gsub(BLANK, "").strip.empty?) }
+    end
+
+    def signature_words?(text) = text.split(BLANK).any? { |words| Classify::SIGNATURE.match?(words.strip) }
+
+    # The nearest earlier sibling element of that name.
+    def prior(node, name)
+      node = node&.previous_element
+      node = node.previous_element while node && node.name != name
+      node
     end
 
     # Whether a line has a blank or a control of its own: it is a field, not a heading.

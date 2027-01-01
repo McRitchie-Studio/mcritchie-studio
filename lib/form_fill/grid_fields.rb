@@ -161,16 +161,22 @@ module FormFill
       # its LABEL ("Vendor rep ____" over "(Authorized Signature)" in the label's
       # column), and either place one empty row lower. A row with a blank of its
       # own holds other fields' labels, not a caption; and a line an empty row
-      # away with a blank right under it heads THAT blank.
+      # away with an unlabelled blank right under it heads THAT blank.
       def captions(slot, left)
         row = slot.last_row + 1
         gap = !slot_rows[row] && row_text(row).empty?
         row += 1 if gap
-        return [] if slot_rows[row] || (gap && slot_rows[row + 1])
+        return [] if slot_rows[row] || (gap && bare_row?(row + 1))
 
         label = (slot.col - 1).downto(0).find { |c| text(slot.row, c) } if left
         under = (slot.col..slot.last_col).filter_map { |c| text(row, c) }.first if gap
         [ (text(row, label) if label), under ].compact
+      end
+
+      # Whether a row holds a blank with no words to its left.
+      def bare_row?(row)
+        @bare_rows ||= {}
+        @bare_rows.fetch(row) { @bare_rows[row] = slot_rows[row].to_a.any? { |s| left_text(s.row, s.col).nil? } }
       end
 
       def row_text(row)
@@ -226,7 +232,7 @@ module FormFill
         nil
       end
 
-      def slot_rows = @slot_rows ||= @slots.each_with_object({}) { |s, rows| (s.row..s.last_row).each { |r| rows[r] = true } }
+      def slot_rows = @slot_rows ||= @slots.each_with_object({}) { |s, rows| (s.row..s.last_row).each { |r| (rows[r] ||= []) << s } }
 
       # The boxes of one question. A row may hold two questions, each with its
       # own Yes and No: words between one option's label and the next box start
