@@ -46,10 +46,10 @@ Alex McRitchie starts this SOP by saying only `agent-dispatcher`. Run this defau
    time, reply link and notes saved.
 
 Never start a second copy with `bin/dispatcher run` while the service is
-installed: two dispatchers split the messages and nobody can tell which one
-answered. `bin/dispatcher install`, `status` and `uninstall` are allow-listed in
-Alex McRitchie's `~/.claude/settings.json` and need no prompt; `bin/agent-inbox` and the log
-reads are not allow-listed.
+installed: two primaries split the messages and nobody can tell which one
+answered. A second Mac is registered as a standby first (below); it then shares the
+[job queue](../../../system/work-queue.md#two-macs-one-queue). `bin/dispatcher install`, `status` and
+`uninstall` need no prompt; `bin/agent-inbox` and the log reads are not allow-listed.
 
 ## The split: read this before running anything
 
@@ -133,8 +133,7 @@ Run from the hub's primary checkout, which the release moves to the shipped
 code. `bin/dispatcher install`, `status` and `uninstall` are allow-listed in Alex McRitchie's
 `~/.claude/settings.json`, by bare name from the hub and by the absolute path
 `<projects>/mcritchie-studio/bin/dispatcher`, so Steffon installs and repairs the
-service with no permission prompt. The rules were added by hand on 2026-10-14;
-they are now tracked in `config/claude_allow_rules.json`, and the services phase
+service with no permission prompt. The rules are tracked in `config/claude_allow_rules.json`, and the services phase
 merges them into the user settings on every build (`bin/local-services
 allow-rules`: adds only, keeps every other key and rule). Nothing
 else is: `install --if-changed` belongs to the ship, and `run` belongs to launchd. The dispatcher runs from the checkout it was installed from; `install`
@@ -166,8 +165,8 @@ A release needs no step from anyone, two mechanisms between them:
 - **New code restarts it by itself.** At startup the dispatcher digests its own
   files: `bin/dispatcher`, every file it required from the repo
   (`bin/lib/agent_dispatcher.rb`, `agent_mailbox.rb`, `agent_api.rb`,
-  `cli_arg_guard.rb` and what they load) and `config/agent_routes.yml`
-  (`AgentMailbox::CodeFingerprint`). It re-reads the digest on the minute ping. A new
+  `cli_arg_guard.rb` and what they load) and its config, `config/work_queue.yml`
+  included (`AgentMailbox::CodeFingerprint`). It re-reads the digest on the minute ping. A new
   digest seen on two checks in a row (so a checkout read half-way through a move
   cannot start a restart loop) logs one line,
   `code changed (<old> -> <new>); restarting on the new code: …`, stops claiming,
@@ -252,6 +251,7 @@ Discord line it quotes and take the matching row below.
 | `Review not started: <slug> has sat submitted with a green DoR and no review claim for N min. … Start it: cd /Users/alex/projects/mcritchie-studio && bin/task review-claim acquire <slug> --agent carl, then one Carl subagent (SOP pr-review, single-task entry).` | `submitted_unclaimed`, one per card: the card is `submitted`, not blocked, its builder DoR (`GateRun` `dor`) passed, and no review claim has been live for 30 minutes. Its builder reported `submitted` and nobody launched the review | Run the line it names from a session: claim the card as Carl, then spawn one Carl subagent by [`pr-review`](../../carl/sops/pr-review.md#single-task-entry-on-submit). Exit 10 means a review is already running; nothing more to do |
 | `Change builder failed: the headless builder for <slug> stopped short of submitted (<reason>); attempt N of M. The card stays building with its desk at <desk>; log <log>. Continue it by hand: …` | `change_build_refused`, one per card: the headless builder of a card Alex McRitchie's own go opened ended without the card reaching `submitted` ([the change builder](../../../system/client-build-launcher.md#the-change-builder)). The launcher retries it after 10 minutes up to `change_builder.max_attempts`. The builder is OFF since 2026-11-06 (`change_builder.enabled: false`, until it runs sandboxed), so this alert should not fire | Read the log it names (stream-json, one line per event; the last `result` says why). Fix the cause, then let the retry run, or continue it by hand with the launch line it names. It recovers when the card reaches `submitted` |
 | `Change build not started: the launcher could not run bin/task begin for <slug> (<reason>). The card stays designed; attempt N of M. By hand: …` | `change_build_refused`, one per card: the build launcher could not start a chat-sourced change card ([client-build-launcher](../../../system/client-build-launcher.md#change-cards)). The launcher retries it every 10 minutes up to `max_attempts` | Read the reason (no free desk port, a preflight that could not describe the desk, a lane cap). Fix it, or run the `task begin` line it names by hand, then start the builder with the launch line that `bin/task show <slug> -v` carries in `devops.change_build` |
+| `Work item dead: #N (<kind> for <app>) stopped after 3 attempts, last code <code>. …` | `work_item_dead`, one per job in the [shared work queue](../../../system/work-queue.md): it failed or lapsed three times, and nobody runs it again | Read the trail: `GET /api/v1/work_items/N`, and the `work #N` lines in the log of the Mac it names. Fix the cause. Then, on the hub, `heroku run -a mcritchie-studio --no-tty -- bin/rails work_items:requeue ID=N`, or `work_items:drop ID=N` to give it up |
 | `Agent dispatcher back` / `Agent harness healthy` / `Agent mailbox clear` / `<slug> no longer waits for review` / `<slug> no longer waits for its build` | The incident is over: for a card, a review claim appeared or it left `submitted`, or its build started or it left `designed` | Nothing |
 
 With no bot token or no floor-alert channel in `config/agent_media.yml`, nothing is posted and the worker logs
@@ -297,10 +297,9 @@ gateway is failing before READY, so read the worker log's
 A standby dispatcher on Alex McRitchie's work machine takes over a warm domain's session
 when this Mac's lease lapses, and hands it back between turns
 ([loop doc](../../../system/agent-message-loop.md), "Warm sessions"). The code
-ships; **nothing is registered**, so today there is one dispatcher and the rule
-above stands: never a second copy unless it is registered as a standby first.
-It needs a domain with `warm_session: true` (a reviewed config change) and Alex McRitchie's
-OK to install on the work machine. The setup:
+ships; **nothing is registered** today. To answer chats it needs a domain with
+`warm_session: true` (a reviewed config change); for shared jobs only, it needs none.
+Either way it needs Alex McRitchie's OK to install on the work machine. The setup:
 
 1. On the work machine: clone the hub to `/Users/<user>/projects/mcritchie-studio`,
    `bundle install`, and sign the `claude` CLI in to the same claude.ai account
@@ -315,11 +314,11 @@ OK to install on the work machine. The setup:
    terminal for a minute, then Ctrl-C. Until step 4 it is a primary, so do this
    while this Mac's dispatcher is paused or stopped, never alongside it.
 4. Register it on the hub (its short hostname is the `host=` that
-   `bin/rails agent_dispatchers:list` shows):
+   `bin/rails agent_dispatchers:list` shows), with `DOMAINS=none` for jobs only:
    `heroku run -a mcritchie-studio --no-tty -- bin/rails agent_dispatchers:role HOST=<host> ROLE=standby DOMAINS=mcritchie_studio`.
    Only warm domains are accepted. `ROLE=primary` undoes it.
 5. `bin/dispatcher install` there, as on this Mac. Its log reads `board role:
-   standby`, and it claims nothing while this Mac pings.
+   standby`, and it claims no message while this Mac pings. It does take jobs.
 6. Test a failover: `bin/dispatcher uninstall` on the primary (its last ping says
    `stopping`, so the standby starts at once), post `@Avi ping` in
    `lobster-tank`, and expect the standby to answer, its log reading

@@ -56,6 +56,17 @@ class AgentDispatcherStandbyTest < ActiveSupport::TestCase
     assert_equal %w[avi alex], scope, "turf_monster is not a standby domain's soul"
   end
 
+  test "a jobs-only standby (DOMAINS=none) takes no chat, with the primary live or gone" do
+    ping("mac-1", host: "mac")
+    ping("mini-1", host: "mini")
+    AgentDispatcher.set_role!(host: "mini", role: "standby", domains: %w[none], registry: @registry)
+
+    assert_equal [], AgentDispatcher.find_by!(worker_id: "mini-1").standby_domains
+    assert_equal [ [], "standby_primary_live" ], AgentDispatcher.claim_scope("mini-1", %w[avi], registry: @registry)
+    later = Time.current + AgentDispatcher::SILENT_AFTER + 1
+    assert_equal [ [], "standby_no_domain" ], AgentDispatcher.claim_scope("mini-1", %w[avi], now: later, registry: @registry)
+  end
+
   test "a primary's graceful stop frees the standby at once" do
     ping("mac-1", host: "mac")
     assert AgentDispatcher.primary_live?

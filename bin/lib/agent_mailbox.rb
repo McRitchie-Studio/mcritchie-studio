@@ -61,11 +61,14 @@ module AgentMailbox
     # One soul (`soul:`) or several (`souls:`, bin/dispatcher). `wait:` long-polls:
     # the board holds the request up to that many seconds (it caps the wait) and
     # answers the moment a message is claimable, else data null.
-    def claim(worker:, channel:, soul: nil, souls: nil, wait: nil)
+    # work_kinds: end the wait early when a job of one of these kinds is due
+    # (meta.work_waiting; WorkLane#wanted).
+    def claim(worker:, channel:, soul: nil, souls: nil, wait: nil, work_kinds: nil)
       body = { "worker" => worker, "channel" => channel }
       body["soul"] = soul if soul
       body["souls"] = souls if souls
       body["wait"] = wait if wait
+      body["work_kinds"] = work_kinds if work_kinds
       call(:post, "/api/v1/agent_messages/claim", body)
     end
 
@@ -235,9 +238,11 @@ module AgentMailbox
   # `on_line`: called with each stdout line as it arrives (a web-chat answer's
   # stream-json, ClaudeStream::Phase); the output returned is the same either
   # way. A callback that raises is ignored: it can never cut the read short.
-  def self.run_command(argv, stdin:, timeout:, chdir:, kill_grace: KILL_GRACE, on_line: nil)
+  # `on_pid`: called once with the child's pid, for a caller that may stop it early.
+  def self.run_command(argv, stdin:, timeout:, chdir:, kill_grace: KILL_GRACE, on_line: nil, on_pid: nil)
     Open3.popen3(child_env, *argv, chdir: chdir, unsetenv_others: true, pgroup: true) do |i, o, e, wait|
       Children.add(wait.pid)
+      on_pid&.call(wait.pid)
       begin
         begin
           i.write(stdin) if stdin
