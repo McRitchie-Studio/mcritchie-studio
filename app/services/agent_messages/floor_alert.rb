@@ -99,12 +99,22 @@ module AgentMessages
       AgentDispatcher.prune!(now: now)
       checks = [ dispatcher_check(now), waiting_check(now), harness_check(now) ]
       checks.each { |check| reconcile(check, now) }
-      per_card = { "submitted_unclaimed" => unclaimed_checks(now), "change_build_refused" => refused_checks(now),
-                   "work_item_dead" => dead_item_checks }
+      per_card = { "submitted_unclaimed" => unclaimed_checks(now), "change_build_refused" => refused_checks(now) }
       per_card.each { |kind, failing| reconcile_subjects(kind, failing, now) }
+      dead = check_dead_items(now)
       announce(now)
       escalate(now)
-      checks + per_card.values.flatten
+      checks + per_card.values.flatten + dead
+    end
+
+    # The work queue is a guest of this alert: a fault in it is reported, opens and
+    # resolves nothing, and never stops the alerts on the dispatcher itself.
+    def check_dead_items(now)
+      dead_item_checks.tap { |failing| reconcile_subjects("work_item_dead", failing, now) }
+    rescue StandardError => e
+      @logger.error("#{LOG} dead work items not checked (#{e.class})")
+      ErrorLog.capture!(e) rescue nil # rubocop:disable Style/RescueModifier
+      []
     end
 
     # One failing Check per submitted card nobody has started reviewing.

@@ -33,6 +33,7 @@ unless args.positionals.size == 1 && WorkHandler.known?(name)
   exit 2
 end
 
+WorkHandler.follow_dispatcher
 answer = $stdout.dup
 $stdout.reopen($stderr)
 

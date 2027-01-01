@@ -367,6 +367,9 @@ module AgentMailbox
         work_beat(now)
         @sleeper.call(1) unless @runs.empty? && @chores.empty?
       end
+      # The jobs first: terminate_all below reaches every child, and a job it ended
+      # would read as failed. Within WorkLane::STOP_WAIT, and no board call.
+      guard_work { @work&.halt }
       unless @runs.empty? && @chores.empty?
         Children.terminate_all
         @runs.each do |run|
