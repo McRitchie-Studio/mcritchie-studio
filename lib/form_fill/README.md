@@ -49,7 +49,8 @@ A value is always written as text. A formula cell is never overwritten.
 and fixed counts: streams, records, cells, merged ranges, fields. A file past
 one is refused with a plain line, never read slowly: two streams that share a
 sector chain, a stream padded with empty records, a merged range the size of a
-sheet, an XML part of millions of tags (counted before it is parsed).
+sheet, an XML part of millions of tags (counted before it is parsed). One
+form's prompt is at most `Plan::MAX_PROMPT` bytes.
 
 ## How a field is found
 
@@ -78,7 +79,8 @@ again at `fill`:
   an agreement or acknowledgement ("I agree", "I accept the terms"). A Word
   content control is read by its alias, its tag AND its printed words. Every
   label is read whole, not as it is clipped to show. A caption under a blank
-  ("By: ____" over "Authorized Signature") makes it a signature, and a statement
+  ("By: ____" over "Authorized Signature"), or under its label, or a signature
+  heading over a bare blank, makes it a signature, and a statement
   over a row of boxes binds the boxes.
   The model may add to that list. It cannot remove from it.
 - A value is at most 500 characters. A checkbox value is one of its options.
@@ -117,6 +119,7 @@ turn a message, and keeps the state on a `FormThread` (encrypted at rest).
 | Upload | Code reads the fields and opens the thread. `bin/dispatcher` makes ONE no-tools run on the prompt the hub wrote (`Responder#form_plan`). The hub checks the reply and WRITES the answer: what it filled, one numbered list of questions, one list "For Alex McRitchie" |
 | Answers | "1. ..." lines are split in code and stored on the thread with the sender as source. The plan runs again with them as facts. The reply asks only what is still open |
 | Filed | With no question open, code fills the copy, uploads it to the Drive folder, and replies with the link. The stored original is only read |
+| Not filed | Drive refused it (403, 404), or a fault came before the upload: the form stays open, and `file it` tries again. An upload that did not confirm, or a process that died during one, closes the form and says to look in the folder: it is never uploaded twice |
 
 - **The model proposes; it never speaks.** Its text is never posted. A reply
   that is not a plan becomes one code-written line; after two the thread stops.
@@ -128,7 +131,7 @@ turn a message, and keeps the state on a `FormThread` (encrypted at rest).
   filed with what it has. A `.doc` or a PDF is answered "not read".
 - **Facts** are the hub's `Fact` records for one subject, at the sensitivity
   levels the yml lists. A sensitive value is written into the copy; the chat
-  reply names the field and does not show the value, and a question that quotes
+  reply names the field and the fact's key and does not show the value, and a question that quotes
   one is replaced (`FormFlow::Redaction`). Answers are NOT written
   to fact records.
 

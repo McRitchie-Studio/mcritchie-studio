@@ -48,10 +48,16 @@ module FormFill
       @runner = runner || self.class.method(:run_claude)
     end
 
+    # Bytes of one prompt. A 55-blank vendor form takes about 40 KB.
+    MAX_PROMPT = 400_000
+
     def prompt
       form = { "fields" => @extraction["fields"], "text" => @extraction["text"] }
-      [ RULES, "APPLICANT\n#{@facts.applicant}", "FACTS\n#{JSON.pretty_generate(@facts.to_a)}",
-        "FORM\n#{JSON.pretty_generate(form)}" ].join("\n\n")
+      text = [ RULES, "APPLICANT\n#{@facts.applicant}", "FACTS\n#{JSON.pretty_generate(@facts.to_a)}",
+               "FORM\n#{JSON.pretty_generate(form)}" ].join("\n\n")
+      raise Unsupported, "the form holds more than one run can read" if text.bytesize > MAX_PROMPT
+
+      text
     end
 
     def call

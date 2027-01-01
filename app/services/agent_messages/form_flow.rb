@@ -55,6 +55,11 @@ module AgentMessages
     Turn = Struct.new(:kind, :thread, :file, keyword_init: true) do
       def upload? = kind == :upload
     end
+    # A copy that is due to be filed: what #file! needs, decided under the lock.
+    Filing = Struct.new(:plan, :open, :sensitive, :capped, keyword_init: true)
+    # What #file! did: the reply, the thread's changes, and whether the form may be filed again.
+    Outcome = Struct.new(:reply, :summary, :changes, :again, keyword_init: true)
+    TRY_AGAIN = "The form is still open: say \"file it\" to try again.".freeze
     # What code read from the upload before the rows are written.
     Prepared = Struct.new(:extraction, :refusal, :filename, :blob_key, keyword_init: true)
 
@@ -155,7 +160,7 @@ module AgentMessages
       thread = thread_of(message) or return nil
 
       base = { "thread" => thread.id, "run" => false }
-      return { "form" => base } unless thread.open? && !thread.data["file_now"] && thread.last_message_id != message.id
+      return { "form" => base } unless thread.open? && !thread.data["file_now"] && !thread.data["filing"] && thread.last_message_id != message.id
 
       prompt = FormFill::Plan.new(extraction: thread.extraction, facts: pack(thread)).prompt
       { "form" => base.merge("run" => true, "prompt" => prompt) }
@@ -227,6 +232,9 @@ module AgentMessages
     def reply!(message, person, thread)
       thread.with_lock do
         next mark!(message, thread) unless thread.open? # closed since the turn was read: #advance! says so
+        # A copy is being uploaded, or was when a process died: whether it is in
+        # the folder is not known here, so nothing closes, answers or re-runs the form.
+        next code_reply!(message, filing_line(Reply.plain(thread.filename)), "form: filing") if thread.data["filing"]
 
         if CANCEL.match?(message.content)
           thread.close!("cancelled")
@@ -249,20 +257,61 @@ module AgentMessages
 
     # One step of the thread for `message`, once: a repeated complete (the
     # worker's retry) gets the reply the first one wrote, and no second upload.
+    #
+    # THE UPLOAD IS OUTSIDE THE LOCK, after a "filing" mark is committed. A
+    # process that dies between the upload and the save leaves the mark, so the
+    # retry says "look in the folder" and never files a second copy.
     def advance!(thread, message, model_text)
-      thread.with_lock do
+      filing = nil
+      done = thread.with_lock do
         if thread.last_message_id == message.id && thread.data["reply"].present?
           next [ thread.data["reply"], thread.data["summary"] ]
         end
 
-        reply, summary = step(thread, model_text)
-        thread.data = thread.data.merge("reply" => reply, "summary" => summary)
-        thread.last_message_id = message.id
+        # Whether or not the form is still open: one replaced since has a copy to look for too.
+        result = thread.data["filing"] && !thread.filed? ? unconfirmed(thread) : step(thread, model_text)
+        next settle!(thread, message, *result) unless result.is_a?(Filing)
+
+        filing = result
+        thread.data = thread.data.merge("filing" => message.id)
         thread.save!
-        [ reply, summary ]
+        nil
+      end
+      return done if done
+
+      outcome = file!(thread, filing)
+      thread.with_lock do
+        # A form replaced or closed during the upload is not opened again.
+        again = outcome.again && thread.open?
+        thread.assign_attributes(outcome.changes) if again || !outcome.again
+        # The mark outlives an upload nobody confirmed, so no later row can say "send it again".
+        thread.data = thread.data.except("file_now", *("filing" unless outcome.changes[:closed_reason] == "upload_unconfirmed"))
+        settle!(thread, message, [ outcome.reply, (TRY_AGAIN if again) ].compact.join(" "), outcome.summary)
       end
     end
 
+    def settle!(thread, message, reply, summary)
+      thread.data = thread.data.merge("reply" => reply, "summary" => summary)
+      thread.last_message_id = message.id
+      thread.save!
+      [ reply, summary ]
+    end
+
+    def unconfirmed(thread)
+      thread.status = "closed"
+      thread.closed_reason = "upload_unconfirmed"
+      [ unconfirmed_line(Reply.plain(thread.filename)), "form: upload_unconfirmed" ]
+    end
+
+    def unconfirmed_line(name)
+      "I filled a copy of **#{name}**, but the upload to the folder did not confirm. Look in the folder before you send the form again."
+    end
+
+    def filing_line(name)
+      "I was already filing the copy of **#{name}**, so it may be in the folder. Look there first. If it is not there in a few minutes, send the form again."
+    end
+
+    # The next reply, or the Filing when the copy is due.
     def step(thread, model_text)
       name = Reply.plain(thread.filename)
       unless thread.open?
@@ -271,7 +320,7 @@ module AgentMessages
 
       records = self.class.records.call(forms || raise(NotReady, "the forms flow is not configured"), thread.answers)
       sensitive = records.sensitive_keys
-      return file!(thread, thread.plan, thread.asked, sensitive) if thread.data["file_now"] && thread.plan
+      return filing(thread, thread.plan, thread.asked, sensitive) if thread.data["file_now"] && thread.plan
 
       before = thread.plan
       pack = records.pack
@@ -280,7 +329,7 @@ module AgentMessages
       open = Answers.still_open(plan["questions"], thread.answers)
       thread.data = thread.data.merge("plan" => plan, "asked" => open, "failures" => 0)
       capped = thread.turns >= MAX_TURNS
-      return file!(thread, plan, open, sensitive, capped: capped && open.any?) if open.empty? || capped
+      return filing(thread, plan, open, sensitive, capped: capped && open.any?) if open.empty? || capped
 
       thread.status = "asking"
       known = Array(before&.fetch("fills", nil)).map { |fill| fill["address"] }
@@ -290,6 +339,10 @@ module AgentMessages
       thread.status = "closed"
       thread.closed_reason = "not_ready"
       [ "I cannot fill **#{name}** yet: #{e.message}. Nothing was filled. #{Reply::OWNER} needs to set this up.", "form: records not ready" ]
+    rescue FormFill::Unsupported => e
+      thread.status = "closed"
+      thread.closed_reason = "too_large"
+      [ "I could not fill **#{name}**: #{Reply.plain(e.message, 300)}. Nothing was filed. Please send it to #{Reply::OWNER}.", "form: too large" ]
     rescue FormFill::Refused => e
       unreadable_plan(thread, name, e)
     end
@@ -310,22 +363,63 @@ module AgentMessages
       [ "I could not work out **#{name}** this time. Send any reply and I will try once more, or say \"cancel\".", "form: plan unreadable" ]
     end
 
-    # Fills the copy from the stored original, files it, and writes the reply.
-    # The original blob is only read. A fill or an upload that fails closes
-    # the thread and says so; nothing half-written is left anywhere.
-    def file!(thread, plan, open, sensitive, capped: false)
+    # The Filing for a plan, or the closing reply when it filled nothing.
+    def filing(thread, plan, open, sensitive, capped: false)
+      return Filing.new(plan: plan, open: open, sensitive: sensitive, capped: capped) if plan["fills"].any?
+
+      thread.status = "closed"
+      thread.closed_reason = "nothing_filled"
+      [ [ "The company records answered none of the blanks in **#{Reply.plain(thread.filename)}**, so I filed nothing.", Reply.owner_only(plan) ]
+          .compact.join("\n\n"), "form: nothing to fill" ]
+    end
+
+    # Files the copy and says what happened. It writes no row: #advance! does,
+    # under the lock. Nothing but the upload is inside the rescues, so a fault
+    # after it can never be told as "nothing was filed".
+    def file!(thread, due)
+      filed = try_upload(thread, due.plan)
+      return filed if filed.is_a?(Outcome)
+
+      Outcome.new(reply: Reply.filed(thread, due.plan, due.plan["fills"], due.open, due.sensitive, filed["link"], capped: due.capped),
+                  summary: "form: filed",
+                  changes: { status: "filed", closed_reason: nil, drive_file_id: filed["id"].to_s, drive_link: filed["link"].to_s, filed_at: Time.current })
+    end
+
+    # Filer's result, or the Outcome of a failure. Nothing filed for certain and
+    # worth another try (Drive refused it, or a fault before the upload) leaves
+    # the form open. A copy that cannot be written, or an upload that may have
+    # landed, closes it.
+    def try_upload(thread, plan)
       name = Reply.plain(thread.filename)
-      if plan["fills"].empty?
-        thread.status = "closed"
-        thread.closed_reason = "nothing_filled"
-        return [ [ "The company records answered none of the blanks in **#{name}**, so I filed nothing.", Reply.owner_only(plan) ].compact.join("\n\n"),
-                 "form: nothing to fill" ]
+      upload_copy(thread, plan)
+    rescue FormFill::NotFiled => e
+      ErrorLog.capture!(e.cause || e)
+      refused("I filled a copy of **#{name}**, but could not file it. #{Reply.plain(e.message, 300)}. #{Reply::OWNER} needs to check the folder.")
+    rescue FormFill::Error => e
+      ErrorLog.capture!(e.cause || e)
+      if e.message.include?("may have landed")
+        return Outcome.new(reply: unconfirmed_line(name), summary: "form: upload_unconfirmed",
+                           changes: { status: "closed", closed_reason: "upload_unconfirmed" })
       end
 
+      Outcome.new(reply: "I could not write the filled copy of **#{name}**: #{Reply.plain(e.message, 300)}. Nothing was filed, and the form you sent is unchanged.",
+                  summary: "form: fill_failed", changes: { status: "closed", closed_reason: "fill_failed" })
+    rescue StandardError => e
+      ErrorLog.capture!(e)
+      refused("Something went wrong before I could file the copy of **#{name}**. Nothing was filed.")
+    end
+
+    def refused(reply)
+      Outcome.new(reply: reply, summary: "form: not filed", changes: { status: "asking" }, again: true)
+    end
+
+    # FormFill::Filer wraps every fault of the upload itself, so any other
+    # StandardError out of here came before it.
+    def upload_copy(thread, plan)
       config = forms
       extension = FormFill::Document::FORMATS.fetch(thread.extraction["format"].to_s.to_sym)
       copy_name = "#{Attachments.safe_name(File.basename(thread.filename, '.*')).presence || 'form'} - FILLED#{extension}"
-      filed = Dir.mktmpdir("form-thread-#{thread.id}-") do |dir|
+      Dir.mktmpdir("form-thread-#{thread.id}-") do |dir|
         source = File.join(dir, "original#{extension}")
         File.binwrite(source, thread.blob.download)
         out = File.join(dir, "copy#{extension}")
@@ -333,18 +427,6 @@ module AgentMessages
         FormFill::Filer.call(path: out, folder_id: config.drive_folder, subject: config.drive_subject, name: copy_name,
                              client: self.class.drive_client.call(config.drive_subject))
       end
-      thread.assign_attributes(status: "filed", drive_file_id: filed["id"].to_s, drive_link: filed["link"].to_s, filed_at: Time.current)
-      [ Reply.filed(thread, plan, plan["fills"], open, sensitive, filed["link"], capped: capped), "form: filed" ]
-    rescue FormFill::Error => e
-      uncertain = e.message.include?("may have landed")
-      thread.status = "closed"
-      thread.closed_reason = uncertain ? "upload_unconfirmed" : "fill_failed"
-      line = if uncertain
-               "I filled a copy of **#{name}**, but the upload to the folder did not confirm. Look in the folder before you send the form again."
-             else
-               "I could not write the filled copy of **#{name}**: #{Reply.plain(e.message, 300)}. Nothing was filed, and the form you sent is unchanged."
-             end
-      [ line, "form: #{thread.closed_reason}" ]
     end
   end
 end

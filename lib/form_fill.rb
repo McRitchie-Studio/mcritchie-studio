@@ -20,6 +20,9 @@ module FormFill
   class Error < StandardError; end
   # A file, format or cell the engine does not handle. Nothing was written.
   class Unsupported < Error; end
+  # Drive refused the upload before it wrote anything: no copy exists, so the
+  # same plan may be filed again.
+  class NotFiled < Error; end
   # The model's plan broke a rule. Nothing was written.
   class Refused < Error; end
 

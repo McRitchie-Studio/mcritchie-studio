@@ -38,8 +38,9 @@ module AgentMessages
         return nil if fills.empty?
 
         lines = fills.map do |fill|
-          hidden = (Array(fill["source"]).map(&:to_s) & sensitive.to_a).any?
-          "- #{label(fill['label'])}: #{hidden ? 'filled from the records (not shown here)' : value(fill['value'])}"
+          # A fact's key is its name ("tax-id"), never its value (FactsPack::KEY).
+          hidden = Array(fill["source"]).map(&:to_s) & sensitive.to_a
+          "- #{label(fill['label'])}: #{hidden.any? ? "filled from #{hidden.join(', ')} (not shown here)" : value(fill['value'])}"
         end
         list("**#{heading}**", lines)
       end

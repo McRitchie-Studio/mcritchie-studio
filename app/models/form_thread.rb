@@ -9,7 +9,7 @@
 #   asking    the reply listed questions; the person's next message answers them
 #   filed     the filled copy is in the Drive folder; drive_link names it
 #   closed    ended without a copy (closed_reason: replaced, cancelled,
-#             unreadable, fill_failed, upload_unconfirmed, stale)
+#             unreadable, fill_failed, upload_unconfirmed, too_large, stale)
 #
 # `state` is ENCRYPTED (Active Record Encryption, as Fact#value): it holds the
 # checked plan, whose fills are company facts, and the person's answers.
@@ -19,6 +19,8 @@
 #                 "person_id", "message_id", "at" }]: what the person said, with
 #               the person as the source. Never written to a Fact here.
 #   "file_now" the person said to file it as it is
+#   "filing"   the message whose copy is being uploaded; still there on a later
+#              turn, the upload was never confirmed and is not repeated
 #   "reply"    the reply to last_message_id, so a repeated complete is the same
 class FormThread < ApplicationRecord
   STATUSES = %w[planning asking filed closed].freeze

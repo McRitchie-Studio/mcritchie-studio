@@ -263,7 +263,7 @@ class AgentMessagesFormFlowTest < ActiveSupport::TestCase
     reply = run_turn(row, plan_json(fills: [ [ "Form!B1", "98-7654321", "tax-id" ] ]))
 
     assert FormFill::Document.new(@drive.uploads.sole[:body]).shows?("Form!B1", "98-7654321")
-    assert_includes reply, "- Tax ID: filled from the records (not shown here)"
+    assert_includes reply, "- Tax ID: filled from tax-id (not shown here)"
     assert_not_includes reply, "98-7654321"
     assert_not_includes row.reload.response_text, "7654321"
   end
@@ -326,6 +326,138 @@ class AgentMessagesFormFlowTest < ActiveSupport::TestCase
 
     assert_match(/the upload to the folder did not confirm\. Look in the folder before you send the form again/, reply)
     assert_equal [ "closed", "upload_unconfirmed" ], [ thread.status, thread.closed_reason ]
+  end
+
+  ONE_FILL = { fills: [ [ "Form!C1", "Example Fabrication LLC", "legal-name" ] ] }.freeze
+
+  test "[unit] a folder Drive refuses keeps the form open, and 'file it' files it once the folder is fixed" do
+    { 403 => /no permission to write to the folder/, 404 => /the folder was not found/ }.each_with_index do |(status, said), i|
+      uploads = @drive.uploads.size
+      @drive.failure = Google::Apis::ClientError.new("refused", status_code: status)
+      row = start!(id: "176190000200#{i}")
+      reply = nil
+      assert_difference(-> { ErrorLog.count }, 1) { reply = run_turn(row, plan_json(**ONE_FILL)) }
+
+      assert_match said, reply
+      assert_match(/Nothing was filed.*say "file it" to try again/, reply)
+      assert_equal [ "asking", nil, false ], [ thread.status, thread.closed_reason, thread.data.key?("filing") ]
+
+      @drive.failure = nil
+      again = say!("file it", id: "176190000300#{i}")
+      assert_match(/is filled and filed/, run_turn(again, "no run was made"))
+      assert_equal uploads + 1, @drive.uploads.size
+      assert_equal "filed", thread.status
+    end
+  end
+
+  test "[unit] a process that dies after the upload never files a second copy: the retry says to look in the folder" do
+    row = start!
+    killed = Class.new(Exception) # not a StandardError: nothing in the flow may rescue it
+    claimed = AgentMessage.claim!(soul: "alex", worker: "w1", channel: "teams").message
+    landed = @drive.uploads
+    @drive.define_singleton_method(:files_create) { |**args| landed << args; raise killed }
+    assert_raises(killed) { flow.complete!(claimed, worker: "w1", model_text: plan_json(**ONE_FILL)) }
+    assert_equal [ 1, row.id ], [ landed.size, thread.data["filing"] ]
+
+    assert_equal false, flow.context_for(row.reload)["form"]["run"], "no second model run either"
+    assert_equal :completed, flow.complete!(row, worker: "w1", model_text: plan_json(**ONE_FILL))
+    assert_match(/did not confirm\. Look in the folder/, row.reload.response_text)
+    assert_equal [ 1, "closed", "upload_unconfirmed" ], [ landed.size, thread.status, thread.closed_reason ]
+  end
+
+  # Runs `during` inside the upload, then lands the copy, refuses it, or dies.
+  def upload_with(ending, &during)
+    drive = @drive
+    drive.define_singleton_method(:files_create) do |**args|
+      during&.call
+      raise Google::Apis::ClientError.new("refused", status_code: 403) if ending == :refused
+
+      uploads << args
+      raise ending if ending.is_a?(Class)
+
+      FormsChatFixtures::FakeDrive::Created.new("d1", args[:name], "https://drive.example.test/file/d/d1/view")
+    end
+  end
+
+  def complete_first!(row)
+    AgentMessage.claim!(soul: "alex", worker: "w1", channel: "teams") if row.reload.status == "received"
+    flow.complete!(row.reload, worker: "w1", model_text: plan_json(**ONE_FILL))
+    row.reload.response_text
+  end
+
+  test "[unit] after a crash during the upload, neither 'cancel', 'file it' nor a new form says nothing was filed" do
+    killed = Class.new(Exception)
+    [ "cancel", "file it", "what now?" ].each_with_index do |words, i|
+      row = start!(id: "176190000400#{i}")
+      uploads = @drive.uploads.size
+      upload_with(killed)
+      assert_raises(killed) { complete_first!(row) }
+
+      said = say!(words, id: "176190000500#{i}").reload
+      assert_equal "completed", said.status, "code answers it; no row is left to run the form again"
+      assert_match(/may be in the folder\. Look there first/, said.response_text, words)
+      assert_match(/did not confirm\. Look in the folder/, complete_first!(row))
+      assert_equal uploads + 1, @drive.uploads.size
+    end
+
+    row = start!(id: "1761900006000")
+    crashed = thread
+    upload_with(killed)
+    assert_raises(killed) { complete_first!(row) }
+    start!(id: "1761900006001")
+    assert_equal "replaced", crashed.reload.closed_reason
+    assert_match(/did not confirm\. Look in the folder/, complete_first!(row), "a replaced form still has a copy to look for")
+  end
+
+  test "[unit] 'cancel' during an upload does not claim nothing was filed, and the copy that lands is reported" do
+    row = start!
+    said = nil
+    upload_with(:lands) { said = say!("cancel", id: "1761900007000").reload.response_text }
+
+    assert_match(/is filled and filed: https/, complete_first!(row))
+    assert_match(/already filing the copy.*may be in the folder/, said)
+    assert_equal [ "filed", 1 ], [ thread.status, @drive.uploads.size ]
+  end
+
+  test "[unit] a refused upload does not open a form that was replaced meanwhile" do
+    row = start!
+    first = thread
+    upload_with(:refused) { first.class.find(first.id).close!("replaced") }
+    reply = complete_first!(row)
+
+    assert_match(/could not file it.*Nothing was filed/, reply)
+    assert_no_match(/still open/, reply)
+    assert_equal [ "closed", "replaced" ], [ first.reload.status, first.closed_reason ]
+  end
+
+  test "[unit] an upload account that cannot sign in filed nothing, and the form stays open" do
+    row = start!
+    @drive.define_singleton_method(:service) { raise Workspace::Credentials::UnregisteredSubject, "files@example.test is not registered" }
+    reply = complete_first!(row)
+
+    assert_match(/could not sign in\. Nothing was filed.*still open/, reply)
+    assert_not_includes reply, "files@example.test"
+    assert_equal [ "asking", 0 ], [ thread.status, @drive.uploads.size ]
+  end
+
+  test "[unit] a fault before the upload is recorded and answered, and the form stays open" do
+    row = start!
+    AgentMessages::FormFlow.drive_client = ->(_subject) { raise ArgumentError, "secret detail" }
+    reply = nil
+    assert_difference(-> { ErrorLog.count }, 1) { reply = run_turn(row, plan_json(**ONE_FILL)) }
+
+    assert_match(/Something went wrong before I could file.*Nothing was filed/, reply)
+    assert_not_includes reply, "secret detail"
+    assert_equal "asking", thread.status
+  end
+
+  test "[unit] a form past the prompt cap is refused plainly, with no model run" do
+    row = start!
+    thread.update!(extraction: thread.extraction.merge("text" => "x" * FormFill::Plan::MAX_PROMPT))
+
+    assert_equal false, flow.context_for(row.reload)["form"]["run"]
+    assert_match(/more than one run can read\. Nothing was filed/, run_turn(row, ""))
+    assert_equal [ "closed", "too_large" ], [ thread.status, thread.closed_reason ]
   end
 
   test "[unit] with no applicant fact on record nothing is filled, and the reply says who must set it up" do

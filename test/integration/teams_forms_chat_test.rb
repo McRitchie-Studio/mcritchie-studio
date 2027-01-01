@@ -169,6 +169,25 @@ class TeamsFormsChatTest < ActionDispatch::IntegrationTest
     assert_equal 2, @runner.commands.size
   end
 
+  test "[integration] a folder Drive refuses leaves the form open; once it is fixed, 'file it' files the copy once, with no second model run" do
+    deliver(upload_activity)
+    upload = AgentMessage.find_by!(channel: "teams", external_id: "#{PERSONAL_CHAT}:1761900001000")
+    @drive.failure = Google::Apis::ClientError.new("refused", status_code: 403)
+    @runner.plans << plan_json(fills: [ [ "Form!C1", "Example Fabrication LLC", "legal-name" ] ])
+    answer!(upload)
+
+    assert_match(/could not file it.*403: no permission.*say "file it" to try again/, posted_card(upload))
+    assert_equal [ "asking", 0 ], [ thread.status, @drive.uploads.size ]
+
+    @drive.failure = nil
+    deliver(chat_activity("file it", id: "1761900001001"))
+    again = AgentMessage.find_by!(channel: "teams", external_id: "#{PERSONAL_CHAT}:1761900001001")
+    answer!(again)
+
+    assert_includes posted_card(again), "is filled and filed: https://drive.example.test/file/d/drive-file-1/view"
+    assert_equal [ "filed", 1, 1 ], [ thread.status, @drive.uploads.size, @runner.commands.size ]
+  end
+
   test "[integration] a form reply is never dropped by the hourly cap, and a worker's free text is never posted to her" do
     deliver(upload_activity)
     upload = AgentMessage.find_by!(channel: "teams", external_id: "#{PERSONAL_CHAT}:1761900001000")
