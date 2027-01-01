@@ -9,7 +9,8 @@ module Api
     #   GET  /api/v1/agent_messages/:id        one message with its event timeline
     #   POST /api/v1/agent_messages/claim      { soul | souls[], worker, channel?, wait?, work_kinds? } -> the claimed message or null
     #   GET  /api/v1/agent_messages/:id/context?worker=W  the holder's context bundle (AgentMessages::MemoryBundle),
-    #                                             with the message's files as expiring URLs (`attachments`)
+    #                                             with the message's files as expiring URLs (`attachments`);
+    #                                             for a form row, { form: { run, prompt } } and nothing else
     #   GET  /api/v1/agent_messages/:id/lookup?worker=W&name=N&params=JSON  one bounded board read for a
     #                                             SCOPED run (AgentScopes::Lookups); holder-only and owner-only
     #   POST /api/v1/agent_messages/:id/complete { worker, response_text, action_summary?,
@@ -47,6 +48,11 @@ module Api
       # The context bundle's file URLs (AgentMessages::Attachments.for_worker) on a
       # Disk service need the request's host; R2 URLs do not.
       include ActiveStorage::SetCurrent
+      # A form row's `response_text` is a plan that quotes company facts, and any
+      # answer quotes a private chat: neither belongs in the request log.
+      include TelemetryLogFilter
+
+      LOG_BODY_KEYS = /\A(?:response_text|reasoning|action_summary|notes|proposal)\z/
 
       before_action :load_message, only: [ :show, :context, :lookup, :complete, :release, :renew, :typing ]
       before_action :require_soul_scope!, only: [ :next_message, :claim, :context, :lookup, :complete, :release, :renew, :typing ]
@@ -151,6 +157,11 @@ module Api
           ))
         end
 
+        # A form row (AgentMessages::FormFlow) is answered by no soul: its context
+        # is the plan prompt alone, never the sender's memory bundle.
+        form = AgentMessages::FormFlow.new.context_for(@message)
+        return render_data(form) if form
+
         render_data(AgentMessages::MemoryBundle.new(@message).bundle)
       end
 
@@ -196,11 +207,19 @@ module Api
         render_error(e.message, status: :unprocessable_entity, error_code: "LOOKUP_REFUSED")
       end
 
+      # A form row's `response_text` is the plan run's PROPOSAL: the board checks
+      # it and writes the reply itself (AgentMessages::FormFlow#complete!), so a
+      # worker's words are never posted there, and no notes or proposal are read.
       def complete
         outcome = guarded(target: @message) do
-          @message.complete!(worker: params[:worker], response_text: params[:response_text],
-                             action_summary: params[:action_summary], actor: session_actor(acting_soul),
-                             run: run_params, notes: notes_param, proposal: proposal_param)
+          if AgentMessages::FormFlow.row?(@message)
+            AgentMessages::FormFlow.new.complete!(@message, worker: params[:worker], model_text: params[:response_text],
+                                                            run: run_params, actor: session_actor(acting_soul))
+          else
+            @message.complete!(worker: params[:worker], response_text: params[:response_text],
+                               action_summary: params[:action_summary], actor: session_actor(acting_soul),
+                               run: run_params, notes: notes_param, proposal: proposal_param)
+          end
         end
         return if performed?
 
@@ -218,6 +237,8 @@ module Api
       end
 
       private
+
+      def log_body_keys = LOG_BODY_KEYS
 
       # A fault in the work queue ends the asking for this request, never the claim.
       def work_waiting?

@@ -5,7 +5,7 @@
 #
 # Owner only while answering is restricted: an addressed message from anyone
 # else (team, client, public, or no person) is stored `held` and never claimed
-# (except under the two exceptions below: public intake and app owners) until
+# (except under the three exceptions below: public intake, app owners and forms) until
 # an admin releases it (the Release button on /admin/agent_messages/:id, or
 # `bin/rails agent_people:release MESSAGE=<id>`). Add a role here to answer it;
 # what the agent may then SAY to that role is the agent-communication SOP.
@@ -57,3 +57,36 @@ app_owners:
   # A conservative default chosen with the feature (not priced by Alex McRitchie): one
   # million tokens a month, roughly a few dozen answers (input + cache + output).
   default_monthly_tokens: 1000000
+
+# FORMS (epic cw-forms-chat; AgentMessages::Answerers#forms_row?,
+# AgentMessages::FormFlow; lib/form_fill/README.md, "The forms chat").
+# The third exception: a LISTED sender is answered in a
+# one-to-one Teams chat with the bot, for a form and nothing else. They upload a
+# form (.xls, .xlsx, .docx); the bot fills a copy from the company's fact
+# records, asks what the records cannot answer, and files the copy in a Drive
+# folder. Any other message from them is held as before: a channel, a group chat,
+# Slack, email, the web, or a chat with no form in play. The model run behind a
+# form has NO tools, and no soul answers the row. Alex McRitchie is answered by
+# his role and gets the same flow for a form he sends the bot one-to-one.
+#
+# NO ID LIVES HERE. This repository is public, so each value is read from the
+# environment variable the key names; the flow is OFF until the three *_env
+# values below `senders_env` are set, and a sender is nobody until listed:
+#   senders_env        Entra object ids (from.aadObjectId), comma separated
+#   facts_subject_env  whose facts fill the form: company/<slug> (bin/fact)
+#   drive_folder_env   the Drive folder id the filled copy is filed in
+#   drive_subject_env  the Workspace address the upload is made as
+# `audience` names who reads the facts, and `sensitivities` what that audience
+# may see (Alex McRitchie, 2026-12-30: the office admin may see the sensitive
+# company facts, "that is her role"). `applicant_key` is the fact that names
+# who is applying (form-fill.md section 2); with no such fact nothing is filled.
+# Remove this block to hold every forms sender again.
+forms:
+  channel: teams
+  senders_env: FORMS_CHAT_SENDERS
+  facts_subject_env: FORMS_CHAT_FACTS_SUBJECT
+  drive_folder_env: FORMS_CHAT_DRIVE_FOLDER
+  drive_subject_env: FORMS_CHAT_DRIVE_SUBJECT
+  audience: office_admin
+  sensitivities: [ordinary, sensitive]
+  applicant_key: legal-name
