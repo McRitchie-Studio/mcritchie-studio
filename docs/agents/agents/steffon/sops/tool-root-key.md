@@ -18,6 +18,7 @@ The registry is `config/tools.yml`; a soul's `tool_root_key` in `config/soul_sec
 |---|---|---|---|---|
 | Hank | `email-to-prospect` | `cw:prospect_intake` | `commercial-welding` | Commercial Welding account, `Dev` vault |
 | Hank | `lead-validation-sweep` | `cw:prospecting` | `commercial-welding` | the same key |
+| Hank | `lead-notes` | `cw:prospecting` | `commercial-welding` | the same key |
 
 Planned, not registered: Hank `cw:qbo_read`, `cw:files_write`; Mack `books:read`, `books:close`; Alex `marketing:drafts`.
 
