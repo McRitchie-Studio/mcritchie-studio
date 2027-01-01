@@ -49,7 +49,7 @@ A value is always written as text. A formula cell is never overwritten.
 and fixed counts: streams, records, cells, merged ranges, fields. A file past
 one is refused with a plain line, never read slowly: two streams that share a
 sector chain, a stream padded with empty records, a merged range the size of a
-sheet.
+sheet, an XML part of millions of tags (counted before it is parsed).
 
 ## How a field is found
 
@@ -76,7 +76,10 @@ again at `fill`:
 - A field marked owner-only is never filled: a signature or initials, a date
   beside a signature, a sworn or certified statement, an ownership statement,
   an agreement or acknowledgement ("I agree", "I accept the terms"). A Word
-  content control is read by its alias, its tag AND its printed words.
+  content control is read by its alias, its tag AND its printed words. Every
+  label is read whole, not as it is clipped to show. A caption under a blank
+  ("By: ____" over "Authorized Signature") makes it a signature, and a statement
+  over a row of boxes binds the boxes.
   The model may add to that list. It cannot remove from it.
 - A value is at most 500 characters. A checkbox value is one of its options.
 - A fill cites a fact in the pack. When the cited fact does not hold the value's
@@ -125,7 +128,8 @@ turn a message, and keeps the state on a `FormThread` (encrypted at rest).
   filed with what it has. A `.doc` or a PDF is answered "not read".
 - **Facts** are the hub's `Fact` records for one subject, at the sensitivity
   levels the yml lists. A sensitive value is written into the copy; the chat
-  reply names the field and does not show the value. Answers are NOT written
+  reply names the field and does not show the value, and a question that quotes
+  one is replaced (`FormFlow::Redaction`). Answers are NOT written
   to fact records.
 
 **Switch it on** (`forms:` in `config/agent_answerers.yml`; ids live in the

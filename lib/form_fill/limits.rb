@@ -21,7 +21,12 @@ module FormFill
     MAX_MERGES = 10_000
     MAX_MERGE_AREA = 50_000
     MAX_MERGED_CELLS = 200_000
-    # Places to write, per sheet.
+    # One XML part of an Office file, before it is parsed: its bytes, its tags
+    # (opening and closing) and its attributes.
+    MAX_XML = 12 * 1024 * 1024
+    MAX_XML_TAGS = 400_000
+    MAX_XML_ATTRIBUTES = 600_000
+    # Places to write, per sheet or per Word document.
     MAX_SLOTS = 5_000
 
     KEY = :form_fill_deadline

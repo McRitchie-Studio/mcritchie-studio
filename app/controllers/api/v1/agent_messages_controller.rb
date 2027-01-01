@@ -48,6 +48,11 @@ module Api
       # The context bundle's file URLs (AgentMessages::Attachments.for_worker) on a
       # Disk service need the request's host; R2 URLs do not.
       include ActiveStorage::SetCurrent
+      # A form row's `response_text` is a plan that quotes company facts, and any
+      # answer quotes a private chat: neither belongs in the request log.
+      include TelemetryLogFilter
+
+      LOG_BODY_KEYS = /\A(?:response_text|reasoning|action_summary|notes|proposal)\z/
 
       before_action :load_message, only: [ :show, :context, :lookup, :complete, :release, :renew, :typing ]
       before_action :require_soul_scope!, only: [ :next_message, :claim, :context, :lookup, :complete, :release, :renew, :typing ]
@@ -232,6 +237,8 @@ module Api
       end
 
       private
+
+      def log_body_keys = LOG_BODY_KEYS
 
       # A fault in the work queue ends the asking for this request, never the claim.
       def work_waiting?

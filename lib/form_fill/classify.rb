@@ -11,17 +11,25 @@ module FormFill
   # These patterns are the CODE's floor. The model may list more fields as
   # owner-only; it can never list fewer (FormFill::Plan::Validator).
   module Classify
-    SIGNATURE = /\bsignatures?\b|\bsigned\b|\bsign here\b|\binitials?\b|\bautograph\b/i
+    # A lone "X" before a line is where a person signs.
+    SIGNATURE = /\bsignatures?\b|\bsigned\b|\bsign here\b|\binitials?\b|\bautograph\b|\A\s*x\s*:?\s*\z/i
     DATE = /\bdated?\b/i
-    SWORN = /\bcertify\b|\bcertifies\b|\bhereby\b|\battest|\bsworn\b|\bswear\b|\bperjury\b|\baffirm|\bdeclare/i
+    # "Certification" alone heads a sworn block; "ISO certification number" asks for a record.
+    SWORN = Regexp.union(
+      /\bcertify\b|\bcertifies\b|\bhereby\b|\battest|\bsworn\b|\bswear\b|\bperjury\b|\baffirm|\bdeclare/i,
+      /\bcertifications?\b(?!\s*(?:no\b|num|#|date|expir))/i, /\bundersigned\b/i, /\bnotar(?:y|ized)\b/i, /\bpenalty of law\b/i
+    )
     AGREEMENT = Regexp.union(
       /\b(?:I|we)\s+(?:\(we\)\s+)?(?:hereby\s+)?(?:agree|accept|acknowledge|consent|understand|have\s+read)\b/i,
       /\bagrees?\s+(?:to|that|with)\b/i, /\bterms\s+and\s+conditions\b/i, /\backnowledge?ments?\b/i
     )
     OWNERSHIP = Regexp.union(
       /\b(?:woman|women|minority|veteran|indigenous|disabled|family)[- ]owned\b/i, /\bowned by\b/i, /\bownership\b/i,
-      /\b[WMD]BE\b/, /business enterprise/i, /\brelated to an?\b/i, /\bbusiness interest\b/i, /\bconflict of interest\b/i
+      /\b[WMD]BE\b/, /business enterprise/i, /\brelated to an?\b/i, /\bbusiness interest\b/i, /\bconflict of interest\b/i,
+      /(?:%|\bpercent(?:age)?\b)\s*(?:of\s+)?own/i, /\b(?:principal|beneficial)\s+owners?\b/i, /\bdisadvantaged\b/i
     )
+
+    MAX_CAPTION = 120
 
     REASONS = {
       signature: "signature or initials",
@@ -50,6 +58,19 @@ module FormFill
       REASONS[:ownership] if OWNERSHIP.match?(text.to_s)
     end
 
+    # Who may answer, from EVERY word printed about a field, unclipped: a label
+    # is shortened to be shown, and the words past the cut still bind. `said`
+    # is what asks for the answer. `caption` is the line just under the blank,
+    # read for a signature only ("By: ____" over "Authorized Signature"); a
+    # longer line there is the next paragraph, not a caption.
+    # Returns [signature?, reason or nil].
+    def verdict(said, caption: nil)
+      said = said.map(&:to_s)
+      under = caption.to_s.strip
+      signed = said.any? { |text| SIGNATURE.match?(text) } || (under.length <= MAX_CAPTION && SIGNATURE.match?(under))
+      [ signed, signed ? REASONS[:signature] : said.filter_map { |text| owner_only(text) }.first ]
+    end
+
     # Marks every date field that sits beside a signature. `near` answers
     # whether two fields are neighbours; each format has its own geometry.
     def mark_signature_dates(fields)
@@ -57,6 +78,7 @@ module FormFill
       fields.each do |field|
         next unless field["kind"] == "date" && field["owner_only"].nil?
 
+        Limits.tick!
         field["owner_only"] = REASONS[:signature_date] if signatures.any? { |s| yield(field, s) }
       end
     end

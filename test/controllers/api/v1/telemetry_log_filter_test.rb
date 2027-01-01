@@ -76,6 +76,20 @@ module Api
         assert_includes stored.input.to_s, LONG_PROMPT.first(60)
       end
 
+      test "[unit] agent_messages#complete logs no answer, plan or notes" do
+        message = AgentMessage.create!(channel: "web", external_id: "log-1", channel_ref: "web:1", thread_key: "web:1",
+                                       soul_slug: "alex", content: "hi")
+        params = logged_params_for do
+          post "/api/v1/agent_messages/#{message.id}/complete",
+               params: { soul: "alex", worker: "w-log", response_text: LONG_PROMPT, reasoning: LONG_PROMPT, notes: [ LONG_PROMPT ] },
+               headers: @headers, as: :json
+        end
+
+        refute_includes params.to_s, LONG_PROMPT.first(60)
+        assert_equal "[FILTERED]", params["response_text"]
+        assert_equal "w-log", params["worker"]
+      end
+
       test "[unit] the body keys are NOT in the global filter list, so other params and models keep them" do
         global = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
 

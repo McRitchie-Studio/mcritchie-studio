@@ -18,6 +18,8 @@ module FormFill
     BLANK = /_{3,}/
     NOT_A_FIELD = "w:docPartObj | w:docPartList | w:citation | w:bibliography | w:equation | w:picture | w:group"
     CHECKED = 0x2612
+    # Paragraphs looked through for the caption under a blank; empty ones are stepped over.
+    CAPTION_REACH = 3
 
     def self.package?(package) = package.part?(PART)
 
@@ -32,6 +34,7 @@ module FormFill
         raise Unsupported, "the document holds more paragraphs and controls than a form does; the engine does not read it"
       end
 
+      @built = 0
       fields = control_fields + cell_fields + blank_fields
       fields.sort_by! { |f| f[:at] }
       Classify.mark_signature_dates(fields) { |a, b| (a[:at][0] - b[:at][0]).abs <= 2 || (a[:row] && a[:row] == b[:row]) }
@@ -82,10 +85,15 @@ module FormFill
     end
 
     def index(doc)
+      @words = {}
+      @clipped = {}
+      @tokens = {}
+      @around = {}
       @paragraphs = doc.xpath("//w:body//w:p", NS).to_a
       @para_at = @paragraphs.each_with_index.to_h { |p, i| [ p.pointer_id, i ] }
       @controls = doc.xpath("//w:body//w:sdt", NS).reject { |sdt| sdt.at_xpath("w:sdtPr", NS)&.at_xpath(NOT_A_FIELD, NS) }
       @tables = doc.xpath("//w:body//w:tbl", NS).to_a
+      @mine = @controls.to_h { |c| [ c.pointer_id, true ] }
       @w = doc.root.namespace_definitions.find { |n| n.href == W } || doc.root.namespace
     end
 
@@ -110,6 +118,11 @@ module FormFill
     def own_text(node) = own_nodes(node).map(&:text).join
     def cell_text(node) = node.xpath(".//w:t", NS).map(&:text).join
 
+    # The words of the N-th paragraph (from 0), and the same clipped for a
+    # context. Kept: every blank of a line asks for the line and the one before.
+    def para_text(index) = @words[index] ||= own_text(@paragraphs[index])
+    def para_clip(index) = @clipped[index] ||= Classify.clip(para_text(index))
+
     def position(node)
       para = node.name == "p" ? node : (node.at_xpath(".//w:p", NS) || up(node, "p"))
       @para_at[para&.pointer_id] || 0
@@ -119,7 +132,37 @@ module FormFill
 
     def previous_text(node)
       at = position(node)
-      at.positive? ? own_text(@paragraphs[at - 1]) : ""
+      at.positive? ? para_text(at - 1) : ""
+    end
+
+    # The caption under a node: the next line of words in its table cell, else
+    # the cell below, else the next of the paragraphs that follow it. A line
+    # with its own blank or control is another field, not a caption.
+    def caption_under(node)
+      base = up(node, "p") || node
+      base = base.parent.parent while base.parent&.name == "sdtContent" && base.next_element.nil?
+      next_words(base) || up(node, "tc")&.then { |cell| cell_below(cell) } || ""
+    end
+
+    def next_words(base)
+      sibling = base
+      CAPTION_REACH.times do
+        sibling = sibling.next_element
+        return nil unless sibling&.name == "p"
+
+        text = own_text(sibling).strip
+        next if text.empty? && sibling.at_xpath(".//w:sdt", NS).nil?
+
+        return BLANK.match?(text) || sibling.at_xpath(".//w:sdt", NS) ? "" : text
+      end
+      nil
+    end
+
+    def cell_below(cell)
+      column = cell.xpath("preceding-sibling::w:tc", NS).size
+      below = up(cell, "tr")&.at_xpath("following-sibling::w:tr[1]", NS)&.xpath("w:tc", NS)&.[](column)
+      text = below ? cell_text(below).strip : ""
+      BLANK.match?(text) ? "" : text
     end
 
     # ---- content controls ----
@@ -134,11 +177,12 @@ module FormFill
 
     # Words and controls of a container in reading order: [[:text, "…"], [:sdt, node]].
     def tokens(container)
-      own = own_nodes(container).to_h { |t| [ t.pointer_id, true ] }
-      mine = @controls.to_h { |c| [ c.pointer_id, true ] }
-      container.xpath(".//w:t | .//w:sdt", NS).filter_map do |node|
-        if node.name == "sdt" then [ :sdt, node ] if mine[node.pointer_id]
-        elsif own[node.pointer_id] then [ :text, node.text ]
+      @tokens[container.pointer_id] ||= begin
+        own = own_nodes(container).to_h { |t| [ t.pointer_id, true ] }
+        container.xpath(".//w:t | .//w:sdt", NS).filter_map do |node|
+          if node.name == "sdt" then [ :sdt, node ] if @mine[node.pointer_id]
+          elsif own[node.pointer_id] then [ :text, node.text ]
+          end
         end
       end
     end
@@ -171,10 +215,11 @@ module FormFill
       said = [ named, printed, tag ].reject { |text| text.strip.empty? }
       label = said.first
       kind = kind_of(sdt)
-      kind = said.filter_map { |text| Classify.kind(text) }.then { |kinds| kinds.include?("signature") ? "signature" : kinds.first } || kind if kind == "text"
-      field = build("sdt:#{number}", label, kind, sdt, printed == label.to_s ? {} : { "printed" => printed })
-      field["owner_only"] ||= said.filter_map { |text| Classify.owner_only(text) }.first
-      field.delete("owner_only") if field["owner_only"].nil?
+      verdict = Classify.verdict(said + [ words_after(sdt) ], caption: caption_under(sdt))
+      if kind == "text"
+        kind = verdict.first ? "signature" : said.filter_map { |text| Classify.kind(text) }.first || kind
+      end
+      field = build("sdt:#{number}", label, kind, sdt, verdict.last, printed == label.to_s ? {} : { "printed" => printed })
       if kind == "choice"
         field["options"] = pr.xpath(".//w:listItem", NS).filter_map do |item|
           text = item.attribute_with_ns("displayText", W)&.value || item.attribute_with_ns("value", W)&.value
@@ -187,8 +232,7 @@ module FormFill
     def words_before(sdt)
       para = up(sdt, "p")
       if para
-        before = tokens(para).slice_when { |a, _| a.first == :sdt }.find { |run| run.last == [ :sdt, sdt ] }
-        text = words(before || [])
+        text = around(para)[sdt.pointer_id]&.first.to_s
         return text unless text.empty?
       end
       cell = up(sdt, "tc") || (sdt.name == "sdt" && sdt.at_xpath("w:sdtContent/w:tc", NS) ? sdt : nil)
@@ -196,18 +240,51 @@ module FormFill
       left ? cell_text(left).strip : previous_text(sdt).strip
     end
 
+    # The words after a line's last control: "[control] (authorized signature)".
+    def words_after(sdt) = up(sdt, "p")&.then { |para| around(para)[sdt.pointer_id]&.last }.to_s
+
+    # Each control of a line => [the words before it, the words after it if it
+    # is the last], read in one pass.
+    def around(para)
+      @around[para.pointer_id] ||= begin
+        out = {}
+        before = []
+        last = nil
+        tokens(para).each do |kind, value|
+          next before << value if kind == :text
+
+          out[last = value.pointer_id] = [ before.join.strip, "" ]
+          before = []
+        end
+        out[last][1] = before.join.strip if last
+        out
+      end
+    end
+
+    # The line over a group of boxes, unless it holds boxes or a blank itself.
+    def statement_above(node)
+      at = position(node)
+      return "" unless at.positive?
+
+      above = @paragraphs[at - 1]
+      BLANK.match?(para_text(at - 1)) || above.at_xpath(".//w:sdt", NS) ? "" : para_text(at - 1)
+    end
+
     def checkbox_field(group, numbered)
+      Limits.tick!
       container = container_of(group.first)
       runs = tokens(container).slice_before { |kind, node| kind == :sdt && group.include?(node) }.to_a
       question = runs.first&.first&.first == :sdt ? "" : words(runs.shift || [])
       question = previous_text(group.first).strip if question.empty?
+      said = [ question, statement_above(group.first) ]
       options = runs.filter_map do |run|
         next unless run.first.first == :sdt
 
         label = words(run.drop(1).take_while { |kind, _| kind == :text })
+        said << label
         { "label" => Classify.clip(label, 80), "address" => "sdt:#{numbered[run.first.last.pointer_id]}" }
       end
-      build(options.first["address"], question, "checkbox", group.first).merge("options" => options)
+      build(options.first["address"], question, "checkbox", group.first, Classify.verdict(said).last).merge("options" => options)
     end
 
     # ---- table cells ----
@@ -225,7 +302,10 @@ module FormFill
             label = [ left, above ].find { |text| !text.empty? && !BLANK.match?(text) }
             next if label.nil?
 
-            build("cell:#{t + 1}.#{r + 1}.#{c + 1}", label, Classify.kind(label) || "text", tc, "left" => left, "above" => above)
+            below = rows[r + 1]&.[](c) ? cell_text(rows[r + 1][c]).strip : ""
+            verdict = Classify.verdict([ label ], caption: below)
+            build("cell:#{t + 1}.#{r + 1}.#{c + 1}", label, verdict.first ? "signature" : Classify.kind(label) || "text", tc, verdict.last,
+                  "left" => left, "above" => above)
           end
         end
       end
@@ -240,37 +320,47 @@ module FormFill
     def blank_fields
       @paragraphs.each_with_index.flat_map do |para, p|
         Limits.tick!
-        text = own_text(para)
-        last = 0
-        text.enum_for(:scan, BLANK).map { Regexp.last_match }.each_with_index.filter_map do |match, k|
-          before = text[last...match.begin(0)].strip
-          last = match.end(0)
-          after = text[match.end(0)..].to_s.split(BLANK).first.to_s.strip
+        # The words between the blanks: blank K sits between words K and K + 1.
+        words = para_text(p).split(BLANK, -1).map(&:strip)
+        next [] if words.size < 2
+
+        under = caption_under(para)
+        last = words.size - 2
+        words.each_cons(2).with_index.filter_map do |(before, after), k|
           label = [ before, after, caption_below(p), previous_caption(p) ].find { |t| !t.empty? }
           next if label.nil?
 
-          build("blank:#{p + 1}.#{k + 1}", label, Classify.kind(label) || "text", para, "line" => text.strip)
+          # Words after a blank are its own when no other blank follows, or when bracketed: "____ (signature)".
+          own = k == last ? after : after[/\A\([^)]*\)/]
+          verdict = Classify.verdict([ label, own ], caption: under)
+          build("blank:#{p + 1}.#{k + 1}", label, verdict.first ? "signature" : Classify.kind(label) || "text", para, verdict.last,
+                "line" => para_clip(p))
         end
       end
     end
 
     # A short line right under a blank names it ("_______" over "Signature").
     def caption_below(index)
-      text = @paragraphs[index + 1] ? own_text(@paragraphs[index + 1]).strip : ""
+      text = @paragraphs[index + 1] ? para_text(index + 1).strip : ""
       text.length <= 40 && !BLANK.match?(text) ? text : ""
     end
 
     def previous_caption(index)
-      text = index.positive? ? own_text(@paragraphs[index - 1]).strip : ""
+      text = index.positive? ? para_text(index - 1).strip : ""
       BLANK.match?(text) ? "" : text
     end
 
-    def build(address, label, kind, node, context = {})
+    def build(address, label, kind, node, reason, context = {})
+      Limits.tick!
+      if (@built += 1) > Limits::MAX_SLOTS
+        raise Unsupported, "the document has more than #{Limits::MAX_SLOTS} places to write; that is not a form the engine fills"
+      end
+
       label = Classify.clip(label.to_s.sub(/[\s:]+\z/, ""), 300)
       context = context.transform_values { |v| Classify.clip(v) }.reject { |_, v| v.empty? }
-      context["before"] = Classify.clip(previous_text(node)) unless previous_text(node).strip.empty?
-      field = { at: [ position(node), address ], row: table_row(node), "address" => address, "label" => label, "kind" => kind, "context" => context }
-      reason = kind == "signature" ? Classify::REASONS[:signature] : Classify.owner_only(label)
+      at = position(node)
+      context["before"] = para_clip(at - 1) if at.positive? && !para_clip(at - 1).empty?
+      field = { at: [ at, address ], row: table_row(node), "address" => address, "label" => label, "kind" => kind, "context" => context }
       field["owner_only"] = reason if reason
       field
     end

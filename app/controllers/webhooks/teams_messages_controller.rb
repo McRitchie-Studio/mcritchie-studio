@@ -23,6 +23,9 @@ module Webhooks
   # no-op. Every other activity type is acknowledged and dropped.
   class TeamsMessagesController < ActionController::Base
     skip_before_action :verify_authenticity_token
+    # What a person types to the bot (an answer to a form's question may be a
+    # tax id) stays out of the request log.
+    include TelemetryLogFilter
 
     INGESTED = %w[message conversationUpdate installationUpdate].freeze
     MAX_BODY = 512.kilobytes
@@ -50,5 +53,9 @@ module Webhooks
       ErrorLog.capture!(e)
       raise
     end
+
+    private
+
+    def log_body_keys = /\A(?:text|content)\z/
   end
 end

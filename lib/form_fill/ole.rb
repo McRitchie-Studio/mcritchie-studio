@@ -119,7 +119,11 @@ module FormFill
         difat.concat(words[0..-2])
         nxt = words[-1]
       end
-      difat.first(u32(@header, 44)).select { |s| s <= LAST_REAL_SECTOR }.flat_map { |s| sector(s).unpack("V*") }
+      sectors = difat.first(u32(@header, 44)).select { |s| s <= LAST_REAL_SECTOR }
+      # Each FAT sector is listed once. Without this a 4 MB file naming one sector over and over costs a gigabyte.
+      raise Unsupported, "Compound File lists a FAT sector twice; the file is damaged or was built to stall a reader" if sectors.uniq!
+
+      sectors.flat_map { |s| sector(s).unpack("V*") }
     end
 
     # The sectors of one chain. `owned` records every sector a chain has taken:

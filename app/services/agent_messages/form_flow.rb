@@ -129,7 +129,7 @@ module AgentMessages
         return Prepared.new(filename: name, refusal: "I could not take **#{Reply.plain(name)}**: #{why}.")
       end
 
-      extraction = FormFill::Extract.bytes(blob.download, name: name)
+      extraction = extract(blob.download, name)
       if extraction["fields"].empty?
         return Prepared.new(filename: name, refusal: "I read **#{Reply.plain(name)}** and found no blanks to fill in it.")
       end
@@ -183,6 +183,18 @@ module AgentMessages
     end
 
     private
+
+    # A file the engine trips over is a damaged file to its sender, who must
+    # hear so: no row exists yet, so a raise here would end in silence. The
+    # fault is recorded for us. A failed DOWNLOAD is not caught: the job retries.
+    def extract(bytes, name)
+      FormFill::Extract.bytes(bytes, name: name)
+    rescue FormFill::Error
+      raise
+    rescue StandardError => e
+      ErrorLog.capture!(e)
+      raise FormFill::Unsupported, "the file is damaged, or is not a form I can read"
+    end
 
     def thread_of(message)
       self.class.row?(message) ? FormThread.find_by(id: message.envelope[MARK]) : nil
@@ -262,7 +274,9 @@ module AgentMessages
       return file!(thread, thread.plan, thread.asked, sensitive) if thread.data["file_now"] && thread.plan
 
       before = thread.plan
-      plan = FormFill::Plan.call(extraction: thread.extraction, facts: records.pack, runner: ->(_prompt) { model_text.to_s })
+      pack = records.pack
+      plan = FormFill::Plan.call(extraction: thread.extraction, facts: pack, runner: ->(_prompt) { model_text.to_s })
+      plan = Redaction.new(pack.facts.select { |fact| sensitive.include?(fact.key) }.map(&:value)).call(plan, thread.extraction["fields"])
       open = Answers.still_open(plan["questions"], thread.answers)
       thread.data = thread.data.merge("plan" => plan, "asked" => open, "failures" => 0)
       capped = thread.turns >= MAX_TURNS

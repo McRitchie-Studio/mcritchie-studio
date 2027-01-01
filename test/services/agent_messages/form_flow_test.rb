@@ -58,6 +58,30 @@ class AgentMessagesFormFlowTest < ActiveSupport::TestCase
     assert_empty @drive.uploads, "nothing is filed while a question is open"
   end
 
+  test "[unit] a sensitive value the model puts in a question or a reason is never shown" do
+    plan = plan_json(fills: [ [ "Form!C1", "98-7654321 (EIN)", "tax-id" ] ],
+                     questions: [ [ "Is the tax ID 98 765 4321 current?", "Form!C4" ], [ "Does the company need a 1099?", "Form!C2" ] ],
+                     owner_only: [ { "address" => "Plain!B1", "reason" => "98.7654321" } ])
+    row, reply = ask!(plan)
+
+    [ reply, row.reload.response_text, thread.asked.map { |q| q["question"] }.join(" "), thread.plan["owner_only"].to_json ].each do |shown|
+      assert_not_includes shown.gsub(/\D/, ""), "987654321"
+    end
+    assert_includes reply, "Please type what belongs in \"Supplier legal name:\"."
+    assert_includes reply, "Does the company need a 1099?", "an ordinary question is asked as written"
+  end
+
+  test "[unit] a file the engine trips over is answered and recorded; a failed download is left to retry" do
+    boom = ->(*, **) { raise NoMethodError, "undefined method for nil" }
+    row = nil
+    assert_difference -> { ErrorLog.count }, 1 do
+      FormFill::Extract.stub(:bytes, boom) { row = start! }
+    end
+    assert_equal "completed", row.status
+    assert_match(/could not read \*\*supplier form\.xlsx\*\*.*damaged.*Nothing was filled/, row.response_text)
+    assert_equal 0, FormThread.count
+  end
+
   test "[unit] her answers are stored on the thread with her as the source, and never written to a fact record" do
     ask!
     facts_before = Fact.count
