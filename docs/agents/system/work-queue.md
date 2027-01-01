@@ -114,10 +114,7 @@ It answers 201 for a new item, 200 for a known one, and 422 with a code
 | The primary Mac | answers them all | takes the next one |
 | A standby Mac | none while the primary pings; after that, only its registered domains | takes the next one |
 
-To add a second Mac, follow
-[`agent-dispatcher`](../agents/steffon/sops/agent-dispatcher.md#standby-on-a-second-machine)
-and register it with `DOMAINS=none`, so that it takes jobs and never a chat. Two
-primaries would split the chats.
+To add a second Mac, follow [`agent-dispatcher`](../agents/steffon/sops/agent-dispatcher.md#standby-on-a-second-machine) and register it with `DOMAINS=none`, so that it takes jobs and never a chat. Two primaries would split the chats.
 
 Check it: `heroku run -a mcritchie-studio --no-tty -- bin/rails work_items:check` queues
 one harmless job, and `work_items:list` shows it `done` within seconds, with
@@ -144,19 +141,7 @@ hour comes twice.
 
 ## The lead-note kind
 
-1. An admin saves a note in Commercial Welding's lead sidebar. The app queues
-   `lead_note:<id>`; the revision is the time of that asking, and "Try again" sends
-   a new one.
-2. `bin/lib/work_handlers/lead_note.rb` mints a `lead-notes` session under Hank, and
-   reads the note and its lead from `GET /_studio/lead_notes/:id/proposal`.
-3. One `claude -p` run with no tools, settings or saved session reads them on stdin
-   and answers in JSON.
-4. The handler posts the answer. Commercial Welding checks each change.
-
-A model that times out or answers nonsense is reported there as failed, and the item
-is **done** (`failed: true`): one bad note never rests the kind. The item fails only
-when Commercial Welding or the hub cannot be reached. To point the handler at a
-desk, set `LEAD_NOTES_BASE_URL` and `TOOL_SESSION_HUB_URL` in its own process.
+The whole path is in the Commercial Welding README ("The notes agent") and in `bin/lib/work_handlers/lead_note.rb`. An asking that Claude cannot answer is reported there as failed and the item is **done** (`failed: true`), so one bad note never rests the kind. The item fails only when Commercial Welding or the hub cannot be reached. To point the handler at a desk, set `LEAD_NOTES_BASE_URL` and `TOOL_SESSION_HUB_URL` in its own process.
 
 ## Adding a kind
 
