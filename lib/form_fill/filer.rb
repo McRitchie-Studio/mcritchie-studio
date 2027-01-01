@@ -33,14 +33,27 @@ module FormFill
       { "id" => file.id, "name" => file.name, "link" => file.web_view_link }
     end
 
-    # A create is not retried, because it may have landed. So a failure is
+    # A create is not retried, because it may have landed. A 4xx, or a refused
+    # sign-in, is an answer: nothing was written (NotFiled). Any other failure is
     # reported as uncertain: look in the folder before running `file` again.
     def upload(client, name, folder_id, body, type)
       client.files_create(name: name, parents: [ folder_id ], body: body, content_type: type)
     rescue StandardError => e
       raise if e.is_a?(Error)
+      raise NotFiled, "Google Drive refused the upload (#{refusal(e)}). Nothing was filed" if refusal(e)
 
       raise Error, "the upload did not confirm (#{e.class}). It may have landed: look in the folder before you run file again"
+    end
+
+    # What Drive said no with, or nil when the failure is not a refusal. Read by
+    # shape and name: the engine does not load Google's library itself.
+    def refusal(error)
+      return "the account could not sign in" if error.class.name.to_s.match?(/AuthorizationError\z/)
+
+      status = error.respond_to?(:status_code) ? error.status_code.to_i : 0
+      return nil unless (400..499).cover?(status) && status != 408
+
+      { 403 => "403, no permission to write to the folder", 404 => "404, the folder was not found" }.fetch(status, status.to_s)
     end
   end
 end

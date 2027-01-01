@@ -157,6 +157,16 @@ module FormFill
         (slot.col..slot.last_col).filter_map { |c| text(slot.last_row + 1, c) unless @at[[ slot.last_row + 1, c ]] }.first
       end
 
+      # The line under the LABEL of a blank ("Vendor rep ____" over "(Authorized
+      # Signature)" in the label's column), unless that line has a blank of its own.
+      def under_label(slot)
+        row = slot.last_row + 1
+        return nil if slot_rows[row]
+
+        col = (slot.col - 1).downto(0).find { |c| text(slot.row, c) }
+        text(row, col) if col
+      end
+
       def row_text(row)
         seen = {}
         (0..@sheet.max_col).filter_map do |c|
@@ -177,6 +187,7 @@ module FormFill
           next if label.nil? # the same line carried on, or a blank no words point at
 
           verdict = Classify.verdict([ label ], caption: below)
+          verdict = Classify.verdict([ label ], caption: under_label(slot)) if left && verdict.last.nil?
           field(slot, Classify.clip(label), verdict.first ? "signature" : Classify.kind(label) || "text",
                 { "left" => left, "above" => headings(slot), "below" => below }, verdict.last)
         end

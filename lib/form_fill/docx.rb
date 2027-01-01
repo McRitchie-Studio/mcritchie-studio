@@ -339,7 +339,8 @@ module FormFill
 
           # Words after a blank are its own when no other blank follows, or when bracketed: "____ (signature)".
           own = k == last ? after : after[/\A\([^)]*\)/]
-          verdict = Classify.verdict([ label, own ], caption: under)
+          heading = before.empty? && after.empty? ? heading_over(p) : nil
+          verdict = Classify.verdict([ label, own, heading ], caption: under)
           build("blank:#{p + 1}.#{k + 1}", label, verdict.first ? "signature" : Classify.kind(label) || "text", para, verdict.last,
                 "line" => para_clip(p))
         end
@@ -350,6 +351,12 @@ module FormFill
     def caption_below(index)
       text = @paragraphs[index + 1] ? para_text(index + 1).strip : ""
       text.length <= 40 && !BLANK.match?(text) ? text : ""
+    end
+
+    # The line over a bare blank ("SIGNATURE" over "________"), unless that line
+    # is itself the caption of the blank above it.
+    def heading_over(index)
+      index > 1 && BLANK.match?(para_text(index - 2)) ? nil : previous_caption(index)
     end
 
     def previous_caption(index)

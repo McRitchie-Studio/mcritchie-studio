@@ -243,6 +243,17 @@ class FormFillHardeningTest < ActiveSupport::TestCase
     [ "Certifications held", "Welding certifications (AWS)", "Certification type", "Company name" ].each { |t| assert_nil FormFill::Classify.owner_only(t), t }
   end
 
+  test "[unit] a signature caption under the label column, and a signature heading over a bare blank, keep it for the owner" do
+    assert_equal [ "signature", SIGNED ], sheet_fields([ [ "Vendor rep", :l ], [ "(Authorized Signature)" ] ])["F!B1"].values_at("kind", "owner_only")
+    next_row = sheet_fields([ [ "Title:", :l ], [ "Signature:", :l ] ])
+    assert_equal [ nil, SIGNED ], next_row.values.map { |f| f["owner_only"] }, "the next row's own label is not a caption"
+
+    headed = fields_by_address(docx_bytes(para("SIGNATURE") + para("________") + para("Vendor")))
+    assert_equal [ "signature", SIGNED ], headed["blank:2.1"].values_at("kind", "owner_only")
+    block = fields_by_address(docx_bytes(para("________") + para("Signature") + para("________") + para("Printed name")))
+    assert_equal [ SIGNED, nil ], block.values.map { |f| f["owner_only"] }, "a caption does not head the blank after it"
+  end
+
   test "[unit] a field keeps its own answerer: the question above, and the signature line below, do not spread" do
     sheet = sheet_fields([ [ "Minority owned?", :b, "Yes", :b, "No" ], [ "Need a 1099?", :b, "Yes", :b, "No" ] ])
     assert_equal [ "ownership statement", nil ], [ sheet["F!B1"]["owner_only"], sheet["F!B2"]["owner_only"] ]
