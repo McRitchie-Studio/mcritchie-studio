@@ -69,11 +69,13 @@ module WorkHandler
   def failed(error, fault) = { "outcome" => "handler_failed", "error" => error.class.name, "fault" => fault }
 
   # End this job when the dispatcher that started it is gone. launchd kills a
-  # dispatcher that is slow to stop, and a killed one can pass nothing on.
-  def follow_dispatcher
-    parent = Process.ppid
+  # dispatcher that is slow to stop, and a killed one can pass nothing on. `pid` is
+  # what the dispatcher says of itself: one that died while this process started is
+  # already not the parent. nil, from a run by hand: whoever the parent is now.
+  def follow_dispatcher(pid = nil)
+    pid ||= Process.ppid
     Thread.new do
-      sleep 1 while Process.ppid == parent
+      sleep 1 while Process.ppid == pid
       end_job
     end
   end

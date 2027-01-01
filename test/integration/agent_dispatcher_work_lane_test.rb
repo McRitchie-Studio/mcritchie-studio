@@ -448,6 +448,34 @@ class AgentDispatcherWorkLaneTest < ActionDispatch::IntegrationTest
     assert_empty AgentMailbox::Children.pids
   end
 
+  test "a chat that finishes while the jobs are being stopped is answered, not given back" do
+    message = agent_message!(soul: "alex")
+    claude = Gate.new("Two tasks.", open: false)
+    work = lane
+    disp = dispatcher(work, claude: claude)
+    drive(disp) { disp.runs.any? && !claude.calls.empty? }
+    thread = disp.runs.sole.thread
+    work.define_singleton_method(:halt) do
+      claude.open!
+      thread.join(10)
+      super()
+    end
+
+    disp.instance_variable_set(:@sleeper, ->(seconds) { @now += seconds })
+    disp.stop!
+    disp.shutdown
+    assert answered?(message), @out.string
+    assert_equal 1, claude.calls.size
+  end
+
+  test "the handler is told which process started it" do
+    check_item!
+    jobs = Gate.new(DONE)
+    disp = dispatcher(lane(runner: jobs))
+    drive(disp) { !jobs.calls.empty? }
+    assert_equal Process.pid, JSON.parse(jobs.calls.pop[:stdin])["dispatcher_pid"]
+  end
+
   test "a job that finished during the stop is reported done" do
     item = long_item!
     disp = dispatcher(process_lane(script: "trap('TERM') { puts %q(#{DONE}); exit!(0) if $stdout.flush }; sleep 60"))

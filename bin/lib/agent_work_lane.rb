@@ -320,7 +320,8 @@ module AgentMailbox
     def start(item, token, now)
       kind = @kinds.fetch(item["kind"])
       job = Job.new(id: item["id"], kind: kind.name, token: token, started_at: now, renewed_at: now)
-      payload = JSON.generate(item.slice("id", "kind", "app", "pointer", "unique_key", "attempts").merge("tools" => kind.tools))
+      payload = JSON.generate(item.slice("id", "kind", "app", "pointer", "unique_key", "attempts")
+                                  .merge("tools" => kind.tools, "dispatcher_pid" => Process.pid))
       @gate.synchronize do
         @jobs << job
         # The claim was answered after the stop began: no process, straight back.

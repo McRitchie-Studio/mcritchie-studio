@@ -370,6 +370,8 @@ module AgentMailbox
       # The jobs first: terminate_all below reaches every child, and a job it ended
       # would read as failed. Within WorkLane::STOP_WAIT, and no board call.
       guard_work { @work&.halt }
+      # A chat that finished meanwhile is answered, not given back and run again.
+      reap
       unless @runs.empty? && @chores.empty?
         Children.terminate_all
         @runs.each do |run|

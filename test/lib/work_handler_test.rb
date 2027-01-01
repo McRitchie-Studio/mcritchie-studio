@@ -96,6 +96,34 @@ class WorkHandlerTest < ActiveSupport::TestCase
     assert_gone(job, child)
   end
 
+  # bin/work-handler itself, slowed down as it starts and given a handler that never ends.
+  test "a job whose dispatcher dies while the job is still starting ends too" do
+    slow = Tempfile.new([ "slow_start", ".rb" ])
+    slow.write(<<~RUBY)
+      require #{Rails.root.join("bin/lib/work_handler").to_s.inspect}
+      def WorkHandler.load(_) = Object.new.tap { |handler| def handler.call(_item) = sleep(120) }
+      sleep 1.5
+    RUBY
+    slow.close
+    parent = <<~RUBY
+      read, write = IO.pipe
+      pid = Process.spawn(ARGV[0], "-r", ARGV[1], ARGV[2], "runner_check", in: read, pgroup: true)
+      write.write(%({"id":1,"dispatcher_pid":\#{Process.pid}}))
+      write.close
+      $stdout.puts pid
+      $stdout.flush
+      sleep 120
+    RUBY
+    out, writer = IO.pipe
+    dispatcher = Process.spawn(RbConfig.ruby, "--disable-gems", "-e", parent, RbConfig.ruby, slow.path, BIN, out: writer, err: File::NULL)
+    writer.close
+    job = Integer(out.gets)
+    Process.kill("KILL", dispatcher)
+    Process.wait(dispatcher)
+    refute gone?(job), "the job is still starting"
+    assert_gone(job)
+  end
+
   test "a stopped job ends a child that ignores the stop" do
     out, writer = IO.pipe
     job = Process.spawn(RbConfig.ruby, "-e", JOB, out: writer, pgroup: true)

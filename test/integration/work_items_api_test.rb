@@ -210,6 +210,8 @@ class WorkItemsApiTest < ActionDispatch::IntegrationTest
     item = WorkItem.sole
     assert_equal "lead:424242", call_get("work_items/#{item.id}").dig("data", "pointer")
     assert_includes item.inspect, "lead:424242"
+    line = ActionDispatch::Request.new(Rails.application.env_config.merge(Rack::MockRequest.env_for("/api/v1/work_items?pointer=lead:1&revision=2&kind=x")))
+    assert_equal "/api/v1/work_items?pointer=[FILTERED]&revision=[FILTERED]&kind=x", line.filtered_path
     global = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
     assert_equal({ "pointer" => "x", "revision" => "y" }, global.filter("pointer" => "x", "revision" => "y"))
   end
@@ -227,7 +229,7 @@ class WorkItemsApiTest < ActionDispatch::IntegrationTest
     AgentDispatcher.update_all(last_seen_at: 1.hour.ago)
 
     announced = false
-    alert.define_singleton_method(:dead_item_checks) { raise ActiveRecord::StatementInvalid, "relation is gone" }
+    alert.define_singleton_method(:dead_item_checks) { |*| raise ActiveRecord::StatementInvalid, "relation is gone" }
     alert.define_singleton_method(:announce) { |now| announced = true; super(now) }
     assert_difference("ErrorLog.count", 1) { alert.call }
 
