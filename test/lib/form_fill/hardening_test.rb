@@ -1,6 +1,7 @@
 require "test_helper"
 require_relative "../../support/form_fill_fixtures"
 require_relative "../../support/form_fill_stall_fixtures"
+require FormFill::Plan::MAILBOX # the transcript tests name AgentMailbox; no other test need load it first
 
 # [unit] The hardening the engine took before it sat behind a chat (epic
 # cw-forms-chat, piece 7): the three file shapes that stalled the reader are
@@ -279,12 +280,20 @@ class FormFillHardeningTest < ActiveSupport::TestCase
       para("Vendor signature: ____") + gap + para("BUYER SIGNATURE") + para("________") + para("Buyer") => [ true, true ],
       named.("Phone: ") + para("SIGNATURE") + para("________") + para("Vendor") => [ true, true ],
       para("Phone: ____") + gap + para("AUTHORIZED SIGNATURE") + gap + para("Name: ______") => [ true, true ],
+      para("Phone: ____") + para("SIGNATURE") + para("________") + para("Vendor") => [ true, true ],
+      para("SIGNATURE") + table([ "Name", "" ], [ "Title", "" ]) => [ true, false ],
+      para("VENDOR") + table([ "Name", "" ], [ "Title", "" ]) => [ false, false ],
+      table([ "SIGNATURES" ], [ "Vendor", "", "Buyer", "" ], [ "Phone", "", "Phone", "" ]) => [ true, true, false, false ],
       table([ "Phone", "" ], [ "SIGNATURE" ], [ "Name", "" ], [ "Title", "" ]) => [ false, true, false ],
       table([ "By", "" ], [ "Authorized Signature" ], [ "Name", "" ]) => [ true, false ],
       table([ "SIGNATURE" ], [ "Name", "______" ]) => [ true ],
       para("SIGNATURES") + para("________    ________") + para("Vendor    Buyer") => [ true, true ] }.each do |body, expected|
       assert_equal expected, signed.(fields_by_address(docx_bytes(body))), body.gsub(/<[^>]+>/, " ").squeeze(" ")
     end
+    wide = table([ "SIGNATURES" ], [ "" ] * 1_200, [ "Name", "" ] * 600)
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    FormFill::Document.new(docx_bytes(wide)).fields
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, SECONDS, "a heading is read once a row"
     in_cell = "<w:tbl><w:tr><w:tc>#{para('SIGNATURE')}</w:tc></w:tr><w:tr><w:tc>#{para('Name')}</w:tc><w:tc><w:p>#{control}</w:p></w:tc></w:tr></w:tbl>"
     assert_equal [ true ], signed.(fields_by_address(docx_bytes(in_cell)))
     [ [ "(Authorized Signature)" ], [ nil, "(Authorized Signature)" ] ].each do |caption|
