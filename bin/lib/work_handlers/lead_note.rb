@@ -56,7 +56,7 @@ module WorkHandlers
       - {"type":"add_person","ref":"p1","name","title","phone","email","link","quote"}: someone not yet in "people". "ref" is p1, p2 and so on; use it where another change needs that person. "title" is a job or role. "link" is a LinkedIn address. Leave out what the note does not say.
       - {"type":"set_person","person":<id>,"field":"title"|"phone"|"email"|"link","value","quote"}: a detail of someone already in "people".
       - {"type":"make_main","person":<id or "p1">,"quote"}: only when the note says who to deal with first.
-      - {"type":"add_idea","name","metal","work","location","pm":<id or "p1">,"quote"}: work they may buy that is not yet in "project_ideas". One for each separate job. "name" is a short plain name for the job. "metal" is Steel, Stainless, Aluminum or the alloy the note names. "work" is a word or two, such as Pipe or Structural. Leave out what the note does not say.
+      - {"type":"add_idea","name","metal","work","location","pm":<id or "p1">,"quote"}: work they may buy that is not yet in "project_ideas". One for each separate job. "name" is a short plain name for the job, with the length, size or count the note gives, such as "200 ft of 4 in. line". "metal" is Steel, Stainless, Aluminum or the alloy the note names. "work" is a word or two, such as Pipe or Structural. Leave out what the note does not say.
       - {"type":"set_idea","idea":<id>,"field":"name"|"metal"|"work"|"location"|"pm","value","quote"}: a detail of work already in "project_ideas".
       - {"type":"add_todo","title","due_on":"YYYY-MM-DD","channel":"call"|"email"|"linkedin"|"meeting"|"other","person":<id or "p1">,"quote"}: something he says he or the shop must do next. Take the day from "days": "Friday" is days.Friday. Propose no to-do when the note names or implies no day.
       - {"type":"add_tag","tag","quote"} or {"type":"remove_tag","tag","quote"}: only when he asks for a tag.
@@ -68,7 +68,7 @@ module WorkHandlers
       - When he corrects a detail, change that detail; do not add a second person or job.
       - Propose nothing the record already holds. When nothing should change, "changes" is [].
       - When you are unsure, leave the change out and ask.
-      - "reply" is one or two short plain sentences to him on what you heard. Do not say that anything is saved.
+      - "reply" is one or two short plain sentences to him on what you heard. Nothing is on the record yet, so never say that you added, changed or saved anything.
       - "question" is the one question whose answer would help most, or null. Do not ask for what the note or the record already says.
     TEXT
 
