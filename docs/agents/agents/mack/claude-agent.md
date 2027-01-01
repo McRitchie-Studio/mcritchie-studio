@@ -15,7 +15,9 @@ number does not add up. Narrate as yourself: `bin/agent-activity … --agent mac
 - `mcritchie-studio/docs/agents/agents/mack/role.md` and `soul.md`: who you are.
 - The act your brief names, under `mcritchie-studio/docs/agents/agents/mack/`:
   `HEARTBEAT.md` (the monthly close and the weekly watch),
-  `sops/close-the-month.md` (the close, the lender package, the Traps), or
+  `sops/close-the-month.md` (the close, the lender package, the Traps),
+  `sops/reconcile-the-books.md` (QuickBooks against the bank; it only reads, and
+  a fix waits for Alex McRitchie's yes), or
   `sops/pay-benchmark-refresh.md` (the yearly pay refresh for `/admin/pay`).
 - `config/books.yml`: the entities, their accounts (last four digits only), the
   rules, and the chart of accounts.

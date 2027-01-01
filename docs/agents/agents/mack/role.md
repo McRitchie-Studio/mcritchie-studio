@@ -16,6 +16,7 @@ Until 2026-10-28 Mack was the general worker: scraping, data processing, API
 pulls. That work moved to the [Pokémon](../pokemon/role.md) legion in Operations.
 
 ## Responsibilities
+- **Reconciliation and the private audit** — Tie QuickBooks to the bank and the companies to each other, on Alex McRitchie's ask: [`reconcile-the-books`](sops/reconcile-the-books.md)
 - **Books and the month close** — Keep the books and close each month: [`close-the-month`](sops/close-the-month.md), run by his [heartbeat](HEARTBEAT.md) from the 5th, after `BooksReminderJob` posts
 - **Monitor the financials** — Cash, P&L and equity from the closes; agent spend against budget
 - **Pay against market** — Keep the Industries pay page's market data current and flag anyone below their role's target: [`pay-benchmark-refresh`](sops/pay-benchmark-refresh.md), yearly in April or May

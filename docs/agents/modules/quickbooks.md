@@ -190,6 +190,14 @@ What the tests taught:
 - **Invoice numbers.** Custom transaction numbers are on for Commercial Welding,
   so a `DocNumber` we send is used as given. A test invoice named `API-TEST-1`
   left the real sequence (#1021 on 2026-12-11) untouched.
+- **An expense matched to a bank line cannot be deleted** (error 6480, "Matched
+  Transaction Delete Error"), and no API call undoes the match. A person does it:
+  Bank transactions, Categorized, Undo, then Match (never Add).
+- **An invoice update turns online payment back on.** A sparse update that leaves out
+  `AllowOnlineACHPayment` and `AllowOnlineCreditCardPayment` sets both to true. Send
+  both every time, and read them back.
+- **Reports answer their columns in Intuit's order**, not the order asked. Find each
+  one by its `ColKey` (`Quickbooks::Reader#ledger`).
 - **Never email by accident.** Create invoices with `EmailStatus` and
   `PrintStatus` `NotSet`; creating never sends, only the send endpoint does.
 - **Invoices are money records.** Ask Alex McRitchie before each invoice write
