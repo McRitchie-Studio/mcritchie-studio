@@ -339,7 +339,8 @@ module FormFill
 
           # Words after a blank are its own when no other blank follows, or when bracketed: "____ (signature)".
           own = k == last ? after : after[/\A\([^)]*\)/]
-          heading = (heading_over(p) || heading_row(para)) if k.zero? || (before.empty? && after.empty?)
+          bare = before.empty? && after.empty?
+          heading = (heading_over(p, bare: bare) || heading_row(para)) if k.zero? || bare
           verdict = Classify.verdict([ label, own, heading ], caption: under)
           build("blank:#{p + 1}.#{k + 1}", label, verdict.first ? "signature" : Classify.kind(label) || "text", para, verdict.last,
                 "line" => para_clip(p))
@@ -354,15 +355,20 @@ module FormFill
     end
 
     # A signature heading over a blank ("SIGNATURE" over "________" or over
-    # "Name: ________", empty lines between them or not). It is a caption
-    # instead, and heads nothing, when a field above it is a signature already
-    # or sits as close to it as this one.
-    def heading_over(index)
+    # "Name: ________", empty lines between them or not), unless the line is the
+    # caption of a field above it. Over a BARE blank only a printed blank right
+    # above it makes it one: nothing else says what that blank is for. Over a
+    # labelled blank, a field right above it does, or a signature further up.
+    def heading_over(index, bare: false)
       at = words_over(index)
       return nil if at.nil? || holds_field?(at) || !Classify.signature_caption?(para_text(at))
 
       above = words_over(at)
-      used = above && holds_field?(above) && (signature_words?(para_text(above)) || at - above <= index - at)
+      used = if bare
+               above == at - 1 && BLANK.match?(para_text(above))
+             else
+               above && holds_field?(above) && (above == at - 1 || signature_words?(para_text(above)))
+             end
       para_text(at).strip unless used
     end
 
