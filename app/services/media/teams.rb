@@ -10,8 +10,8 @@ module Media
   # DISABLED until credentials exist: without TEAMS_BOT_APP_ID and
   # TEAMS_BOT_APP_PASSWORD a reply is `skipped` and recorded, nothing posts, and
   # :post is not a capability, so Media.home walks past Teams to its fallback.
-  # config/agent_media.yml keeps `teams.enabled: false` until Steffon's
-  # teams-app-kit card installs the bot.
+  # config/agent_media.yml keeps `teams.enabled: false`: it gates standalone
+  # posts (Media.home) only, never a reply.
   #
   # REPLY, ONCE, WITHOUT A NONCE, as Slack: the Bot Connector has no
   # idempotency key, so Media::OnceDelivery locks the row, records
@@ -71,7 +71,7 @@ module Media
     def limits = @limits ||= Limits.current(config: config)
 
     # No deep link yet: Teams' message links need the team's group id and the
-    # tenant, which card 2's setup will settle.
+    # tenant, not yet recorded.
     def message_url(_message, _message_id = nil) = nil
 
     # The thread a reply goes in: the conversation's root message id. Read from

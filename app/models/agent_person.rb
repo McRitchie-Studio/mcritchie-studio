@@ -122,8 +122,8 @@ class AgentPerson < ApplicationRecord
       person.identities.create!(platform: "slack", external_id: slack_id, display_name: OWNER[:name])
     end
     # His Entra object id (config/agent_routes.yml teams.owner_aad_object_id),
-    # so his Teams messages are answered as the owner. Empty until the tenant
-    # exists (teams-app-kit); set it and re-run db:seed.
+    # so his Teams messages are answered as the owner. Production gets it from
+    # the LinkOwnerTeamsIdentity migration.
     teams_id = AgentMessages::TeamsRoutes.current.owner_aad_object_id
     if teams_id.present? && !AgentPersonIdentity.exists?(platform: "teams", external_id: teams_id)
       person.identities.create!(platform: "teams", external_id: teams_id, display_name: OWNER[:name])
