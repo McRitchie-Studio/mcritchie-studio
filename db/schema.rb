@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_234500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -519,7 +519,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_230000) do
     t.datetime "updated_at", null: false
     t.index ["app_slug", "purpose"], name: "index_app_credentials_one_live_per_app_purpose", unique: true, where: "(revoked_at IS NULL)"
     t.index ["token_digest"], name: "index_app_credentials_on_token_digest", unique: true
-    t.check_constraint "purpose::text = ANY (ARRAY['agent-chat'::character varying::text, 'qbo-read'::character varying::text])", name: "app_credentials_purpose_known"
+    t.check_constraint "purpose::text = ANY (ARRAY['agent-chat'::character varying::text, 'qbo-read'::character varying::text, 'qbo-invoice'::character varying::text])", name: "app_credentials_purpose_known"
   end
 
   create_table "app_ctos", force: :cascade do |t|
@@ -2204,6 +2204,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_230000) do
     t.datetime "updated_at", null: false
     t.index ["connected_at"], name: "index_quickbooks_connections_on_connected_at"
     t.index ["realm_id"], name: "index_quickbooks_connections_on_realm_id", unique: true
+  end
+
+  create_table "quickbooks_invoice_requests", force: :cascade do |t|
+    t.string "app_slug", null: false
+    t.string "request_id", null: false
+    t.string "realm_id", null: false
+    t.string "customer_id", null: false
+    t.decimal "amount", precision: 12, scale: 2, null: false
+    t.decimal "percent", precision: 7, scale: 4
+    t.decimal "contract_price", precision: 12, scale: 2
+    t.string "description", null: false
+    t.string "asked_by", null: false
+    t.string "status", default: "asked", null: false
+    t.integer "attempt", default: 0, null: false
+    t.string "doc_number"
+    t.jsonb "payload"
+    t.datetime "claimed_until"
+    t.string "qbo_invoice_id"
+    t.string "customer_name"
+    t.date "txn_date"
+    t.decimal "total", precision: 12, scale: 2
+    t.decimal "balance", precision: 12, scale: 2
+    t.string "intuit_tid"
+    t.string "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["app_slug", "request_id"], name: "index_quickbooks_invoice_requests_on_app_slug_and_request_id", unique: true
+    t.index ["realm_id", "qbo_invoice_id"], name: "index_quickbooks_invoice_requests_on_invoice", unique: true, where: "(qbo_invoice_id IS NOT NULL)"
+    t.check_constraint "status::text = ANY (ARRAY['asked'::character varying::text, 'sent'::character varying::text, 'created'::character varying::text, 'refused'::character varying::text])", name: "quickbooks_invoice_requests_status_known"
   end
 
   create_table "release_conductor_claims", force: :cascade do |t|

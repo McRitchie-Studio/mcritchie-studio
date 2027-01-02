@@ -17,11 +17,8 @@ module Api
     # every read goes through Quickbooks::Reader, which can only GET and runs
     # only a plain SELECT, so nothing here can change the books.
     class QuickbooksReadsController < BaseController
-      CONFIG = Rails.root.join("config/quickbooks_reads.yml")
-
-      skip_before_action :authenticate_api!
-      before_action :authenticate_app!
-      before_action :load_connection!
+      include Api::SatelliteQuickbooks
+      satellite_quickbooks purpose: "qbo-read", config: "config/quickbooks_reads.yml", may: "read"
 
       def project_actuals
         render json: Quickbooks::ProjectActuals.new(reader, customer_id: params[:customer_id], since: params[:since]).call
@@ -37,28 +34,9 @@ module Api
         render_error("QuickBooks could not be read: #{e.message}", status: :service_unavailable, error_code: "QUICKBOOKS_UNAVAILABLE")
       end
 
-      def self.apps = YAML.safe_load_file(CONFIG) || {}
-
       private
 
       def reader = (@reader ||= Quickbooks::Reader.new(@connection))
-
-      def authenticate_app!
-        token = request.headers["Authorization"].to_s[/\ABearer\s+(\S+)\z/, 1]
-        @credential = AppCredential.authenticate(token, purpose: "qbo-read")
-        return render_error("An app's qbo-read credential is required", status: :unauthorized, error_code: "UNAUTHORIZED") unless @credential
-
-        @app = self.class.apps[@credential.app_slug]
-        render_error("#{@credential.app_slug} may not read QuickBooks", status: :forbidden, error_code: "FORBIDDEN") unless @app
-      end
-
-      def load_connection!
-        company = @app["company"].to_s
-        @connection = QuickbooksConnection.readable.find { _1.company_name == company }
-        return if @connection
-
-        render_error("#{company} is not connected to the hub's QuickBooks", status: :service_unavailable, error_code: "NOT_CONNECTED")
-      end
     end
   end
 end

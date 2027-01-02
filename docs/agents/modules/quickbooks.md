@@ -16,12 +16,11 @@ and nowhere else; `mcritchie-industries` holds no Intuit keys.
 | Kind | A **private app**: "only to read and write data to your own QuickBooks Online companies" |
 | Scope | `com.intuit.quickbooks.accounting` (read and write) |
 | Where it runs | `/admin/quickbooks` on mcritchie.studio (admin only); the QuickBooks card on `/integrations` (dark) |
-| Code | `QuickbooksConnection`, `Quickbooks::OAuthClient`, `Quickbooks::Reader`, `Admin::QuickbooksController`; engine endpoints in `studio-engine/lib/studio/integrations/quickbooks.rb` |
+| Code | `QuickbooksConnection`, `Quickbooks::OAuthClient`, `Quickbooks::Reader`, `Quickbooks::InvoiceWriter`, `Admin::QuickbooksController`; engine endpoints in `studio-engine/lib/studio/integrations/quickbooks.rb` |
 | Keys | 1Password `intuit.industries.applications` (`studio-applications`); detail in [credential-inventory.md](credential-inventory.md) |
 | Connected companies (2026-12-11) | **Commercial Welding LLC** (legal name McRitchie Industries LLC), production |
 
-The connector's design history is [workspace-provision.md](../agents/steffon/sops/workspace-provision.md),
-section 11. This page is the operating standard.
+The connector's design: [workspace-provision.md](../agents/steffon/sops/workspace-provision.md), section 11.
 
 ## Connect another QuickBooks company
 
@@ -87,19 +86,11 @@ to two minutes before you act on it. Then prove the pair at Intuit with the
 [read check](#recipes); every read refreshes the token, and a refresh needs the
 secret.
 
-**Rotations.** The production secret was rotated on 2026-12-12 by Alex McRitchie
-(after it had passed through a command line on 2026-12-11), set on the hub by
-stdin, matched by fingerprint, and proven by a live read.
+**Rotations.** The production secret was last rotated 2026-12-12, proven by a live read.
 
-Two traps, both met on 2026-12-11:
-
-- **`heroku config:get` read back empty** for a minute after a `config:set` that
-  had landed (the release was listed). Read with `heroku config --json` instead,
-  and check `heroku releases -n 1` before you conclude anything.
-- **The client ID leaks URL-encoded.** Intuit's sign-in redirect carries it as
-  `client_id%3D…`, which a `client_id=` filter misses. The ID is not a secret
-  (every sign-in URL shows it), but filter both forms anyway. The secret never
-  appears in a URL.
+`heroku config:get` can read back empty for a minute after a set that landed: read
+`heroku config --json` and `heroku releases -n 1`. The client ID (no secret) leaks
+URL-encoded, as `client_id%3D…`, in Intuit's sign-in redirect.
 
 ## The Intuit app's settings (production)
 
@@ -112,13 +103,9 @@ Two traps, both met on 2026-12-11:
 
 ## The app assessment questionnaire
 
-Intuit rejected the first submission (2026-12-05) for two reasons, both prefixed
-"If your app uses the Intuit platform as a payment processor": marketing and
-product material must say the service is "provided by Intuit Payments Inc."
-The cause was the Payments tab's answer "Our app uses the Intuit platform as a
-payment processor". The app takes no payments. The fix is the regulated
-industries setting above, not the disclosure, though the hub shows it as well
-([The disclosure](#the-intuit-disclosure)).
+Intuit rejected the first submission (2026-12-05) because the Payments tab said
+the app "uses the Intuit platform as a payment processor". It takes no payments;
+the fix is the regulated industries setting above.
 
 Answers as resubmitted 2026-12-11, read against the code:
 
@@ -133,10 +120,7 @@ Answers as resubmitted 2026-12-11, read against the code:
 | Error Handling | 1 Yes, `intuit_tid` captured · 2 Yes, support contact |
 | Security | 1 No breach · 2 No security team · 3 Yes, secrets stored securely · 4 No MFA (magic-link sign-in) · 5 No Captcha · 6 No WebSocket · 7 "No, only for the benefit of the original customer" |
 
-Error Handling 1 is true of the code: the engine's provider
-(`studio-engine/lib/studio/integrations/quickbooks.rb`) keeps the `intuit_tid` of
-every token, refresh and revoke call, and `Quickbooks::Reader` keeps it on data
-calls (`#last_intuit_tid`, and in its error message).
+Error Handling 1 is true: the engine's provider and `Quickbooks::Reader` keep every call's `intuit_tid`.
 
 General question 6 text (no AI feature reads QuickBooks yet, so it says "plan"):
 
@@ -144,23 +128,26 @@ General question 6 text (no AI feature reads QuickBooks yet, so it says "plan"):
 >
 > The QuickBooks data is not sold, shared with other customers, or used to train any AI model. It is sent to the AI provider only to answer a request from our staff. OAuth tokens are encrypted at rest, all traffic uses HTTPS, and only signed-in administrators can connect or disconnect the company.
 
-**Owed when writes ship.** Alex McRitchie decided on 2026-12-11 that the paperwork
-will add creating and editing of **clients, projects and invoices**. In one pass
-with the feature: App Information 3 adds "It writes data"; question 6 replaces
-"The agents will read the data on request and will not change it. The app only
-reads from QuickBooks; it does not write to it." with what is written; the privacy page's section 16 replaces "We only
-read". Never answer payments questions as if the app processes payments: it
-creates invoices, it does not charge them.
+### Draft for the invoice write (2026-12-31, NOT submitted)
+
+Alex McRitchie submits it before the first `qbo-invoice` credential is minted. Two
+answers change: App Information 3 becomes **It reads data and It writes data**, and
+General 6 becomes the text below. The rest stay: an invoice is an Accounting API
+record, made on demand, and the Payments tab must still not appear.
+
+> McRitchie Industries uses this app only for its own companies, including its Commercial Welding division. It does not sell or offer the app to other businesses. The app reads our QuickBooks Online data (company information, financial reports such as Profit and Loss, and the bills, purchases, credits, invoices, customers, vendors, service items, payment terms and sales settings our own jobs use) into our internal back office at mcritchie.studio, our QuickBooks agent integration hub, and into our own Commercial Welding project pages, where only our own administrators can see it. The app writes one kind of record: when one of our administrators asks for it, the app creates an invoice in our own company. It does not edit or delete invoices, it does not email or print them, and it does not process, collect or charge any payment. A person reviews and sends each invoice in QuickBooks Online.
+>
+> We plan to let AI agents built on Anthropic's Claude models use the data we read to answer questions from our own staff about our books: summaries, reconciliation checks, month-end close preparation and reporting. The agents will read the data on request and will not change it; creating an invoice is a button one of our administrators presses, not something an AI agent does. The QuickBooks data is not sold, shared with other customers, or used to train any AI model. It is sent to the AI provider only to answer a request from our staff. OAuth tokens are encrypted at rest, all traffic uses HTTPS, and only signed-in administrators can connect or disconnect the company.
+
+The privacy page's section 16 says the same. Editing clients and projects, which
+Alex McRitchie also wants (2026-12-11), is not built, so the draft does not claim it.
 
 ## The Intuit disclosure
 
 `IntuitBrandingHelper` renders "QuickBooks services provided by Intuit Payments
-Inc." on `/admin/quickbooks` under the intro and on the `/integrations`
-QuickBooks card above its action row. **`INTUIT_BRANDING=false` hides every
-copy** (read per request; `heroku config:set` restarts, no deploy). It is unset,
-so it shows. The disclosure answers Intuit support's 2026-12-05 reply; it applies
-to payment processors, which we are not, so it may be turned off once Intuit
-approves without it.
+Inc." on `/admin/quickbooks` and the `/integrations` card; `INTUIT_BRANDING=false`
+hides it. It answers Intuit's 2026-12-05 reply and applies to payment processors,
+which we are not, so it may go once Intuit approves without it.
 
 ## What the API does (tested on production, 2026-12-11)
 
@@ -171,10 +158,9 @@ approves without it.
 | **Projects** | ❌ makes a **sub-customer** (`Job=true`, `IsProject=false`): Intuit ignores `IsProject` on create | ✅ (a sparse rename) | ✅ as make inactive |
 | **Invoices** | ✅ | ✅ amount, lines, notes | ✅ truly deleted (`operation=delete`) |
 
-The app's code still only reads (`Quickbooks::Reader` holds GETs only, and a
-unit test pins it). Every write above was a one-time test run on the server,
-read back, and recorded with its `intuit_tid` on the task
-`quickbooks-api-standard-doc`.
+The app's code makes one of these writes, the invoice create
+([below](#the-satellite-invoice-write)); `Quickbooks::Reader` holds GETs only, and
+a unit test pins it. The others were one-time tests (task `quickbooks-api-standard-doc`).
 
 What the tests taught:
 
@@ -187,21 +173,16 @@ What the tests taught:
 - **"Delete" for customers and projects is make inactive.** QuickBooks keeps the
   row and appends "(deleted)" to its name; it shows under Customers, filter
   Inactive.
-- **Invoice numbers.** Custom transaction numbers are on for Commercial Welding,
-  so a `DocNumber` we send is used as given. A test invoice named `API-TEST-1`
-  left the real sequence (#1021 on 2026-12-11) untouched.
+- **Invoice numbers.** Custom transaction numbers are on for Commercial Welding: a
+  `DocNumber` we send is used as given, and none sent leaves it **empty**.
 - **Never email by accident.** Create invoices with `EmailStatus` and
   `PrintStatus` `NotSet`; creating never sends, only the send endpoint does.
-- **Invoices are money records.** Ask Alex McRitchie before each invoice write
-  until the write feature ships with its paperwork; use real service items, never
-  the first item a query returns.
+- **Invoices are money records.** The app creates one on an administrator's click; any
+  other write needs Alex McRitchie's word. Use real service items.
 - Every change shows in QuickBooks' audit log as the app:
   https://qbo.intuit.com/app/auditlog
 
-Leftovers from the tests, both inactive with no transactions: customer 124
-"[API test] Customer 0601 (edited) (deleted)", and sub-customer 123
-"[API test] Project create-edit-delete 0557 (edited) (deleted)" under
-WLK - Walk-In.
+Leftovers, both inactive: customer 124 and sub-customer 123, named "[API test] …".
 
 ## Recipes
 
@@ -251,26 +232,44 @@ an Intuit key. Commercial Welding's Time and Materials card is the first.
 | `GET /api/v1/quickbooks/vendors` | `Quickbooks::VendorList`: id, name, company, website, active. |
 | Code | `Api::V1::QuickbooksReadsController`; `Quickbooks::Reader#query` runs one plain `select * from X [where ...]` and refuses anything else before Intuit is asked. |
 
-Read only, end to end: the routes are GET only, the reader holds GETs only, and
-tests pin both. A refusal is 401 (no `qbo-read` credential, or an `agent-chat`
+Read only, end to end: these routes are GET only, the reader holds GETs only, and
+tests pin both. A `qbo-read` credential can never create an invoice. A refusal is 401 (no `qbo-read` credential, or an `agent-chat`
 one), 403 (an app not listed), 422 (a bad customer id or date), 503
 `NOT_CONNECTED` or `QUICKBOOKS_UNAVAILABLE`. The calls stay on-demand (a person's
 click), as the questionnaire says; the satellite's nightly sync is built and
 off, and turning it on needs that answer changed first.
 
-## Open items
+## The satellite invoice write
 
-- **Satellite credential:** minting CW's `qbo-read` credential and setting
-  `HUB_QBO_TOKEN` on the commercial-welding apps needs Alex McRitchie's yes,
-  after the release that ships the endpoint.
+Alex McRitchie, 2026-12-31: the app may create invoices, "yes, but dont send them".
+A satellite's administrator asks, the hub creates, a person sends it in QuickBooks.
+
+| Piece | What |
+|-------|------|
+| Credential | `AppCredential` purpose **`qbo-invoice`** (prefix `hubqbi_`), apart from `qbo-read`; the satellite's `HUB_QBO_INVOICE_TOKEN` |
+| `config/quickbooks_writes.yml` | Its own allow-list: app → company, item and terms (found by NAME; missing or doubled refuses), most per invoice |
+| `POST /api/v1/quickbooks/invoices` | `{request_id, customer_id, amount, description, asked_by}`, plus `{percent, contract_price}` for a percentage. 201 with id, number, date, total, balance; 200 when that request id's invoice exists |
+| The invoice | A percent: quantity = the fraction, unit price = the contract price. An amount: quantity 1. Not taxed, dated today in Denver, never emailed or printed, online card and bank payment **off** (the sender turns them on) |
+| Its number | The highest plain number on invoices, sales receipts and credit memos, plus one; if taken first, Intuit refuses (6140), nothing is made, the next is tried |
+| At most once | A `quickbooks_invoice_requests` row is saved first (who, what, payload, result, `intuit_tid`). After `QUICKBOOKS_UNCERTAIN`, retry the **same** request id: the hub looks for the invoice by its private note, then resends the same payload and Intuit `requestid`. A new request id makes a second invoice |
+| Refusals that made nothing | `INVALID`, `QUICKBOOKS_REFUSED`, `QUICKBOOKS_UNAVAILABLE`, `NOT_CONNECTED`. 409: `REQUEST_MISMATCH`, `IN_PROGRESS` |
+| Code | `Api::V1::QuickbooksInvoicesController`, `Quickbooks::InvoiceCreation`, `Quickbooks::InvoiceWriter` (the one POST) |
+
+**On:** (1) Alex McRitchie submits the [questionnaire draft](#draft-for-the-invoice-write-2026-12-31-not-submitted)
+(he approved the privacy page's section 16 on 2026-12-31); (2) only then, on his word, Steffon mints with
+`PURPOSE=qbo-invoice` by the pipe in [agent-message-loop.md](../system/agent-message-loop.md) ("Satellite chat"),
+files `qbo-invoice.commercial-welding.applications`, sets `HUB_QBO_INVOICE_TOKEN`, and adds the [inventory](credential-inventory.md) row.
+**Off, and the only rollback:** `bin/rails app_credentials:revoke APP=commercial-welding PURPOSE=qbo-invoice`; reads keep
+working. Never `db:rollback`: the rows stop a second invoice, and the migration refuses once one was sent.
+
+## Open items
 
 - **Approval.** The questionnaire was resubmitted 2026-12-11; production keys were
   already issued. Watch the Intuit Developer email and the Intuit support ticket.
 - **QuickBooks Reads For Agents:** wire `Quickbooks::Reader` into an agent tool,
   so the "plan" in question 6 becomes true; then change section 16's AI sentence
   from a limit to a description.
-- **The write feature:** customers, projects (after the Projects API research) and
-  invoices as drafts that never auto-send, with the paperwork above.
+- **More writes:** customers and projects (Projects API research first), with paperwork.
 - **The `/integrations` card copy** speaks to customers ("Your agents read your
   company info"); rewrite it before the card leaves `dark`.
 - **Entity wording:** the privacy page is McRitchie Studio LLC's and calls the

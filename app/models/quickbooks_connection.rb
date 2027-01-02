@@ -1,8 +1,9 @@
 # A QuickBooks Online company the hub reads with a person's own Intuit sign-in:
 # the `sign_in` connection method of config/integrations.yml, on the QuickBooks
 # card of /integrations and the /admin/quickbooks page. One ability: read the
-# company's info and its reports (scope com.intuit.quickbooks.accounting, used
-# read only: Quickbooks::Reader holds no write path). No token is ever shown.
+# company's info and its reports (scope com.intuit.quickbooks.accounting;
+# Quickbooks::Reader holds no write path). The one write is a satellite app's
+# invoice, created and never sent (Quickbooks::InvoiceWriter). No token is ever shown.
 #
 # One row per company (`realm_id`, Intuit's company id, unique): an owner can
 # connect several companies, say a new file and read-only history in an older
