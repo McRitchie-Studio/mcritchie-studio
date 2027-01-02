@@ -21,7 +21,7 @@ bin/books status industries
 
 Ask for every missing statement in one line, with the Inbox link, then file them with
 `bin/books intake <entity> --by mack` ([`close-the-month`](close-the-month.md), step 2).
-`industries` holds the Commercial Welding accounts.
+`industries` (McRitchie Industries LLC) is the legal name of QuickBooks' Commercial Welding company.
 
 ### 2. Read the books
 
@@ -36,13 +36,13 @@ Run the month that closed, not the month in progress. It takes about a minute.
 | `TIES` | The books and the bank agree on the last day of the month | Nothing |
 | `OFF BY` | They do not. Books less statement | Find the lines that make the difference, before anything else |
 | `NO STATEMENT` | Nothing is proven. Not a pass | Step 1, or step 3 |
-| `uncleared` | Lines with no bank line matched to them | Ask about one older than ten days |
+| `uncleared` | How many lines in the past year have no bank line matched to them | Open the account's register, and ask about any older than ten days |
 | `DUPLICATE?` | A bank line was Added when a payment was already recorded | Propose Undo, then Match |
 | `PAID TWICE?` | A second bank line to that payee, with one recorded payment | Check both on the statement. If both left the bank, he asks the vendor for the money back |
 | `ONE-SIDED` | Money to or from a connected company that its books do not show | Find the missing side. Under ten days old, it may be in transit |
 | `UNDEPOSITED` | Payments not yet matched to a deposit | Over a week old: find the deposit, and Match it |
 | `NEGATIVE` | A bank account below zero in the books | Look for a duplicate or a missing transfer |
-| `NOT READ` | Intuit refused that company | Reconnect it ([`quickbooks`](../../../modules/quickbooks.md)) |
+| `NOT READ` | That company's read failed | Read the error. If Intuit no longer accepts the connection, reconnect it ([`quickbooks`](../../../modules/quickbooks.md)) |
 
 ### 3. Tie by hand what the hub cannot file
 
