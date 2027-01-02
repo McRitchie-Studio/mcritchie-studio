@@ -48,6 +48,16 @@ class AppCredentialsRakeTest < ActiveSupport::TestCase
     ENV.delete("SECRET_ONLY")
   end
 
+  test "mint names the config var of the purpose it minted" do
+    out = run_task("app_credentials:mint", { "APP" => "commercial-welding", "PURPOSE" => "qbo-invoice" })
+
+    assert_includes out, "qbo-invoice.commercial-welding.applications"
+    assert_includes out, "HUB_QBO_INVOICE_TOKEN"
+    refute_includes out, "AGENT_CHAT_TOKEN"
+  ensure
+    ENV.delete("PURPOSE")
+  end
+
   test "mint refuses an app the allow-list does not name" do
     assert_raises(SystemExit) { run_task("app_credentials:mint", { "APP" => "not-listed" }) }
     assert_equal 0, AppCredential.count

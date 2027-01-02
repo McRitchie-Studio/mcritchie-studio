@@ -94,6 +94,10 @@ module Api
         get api_v1_quickbooks_vendors_path, headers: headers(chat)
         assert_response :unauthorized
 
+        _row, invoice = AppCredential.issue!(app_slug: "commercial-welding", purpose: "qbo-invoice")
+        get api_v1_quickbooks_vendors_path, headers: headers(invoice)
+        assert_response :unauthorized
+
         _row, other = AppCredential.issue!(app_slug: "turf-monster", purpose: "qbo-read")
         get api_v1_quickbooks_vendors_path, headers: headers(other)
         assert_response :forbidden
@@ -106,7 +110,10 @@ module Api
           assert_includes [ 404, 405 ], response.status, "#{verb.upcase} must not route"
         end
         quickbooks_routes = Rails.application.routes.routes.select { _1.path.spec.to_s.start_with?("/api/v1/quickbooks") }
-        assert_equal [ "GET" ], quickbooks_routes.map(&:verb).uniq
+        reads, writes = quickbooks_routes.partition { _1.defaults[:controller] == "api/v1/quickbooks_reads" }
+        assert_equal [ "GET" ], reads.map(&:verb).uniq
+        assert_equal [ [ "POST", "api/v1/quickbooks_invoices", "create" ] ], writes.map { [ _1.verb, *_1.defaults.values_at(:controller, :action) ] },
+                     "the invoice create is the only QuickBooks write routed"
         assert_empty @queries
       end
 

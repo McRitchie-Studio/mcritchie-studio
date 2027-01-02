@@ -167,7 +167,7 @@ pages:
   admin_msgraph: { page: "admin/msgraph#show", audience: admin, label: Microsoft 365 connection, emoji: "🏢", hover_emoji: "🔐", desc: Tenants · users · Teams · SharePoint · connect · disconnect, parent: admin_basement }
   admin_fathom: { page: "admin/fathom#show", audience: admin, label: Fathom connection, emoji: "🎙️", hover_emoji: "🔐", desc: Meeting notes · transcripts · connect · disconnect, parent: admin_basement }
   admin_egnyte: { page: "admin/egnyte#show", audience: admin, label: Egnyte connection, emoji: "🗄️", hover_emoji: "🔐", desc: Document store · folders · upload · connect · disconnect, parent: admin_basement }
-  admin_quickbooks: { page: "admin/quickbooks#show", audience: admin, label: QuickBooks connection, emoji: "📒", hover_emoji: "🔐", desc: Company info · profit and loss · read only · connect · disconnect, parent: admin_basement }
+  admin_quickbooks: { page: "admin/quickbooks#show", audience: admin, label: QuickBooks connection, emoji: "📒", hover_emoji: "🔐", desc: Company info · profit and loss · connect · disconnect, parent: admin_basement }
   admin_agent_messages: { page: "admin/agent_messages#index", audience: admin, label: Agent inbox, emoji: "📬", hover_emoji: "💬", desc: Messages to agents · claims · replies, parent: admin_basement }
   admin_report_destinations: { page: "admin/report_destinations#index", audience: admin, label: Report destinations, emoji: "📰", hover_emoji: "📡", desc: Which Discord channel each report posts to, parent: admin_basement }
   admin_error_alerts: { page: "admin/error_alerts#index", audience: admin, label: Error alerts, emoji: "🚪", hover_emoji: "🚨", desc: Every app's alerts · front door first · in plain words, parent: admin_basement }

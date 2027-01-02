@@ -86,5 +86,6 @@ module QuickbooksConnectFakes
     Quickbooks::OAuthClient.http = nil
     Quickbooks::OAuthClient.sign_in_stand_in = nil
     Quickbooks::Reader.http = nil
+    Quickbooks::InvoiceWriter.http = nil
   end
 end

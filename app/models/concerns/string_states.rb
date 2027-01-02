@@ -63,6 +63,8 @@ module StringStates
                                 "not by AddStateChecks; test/models/agent_proposal_test.rb pins it to AgentProposal::STATUSES",
     "report_deliveries.status" => "CHECK report_deliveries_status_known is created with the table (20261014233100), " \
                                   "not by AddStateChecks, whose frozen list REGISTRY must equal",
+    "quickbooks_invoice_requests.status" => "CHECK quickbooks_invoice_requests_status_known is created with the table (20261231234500), " \
+                                            "not by AddStateChecks; test/models/quickbooks_invoice_request_test.rb pins it to STATUSES",
     "form_threads.status" => "CHECK form_threads_status_known is created with the table (20261231230000), " \
                              "not by AddStateChecks; test/models/form_thread_test.rb pins it to FormThread::STATUSES",
     "work_items.status" => "CHECK work_items_status_known is created with the table (20261231224917), " \

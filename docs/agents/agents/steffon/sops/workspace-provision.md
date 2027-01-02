@@ -617,8 +617,9 @@ nothing reaches Egnyte.
 > [`quickbooks.md`](../../../modules/quickbooks.md), `bin/sop quickbooks`. This
 > section keeps the connector's design.
 
-The same `sign_in` method for QuickBooks Online: an Intuit sign-in per company,
-read only, because `Quickbooks::Reader` holds no write path (a unit test pins it).
+The same `sign_in` method for QuickBooks Online: an Intuit sign-in per company.
+`Quickbooks::Reader` holds no write path (a unit test pins it); the one write, a
+satellite's invoice, is `Quickbooks::InvoiceWriter` ([`quickbooks.md`](../../../modules/quickbooks.md)).
 The hub dogfoods it at **`/admin/quickbooks`** (admin only). The QuickBooks card on
 `/integrations` carries the same buttons for an admin; `?return_to=` is honoured
 only for those two pages.

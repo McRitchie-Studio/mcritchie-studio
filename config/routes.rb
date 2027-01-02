@@ -884,6 +884,9 @@ Rails.application.routes.draw do
       # credential (Api::V1::QuickbooksReadsController). GET only, by design.
       get "quickbooks/project_actuals", to: "quickbooks_reads#project_actuals", as: :quickbooks_project_actuals
       get "quickbooks/vendors", to: "quickbooks_reads#vendors", as: :quickbooks_vendors
+      # Creates one invoice and never sends it, under the app's own qbo-invoice
+      # credential (Api::V1::QuickbooksInvoicesController). The one QuickBooks write.
+      post "quickbooks/invoices", to: "quickbooks_invoices#create", as: :quickbooks_invoices
       # Facts about a person, a company or an app (agent sessions only).
       resources :facts, only: [:index, :create], param: :slug do
         member do

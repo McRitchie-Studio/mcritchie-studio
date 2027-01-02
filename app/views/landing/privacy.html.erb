@@ -8,7 +8,7 @@
       than through the engine's studio/_legal_page, which is not released yet. A root
       page: no trail. hub-ops-page-headers. %>
   <%= render "studio/page_header", title: "Privacy Policy and Messaging Terms and Conditions" %>
-  <p class="text-muted text-sm mt-2 mb-8">Last updated: December 11, 2026</p>
+  <p class="text-muted text-sm mt-2 mb-8">Last updated: December 31, 2026</p>
 
   <div class="space-y-6 text-body leading-relaxed">
     <section>
@@ -139,10 +139,11 @@
       <h2 class="text-xl font-semibold text-heading mb-2">16. QuickBooks Online (Intuit)</h2>
       <p>We connect our own QuickBooks Online companies, including McRitchie Industries and its Commercial Welding division, to the Service's back office, a set of pages open only to our administrators. This is our own accounting data, not a visitor's or a customer's. Nothing a visitor does on the public pages reaches it.</p>
       <ul class="list-disc pl-6 space-y-1">
-        <li><strong>What we read:</strong> each company's information (its name, legal name and country) and its reports, such as profit and loss. We only read: the Service never creates, changes or deletes anything in QuickBooks.</li>
+        <li><strong>What we read:</strong> each company's information (its name, legal name and country) and its reports, such as profit and loss. For our Commercial Welding division we also read what a project has cost and been billed: its bills, purchases, credits and invoices, and our vendors, customers, service items, payment terms and sales settings.</li>
+        <li><strong>What we write:</strong> invoices, and nothing else. When one of our own administrators asks for an invoice, the Service creates it in our QuickBooks company. The Service never emails or prints an invoice, never charges anyone or takes a payment, and never changes or deletes anything in QuickBooks. A person reviews and sends each invoice in QuickBooks.</li>
         <li><strong>How a connection is made:</strong> only an administrator signed in to the Service can connect or disconnect a company, by signing in to Intuit on Intuit's own page (OAuth).</li>
-        <li><strong>How we use it:</strong> only to show our own administrators our books on request: today, each company's name and its profit and loss for the year to date. No AI feature reads QuickBooks data today. If one does, only the data needed to answer one of our staff's questions is sent to the AI provider, for that request only, under terms that do not allow it to train on that data.</li>
-        <li><strong>How we store it:</strong> we store which company it is, who connected it and when, and whether it is a test or a live company. The refresh token Intuit issues is stored encrypted and never shown on a page or written to a log; the short-lived access token is never stored. We keep the refresh token until the company is disconnected; disconnecting asks Intuit to revoke it and deletes our copy, even if Intuit does not confirm the revoke.</li>
+        <li><strong>How we use it:</strong> only to show our own administrators our books on request, and to create the invoices they ask for. No AI feature reads QuickBooks data today. If one does, only the data needed to answer one of our staff's questions is sent to the AI provider, for that request only, under terms that do not allow it to train on that data.</li>
+        <li><strong>How we store it:</strong> we store which company it is, who connected it and when, and whether it is a test or a live company. For each invoice we create, we store who asked for it, when, the customer's name and QuickBooks number, the amount, the description, and the invoice's number, date and balance, so that no invoice is made twice. The refresh token Intuit issues is stored encrypted and never shown on a page or written to a log; the short-lived access token is never stored. We keep the refresh token until the company is disconnected; disconnecting asks Intuit to revoke it and deletes our copy, even if Intuit does not confirm the revoke.</li>
         <li><strong>What we never do:</strong> we do not sell QuickBooks data, share it with other customers, use it for advertising, or use it to train any AI model.</li>
       </ul>
     </section>
