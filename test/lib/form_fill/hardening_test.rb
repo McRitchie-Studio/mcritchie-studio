@@ -295,10 +295,25 @@ class FormFillHardeningTest < ActiveSupport::TestCase
       para("SIGNATURES") + table(names, [ "", "" ]) => [ true, true ],
       table([ "SIGNATURES" ], names, [ "______", "______" ]) => [ true ], # the second has no label, so it is no field
       table([ "SIGNATURES" ], [ "Vendor", "Buyer", "Agent" ], [ "", "", "" ], [ "Phone", "", "" ]) => [ true, true, true, false ],
+      para("Phone: ____") + para("SIGNATURES") + table(names, [ "", "" ]) => [ true, true, true ],
+      para("By: ____") + para("Authorized Signature") + table([ "Name", "" ]) => [ true, false ],
+      table([ "Item", "Qty", "Price" ], [ "", "", "" ]) => [ false, false, false ],
+      para("Return the signed form to purchasing.") + table([ "Item", "Qty", "Price" ], [ "", "", "" ]) => [ false, false, false ],
       table([ "CONTACTS" ], names, [ "", "" ]) => [ false, false ],
       para("CONTACTS") + table(names, [ "", "" ]) => [ false, false ],
       table([ "SIGNATURE" ], [ "Name", "" ], [ "Title", "" ]) => [ true, false ] }.each do |body, expected|
       assert_equal expected, signed.(fields_by_address(docx_bytes(body))), body.gsub(/<[^>]+>/, " ").squeeze(" ")
+    end
+    { [ [ "SIGNATURES" ], names, [ :l, :l ] ] => [ true, true ],
+      [ [ "SIGNATURES" ], [], names, [], [ :l, :l ] ] => [ true, true ],
+      [ [ "Phone", :l ], [ "SIGNATURES" ], names, [ :l, :l ] ] => [ true, true, true ],
+      [ [ "SIGNATURE" ], [ "Name", :l ], [ "Title", :l ] ] => [ true, false ],
+      [ [ "SIGNATURE" ], [], [ "Vendor", :l, "Buyer", :l ], [ "Phone", :l ] ] => [ true, true, false ],
+      [ [ "Email", :l ], [], [ "SIGNATURE" ], [ "Name", :l ] ] => [ true, true ],
+      [ [ "By", :l ], [ "Authorized Signature" ], [ "Name", :l ] ] => [ true, false ],
+      [ [ "CONTACTS" ], names, [ :l, :l ] ] => [ false, false ],
+      [ [ "Return the signed form to purchasing." ], [ "Item", "Qty" ], [ :l, :l ] ] => [ false, false ] }.each do |rows, expected|
+      assert_equal expected, signed.(sheet_fields(rows)), rows.inspect
     end
     boxes = "<w:tr>#{"<w:tc><w:p>#{control}</w:p></w:tc>" * 2}</w:tr></w:tbl>"
     assert_equal [ true, true ], signed.(fields_by_address(docx_bytes(table([ "SIGNATURES" ], names).sub("</w:tbl>", boxes))))

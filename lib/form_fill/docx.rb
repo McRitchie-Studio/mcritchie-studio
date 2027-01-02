@@ -398,7 +398,8 @@ module FormFill
       head = prior(row, "tr")
       if head.nil?
         first = row.at_xpath(".//w:p", NS)
-        return first && heading_over(position(first))
+        # Read as over a bare blank: "Phone: ____" right above does not use it up.
+        return first && heading_over(position(first), bare: true)
       end
 
       cells = head.xpath("w:tc", NS)

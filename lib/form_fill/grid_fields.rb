@@ -22,6 +22,7 @@ module FormFill
     MARK = "X"
     ABOVE_REACH = 2
     HEADING_REACH = 60
+    HEADING_GAP = 3
     CHAIN = 8
 
     Slot = Struct.new(:row, :col, :last_row, :last_col, :checkbox)
@@ -179,15 +180,48 @@ module FormFill
         @bare_rows.fetch(row) { @bare_rows[row] = slot_rows[row].to_a.any? { |s| left_text(s.row, s.col).nil? } }
       end
 
-      def row_text(row)
-        seen = {}
-        (0..@sheet.max_col).filter_map do |c|
-          anchor = @sheet.anchor(row, c)
-          next if seen[anchor]
+      # The signature heading over a row of blanks, which binds every blank in
+      # it: "SIGNATURE" over "Name ____", or over a row of names ("Vendor |
+      # Buyer") over blanks with no words beside them. Read once a row.
+      def heading_row(row)
+        @heading_rows ||= {}
+        @heading_rows.fetch(row) { @heading_rows[row] = read_heading_row(row) }
+      end
 
-          seen[anchor] = true
-          text(row, c)
-        end.join(" | ")
+      def read_heading_row(row)
+        bare = row_text(row).empty?
+        at = words_row_over(row)
+        at = words_row_over(at) if at && bare && !signature_row?(at)
+        row_text(at) if at && signature_row?(at) && !caption_row?(at, bare)
+      end
+
+      # The nearest row of words above, within reach, when no blank comes first.
+      def words_row_over(row)
+        (1..HEADING_GAP).each do |step|
+          at = row - step
+          return nil if at.negative? || slot_rows[at]
+          return at unless row_text(at).empty?
+        end
+        nil
+      end
+
+      def signature_row?(row) = row_texts(row).one? && Classify.signature_caption?(row_text(row))
+
+      # Whether a signature line belongs to the blank above it, not to those
+      # below. Right under a blank it does, but over blanks with no words only
+      # when that blank has none either. An empty row away it does in brackets;
+      # without them it may be either, so both are kept: the safe side.
+      def caption_row?(row, bare)
+        return !bare || bare_row?(row - 1) if slot_rows[row - 1]
+
+        slot_rows[row - 2] && row_text(row - 1).empty? && row_text(row).strip.start_with?("(")
+      end
+
+      def row_text(row) = row_texts(row).join(" | ")
+
+      def row_texts(row)
+        @row_texts ||= {}
+        @row_texts[row] ||= (0..@sheet.max_col).map { |c| @sheet.anchor(row, c) }.uniq.filter_map { |r, c| text(r, c) }
       end
 
       def text_fields(blanks)
@@ -198,7 +232,7 @@ module FormFill
           label = left || caption_above(slot) || below
           next if label.nil? # the same line carried on, or a blank no words point at
 
-          verdict = Classify.verdict([ label ], caption: [ below, *captions(slot, left) ])
+          verdict = Classify.verdict([ label, heading_row(slot.row) ], caption: [ below, *captions(slot, left) ])
           field(slot, Classify.clip(label), verdict.first ? "signature" : Classify.kind(label) || "text",
                 { "left" => left, "above" => headings(slot), "below" => below }, verdict.last)
         end
