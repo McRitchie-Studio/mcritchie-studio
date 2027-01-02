@@ -178,16 +178,16 @@ bin/release status        # do not drill on a QA app while a release is mid-QA
 2. **Name the backup.** Take the newest completed backup:
    `heroku pg:backups -a "$PROD"` (for example `a041`, finished 02:01).
 
-3. **Create the scratch add-on** on the production database's own plan, so
-   the restore fits (the hub runs `essential-1`; read the plan, never assume
-   `essential-0`). It attaches as `DRILL_URL`, beside the QA app's own
-   `DATABASE_URL`, which it never touches. The new config var restarts the QA
-   app's dynos once.
+3. **Create the scratch add-on** on the production database's own plan (read it,
+   never assume). It attaches as `DRILL_URL`, beside the QA app's own
+   `DATABASE_URL`, which it never touches; the QA dynos restart once.
 
    ```bash
    PLAN=$(heroku addons -a "$PROD" --json | ruby -rjson -e 'puts JSON.parse(STDIN.read).find { |a| a["config_vars"].include?("DATABASE_URL") }.dig("plan", "name")')
    echo "$PLAN"     # e.g. heroku-postgresql:essential-1
    heroku addons:create "$PLAN" --as DRILL -a "$HOST"
+   # pg:wait can return before DRILL_URL exists, so wait for the variable itself first
+   for i in $(seq 30); do heroku config -a "$HOST" --json | jq -e 'has("DRILL_URL")' && break; sleep 10; done
    heroku pg:wait -a "$HOST"
    ```
 
@@ -198,24 +198,23 @@ bin/release status        # do not drill on a QA app while a release is mid-QA
    ```
 
 5. **Verify three tables against production.** Pick `users` and the app's two
-   busiest tables
-   (`heroku pg:psql -a "$PROD" -c "SELECT relname FROM pg_stat_user_tables ORDER BY n_live_tup DESC LIMIT 5"`).
-   For each, count the scratch copy, then count production as of the backup's
-   **start** time: `pg_dump` takes its snapshot when it starts, so a row written
-   while it ran is not in the backup. Read the start from
-   `heroku pg:backups:info <backup> -a "$PROD"` (`Started at`, UTC):
+   busiest tables. List candidates by size
+   (`heroku pg:psql -a "$PROD" -c "SELECT relname FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 8"`),
+   run `SELECT count(*)` on each, and take the two highest. Do not trust
+   `n_live_tup`: it can read 0 on a full table, and a 0 = 0 match proves nothing.
+   Count the scratch copy, then production as of the backup's **start**, when
+   `pg_dump` takes its snapshot (`heroku pg:backups:info <backup> -a "$PROD"`,
+   `Started at`, UTC):
 
    ```bash
    heroku pg:psql DRILL_URL -a "$HOST" -c "SELECT count(*) FROM <table>"
    heroku pg:psql -a "$PROD" -c "SELECT count(*) FROM <table> WHERE created_at < '<backup started_at, UTC>'"
    ```
 
-   The two counts must match (a transaction that straddled the start can move
-   one by a row or two; name it). A table with deletes since the backup may run
-   higher on the scratch side; say which. A lower scratch count, a failed
-   restore, or an empty table that production fills is a **failed drill**:
-   report it to Alex McRitchie at once with the backup name and the counts, and keep the
-   scratch add-on for diagnosis.
+   The counts must match; name any row or two a straddling transaction moved. A
+   table with deletes since the backup may run higher on the scratch side. A lower
+   scratch count, a failed restore, or an empty table that production fills is a
+   **failed drill**: tell Alex McRitchie at once, and keep the scratch add-on.
 
 6. **Destroy the scratch add-on**, in the same session (it bills by the hour):
 

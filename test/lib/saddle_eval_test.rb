@@ -161,6 +161,29 @@ class SaddleEvalTest < Minitest::Test
     end
   end
 
+  # A caller's session id would send the cold model's Stop hook to the caller's session.
+  def test_a_cold_model_does_not_inherit_the_callers_session
+    ids = SaddleEval::Runner::PARENT_SESSION.keys
+    assert_includes ids, "CLAUDE_CODE_SESSION_ID"
+    assert_includes ids, "CODEX_THREAD_ID"
+    before = ids.to_h { |name| [ name, ENV[name] ] }
+
+    ids.each { |name| ENV[name] = "parent" }
+    ENV["SADDLE_KEEP"] = "yes"
+    Dir.mktmpdir do |dir|
+      stub = File.join(dir, "runtime")
+      File.write(stub, "#!/bin/sh\ncat >/dev/null\necho \"{\\\"result\\\":\\\"ids:#{ids.map { |name| "$#{name}" }.join} keep:$SADDLE_KEEP\\\"}\"\n")
+      File.chmod(0o755, stub)
+      runner = SaddleEval::Runner.new(env: { "SADDLE_EVAL_CODEX" => stub, "SADDLE_EVAL_CLAUDE" => stub })
+
+      assert_equal "ids: keep:yes", runner.cold("claude", "q", cwd: dir)[:text]
+      assert_equal "ids: keep:yes", JSON.parse(runner.cold("codex", "q", cwd: dir)[:text])["result"]
+    end
+  ensure
+    before&.each { |name, value| ENV[name] = value }
+    ENV.delete("SADDLE_KEEP")
+  end
+
   def test_binaries_can_be_named_by_env
     seen = []
     SaddleEval::Runner.new(env: { "SADDLE_EVAL_CODEX" => "/stub/codex" }, capture: ->(argv, *) { seen << argv.first; [ "x", "", true ] })
