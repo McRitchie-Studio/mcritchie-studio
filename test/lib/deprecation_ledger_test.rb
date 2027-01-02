@@ -83,14 +83,23 @@ class DeprecationLedgerTest < ActiveSupport::TestCase
     end
   end
 
-  test "a malformed row is a problem: a missing field, a bad pattern, a life under 14 days" do
+  test "a malformed row is a problem: a missing field, a bad pattern, a date that is not a date" do
     ledger = DeprecationLedger.new([row(owner: nil), row(name: "bad", callers: "("),
-                                    row(name: "short", expires_on: Date.new(2026, 11, 14))], root: Dir.pwd)
+                                    row(name: "undated", expires_on: "soon")], root: Dir.pwd)
 
     assert_equal 3, ledger.problems.size, ledger.problems.inspect
     assert_match(/missing owner/, ledger.problems[0])
     assert_match(/does not compile/, ledger.problems[1])
-    assert_match(/lives 13 days; the floor is 14/, ledger.problems[2])
+    assert_match(/must be dates/, ledger.problems[2])
+  end
+
+  # No minimum life (Alex McRitchie's ruling, 2027-01-02, replacing the 14-day
+  # floor of 2026-11-06): a shim may expire the day it is deprecated.
+  test "a row of any life is well formed" do
+    ledger = DeprecationLedger.new([row(name: "same-day", expires_on: Date.new(2026, 11, 1)),
+                                    row(name: "one-day", expires_on: Date.new(2026, 11, 2))], root: Dir.pwd)
+
+    assert_empty ledger.problems
   end
 
   test "the hub's ledger is well formed" do

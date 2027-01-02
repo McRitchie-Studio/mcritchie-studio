@@ -1,9 +1,12 @@
 # The hub's deprecation ledger: one row per shim that keeps an old way working
 # while callers move to the new one (refactor review H1, 2026-11-06).
 #
-# A row lives at least 14 days or 2 engine releases, whichever is longer (Alex
-# McRitchie's ruling, 2026-11-06). After expires_on (a Denver date), test/lib/deprecation_ledger_test.rb
-# fails while `callers` (a Ruby regular expression) still matches a tracked file.
+# A row has no minimum life. Remove the shim when no caller is left in any
+# consuming app's `accepted` branch and the engine's consumer CI is green; there
+# is no waiting period (Alex McRitchie's ruling, 2027-01-02, replacing the one of
+# 2026-11-06). expires_on is the deadline that forces the cleanup: after it (a
+# Denver date), test/lib/deprecation_ledger_test.rb fails while `callers` (a Ruby
+# regular expression) still matches a tracked file.
 # Move the callers, delete the shim, and keep the row: its past date then guards
 # against the old way coming back. `paths` narrows the scan to path prefixes.
 # The scan skips db/migrate, CHANGELOG files, docs/agents/archive and this file.
