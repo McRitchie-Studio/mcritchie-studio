@@ -352,7 +352,7 @@ Each step is one card, done in order. Each ships through the normal release flow
 - Do this only after `20261206020000` is in production and verified.
 - A migration removes `person_name`, `person_title` and `email` from `outreach_leads`, and the line in `ignored_columns` goes away.
 - Before the drop, check in production that every non-null person_name has a matching contact.
-- The ignore has served as the deprecation. The 14-day / 2-release wait is no longer required (decision 11): the card goes once nothing reads the three columns in CW's `accepted` branch and CI is green.
+- The ignore has served as the deprecation. The 14-day / 2-release wait is no longer required (decision 11). The card still waits for the release after the contacts release: a column stays in `ignored_columns` for one release before the drop, for deploy safety (`docs/agents/system/coding-standards.md`).
 
 **Step 2. Create the final tables and copy the data, in one migration.**
 - Create the four `studio_prospect_*` tables exactly as in section 2.
@@ -371,7 +371,7 @@ Each step is one card, done in order. Each ships through the normal release flow
 - **Redirects:** `GET /admin/outreach/:id` with an all-digits id gives a 301 to `/admin/outreach/<slug>`. That works because the ids were kept.
 - Old tables become read-only. The old models stay, marked `readonly?` true. Nothing writes them.
 
-**Step 4. Dual-read window.** The old 14-day / 2-release length is no longer required (decision 11). The window ends when nothing reads the old tables in CW's `accepted` branch and CI is green.
+**Step 4. Dual-read window.** The 14-day / 2-release minimum that first set its length is no longer required (decision 11). The window stays as this design's backup; keep it short, as the rollback note below says.
 - Every write goes to the new tables. The old tables stay as a backup.
 - A daily check compares counts and lists organizations created in the new tables, so drift is visible.
 - If Alex finds a problem in the window, rolling back means redeploying the release before Step 3. The old tables still hold the data from before the switch. Anything written during the window has to be copied back by hand, so keep the window short.
@@ -434,7 +434,7 @@ The remaining defaults stand until he says otherwise:
 8. Slug URLs, with a permanent 301 from the old ids.
 9. "Make client" makes a provisional `Client` only, never a project.
 10. Statuses stay in code config; revisit `Studio::Enumeral` when a second app wants its own.
-11. **The deprecation window for columns and tables** has no minimum life (Alex McRitchie's ruling, 2027-01-02, replacing the 14 days or 2 releases of 2026-11-06 that this design first extended from aliases and partials to data). A column or table goes when nothing reads it in CW's `accepted` branch and CI is green; the ledger row's `expires_on` forces the cleanup. It gates section 5 steps 1, 4 and 6.
+11. **The deprecation window for columns and tables** has no minimum life (Alex McRitchie's ruling, 2027-01-02, replacing the 14 days or 2 releases of 2026-11-06 that this design first extended from aliases and partials to data). A column or table goes when nothing reads it in CW's `accepted` branch and CI is green; the ledger row's `expires_on` forces the cleanup. A column still keeps its one-release `ignored_columns` wait for deploy safety (`docs/agents/system/coding-standards.md`), which this ruling does not change. It gates section 5 steps 1, 4 and 6.
 
 **Build order.** Card 1 (`outreach-drop-person-columns`) is first, after the Clients/News release is live. The others are cut one at a time as each lands, so the board holds only the next card.
 
