@@ -612,46 +612,35 @@ nothing reaches Egnyte.
 
 ## 11. QuickBooks Online by sign-in — company info and reports, read only
 
-> The operating standard (connect another company, the Intuit app's settings and
-> questionnaire answers, the keys, the tested write recipes) is
-> [`quickbooks.md`](../../../modules/quickbooks.md), `bin/sop quickbooks`. This
-> section keeps the connector's design.
+The operating standard is [`quickbooks.md`](../../../modules/quickbooks.md); this section
+keeps the connector's design.
 
 The same `sign_in` method for QuickBooks Online: an Intuit sign-in per company.
 `Quickbooks::Reader` holds no write path (a unit test pins it); the one write, a
-satellite's invoice, is `Quickbooks::InvoiceWriter` ([`quickbooks.md`](../../../modules/quickbooks.md)).
+satellite's invoice, is `Quickbooks::InvoiceWriter`.
 The hub dogfoods it at **`/admin/quickbooks`** (admin only). The QuickBooks card on
 `/integrations` carries the same buttons for an admin; `?return_to=` is honoured
 only for those two pages.
 
-**Built dark.** The card is `dark` in `config/integrations.yml`: a visitor and a
-client never see it, and an admin sees it with Connect disabled until the Intuit
-app is set on the server. When the connector is offered to clients, drop `dark`
-and set `status` to `live` in the same change.
+**Built dark.** The card is `dark` in `config/integrations.yml`: only an admin sees it, with
+Connect disabled until the Intuit app is set on the server. To offer it to clients, drop
+`dark` and set `status` to `live` in the same change.
 
-**One row per company.** `realm_id` (Intuit's company id, sent on the callback as
-`realmId`) is unique, so one owner can connect a new company file and an older
-one for history, each its own grant. The realm id is never rendered, and it is
-filtered by key (`realmId`) in `config/initializers/filter_parameter_logging.rb`,
-so neither the "Started GET" line's URL nor the Parameters line logs it. The
-callback's `code` is filtered from the Parameters line only (a controller-scoped
-filter, as for the other sign-ins); the URL line still carries it, and it is
-single-use and spent by the callback.
+**One row per company.** `realm_id` (the callback's `realmId`) is unique, so one owner
+can connect a new company file and an older one for history. It is never rendered, and
+`config/initializers/filter_parameter_logging.rb` filters it from the URL and Parameters
+log lines. The callback's `code` is filtered from Parameters only; the URL line still
+carries it, single-use and already spent.
 
 **Refresh tokens rotate.** Access tokens last an hour. A refresh may answer a new
-refresh token, and Intuit says to keep the one its latest answer gave (the
-previous one lapses about a day later). So `Quickbooks::OAuthClient.access_token`
-refreshes only under the row's lock and stores the answered token before the
-access token is used. The stored token also lapses on its own: the row keeps the
-expiry Intuit states (`x_refresh_token_expires_in`), and the page shows it.
-Intuit also caps every refresh token at five years. A lapsed or revoked token
-reads as "Intuit no longer accepts this connection"; the fix is Disconnect, then
-Connect.
+refresh token; keep the latest (the previous one lapses about a day later). So
+`Quickbooks::OAuthClient.access_token` refreshes only under the row's lock and stores
+the answered token first. The row keeps the expiry Intuit states, and the page shows it;
+the cap is five years. A lapsed or revoked token reads as "Intuit no longer accepts this
+connection"; the fix is Disconnect, then Connect.
 
-**Revoke.** Intuit has a revoke endpoint. Disconnect calls it with the company's
-refresh token, then deletes the row either way, and says whether Intuit
-confirmed. When it did not, remove the app's access in QuickBooks (Settings,
-Manage apps).
+**Revoke.** Disconnect calls Intuit's revoke endpoint, deletes the row either way, and says
+whether Intuit confirmed. If not, remove the app in QuickBooks (Settings, Manage apps).
 
 **The Intuit app.** One app, two key sets: Development keys reach sandbox companies
 only, Production keys reach real ones. QA's Development redirect URI is
