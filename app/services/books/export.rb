@@ -11,14 +11,19 @@ module Books
   #   classify      record what one or more lines were
   #   close         write a month's Sheet and PDF
   #   lender        write the month's lender package (P&L, balance sheet, sources and uses)
+  #   reconcile     QuickBooks against the filed statements, and the companies against each other
   #
-  # Every verb but status and unclassified writes. The answer never carries a
+  # Every verb but status, unclassified and reconcile writes. The answer never carries a
   # full account number: statements print only the last four digits. A fault
   # (Drive down, a bug) is answered as an error AND recorded with ErrorLog.
   module Export
     module_function
 
     def call(request, config: Books::Config.current, drive: nil)
+      # Ahead of the entity lookup: it names QuickBooks companies, not books.yml
+      # entities (Commercial Welding and East 49th have no entry there).
+      return Quickbooks::BooksAudit.new(request.fetch("month"), config: config).call(request.fetch("entity")) if request["verb"] == "reconcile"
+
       entity = config.entity(request.fetch("entity"))
       drive ||= Books::Drive.new(entity)
       case request["verb"]
@@ -34,7 +39,8 @@ module Books
                                              .call(generated_by: by(request)).to_h
       else { "error" => "unknown verb #{request['verb'].inspect}" }
       end
-    rescue Books::Config::Error, Books::Classify::Error, Books::Drive::Error, Books::LenderPackage::Error, ArgumentError, KeyError => e
+    rescue Books::Config::Error, Books::Classify::Error, Books::Drive::Error, Books::LenderPackage::Error,
+           Quickbooks::BooksAudit::Error, ArgumentError, KeyError => e
       { "error" => e.message }
     rescue StandardError => e
       # Anything else is a fault, not a mistyped argument: leave a receipt in

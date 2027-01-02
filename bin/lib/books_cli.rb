@@ -27,9 +27,11 @@ module BooksCli
            bin/books close <entity> <YYYY-MM>             write the month's Sheet and PDF to Drive
            bin/books lender <entity> <YYYY-MM>            write the month's lender package (P&L, balance
                                                           sheet, sources and uses) beside its close
+           bin/books reconcile <company|all> <YYYY-MM>    read QuickBooks against the filed statements, and the
+                                                          companies against each other (writes nothing)
     common: --by WHO (required for intake, classify, close, lender: who decided or ran it)
             --app NAME (default #{MailCli::DEFAULT_APP}) · --local (bin/rails runner here, not heroku)
-    SOP: docs/agents/agents/mack/sops/close-the-month.md
+    SOP: docs/agents/agents/mack/sops/close-the-month.md · reconcile-the-books.md
   TXT
 
   module_function
@@ -60,15 +62,19 @@ module BooksCli
 
       base.merge("ids" => args.map(&:to_i), "category" => (opts[:category] == "none" ? nil : opts[:category]),
                  "purpose" => opts[:purpose], "note" => opts[:note], "by" => by!(opts))
-    when "close", "lender"
-      month = args.shift or raise Error, "#{verb} takes a month, YYYY-MM"
-      raise Error, "month must be YYYY-MM, got #{month}" unless month.match?(/\A\d{4}-(0[1-9]|1[0-2])\z/)
-      raise Error, "#{verb} takes only the entity and one month" unless args.empty?
-
-      base.merge("month" => month, "by" => by!(opts))
+    when "close", "lender" then base.merge("month" => month!(verb, args), "by" => by!(opts))
+    when "reconcile" then base.merge("month" => month!(verb, args))
     else
       raise Error, "unknown verb #{verb.inspect}"
     end
+  end
+
+  def month!(verb, args)
+    month = args.shift or raise Error, "#{verb} takes a month, YYYY-MM"
+    raise Error, "month must be YYYY-MM, got #{month}" unless month.match?(/\A\d{4}-(0[1-9]|1[0-2])\z/)
+    raise Error, "#{verb} takes only the entity and one month" unless args.empty?
+
+    month
   end
 
   def by!(opts) = opts[:by].to_s.strip.empty? ? raise(Error, "say who is running this: --by NAME") : opts[:by]
@@ -87,6 +93,7 @@ module BooksCli
     when "classify" then render_lines(answer["classified"], empty: "(nothing classified)")
     when "close" then render_close(answer)
     when "lender" then render_close(answer, title: "lender package")
+    when "reconcile" then render_reconcile(answer)
     end
   end
 
@@ -137,6 +144,39 @@ module BooksCli
     a["checks"].each { |c| out << "  #{c['ok'] ? 'ok  ' : 'OPEN'} #{c['label']}: #{c['detail']}" }
     a["notes"].to_a.each { |n| out << "  note: #{n}" }
     out.join("\n")
+  end
+
+  def render_reconcile(a)
+    out = a["companies"].flat_map do |c|
+      next [ "#{c['company']} · #{a['month']}", "  NOT READ: #{c['error']}", "" ] if c["error"]
+
+      [ "#{c['company']} · #{a['month']}", *c["balances"].map { |b| render_balance(b) }, *render_findings(c), "" ]
+    end
+    unread = a["not_read"].to_a
+    out << "Money between companies was not checked against: #{unread.join(', ')}" if unread.any?
+    out << "Each finding is a question, not proof. Nothing was changed."
+    out.join("\n")
+  end
+
+  def render_balance(b)
+    verdict = case b["status"]
+    when "ties" then "TIES"
+    when "off" then "OFF BY #{money(b['off_cents'])} (statement #{money(b['statement_cents'])})"
+    else "NO STATEMENT#{" (filed through #{b['statements_through']})" if b['statements_through']}"
+    end
+    "  #{b['account'].ljust(38)} #{money(b['books_cents']).rjust(16)}  #{verdict}#{" · #{b['uncleared']} uncleared" if b['uncleared'].positive?}"
+  end
+
+  def render_findings(c)
+    ref = ->(l) { "#{l['type']} ##{l['id']} #{l['date']}" }
+    found = c["duplicates"].map { |d| "DUPLICATE? #{money(d['cents'])} #{d['name']} in #{d['account']}: #{ref.(d['added'])} and #{ref.(d['recorded'])}" }
+    found += c["paid_twice"].map { |d| "PAID TWICE? #{money(d['cents'])} #{d['name']} in #{d['account']}: #{ref.(d['added'])} is a second bank line beside #{ref.(d['recorded'])}" }
+    found += c["intercompany"].map do |i|
+      "ONE-SIDED #{money(i['cents'])} with #{i['other']}: #{ref.(i['line'])} in #{i['account']}#{', may still be in transit' if i['in_transit']}"
+    end
+    found += c["undeposited"].map { |u| "UNDEPOSITED #{money(u['cents'])} in #{u['account']}, #{money(u['aged_cents'])} of it over a week old" }
+    found += c["negative"].map { |n| "NEGATIVE #{money(n['cents'])} in #{n['account']}" }
+    found.empty? ? [ "  no findings" ] : found.map { |f| "  #{f}" }
   end
 
   # 123456 → "$1,234.56", negatives in parentheses (Books.money, without Rails).

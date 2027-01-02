@@ -119,6 +119,7 @@ by `bin/sop-registry` from the SOP files, so each row names its invocation exact
 | Mack `card-hub-refresh` SOP (check or change McRitchie Studio Cards, the live total-credit hub over the MS, MI and personal card rosters) | `mcritchie-studio/docs/agents/agents/mack/sops/card-hub-refresh.md` |
 | Mack `close-the-month` SOP (file last month's bank statements, answer the lines no rule could classify, write the close to Drive) | `mcritchie-studio/docs/agents/agents/mack/sops/close-the-month.md` |
 | Mack `pay-benchmark-refresh` SOP (refresh the BLS wage percentiles behind /admin/pay, check them, and flag anyone below their role's target) | `mcritchie-studio/docs/agents/agents/mack/sops/pay-benchmark-refresh.md` |
+| Mack `reconcile-the-books` SOP (tie every QuickBooks account to its bank statement, then look for duplicates, double payments and one-sided money between the companies) | `mcritchie-studio/docs/agents/agents/mack/sops/reconcile-the-books.md` |
 | `Mason Heartbeat` launcher | `mcritchie-studio/docs/agents/agents/mason/HEARTBEAT.md` |
 | Mason `clean-up` SOP (board → 0 + infra sweep) | `mcritchie-studio/docs/agents/agents/mason/sops/clean-up.md` |
 | Mason `dream-swap` SOP (print the dream cards (adds, swaps, retires) for Alex McRitchie and record his answer with his words) | `mcritchie-studio/docs/agents/agents/mason/sops/dream-swap.md` |

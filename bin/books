@@ -12,6 +12,7 @@
 #   bin/books classify <entity> <id> [<id> ...] --category KEY [--purpose TEXT] [--note TEXT] --by WHO
 #   bin/books close <entity> <YYYY-MM> --by WHO
 #   bin/books lender <entity> <YYYY-MM> --by WHO
+#   bin/books reconcile <company|all> <YYYY-MM>   (reads only)
 #
 # Exit: 0 ok · 1 the run failed, or intake refused a statement · 2 usage.
 

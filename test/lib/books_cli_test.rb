@@ -135,4 +135,29 @@ class BooksCliTest < Minitest::Test
     assert_equal "$1,234.56", BooksCli.money(123_456)
     assert_equal "($40,000.00)", BooksCli.money(-4_000_000)
   end
+
+  def test_reconcile_needs_no_who_and_prints_each_verdict_and_finding
+    assert_equal({ "verb" => "reconcile", "entity" => "all", "month" => "2026-01" }, BooksCli.build_request("reconcile", %w[all 2026-01], BooksCli.default_options))
+    assert_raises(BooksCli::Error) { BooksCli.build_request("reconcile", %w[all], BooksCli.default_options) }
+
+    row = { "kind" => "Bank", "books_cents" => 500_00, "uncleared" => 0 }
+    ref = { "id" => "2", "type" => "Expense", "date" => "2026-01-05" }
+    answer = { "month" => "2026-01", "not_read" => [ "Cedar LLC" ], "companies" => [
+      { "company" => "Acme LLC", "balances" => [
+        row.merge("account" => "Savings", "status" => "ties", "statement_cents" => 500_00),
+        row.merge("account" => "Checking", "status" => "off", "off_cents" => -50_00, "statement_cents" => 550_00),
+        row.merge("account" => "Card", "status" => "no_statement", "statements_through" => "2025-12-31", "uncleared" => 2)
+      ], "duplicates" => [ { "account" => "Checking", "cents" => 75_00, "name" => "Pipe Co", "added" => ref, "recorded" => ref } ],
+        "paid_twice" => [ { "account" => "Checking", "cents" => 75_00, "name" => "Pipe Co", "added" => ref, "recorded" => ref } ],
+        "intercompany" => [ { "account" => "Checking", "cents" => -90_00, "other" => "Birch LLC", "line" => ref, "in_transit" => true } ],
+        "undeposited" => [ { "account" => "Undeposited funds", "cents" => 20_00, "aged_cents" => 0 } ], "negative" => [] },
+      { "company" => "Cedar LLC", "error" => "Intuit answered 401" }
+    ] }
+    code, out, = run_cli("reconcile", %w[all 2026-01], answer: answer)
+
+    assert_equal 0, code
+    [ /Savings .*\$500\.00  TIES$/, /OFF BY \(\$50\.00\)/, /NO STATEMENT \(filed through 2025-12-31\) · 2 uncleared/, /DUPLICATE\? \$75\.00 Pipe Co/, /PAID TWICE\? \$75\.00 Pipe Co/,
+      /ONE-SIDED \(\$90\.00\) with Birch LLC.*in transit/, /UNDEPOSITED \$20\.00/, /NOT READ: Intuit answered 401/,
+      /not checked against: Cedar LLC/, /Nothing was changed/ ].each { |want| assert_match want, out }
+  end
 end

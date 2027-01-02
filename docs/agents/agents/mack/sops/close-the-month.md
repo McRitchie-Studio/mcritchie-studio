@@ -2,18 +2,13 @@
 <!-- registry: file last month's bank statements, answer the lines no rule could classify, write the close to Drive -->
 <!-- kind: sop -->
 
-Alex McRitchie asked for it on 2026-10-27: "a close the month SOP we can run with
-generates fresh artifacts to Google Drive for book keeping." He chose the shape the
-same day. Statements arrive through a Drive Inbox folder. Each close writes a live
-Google Sheet plus its PDF. Two entities are configured, each with its own books
-folder in its own domain's Drive: `studio` (McRitchie Studio LLC, in
-`team@mcritchie.studio`'s Drive) and `industries` (McRitchie Industries LLC, in
-`team@mcritchie.industries`'s Drive, added 2026-10-28). The command runs on demand,
-with a reminder on the 5th.
-
-This SOP stands alone; every command is inline. It is Mack's, the CFO (moved from the shared modules on 2026-10-28 by the accountability chart), and his heartbeat runs it on the 5th; any agent may still run it. Alex McRitchie
-answers what the bank statement cannot: what a wire was for, or whether a deposit
-was revenue. **The agent never guesses a classification.**
+Alex McRitchie asked for it on 2026-10-27. Statements arrive through a Drive Inbox
+folder; each close writes a live Google Sheet plus its PDF. Two entities are
+configured: `studio` (McRitchie Studio LLC) and `industries` (McRitchie Industries
+LLC). It is Mack's, the CFO, and his heartbeat runs it on the 5th; any agent may run
+it. Alex McRitchie answers what the bank statement cannot: what a wire was for, or
+whether a deposit was revenue. **The agent never guesses a classification.** To check
+the books in QuickBooks against these statements, run [`reconcile-the-books`](reconcile-the-books.md).
 
 ## The split
 
@@ -31,46 +26,33 @@ was revenue. **The agent never guesses a classification.**
   - `Statements/<year>/`: the hub's filed copies;
   - `Closes/<YYYY-MM>/`: a Sheet and a PDF.
 
-  The folder lives in `team@mcritchie.studio`'s Drive. That is the domain's workspace
-  subject, the only address the hub may act as in Drive. The root is shared with
-  `alex@mcritchie.studio` as a writer, so it appears in his Drive under "Shared with
-  me". `bin/books setup studio` creates the tree, shares it, and prints the links.
-  It is safe to re-run.
+  Each entity has its own folder in its own domain's `team@` Drive, the only address
+  the hub may act as there. `bin/books setup <entity>` creates the tree, shares it
+  with `alex@mcritchie.studio` as a writer, and prints the links. It is safe to re-run.
 
-  Each entity has its own folder of the same shape. McRitchie Industries' is
-  `McRitchie Industries Books/`, in `team@mcritchie.industries`'s Drive, shared with
-  the same `alex@mcritchie.studio`; `bin/books setup industries` creates it.
-
-  **Never create these folders by hand.** Under the `drive.file` scope, the hub can
-  write only into folders it made itself. **Never point `drive_subject` at a
-  mailbox** such as `alex@`: a mailbox opens mail, never Drive, and every
-  `bin/books` call would be refused.
+  **Never create these folders by hand:** under `drive.file`, the hub can write only into
+  folders it made. **Never point `drive_subject` at a mailbox** such as `alex@`: a mailbox
+  opens mail, never Drive, and every `bin/books` call would be refused.
 - **The ledger.** Hub production tables `book_statements`, `book_entries` and
   `book_closes`. The Sheet is generated from them. An edit made in the Sheet is
   lost on the next run, so record every change with `classify`.
 - **The rules and chart of accounts.** `config/books.yml`.
-- **Code.** `app/services/books/`, `bin/books`, and the reminder
-  `BooksReminderJob` (08:00 Denver on the 5th, `config/recurring.yml`).
+- **Code.** `app/services/books/`, `bin/books`, `BooksReminderJob` ([below](#the-reminder)).
 
 ## How the books are kept
 
 - **Cash basis.** A line is booked on the date the bank posted it.
-- **Member contributions and distributions are equity, never P&L.** Alex owns
-  Studio personally, as a single-member LLC. Money he puts in or takes out is not
-  income, and it is not an expense. Never book a draw as an expense to improve a
+- **Member contributions and distributions are equity, never P&L.** Alex McRitchie owns
+  Studio personally, as a single-member LLC. Never book a draw as an expense to improve a
   P&L: the lender reads these statements.
 - **Acquisition costs paid from Studio are distributions** (purpose `Acquisition
   costs`). The deal belongs to McRitchie Industries, not to Studio.
-- **Deal costs are an asset, not an expense** (category `deal_costs`, kind
-  `asset`): on the buyer's books (Industries), broker fees, studies and other
-  costs of buying a business are capitalized until the deal closes or is
-  abandoned. They leave cash for an asset line on the balance sheet, and reach
-  neither the P&L nor equity.
-- **A purpose groups distributions on the balance sheet.** Reuse the existing
-  purposes: `Owner draws`, `Acquisition costs`, `Equity injection to Industries`.
-  A purpose is for a distribution only: `classify` (and the `/books` page)
-  refuses one given beside any other category, and the page shows the purpose
-  field only while a distribution is picked.
+- **Deal costs are an asset, not an expense** (category `deal_costs`, kind `asset`): on
+  the buyer's books (Industries), broker fees, studies and other costs of buying a
+  business are capitalized until the deal closes or is abandoned. They reach neither the
+  P&L nor equity.
+- **A purpose groups distributions on the balance sheet**, and is refused beside any other
+  category. Reuse: `Owner draws`, `Acquisition costs`, `Equity injection to Industries`.
 - **Unanswered lines stay unclassified.** The close is then a DRAFT. Its balance
   sheet still balances, because they sit in equity as "Unclassified lines (to confirm)".
 
@@ -125,13 +107,9 @@ bin/books classify studio 41 42 --category member_distribution --purpose "Acquis
 The categories are the keys under `categories:` in `config/books.yml`. Use
 `--category none` to undo an answer.
 
-**Alex McRitchie can answer on the page instead:** `/books` on the hub (admin
-only; Books in the sidebar's Admin section) lists each entity's waiting lines with a category,
-purpose and note, and records his answer through the same code as `classify`,
-with his address as `by`. Recent answers show who and when, with an Undo. Bank
-text shows any account or card number by its last four digits only, however
-the bank spaced or dashed it. Point
-him there when the batch is long.
+**Alex McRitchie can answer on the page instead:** `/books` on the hub (admin only) lists
+each entity's waiting lines and records his answer through the same code as `classify`,
+with his address as `by`, and an Undo. Point him there when the batch is long.
 
 **A reclass is a re-classify.** A line already booked (say as
 `professional_fees`, noted "capitalize at close") moves by classifying it again:
@@ -161,13 +139,9 @@ Re-run it as often as you like. It updates the same two files, and Drive keeps
 their revision history, so a link Alex has shared stays good. If a file was
 deleted, the close makes a new one and says that its link changed.
 
-The Sheet's tabs:
-- **Notes:** status and reasons, the checks, waiting lines, and the statements.
-- **P&L:** by month for the year.
-- **Balance Sheet:** cash per account against the statement, capitalized assets
-  (deal costs), and equity by source.
-- **Equity:** the year's rollforward, tied to the balance sheet.
-- **Ledger:** every line since the books began.
+The Sheet's tabs: **Notes** (status, checks, waiting lines, statements), **P&L** by month,
+**Balance Sheet** (cash against the statements, capitalized deal costs, equity by source),
+**Equity** (the year's rollforward) and **Ledger** (every line since the books began).
 
 Every figure is a formula over the Ledger. The "must be 0" checks on Balance Sheet
 and Equity have to read zero.

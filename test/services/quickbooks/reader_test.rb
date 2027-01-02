@@ -49,7 +49,7 @@ class Quickbooks::ReaderTest < ActiveSupport::TestCase
   end
 
   test "[unit] the Reader has no write path: every request is a GET through the read seam" do
-    assert_empty Quickbooks::Reader.public_instance_methods(false) - %i[company_info profit_and_loss query base_url realm_id environment last_intuit_tid]
+    assert_empty Quickbooks::Reader.public_instance_methods(false) - %i[company_info profit_and_loss account_balances ledger query base_url realm_id environment last_intuit_tid]
     source = File.read(Rails.root.join("app/services/quickbooks/reader.rb"))
     assert_no_match(/Net::HTTP::(Post|Put|Patch|Delete)/, source)
   end
@@ -125,5 +125,22 @@ class Quickbooks::ReaderTest < ActiveSupport::TestCase
     [ "delete from Bill", "select Id from Bill", "select * from Bill; select * from Vendor", "update Bill set x = 1", "" ].each do |bad|
       assert_raises(ArgumentError, bad) { r.query(bad) }
     end
+  end
+
+  test "[unit] ledger finds its columns by key, whatever order Intuit answers; balances read parents and skip blanks" do
+    keys = %w[tx_date txn_type name split_acc is_cleared subt_nat_amount]
+    row = { ColData: [ { value: "2026-01-05" }, { value: "Expense", id: "7" }, { value: "Pipe Co" }, { value: "Parts" }, { value: "C" }, { value: "-12.34" } ] }
+    columns = ->(list) { { Column: list.map { |k| { MetaData: [ { Name: "ColKey", Value: k } ] } } } }
+    quickbooks_reads("/reports/GeneralLedger" => [ 200, { Columns: columns.(keys), Rows: { Row: [ row ] } } ])
+    line = reader.ledger(account_id: "1", start_date: Date.new(2026, 1, 1), end_date: Date.new(2026, 1, 31)).sole
+    assert_equal({ date: Date.new(2026, 1, 5), id: "7", cents: -12_34, type: "Expense", name: "Pipe Co", split: "Parts", cleared: "C" }, line)
+
+    quickbooks_reads("/reports/GeneralLedger" => [ 200, { Columns: columns.(keys - [ "split_acc" ]), Rows: { Row: [ row ] } } ])
+    error = assert_raises(Quickbooks::OAuthClient::Error) { reader.ledger(account_id: "1", start_date: Date.new(2026, 1, 1), end_date: Date.new(2026, 1, 31)) }
+    assert_match(/without split/, error.message)
+
+    quickbooks_reads("/reports/BalanceSheet" => [ 200, { Rows: { Row: [ { Header: { ColData: [ { value: "Parent", id: "1" }, { value: "5.00" } ] },
+      Rows: { Row: [ { ColData: [ { value: "Child", id: "2" }, { value: "-1.10" } ] }, { ColData: [ { value: "Empty", id: "3" }, { value: "" } ] } ] } } ] } } ])
+    assert_equal({ "1" => 5_00, "2" => -1_10 }, reader.account_balances(as_of: Date.new(2026, 1, 31)))
   end
 end

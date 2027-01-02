@@ -3,8 +3,9 @@ require "uri"
 require "json"
 
 module Quickbooks
-  # Reads a connected QuickBooks Online company: its CompanyInfo and its
-  # ProfitAndLoss report for a date range. Every call is a GET with a bearer
+  # Reads a connected QuickBooks Online company: its CompanyInfo, its
+  # ProfitAndLoss report for a date range, its month-end balances and one
+  # account's ledger. Every call is a GET with a bearer
   # access token; the Reader holds no write path, so nothing here can change a
   # company's books (the one write is Quickbooks::InvoiceWriter's). Intuit's error is said plainly ("Intuit answered 403: ...").
   #
@@ -80,6 +81,39 @@ module Quickbooks
                         currency: header["Currency"].presence, basis: header["ReportBasis"].presence, sections:)
     end
 
+    # { account id => cents } from the BalanceSheet report on one day, in each
+    # account's own sign (a card's balance owed is positive). An account the
+    # report leaves out holds zero. Account#CurrentBalance is today's figure, so
+    # it cannot answer for a month end.
+    def account_balances(as_of:)
+      day = as_of.to_date.iso8601
+      json = get_json("/reports/BalanceSheet", start_date: day, end_date: day, accounting_method: "Accrual")
+      report_rows(json).each_with_object({}) do |cells, balances|
+        id, value = cells.first&.dig("id").presence, amount(cells.last&.dig("value"))
+        balances[id] = cents(value) if id && value
+      end
+    end
+
+    # One account's GeneralLedger lines, in the account's own sign. Intuit
+    # answers the columns in its own order, whatever order is asked, so each is
+    # found by its ColKey; a missing one raises rather than shifting the rest.
+    LEDGER_COLUMNS = { date: "tx_date", type: "txn_type", name: "name", split: "split_acc", cleared: "is_cleared", cents: "subt_nat_amount" }.freeze
+
+    def ledger(account_id:, start_date:, end_date:)
+      json = get_json("/reports/GeneralLedger", start_date: start_date.to_date.iso8601, end_date: end_date.to_date.iso8601,
+                                                account: account_id, accounting_method: "Accrual", columns: LEDGER_COLUMNS.values.join(","))
+      keys = Array(json.dig("Columns", "Column")).map { |c| Array(c["MetaData"]).find { _1["Name"] == "ColKey" }&.dig("Value") }
+      rows = report_rows(json, headers: false)
+      at = LEDGER_COLUMNS.transform_values { |key| keys.index(key) }
+      raise OAuthClient::Error, "the GeneralLedger report came back without #{at.select { _2.nil? }.keys.join(', ')}" if rows.any? && at.value?(nil)
+
+      rows.filter_map do |cells|
+        date = parse_date(cells[at[:date]]&.dig("value")) or next # the "Beginning Balance" row
+        text = at.slice(:type, :name, :split, :cleared).transform_values { |i| cells[i]&.dig("value").to_s }
+        { date:, id: cells[at[:type]]&.dig("id").presence, cents: cents(amount(cells[at[:cents]]&.dig("value")) || 0), **text }
+      end
+    end
+
     # SELECT_ONLY: the Accounting API's query language reads only, but the Reader
     # still refuses anything that is not one plain SELECT, so no caller can pass
     # a statement through it. Pages by STARTPOSITION/MAXRESULTS and returns every
@@ -108,6 +142,16 @@ module Quickbooks
       name = cells.first&.dig("value").presence || row.dig("Header", "ColData", 0, "value").presence || row["group"].to_s
       Section.new(group: row["group"].presence, name:, total: amount(cells.last&.dig("value")))
     end
+
+    # Every row's cells, depth first. A parent account's own balance sits in its
+    # section's header, so the balance sheet reads headers too.
+    def report_rows(node, headers: true)
+      Array(node.dig("Rows", "Row")).flat_map do |row|
+        [ row["ColData"], (row.dig("Header", "ColData") if headers) ].compact + report_rows(row, headers:)
+      end
+    end
+
+    def cents(value) = (value * 100).round.to_i
 
     def amount(value)
       BigDecimal(value.to_s)

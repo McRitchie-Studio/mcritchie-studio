@@ -34,21 +34,14 @@ its Intuit `realm_id` (unique).
 2. Alex McRitchie opens **https://mcritchie.studio/admin/quickbooks** and clicks
    **Connect QuickBooks**. Only he can: it needs an admin on the hub and an Intuit
    login with admin access to the company.
-3. At Intuit he picks the company. If the company sits under a different Intuit
-   login, he signs out of Intuit first (or uses a private window), so Intuit asks
-   which login.
-4. He lands back on `/admin/quickbooks`. The new company shows its name and its
-   profit and loss year to date. Connecting the same company again replaces its
-   row; it never duplicates.
+3. At Intuit he picks the company. If it sits under a different Intuit login, he signs
+   out of Intuit first (or uses a private window), so Intuit asks which login.
+4. He lands back on `/admin/quickbooks`, which shows the company's name and profit and
+   loss. Connecting the same company again replaces its row; it never duplicates.
 5. An agent proves it with the [read check](#recipes) and reports the company
    name, legal name and the read's `intuit_tid` (`Reader#last_intuit_tid`).
-6. Update the "Connected companies" row above in the same task, and the
-   privacy page's section 16, which names our companies, once that section is on
-   production (`hub-privacy-covers-quickbooks`: reviewed 2026-12-11, not yet
-   shipped).
-
-Disconnect is per company, on the same page. It asks Intuit to revoke the token
-and deletes our row even if Intuit does not confirm.
+6. Update the "Connected companies" row above in the same task, and the privacy
+   page's section 16, which names our companies.
 
 ## The keys
 
@@ -167,14 +160,18 @@ What the tests taught:
 - **Projects are Customer rows** with `IsProject=true`. Query them with
   `select * from Customer where Job = true` and filter `IsProject`; the query
   returns `ParentRef` as an id only, so map ids to names with a second query.
-- **Real project creation needs Intuit's Projects API**, separate from the
-  Accounting API and not yet researched (scope, approval). Do that before the
-  write feature's paperwork, so Intuit reviews once.
-- **"Delete" for customers and projects is make inactive.** QuickBooks keeps the
-  row and appends "(deleted)" to its name; it shows under Customers, filter
-  Inactive.
+- **"Delete" for customers and projects is make inactive.** QuickBooks keeps the row,
+  with "(deleted)" on its name, under Customers, filter Inactive.
 - **Invoice numbers.** Custom transaction numbers are on for Commercial Welding: a
   `DocNumber` we send is used as given, and none sent leaves it **empty**.
+- **An expense matched to a bank line cannot be deleted** (error 6480, "Matched
+  Transaction Delete Error"), and no API call undoes the match. A person does it:
+  Bank transactions, Categorized, Undo, then Match (never Add).
+- **An invoice update turns online payment back on.** A sparse update that leaves out
+  `AllowOnlineACHPayment` and `AllowOnlineCreditCardPayment` sets both to true. Send
+  both every time, and read them back.
+- **Reports answer their columns in Intuit's order**, not the order asked. Find each
+  one by its `ColKey` (`Quickbooks::Reader#ledger`).
 - **Never email by accident.** Create invoices with `EmailStatus` and
   `PrintStatus` `NotSet`; creating never sends, only the send endpoint does.
 - **Invoices are money records.** The app creates one on an administrator's click; any
@@ -266,10 +263,11 @@ working. Never `db:rollback`: the rows stop a second invoice, and the migration 
 
 - **Approval.** The questionnaire was resubmitted 2026-12-11; production keys were
   already issued. Watch the Intuit Developer email and the Intuit support ticket.
-- **QuickBooks Reads For Agents:** wire `Quickbooks::Reader` into an agent tool,
-  so the "plan" in question 6 becomes true; then change section 16's AI sentence
-  from a limit to a description.
-- **More writes:** customers and projects (Projects API research first), with paperwork.
+- **Agents read the books.** `bin/books reconcile` puts QuickBooks data before an agent.
+  Section 16's AI sentence and the "plan" in question 6 must say so, in words Alex
+  McRitchie approves, before that command ships.
+- **More writes:** customers and projects, with paperwork. Creating a real project needs
+  Intuit's Projects API, apart from the Accounting API; research its scope first.
 - **The `/integrations` card copy** speaks to customers ("Your agents read your
   company info"); rewrite it before the card leaves `dark`.
 - **Entity wording:** the privacy page is McRitchie Studio LLC's and calls the
