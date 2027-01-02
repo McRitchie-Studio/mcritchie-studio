@@ -69,17 +69,26 @@ module FormFill
       @sheets = @bounds.map { |bound| read_sheet(bound) }
     end
 
+    # The stream's records. Zero padding after the last sheet is not a record:
+    # where the padding starts is found ONCE (the last byte that is not zero),
+    # because looking again at every empty record made a run of them cost the
+    # square of its length.
     def self.records(stream)
       out = []
       pos = 0
+      last_data = stream.rindex(/[^\0]/n) || -1
       while pos + 4 <= stream.bytesize
-        id, len = stream.byteslice(pos, 4).unpack("vv")
-        break if id.zero? && stream.byteslice(pos..).count("^\0").zero? # zero padding after the last sheet
+        break if pos > last_data
 
+        id, len = stream.byteslice(pos, 4).unpack("vv")
         raise Unsupported, "a workbook record runs past the end of the stream" if pos + 4 + len > stream.bytesize
+        if out.size >= Limits::MAX_RECORDS
+          raise Unsupported, "the workbook holds more than #{Limits::MAX_RECORDS} records; that is not a form the engine fills"
+        end
 
         out << Record.new(id, stream.byteslice(pos + 4, len))
         pos += 4 + len
+        Limits.tick! if (out.size % 4096).zero?
       end
       out
     end
@@ -273,7 +282,7 @@ module FormFill
         when MERGEDCELLS
           count = rec.data.unpack1("v").to_i
           rec.data.byteslice(2..).to_s.unpack("v*").each_slice(4).first(count).each do |r1, r2, c1, c2|
-            sheet.merges << [ r1, c1, r2, c2 ] if c2
+            sheet.add_merge(r1, c1, r2, c2) if c2
           end
         when PROTECT then sheet.protected = rec.data.unpack1("v").to_i != 0
         when STRING then pending&.then { |cell| cell.text = inline_string(rec.data, 0) }
@@ -309,7 +318,7 @@ module FormFill
 
     def put(sheet, row, col, xf_index, text)
       format = @xfs[xf_index] || {}
-      sheet.cells[[ row, col ]] = Grid::Cell.new(text: text, bottom: format[:bottom], boxed: format[:boxed], unlocked: format[:unlocked])
+      sheet.put(row, col, Grid::Cell.new(text: text, bottom: format[:bottom], boxed: format[:boxed], unlocked: format[:unlocked]))
     end
 
     def inline_string(data, at)

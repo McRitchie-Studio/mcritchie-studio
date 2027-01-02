@@ -148,7 +148,7 @@ never handed to a worker. Among several mentioned souls, the one written first
 wins. One shared bot with `@Avi`/`@Alex` roles and one bot user per soul both
 work; the config lists either.
 
-**Held: the agents answer the owner, with two narrow exceptions.** `config/agent_answerers.yml` lists
+**Held: the agents answer the owner, with three narrow exceptions** (public intake, an app's owner in its thread, and since 2026-12-31 a listed forms sender for a form in a one-to-one Teams chat: `forms:` in the yml, `Answerers#forms_row?`, the forms chat (`lib/form_fill/README.md`)). `config/agent_answerers.yml` lists
 the ROLES the agents answer (below, "Audience"); today it is `owner` alone, so
 Alex McRitchie is answered because his `agent_people` row is the owner, and so is every
 identity linked to him. A routed message from anyone whose role is not listed
@@ -359,7 +359,7 @@ channel. The plan is `.agents/epics/omnichannel-media.md`.
 | `discord` | `Media::Discord` | Gateway (and the backstop poll) | reply, typing, post |
 | `email` | `Media::Email` | Resend webhook | reply |
 | `web` | `Media::Web` | HTTP (`/applications/:slug/chat`, `/build`, satellites) | reply, typing |
-| `teams` | `Media::Teams` | Bot Framework messaging endpoint (`POST /webhooks/teams/messages`) | reply; post while `TEAMS_BOT_APP_ID` and `TEAMS_BOT_APP_PASSWORD` are set; `enabled: false` until the bot is registered (see [Teams](#teams-the-same-network-on-microsoft-teams)) |
+| `teams` | `Media::Teams` | Bot Framework messaging endpoint (`POST /webhooks/teams/messages`) | reply while `TEAMS_BOT_APP_ID` and `TEAMS_BOT_APP_PASSWORD` are set; post only once `enabled: true` (it is `false`; see [Teams](#teams-the-same-network-on-microsoft-teams)) |
 | `slack` | `Media::Slack` | Events API webhook (`POST /webhooks/slack/events`) | reply; post while `SLACK_BOT_TOKEN` is set (see [Slack](#slack-one-app-posts-as-every-soul)) |
 
 `Media.adapter(key)` returns a medium's adapter (`Media::REGISTRY`). A medium's
@@ -720,8 +720,7 @@ Tests: `test/lib/agent_scope_test.rb`, `agent_scope_server_test.rb`,
 Plan: `.agents/epics/teams-medium.md` (card 1, `teams-medium-loop`). Alex McRitchie, 2026-10-30: "build out the same
 communication network as slack but for Microsoft Teams." One bot, **McRitchie Agents**, posts as every soul, with the
 same names, several-souls and everyone addressing, clearance, core souls, fan-out and noise caps as Slack: shared code,
-not a copy. **Disabled until card 2** (`teams-app-kit`) registers the bot: with the credentials unset the endpoint
-answers 503 and nothing is read or posted.
+not a copy. With the credentials unset the endpoint answers 503 and nothing is read or posted. A sandbox bot is registered in the Commercial Welding tenant: see [what is registered](#teams-what-is-registered-and-what-is-off).
 
 **How it maps to Slack.**
 
@@ -772,7 +771,7 @@ mention entity whose `mentioned.id` is `28:<app id>`) is stripped before routing
 so `@McRitchie Agents Avi, …` reads `Avi, …`; another `<at>Name</at>` is kept as
 `@Name`, and HTML a formatted message carries is reduced to its text.
 
-**Files** (`AgentMessages::TeamsFiles`, whose comment holds every rule). A file uploaded to the bot in a **personal chat** (a `file.download.info` attachment) is fetched once and stored as Slack's are, and a file with no text is kept. The fetch sends **no token**, and only to an https `*.sharepoint.com` URL that carries Microsoft's `tempauth`; a redirect is followed only to such a host; the URL is never logged. On this path alone `.xls`, `.xlsx`, `.doc` and `.docx` are taken beside images and PDFs, known by their bytes (`Attachments::CHAT_FILE_TYPES`); the model gets no block for one, and the form flow (epic `cw-forms-chat`, piece 4) reads it with code. Anything else lands in `envelope.files_skipped` with its reason: another host, a wrong type or size, a pasted picture, a held sender's file, and every file in a channel or group chat (Teams gives a bot none there). **From 2027-03-01** (Microsoft's page, rewritten 2026-11-20) a `downloadUrl` has no `tempauth` and needs an app-only file token for its host, got with a certificate, never a client secret. That step is not built: such a file is skipped and reported.
+**Files** (`AgentMessages::TeamsFiles`, whose comment holds every rule). A file uploaded to the bot in a **personal chat** (a `file.download.info` attachment) is fetched once and stored as Slack's are, and a file with no text is kept. The fetch sends **no token**, and only to an https URL on a ONE-label `<tenant>.sharepoint.com` host (`<tenant>-my` included; no deeper name) that carries Microsoft's `tempauth`; a redirect is followed only to such a host, the whole fetch has one 90-second deadline across its hops, and the URL is never logged or stored: the webhook seals it (`TeamsFiles.seal`, two hours) before it enqueues `TeamsIngestJob`, so the queue's stored arguments hold no live link. On this path alone `.xls`, `.xlsx`, `.doc` and `.docx` are taken beside images and PDFs, known by their bytes (`Attachments::CHAT_FILE_TYPES`); the model gets no block for one, and the forms chat (`lib/form_fill/README.md`) (`AgentMessages::FormFlow`) reads it with code: for a listed forms sender or Alex McRitchie the bot fills a copy, asks numbered questions, and files the copy to Drive, and the dispatcher's one run for such a row has no tools (`Responder#form_plan`). Anything else lands in `envelope.files_skipped` with its reason: another host, a wrong type or size, a pasted picture, a held sender's file, and every file in a channel or group chat (Teams gives a bot none there). **From 2027-03-01** (Microsoft's page, rewritten 2026-11-20) a `downloadUrl` has no `tempauth` and needs an app-only file token for its host, got with a certificate, never a client secret. That step is not built: such a file is skipped and reported.
 
 **Routing, clearance, several souls, the owner-only guard** are Slack's, read
 from the `teams:` block: names, then the thread's soul, then `mention_soul` for
@@ -801,7 +800,7 @@ here, because a gateway timeout cannot prove the message was not delivered and
 the Connector has no idempotency key. The bot token is sent only to a
 `serviceUrl` on `smba.trafficmanager.net`, `*.botframework.com` or
 `*.teams.microsoft.com`/`.us`. `AgentMessage#reply_url` is nil on Teams for now
-(a message deep link needs the team's group id, which card 2 settles), and
+(a message deep link needs the team's group id, not yet recorded), and
 typing is off, as on Slack.
 
 **Conversation references and posts.** A proactive post needs a channel's
@@ -816,23 +815,23 @@ out once; the caps apply. `config/agent_media.yml`'s `teams` block stays
 `enabled: false`, so `Media.home` falls back to Discord.
 
 **The caps** are the one `limits:` block, counted per medium from the ledger's `medium` column: a soul's six an hour
-are per channel, and a channel is on one medium. Until `teams.owner_aad_object_id` is set no Teams message is Alex
-McRitchie's, so the thread cap never resets on Teams and his questions get no exemption (the stricter side).
+are per channel, and a channel is on one medium. `teams.owner_aad_object_id` names Alex McRitchie's
+messages, so on Teams his message resets the thread cap and his questions are exempt, as on Slack.
 
-**What card 2 (`teams-app-kit`, Steffon) must set up**, and which steps need a
-tenant admin's click:
+<a id="teams-what-is-registered-and-what-is-off"></a>**What is registered, and what is off** (task `teams-bot-kit-for-cw`, epic `cw-forms-chat` piece 3). On 2026-12-31 Alex McRitchie registered ONE bot in the Teams Developer Portal, in the Commercial Welding Microsoft 365 tenant, as a **sandbox**: installed for him alone and one test team, messaging endpoint `https://mcritchie.studio/webhooks/teams/messages`. He builds the Teams app package in the portal; the repo holds no manifest.
 
-| Step | Who |
-|------|-----|
-| A Microsoft 365 tenant with Teams where Alex McRitchie is a global admin | Alex McRitchie (buying one is his call) |
-| An Entra app registration for the bot (single-tenant), a client secret | Steffon, scripted once he holds an admin credential |
-| An Azure Bot resource on that app id, messaging endpoint `https://mcritchie.studio/webhooks/teams/messages`, the Microsoft Teams channel enabled | Steffon |
-| A Teams app package (manifest: the bot id, `team`, `groupChat` and `personal` scopes, RSC `ChannelMessage.Read.Group` so the bot reads every channel message without an @mention), uploaded to the org catalog | Steffon builds it; the upload or its approval is a **tenant admin click** |
-| Files: `supportsFiles: true` on the manifest's bot entry. Before 2027-03-01, a certificate on the bot's app registration, the file-token step in `TeamsFiles` (a new task), and the RSC permission `File.ReadSelected.User` (Teams rejects it before 2027-01-15) | Steffon; a builder for the code |
-| Install the app in the McRitchie Studio team (its RSC consent) | the **team owner's click** at install (RSC is consented per team) |
-| The admin Entra app for Graph `Channel.Create` (application permission), channels mirroring Slack's layout (general + one per app) | Steffon; Graph application permissions need a **global admin's consent click** |
-| Heroku `TEAMS_BOT_APP_ID`, `TEAMS_BOT_APP_PASSWORD`, `TEAMS_TENANT_ID`; 1Password `teams.mcritchie-studio.applications` and `teams.studio.admin` | Steffon |
-| `config/agent_routes.yml` `teams.tenant_id`, `bot_app_id`, `owner_aad_object_id`, and `teams.channels` keyed by conversation id with Slack's clearance; `agent_media.yml` `teams.channels` and `enabled: true`; a data migration linking the owner's Entra id to the owner person (as `LinkOwnerSlackIdentity` did for Slack: `AgentPerson.seed_owner!` alone does not reach production) | the card's PR |
+| What | Where, or the value to set |
+|------|----------------------------|
+| Tenant id, bot app id, the owner's Entra object id (identifiers, not secrets) | `config/agent_routes.yml` `teams.tenant_id`, `bot_app_id`, `owner_aad_object_id` |
+| The bot's client secret | 1Password item `teams.commercial-welding.forms-bot`, vault `studio-applications`. Never in the repo, a log or a chat |
+| The owner's identity | Migration `LinkOwnerTeamsIdentity` links his Entra object id to the owner person, once; it never moves an id another person holds |
+| Hub env `TEAMS_BOT_APP_ID` | Exactly the bot app id in `teams.bot_app_id` (the env wins over the file, and `TeamsAuth` reads the JWT audience from the env alone). Unset, every request is a 503 |
+| Hub env `TEAMS_BOT_APP_PASSWORD` | The secret, set from the 1Password item, never typed |
+| Hub env `TEAMS_TENANT_ID` | Unset, or exactly `teams.tenant_id` (the env wins: another value reads another tenant). It picks where the reply token is minted, nothing else: the tenant read is already `teams.tenant_id` |
+
+**Go-live is the two credentials, and the code ships first.** The endpoint turns on when `TEAMS_BOT_APP_ID` and `TEAMS_BOT_APP_PASSWORD` are both set. Another tenant's activity is answered 200 and dropped in the job (no row, no reference); a token for another bot id is a 401. Set them after the release that carries the migration: a message that arrives earlier is stored against a new, unanswered person, and the migration then leaves that id alone (move it with `bin/rails agent_people:link PERSON=<owner id> PLATFORM=teams EXTERNAL_ID=<id> REASSIGN=1`). `Media::Teams::Client` mints the reply token at `login.microsoftonline.com/<TEAMS_TENANT_ID>` when that value is set and at `…/botframework.com` when it is not. The authority follows the app registration's account type (Microsoft's rule): the tenant for a single-tenant bot, `botframework.com` for a multi-tenant one. On 2026-12-31 the orchestrating session minted a Bot Framework token for this bot id with the stored secret through BOTH authorities, so the registration is multi-tenant and `botframework.com` (the env unset) is the first choice; the first live reply settles it. A wrong authority fails in one of two shapes on the message's timeline: `reply_not_posted` with error `unauthorized`, five tries and then `reply_failed` (the Bot Connector refused the token), or `reply_failed` at once with error `token_refused` (the login service refused to mint one). For either, flip `TEAMS_TENANT_ID` (set it, or unset it) and send again.
+
+**Who answers, and what is still off.** A personal chat routes to `teams.mention_soul` (`alex`): the row waits for `bin/dispatcher` on Alex McRitchie's Mac to run that soul, and the reply card is headed with that soul's name. No "plain bot" answerer exists; his ruling "no soul launch: the plain bot answers" (epic `cw-forms-chat`) is a follow-up. Only the owner is answered: anyone else in the tenant is `held` and their file is never fetched (the office admin is pieces 4 and 5 of that epic). With `teams.owner_aad_object_id` set, the owner's `go` in a Teams thread is his own go, so it can start a change build as his Slack go can (`ChangeBuilds.owner_go?`; the builder itself stays off while `config/client_builds.yml` `change_builder.enabled` is false). Standalone posts are off: `config/agent_media.yml` `teams.enabled` is `false` and names no channel, and a **reply** never reads it. `teams.channels` is empty, so a team channel admits every soul, as an unlisted Slack channel does. The bot sees only @mentions in a channel until the manifest carries RSC `ChannelMessage.Read.Group` and the team owner consents at install. Files need `supportsFiles: true` today and, from 2027-03-01, a certificate on the bot's app registration, a file-token step in `TeamsFiles` (a new task) and RSC `File.ReadSelected.User` (Teams rejects it before 2027-01-15). Not started: channels made by an agent (Graph `Channel.Create`, a second Entra app with a global admin's consent click).
 
 Docs checked 2026-10-30 (learn.microsoft.com):
 [Bot Connector authentication](https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-authentication),
@@ -2421,9 +2420,9 @@ board as `standby` for a list of warm domains: `agent_dispatchers.role` and
 a second machine"). The role belongs to the host, so a restart inherits it. While
 a primary pings (and its last ping is not `stopping`), the board answers a
 standby's claim empty at once (`standby_primary_live`, no long poll), and the
-dispatcher does not ask. When the primary is silent for 5 minutes, the standby
-claims its domains' souls only, takes each lapsed lease, restores the checkpoint
-and answers. **Handback is only between turns.** A primary refused by a standby's
+dispatcher does not ask. (Messages only: it still works the [shared job queue](work-queue.md).)
+When the primary is silent for 5 minutes, the standby claims its domains' souls only,
+takes each lapsed lease, restores the checkpoint and answers. **Handback is only between turns.** A primary refused by a standby's
 lease marks the row `handback_requested`; the standby releases after its current
 turn checkpoints (or on its next ping when idle, and whenever a primary is live
 again), and the primary's next turn restores that checkpoint. Neither side ever

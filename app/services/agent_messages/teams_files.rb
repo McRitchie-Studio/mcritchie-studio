@@ -23,11 +23,22 @@ module AgentMessages
   # host, got with a certificate (a client secret is refused), and the bot has
   # none yet. That file is skipped with NEEDS_TOKEN and reported.
   #
-  # ONLY MICROSOFT'S HOSTS. https, port 443, a host under HOST_SUFFIXES. The
-  # URL comes from the activity, so anything else is refused. Storage may answer
-  # with a redirect to the host that holds the bytes: at most MAX_REDIRECTS are
-  # followed, each to an allowed https host, and one that points anywhere else
-  # is refused and reported. The URL is never logged.
+  # ONLY MICROSOFT'S HOSTS. https, port 443, a host that is ONE label under
+  # sharepoint.com (HOST: `contoso.sharepoint.com`, `contoso-my.sharepoint.com`;
+  # never `a.b.sharepoint.com`). The URL comes from the activity, so anything
+  # else is refused. Storage may answer with a redirect to the host that holds
+  # the bytes: at most MAX_REDIRECTS are followed, each to an allowed https
+  # host, and one that points anywhere else is refused and reported. The URL is
+  # never logged.
+  #
+  # ONE DEADLINE. The whole download, redirects included, has TOTAL_TIMEOUT
+  # seconds: a host that sends a byte every 29 seconds never trips the read
+  # timeout, and would hold a job thread for hours.
+  #
+  # NOT IN THE QUEUE. The pre-authorised URL is a bearer link, and a job's
+  # arguments sit in the queue's table until the job is swept. So the webhook
+  # hands the job a SEALED activity (.seal: each downloadUrl encrypted under
+  # the app's key, good for SEAL_TTL), and only #download_uri opens it.
   #
   # ONCE. A file's key is built from the tenant, the chat, the activity and the
   # file's ids, so a retried delivery reuses the stored blob.
@@ -42,11 +53,15 @@ module AgentMessages
     # in OneDrive use a SharePoint host, such as contoso-my.sharepoint.com". Its
     # Teams SDK lists .sharepoint.us, .sharepoint-mil.us and .sharepoint.cn too;
     # those clouds do not deliver files to a bot, so they are left out.
-    HOST_SUFFIXES = %w[.sharepoint.com].freeze
+    HOST = /\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.sharepoint\.com\z/
     PRE_AUTHORIZED_PARAM = "tempauth".freeze
     MAX_REDIRECTS = 3
     OPEN_TIMEOUT = 5
     READ_TIMEOUT = 30
+    TOTAL_TIMEOUT = 90
+    URL_KEY = "downloadUrl".freeze
+    SEALED_KEY = "downloadUrlSealed".freeze
+    SEAL_TTL = 2.hours
     TYPES = Attachments::CHAT_FILE_TYPES
     MAX_BYTES = TYPES.values.uniq.map { |kind| Attachments::MAX_BYTES.fetch(kind) }.max
     # What a file may be called, checked before a fetch; the bytes decide after.
@@ -59,6 +74,7 @@ module AgentMessages
     NO_ACCESS = "Microsoft would not hand it over; the link may have expired".freeze
     OFF_LIST = "Microsoft sent the download to a host the app does not fetch from".freeze
     HELD = "not fetched: the sender is not answered here, and the link expires".freeze
+    TOO_SLOW = "the download took too long".freeze
 
     class Unreadable < StandardError; end
     # A fault on our side or Microsoft's that triage should see.
@@ -78,11 +94,36 @@ module AgentMessages
       end
     end
 
+    # `activity` with every file's downloadUrl replaced by its sealed form: what
+    # the webhook enqueues, so no bearer link is stored with the job.
+    def self.seal(activity)
+      activity = activity.to_h.deep_dup
+      Array(activity["attachments"]).each do |attachment|
+        content = attachment.is_a?(Hash) ? attachment["content"] : nil
+        next unless content.is_a?(Hash) && content[URL_KEY].is_a?(String)
+
+        content[SEALED_KEY] = sealer.encrypt_and_sign(content.delete(URL_KEY), expires_in: SEAL_TTL, purpose: :teams_file_url)
+      end
+      activity
+    end
+
+    # The URL a sealed value holds, or nil (not ours, changed, or past SEAL_TTL).
+    def self.unseal(sealed)
+      sealer.decrypt_and_verify(sealed.to_s, purpose: :teams_file_url)
+    rescue ActiveSupport::MessageEncryptor::InvalidMessage, ArgumentError
+      nil
+    end
+
+    def self.sealer
+      @sealer ||= ActiveSupport::MessageEncryptor.new(Rails.application.key_generator.generate_key("teams-file-download-url", 32))
+    end
+
     # `fetcher.call(uri, io)` writes the file at `uri` into `io`. It takes no
-    # token: there is none to give.
-    def initialize(fetcher: nil, logger: Rails.logger)
+    # token: there is none to give. `clock` answers monotonic seconds.
+    def initialize(fetcher: nil, logger: Rails.logger, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
       @fetcher = fetcher || method(:http_get)
       @logger = logger
+      @clock = clock
     end
 
     # `event` is TeamsIngest's normalized event: "files" (.files above),
@@ -140,7 +181,7 @@ module AgentMessages
 
     # The file's download URL, only when it may be fetched with no token.
     def download_uri(file)
-      uri = parse(content(file)["downloadUrl"])
+      uri = parse(content(file)[URL_KEY].presence || self.class.unseal(content(file)[SEALED_KEY]))
       raise Unreadable, BAD_LINK unless allowed?(uri)
       raise NoAccess, NEEDS_TOKEN unless pre_authorized?(uri)
 
@@ -153,12 +194,11 @@ module AgentMessages
       nil
     end
 
-    # https on port 443, no user info, a host under one of Microsoft's suffixes.
+    # https on port 443, no user info, a host one label under sharepoint.com.
     def allowed?(uri)
       return false unless uri.is_a?(URI::HTTPS) && uri.port == 443 && uri.userinfo.nil?
 
-      host = uri.host.to_s.downcase.chomp(".")
-      HOST_SUFFIXES.any? { |suffix| host.end_with?(suffix) && host.length > suffix.length }
+      HOST.match?(uri.host.to_s.downcase)
     end
 
     def pre_authorized?(uri)
@@ -190,16 +230,22 @@ module AgentMessages
     def skip(file, reason) = { "filename" => name_of(file), "reason" => reason.to_s[0, 200] }
 
     # Streams the file into `io` with NO Authorization header, stopping past the
-    # largest size a file may be. A redirect is followed only to an allowed host.
-    def http_get(uri, io, hops = MAX_REDIRECTS)
+    # largest size a file may be and past the one deadline the whole download
+    # has. A redirect is followed only to an allowed host, on the same deadline.
+    def http_get(uri, io, hops = MAX_REDIRECTS, deadline = @clock.call + TOTAL_TIMEOUT)
       location = nil
-      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT) do |http|
+      left = deadline - @clock.call
+      raise Unreadable, TOO_SLOW unless left.positive?
+
+      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: [ OPEN_TIMEOUT, left ].min,
+                                          read_timeout: [ READ_TIMEOUT, left ].min) do |http|
         http.request(Net::HTTP::Get.new(uri)) do |response|
           case response
           when Net::HTTPSuccess
             response.read_body do |chunk|
               io.write(chunk)
               raise Unreadable, "it is over the size limit" if io.size > MAX_BYTES
+              raise Unreadable, TOO_SLOW if @clock.call > deadline
             end
           when Net::HTTPRedirection then location = response["location"].to_s
           when Net::HTTPUnauthorized, Net::HTTPForbidden then raise NoAccess, NO_ACCESS
@@ -212,7 +258,7 @@ module AgentMessages
       target = redirect_target(uri, location)
       raise NoAccess, OFF_LIST unless hops.positive? && allowed?(target)
 
-      http_get(target, io, hops - 1)
+      http_get(target, io, hops - 1, deadline)
     rescue *Media::Http::NEVER_SENT, *Media::Http::MAYBE_SENT
       raise Unreadable, "could not be downloaded"
     end

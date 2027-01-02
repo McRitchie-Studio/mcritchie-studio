@@ -119,26 +119,45 @@ module FormFill
         difat.concat(words[0..-2])
         nxt = words[-1]
       end
-      difat.first(u32(@header, 44)).select { |s| s <= LAST_REAL_SECTOR }.flat_map { |s| sector(s).unpack("V*") }
+      sectors = difat.first(u32(@header, 44)).select { |s| s <= LAST_REAL_SECTOR }
+      # Each FAT sector is listed once. Without this a 4 MB file naming one sector over and over costs a gigabyte.
+      raise Unsupported, "Compound File lists a FAT sector twice; the file is damaged or was built to stall a reader" if sectors.uniq!
+
+      sectors.flat_map { |s| sector(s).unpack("V*") }
     end
 
-    def chain(start, table)
+    # The sectors of one chain. `owned` records every sector a chain has taken:
+    # a sector belongs to ONE stream, so a second claim is refused. Without it a
+    # directory of many entries naming one chain reads that chain once per
+    # entry, and a 1 MB file costs gigabytes.
+    def chain(start, table, owned)
       out = []
       nxt = start
       while nxt <= LAST_REAL_SECTOR
         raise Unsupported, "Compound File sector chain loops" if out.size > table.size
+        raise Unsupported, "Compound File streams share a sector; the file is damaged or was built to stall a reader" if owned[nxt]
 
+        owned[nxt] = true
         out << nxt
         nxt = table[nxt] or raise Unsupported, "Compound File sector chain leaves the table"
       end
+      Limits.tick!
       out
     end
 
-    def read_chain(start) = chain(start, @fat).map { |n| sector(n) }.join
+    def read_chain(start) = chain(start, @fat, @owned).map { |n| sector(n) }.join
 
     def read_directory
+      @owned = {}
+      @mini_owned = {}
       dir = read_chain(u32(@header, 48))
+      if dir.bytesize / ENTRY > Limits::MAX_STREAMS
+        raise Unsupported, "Compound File holds #{dir.bytesize / ENTRY} directory entries; a workbook holds far fewer than #{Limits::MAX_STREAMS}"
+      end
+
       raw = (0...(dir.bytesize / ENTRY)).map { |i| dir.byteslice(i * ENTRY, ENTRY) }
+      raise Unsupported, "Compound File has no directory" if raw.empty?
+
       root_start = u32(raw.first, 116)
       mini = read_chain(root_start)
       mini_fat = read_chain(u32(@header, 60)).unpack("V*")
@@ -159,7 +178,7 @@ module FormFill
       return "".b if size.zero?
 
       data = if size < @cutoff
-               chain(start, mini_fat).map { |n| mini.byteslice(n * MINI_SECTOR, MINI_SECTOR).to_s }.join
+               chain(start, mini_fat, @mini_owned).map { |n| mini.byteslice(n * MINI_SECTOR, MINI_SECTOR).to_s }.join
              else
                read_chain(start)
              end

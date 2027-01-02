@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_230000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -254,7 +254,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_200000) do
     t.index ["episode_id"], name: "index_agent_mailbox_incidents_on_episode_id"
     t.index ["kind", "subject"], name: "index_agent_mailbox_incidents_one_open_per_subject", unique: true, where: "((resolved_at IS NULL) AND (subject IS NOT NULL))"
     t.index ["kind"], name: "index_agent_mailbox_incidents_one_open_per_kind", unique: true, where: "((resolved_at IS NULL) AND (subject IS NULL))"
-    t.check_constraint "kind::text = ANY (ARRAY['dispatcher_silent'::character varying::text, 'message_waiting'::character varying::text, 'db_backup_missing'::character varying::text, 'db_backup_sweep_failed'::character varying::text, 'submitted_unclaimed'::character varying::text, 'change_build_refused'::character varying::text, 'harness_degraded'::character varying::text])", name: "agent_mailbox_incidents_kind_known"
+    t.check_constraint "kind::text = ANY (ARRAY['dispatcher_silent'::character varying::text, 'message_waiting'::character varying::text, 'db_backup_missing'::character varying::text, 'db_backup_sweep_failed'::character varying::text, 'submitted_unclaimed'::character varying::text, 'change_build_refused'::character varying::text, 'harness_degraded'::character varying::text, 'work_item_dead'::character varying::text])", name: "agent_mailbox_incidents_kind_known"
   end
 
   create_table "agent_message_cursors", force: :cascade do |t|
@@ -1725,6 +1725,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_200000) do
     t.datetime "updated_at", null: false
     t.index ["account"], name: "index_fathom_connections_on_account", unique: true
     t.index ["connected_at"], name: "index_fathom_connections_on_connected_at"
+  end
+
+  create_table "form_threads", force: :cascade do |t|
+    t.string "channel", null: false
+    t.string "channel_ref", null: false
+    t.bigint "person_id", null: false
+    t.bigint "source_message_id", null: false
+    t.bigint "last_message_id"
+    t.string "status", default: "planning", null: false
+    t.string "closed_reason"
+    t.string "filename", null: false
+    t.string "blob_key", null: false
+    t.string "form_sha256", null: false
+    t.jsonb "extraction", default: {}, null: false
+    t.text "state"
+    t.integer "turns", default: 0, null: false
+    t.string "drive_file_id"
+    t.string "drive_link"
+    t.datetime "filed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["channel", "channel_ref", "person_id", "status"], name: "index_form_threads_on_chat_and_status"
+    t.index ["person_id"], name: "index_form_threads_on_person_id"
+    t.index ["source_message_id"], name: "index_form_threads_on_source_message_id"
+    t.check_constraint "status::text = ANY (ARRAY['planning'::character varying::text, 'asking'::character varying::text, 'filed'::character varying::text, 'closed'::character varying::text])", name: "form_threads_status_known"
   end
 
   create_table "games", force: :cascade do |t|
@@ -3297,6 +3322,43 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_200000) do
     t.check_constraint "stage::text = ANY (ARRAY['digested'::character varying::text, 'cast_confirmed'::character varying::text, 'clips_ready'::character varying::text])", name: "videos_stage_known"
   end
 
+  create_table "work_item_events", force: :cascade do |t|
+    t.bigint "work_item_id", null: false
+    t.string "kind", null: false
+    t.string "actor"
+    t.jsonb "detail", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["work_item_id", "id"], name: "index_work_item_events_on_work_item_id_and_id"
+  end
+
+  create_table "work_items", force: :cascade do |t|
+    t.string "kind", null: false
+    t.string "app", null: false
+    t.string "pointer"
+    t.string "unique_key", null: false
+    t.string "schedule"
+    t.string "requested_by", null: false
+    t.string "status", default: "queued", null: false
+    t.integer "priority", default: 0, null: false
+    t.datetime "run_after", null: false
+    t.datetime "expires_at"
+    t.integer "attempts", default: 0, null: false
+    t.integer "refunds", default: 0, null: false
+    t.string "claimed_by"
+    t.datetime "claimed_at"
+    t.datetime "lease_expires_at"
+    t.string "claim_digest"
+    t.jsonb "result", default: {}, null: false
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["kind", "app", "created_at"], name: "index_work_items_on_kind_and_app_and_created_at"
+    t.index ["kind", "unique_key"], name: "index_work_items_on_kind_and_unique_key", unique: true
+    t.index ["priority", "run_after", "id"], name: "index_work_items_open", order: { priority: :desc }, where: "((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('claimed'::character varying)::text]))"
+    t.index ["status", "finished_at"], name: "index_work_items_on_status_and_finished_at"
+    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying::text, 'claimed'::character varying::text, 'done'::character varying::text, 'skipped'::character varying::text, 'dead'::character varying::text, 'dropped'::character varying::text])", name: "work_items_status_known"
+  end
+
   create_table "workspace_accounts", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "delegation_verified_at"
@@ -3411,6 +3473,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_200000) do
   add_foreign_key "email_image_briefs", "artifacts", column: "approved_artifact_slug", primary_key: "slug", on_update: :cascade, on_delete: :nullify
   add_foreign_key "facts", "agent_sessions", column: "recorded_by_session_slug", primary_key: "slug", on_update: :cascade
   add_foreign_key "facts", "facts", column: "superseded_by_slug", primary_key: "slug", on_update: :cascade
+  add_foreign_key "form_threads", "agent_messages", column: "source_message_id"
+  add_foreign_key "form_threads", "agent_people", column: "person_id"
   add_foreign_key "games", "slates", column: "slate_slug", primary_key: "slug", on_update: :cascade
   add_foreign_key "games", "teams", column: "away_team_slug", primary_key: "slug", on_update: :cascade
   add_foreign_key "games", "teams", column: "home_team_slug", primary_key: "slug", on_update: :cascade
@@ -3477,5 +3541,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_200000) do
   add_foreign_key "video_performers", "videos", column: "video_slug", primary_key: "slug", on_update: :cascade
   add_foreign_key "video_stitches", "alt_videos", column: "alt_video_slug", primary_key: "slug", on_update: :cascade
   add_foreign_key "video_stitches", "videos", column: "video_slug", primary_key: "slug", on_update: :cascade
+  add_foreign_key "work_item_events", "work_items", on_delete: :cascade
   add_foreign_key "workspace_mailboxes", "workspace_accounts"
 end

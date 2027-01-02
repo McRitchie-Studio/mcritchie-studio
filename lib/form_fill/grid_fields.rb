@@ -55,7 +55,7 @@ module FormFill
         boxes, blanks = @slots.partition(&:checkbox)
         fields = checkbox_fields(boxes) + text_fields(blanks)
         fields.sort_by! { |f| f.delete(:order) }
-        Classify.mark_signature_dates(fields) { |a, b| (row_of(a) - row_of(b)).abs <= 2 }
+        Classify.mark_signature_dates(fields) { |a, b| (row_of(a) - row_of(b)).abs <= Classify.date_reach(a) }
         fields
       end
 
@@ -78,11 +78,17 @@ module FormFill
 
       def find_slots
         slots = lined_slots
-        slots.empty? ? colon_slots : slots
+        slots = colon_slots if slots.empty?
+        if slots.size > Limits::MAX_SLOTS
+          raise Unsupported, "sheet #{@sheet.name.inspect} has #{slots.size} places to write; that is not a form the engine fills"
+        end
+
+        slots
       end
 
       def lined_slots
         @sheet.cells.keys.sort.filter_map do |row, col|
+          Limits.tick!
           r1, c1, r2, c2 = unit(row, col)
           next unless [ r1, c1 ] == [ row, col ]
 
@@ -151,6 +157,17 @@ module FormFill
         (slot.col..slot.last_col).filter_map { |c| text(slot.last_row + 1, c) unless @at[[ slot.last_row + 1, c ]] }.first
       end
 
+      # The line under the LABEL of a blank ("Vendor rep ____" over "(Authorized
+      # Signature)" in the label's column), unless that line has a blank of its own.
+      def under_label(slot)
+        row = slot.last_row + 1
+        return nil if slot_rows[row]
+
+        col = (slot.col - 1).downto(0).find { |c| text(slot.row, c) }
+        under = text(row, col) if col
+        under unless under.to_s.strip.end_with?(".") # a sentence is not a caption
+      end
+
       def row_text(row)
         seen = {}
         (0..@sheet.max_col).filter_map do |c|
@@ -164,26 +181,48 @@ module FormFill
 
       def text_fields(blanks)
         blanks.filter_map do |slot|
+          Limits.tick!
           left = left_text(slot.row, slot.col)
-          label = left || caption_above(slot) || below_text(slot)
+          below = below_text(slot)
+          label = left || caption_above(slot) || below
           next if label.nil? # the same line carried on, or a blank no words point at
 
-          field(slot, Classify.clip(label), Classify.kind(label) || "text",
-                "left" => left, "above" => headings(slot), "below" => below_text(slot))
+          verdict = Classify.verdict([ label ], caption: below)
+          verdict = Classify.verdict([ label ], caption: under_label(slot)) if left && verdict.last.nil?
+          field(slot, Classify.clip(label), verdict.first ? "signature" : Classify.kind(label) || "text",
+                { "left" => left, "above" => headings(slot), "below" => below }, verdict.last)
         end
       end
 
       def checkbox_fields(boxes)
         groups(boxes).map do |group|
+          Limits.tick!
           first = group.first
           question = left_text(first.row, first.col) || caption_above(first)
           question = carried_line(first, question)
           options = group.map do |box|
             { "label" => Classify.clip(text(box.row, box.col + 1), 80), "address" => Grid.address(@sheet.name, box.row, box.col) }
           end
-          field(first, Classify.clip(question.to_s, 300), "checkbox", { "above" => headings(first) }, options)
+          said = [ question, statement_above(first) ] + group.map { |box| text(box.row, box.col + 1) }
+          field(first, Classify.clip(question.to_s, 300), "checkbox", { "above" => headings(first) }, Classify.verdict(said).last, options)
         end
       end
+
+      # The nearest row of words over a row of boxes, when it holds no blank of
+      # its own: "I agree to the terms." over "Please select [ ] Yes [ ] No". A
+      # row with its own boxes is another question.
+      def statement_above(slot)
+        (1..ABOVE_REACH).each do |step|
+          row = slot.row - step
+          return nil if row.negative? || slot_rows[row]
+
+          words = row_text(row)
+          return words unless words.empty?
+        end
+        nil
+      end
+
+      def slot_rows = @slot_rows ||= @slots.each_with_object({}) { |s, rows| (s.row..s.last_row).each { |r| rows[r] = true } }
 
       # The boxes of one question. A row may hold two questions, each with its
       # own Yes and No: words between one option's label and the next box start
@@ -219,13 +258,12 @@ module FormFill
         "#{above.strip} #{question.strip}"
       end
 
-      def field(slot, label, kind, context, options = nil)
+      def field(slot, label, kind, context, reason, options = nil)
         context = context.transform_values { |v| v.is_a?(Array) ? v.first(CHAIN).map { |t| Classify.clip(t) } : (Classify.clip(v) if v) }
         context["row"] = Classify.clip(row_text(slot.row), 300)
         out = { order: [ slot.row, slot.col ], "address" => Grid.address(@sheet.name, slot.row, slot.col),
                 "label" => label, "kind" => kind, "context" => context.compact }
         out["options"] = options if options
-        reason = kind == "signature" ? Classify::REASONS[:signature] : Classify.owner_only(label)
         out["owner_only"] = reason if reason
         out
       end

@@ -57,6 +57,12 @@ Rails.application.config.filter_parameters += [
   lambda do |key, value, _params = nil|
     value.replace("[FILTERED]") if key.to_s == "tenant" && value.is_a?(String)
   end,
+  # A work item's pointer and revision in the "Started" line's URL, which is filtered
+  # as a one-key hash (see `tenant`). Api::WorkItemRefusals masks them in the body.
+  # One key only, so no other params and no model's inspect lose the names.
+  lambda do |key, value, params = nil|
+    value.replace("[FILTERED]") if %w[pointer revision].include?(key.to_s) && value.is_a?(String) && params.is_a?(Hash) && params.size == 1
+  end,
   # The satellite visitor's IP the agent chat API takes for its per-IP cap
   # (Api::V1::AgentChatsController): hashed there, never stored, and kept out of
   # the request log here. Scoped to that controller: a bare :ip would partial-match

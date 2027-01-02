@@ -14,8 +14,8 @@ module FormFill
   class Package
     MAGIC = "PK\x03\x04".b.freeze
     MAX_ENTRIES = 2_000
-    MAX_PART = 50 * 1024 * 1024
-    MAX_TOTAL = 150 * 1024 * 1024
+    MAX_PART = 25 * 1024 * 1024
+    MAX_TOTAL = 60 * 1024 * 1024
 
     def self.zip?(bytes) = bytes.byteslice(0, 4) == MAGIC
 
@@ -46,7 +46,15 @@ module FormFill
 
     def xml(name)
       data = @parts[name] or raise Unsupported, "the file has no #{name}"
-      Nokogiri::XML(data) { |config| config.nonet }
+      # Counted before the parse: a tree costs far more than its text, so 27 KB
+      # of zipped empty paragraphs grew the process by gigabytes.
+      if data.bytesize > Limits::MAX_XML || data.count("<") > Limits::MAX_XML_TAGS || data.count("=") > Limits::MAX_XML_ATTRIBUTES
+        raise Unsupported, "#{name} holds far more than a form does; the engine does not read it"
+      end
+
+      Nokogiri::XML(data) { |config| config.nonet }.tap do |doc|
+        raise Unsupported, "#{name} is empty or damaged" if doc.root.nil?
+      end
     end
 
     # The bytes of a copy in which each part of `changed` (name => XML document)

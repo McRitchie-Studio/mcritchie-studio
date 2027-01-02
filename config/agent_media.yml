@@ -116,8 +116,9 @@ limits:
   owner_replies_count_only: true
 
 # Microsoft Teams (Media::Teams): one bot posts as every soul, each message an
-# Adaptive Card headed with the soul's name and portrait. DISABLED until
-# Steffon's teams-app-kit card registers the bot and installs it in the team:
+# Adaptive Card headed with the soul's name and portrait. `enabled` gates
+# STANDALONE POSTS only (Media.home), and stays false: a reply to a message
+# never reads it. A sandbox bot is registered (agent-message-loop.md, "Teams").
 # Teams can post only while TEAMS_BOT_APP_ID and TEAMS_BOT_APP_PASSWORD are set,
 # and a channel needs a conversation reference (TeamsConversation, stored when
 # the bot is added). A channel is an `id`: the channel's conversation id

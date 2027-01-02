@@ -61,11 +61,14 @@ module AgentMailbox
     # One soul (`soul:`) or several (`souls:`, bin/dispatcher). `wait:` long-polls:
     # the board holds the request up to that many seconds (it caps the wait) and
     # answers the moment a message is claimable, else data null.
-    def claim(worker:, channel:, soul: nil, souls: nil, wait: nil)
+    # work_kinds: end the wait early when a job of one of these kinds is due
+    # (meta.work_waiting; WorkLane#wanted).
+    def claim(worker:, channel:, soul: nil, souls: nil, wait: nil, work_kinds: nil)
       body = { "worker" => worker, "channel" => channel }
       body["soul"] = soul if soul
       body["souls"] = souls if souls
       body["wait"] = wait if wait
+      body["work_kinds"] = work_kinds if work_kinds
       call(:post, "/api/v1/agent_messages/claim", body)
     end
 
@@ -235,9 +238,11 @@ module AgentMailbox
   # `on_line`: called with each stdout line as it arrives (a web-chat answer's
   # stream-json, ClaudeStream::Phase); the output returned is the same either
   # way. A callback that raises is ignored: it can never cut the read short.
-  def self.run_command(argv, stdin:, timeout:, chdir:, kill_grace: KILL_GRACE, on_line: nil)
+  # `on_pid`: called once with the child's pid, for a caller that may stop it early.
+  def self.run_command(argv, stdin:, timeout:, chdir:, kill_grace: KILL_GRACE, on_line: nil, on_pid: nil)
     Open3.popen3(child_env, *argv, chdir: chdir, unsetenv_others: true, pgroup: true) do |i, o, e, wait|
       Children.add(wait.pid)
+      on_pid&.call(wait.pid)
       begin
         begin
           i.write(stdin) if stdin
@@ -465,6 +470,24 @@ module AgentMailbox
     rescue SystemCallError, IOError
       [ nil, "no_transcript" ]
     end
+
+    # Deletes the transcript of `session_id`, when one was written. For a run
+    # whose prompt must not stay on disk (a form's plan run: its prompt holds
+    # the company's facts pack). Such a run is started with
+    # NO_PERSISTENCE, so this finds nothing; it is the second lock, for a CLI
+    # that ignores the flag. Returns the paths removed.
+    def self.forget(session_id, claude_home: File.join(Dir.home, ".claude"))
+      return [] unless session_id.to_s.match?(/\A[0-9A-Za-z-]{8,100}\z/)
+
+      paths = Dir.glob(File.join(claude_home, "projects", "*", "#{session_id}{.jsonl,}"))
+      paths.each { |path| FileUtils.rm_rf(path) }
+      paths
+    rescue SystemCallError, IOError
+      []
+    end
+
+    # The CLI flag that keeps a `-p` run's session off the disk.
+    NO_PERSISTENCE = "--no-session-persistence"
   end
 
   # Claude's "you are out of usage" notice, read deterministically from a FAILED
@@ -725,6 +748,31 @@ module AgentMailbox
                  signed_out: limit.nil? && ClaudeAuth.signed_out?(run), session_id: run.session_id, cwd: cwd,
                  reasoning: reasoning, meta: meta.merge(warm ? { "warm" => warm.resumed? ? "resumed" : "fresh" } : {}),
                  warm: warm)
+    end
+
+    # A FORM ROW's run (the board's AgentMessages::FormFlow; `form` is the
+    # row's context, { "run", "prompt" }): ONE run of the no-tools command on the
+    # prompt the board wrote, and its text handed back as it came. The text is a
+    # proposal the board checks; it is never posted, so nothing here reads it
+    # for notes or a proposal. Never scoped, never warm, no read action, no
+    # media: whoever sent the form, this run has no tools.
+    #
+    # The prompt holds the company's facts pack, so the run saves no session
+    # (Transcript::NO_PERSISTENCE) and a transcript written anyway is deleted.
+    # With "run" false the board needs no model (it files, or says why not):
+    # the answer is an empty plan and nothing is run.
+    def form_plan(form)
+      unless form["run"] == true && form["prompt"].is_a?(String) && !form["prompt"].empty?
+        return Answer.new(reply: "{}", status: 0, notes: [], meta: { "form" => "no_run" })
+      end
+
+      cmd = @claude_cmd.include?(Transcript::NO_PERSISTENCE) ? @claude_cmd : @claude_cmd + [ Transcript::NO_PERSISTENCE ]
+      output, status, error = @runner.call(cmd, stdin: form["prompt"], timeout: CLAUDE_TIMEOUT, chdir: soul_folder)
+      run = ClaudeRun.parse(output, status, error)
+      Transcript.forget(run.session_id, claude_home: @claude_home)
+      limit = UsageLimit.detect(run, now: @clock.call)
+      Answer.new(reply: limit || run.reply.to_s.empty? ? nil : run.reply, notes: [], status: status, usage_limit: limit,
+                 signed_out: limit.nil? && ClaudeAuth.signed_out?(run), meta: (run.meta || {}).merge("form" => "plan"))
     end
 
     # What the run record says about the scope: granted only when this run

@@ -14,13 +14,23 @@ module FormFill
   module Extract
     module_function
 
+    # One deadline covers the whole read (FormFill::Limits): open, fields, text.
     def call(path)
-      from(Document.open(path), name: File.basename(path))
+      Limits.guard { from(Document.open(path), name: File.basename(path)) }
+    end
+
+    # The same, from bytes already in memory (a chat upload).
+    def bytes(bytes, name: nil)
+      raise Unsupported, "#{name || 'the file'} is #{bytes.bytesize} bytes; the engine reads forms up to #{MAX_BYTES}" if bytes.bytesize > MAX_BYTES
+
+      Limits.guard { from(Document.new(bytes), name: name) }
     end
 
     def from(document, name: nil)
-      { "file" => name, "format" => document.format.to_s, "sha256" => document.sha256,
-        "fields" => document.fields, "text" => document.text_map }
+      Limits.guard do
+        { "file" => name, "format" => document.format.to_s, "sha256" => document.sha256,
+          "fields" => document.fields, "text" => document.text_map }
+      end
     end
   end
 end

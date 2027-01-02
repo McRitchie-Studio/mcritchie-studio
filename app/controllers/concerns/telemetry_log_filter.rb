@@ -29,6 +29,9 @@ module TelemetryLogFilter
 
   private
 
+  # The keys to mask. A controller whose bodies go by other names overrides this.
+  def log_body_keys = BODY_KEYS
+
   # Instrumentation#process_action reads request.filtered_parameters to build
   # the `start_processing` payload the log subscriber prints. This override runs
   # before it (a subclass method sits above the Instrumentation module), so the
@@ -36,7 +39,7 @@ module TelemetryLogFilter
   def process_action(*)
     request.set_header(
       "action_dispatch.parameter_filter",
-      Array(request.get_header("action_dispatch.parameter_filter")) + [BODY_KEYS]
+      Array(request.get_header("action_dispatch.parameter_filter")) + [log_body_keys]
     )
     super
   end

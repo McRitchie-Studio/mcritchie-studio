@@ -297,12 +297,40 @@ class AgentMessage < ApplicationRecord
   # Answered in code, before any claim: `text` is the whole reply and no model
   # runs (AgentMessages::FirstNameAsk). Queued for AgentMessageReplyJob, as the
   # cap reply is. `meta` joins the run summary; it carries no tokens.
-  def code_answered!(text, summary:, meta: {}, now: Time.current)
+  def code_answered!(text, summary:, meta: {}, now: Time.current, actor: "web-chat")
     update!(status: "completed", completed_at: now, claimed_by: nil, claimed_at: nil, lease_expires_at: nil,
             response_text: text, action_summary: summary,
             reply_nonce: reply_nonce.presence || "agentmsg-#{id}", reply_status: "queued",
             run_meta: { "audience" => usage_audience, "code_reply" => true }.merge(meta))
-    record!("completed", actor: "web-chat", detail: { "via" => "code_reply", "summary" => summary })
+    record!("completed", actor: actor, detail: { "via" => "code_reply", "summary" => summary })
+  end
+
+  # Completed by the holder with a reply CODE wrote (AgentMessages::FormFlow):
+  # the worker's run produced a proposal, the board checked it, and `response_text`
+  # is the board's own words. So nothing here reads the text for a notes or a
+  # proposal section, as #complete! does for a model's answer: a label from an
+  # uploaded form can never open one. The run's usage is stamped as for any run.
+  # HOLDER-ONLY. Returns :completed or :already_completed; the caller queues the reply.
+  def code_completed!(worker:, response_text:, action_summary:, actor: nil, run: {}, meta: {}, now: Time.current)
+    worker = worker.to_s.strip
+    raise Refused.new("response_text is required", code: "RESPONSE_REQUIRED") if response_text.to_s.strip.empty?
+
+    self.class.transaction do
+      lock!
+      next :already_completed if status == "completed" && claimed_by == worker
+      unless status == "claimed" && claimed_by == worker && worker.present?
+        raise Refused.new(holder_refusal("complete"), code: "NOT_HOLDER")
+      end
+
+      record = usage_stamped(self.class.run_record(run.to_h.except(:reasoning, "reasoning")))
+      record[:run_meta] = record[:run_meta].merge("code_reply" => true).merge(meta)
+      update!(status: "completed", completed_at: now, lease_expires_at: nil,
+              response_text: response_text.to_s, action_summary: action_summary.presence,
+              reply_nonce: reply_nonce.presence || "agentmsg-#{id}", reply_status: "queued", **record)
+      record!("completed", actor: actor || soul_slug,
+                           detail: { "worker" => worker, "via" => "code_reply", "action_summary" => action_summary.presence }.compact)
+      :completed
+    end
   end
 
   # The notice a warned answer ends with, when its current claim was warned.

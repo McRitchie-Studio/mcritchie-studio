@@ -15,12 +15,14 @@
 #   db_backup_sweep_failed  the sweep could not read an app's backups (API down,
 #                           bad key), so it cannot say whether one is missing
 #
-# Two kinds are PER CARD: each open row names its task slug in `subject`, so the
+# Three kinds are PER SUBJECT: each open row names its task slug (or work item) in `subject`, so the
 # dedupe is one open row per (kind, subject) instead of one per kind:
 #
 #   submitted_unclaimed   a submitted card, DoR green, no review claim for 30 min
 #   change_build_refused  the build launcher could not start a chat-sourced change
 #                         card (bin/task begin refused); the card stays designed
+#   work_item_dead        a job in the shared work queue ran out of attempts; the
+#                         subject is the WorkItem's id
 #
 # The dispatcher's harness check (AgentDispatcher#harness_failing_beats) opens one
 # more floor-wide kind:
@@ -39,8 +41,8 @@
 # flapping episode).
 class AgentMailboxIncident < ApplicationRecord
   KINDS = %w[dispatcher_silent message_waiting db_backup_missing db_backup_sweep_failed
-             submitted_unclaimed change_build_refused harness_degraded].freeze
-  SUBJECT_KINDS = %w[submitted_unclaimed change_build_refused].freeze
+             submitted_unclaimed change_build_refused harness_degraded work_item_dead].freeze
+  SUBJECT_KINDS = %w[submitted_unclaimed change_build_refused work_item_dead].freeze
 
   validates :kind, inclusion: { in: KINDS }
   validates :opened_at, presence: true

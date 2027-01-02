@@ -14,12 +14,18 @@ module Webhooks
   # TEAMS_BOT_APP_PASSWORD unset the endpoint answers 503 before reading the
   # body, so nothing is verified, stored or posted.
   #
+  # A FILE'S LINK IS SEALED before the job is enqueued (AgentMessages::TeamsFiles
+  # .seal): the queue's table never holds a pre-authorised download URL.
+  #
   # ACK FAST. The request only verifies and enqueues TeamsIngestJob (a message,
   # or a conversationUpdate / installationUpdate that records where the bot may
   # post); the (channel, external_id) unique key makes a retried delivery a
   # no-op. Every other activity type is acknowledged and dropped.
   class TeamsMessagesController < ActionController::Base
     skip_before_action :verify_authenticity_token
+    # What a person types to the bot (an answer to a form's question may be a
+    # tax id) stays out of the request log.
+    include TelemetryLogFilter
 
     INGESTED = %w[message conversationUpdate installationUpdate].freeze
     MAX_BODY = 512.kilobytes
@@ -38,7 +44,8 @@ module Webhooks
         return head result.status
       end
 
-      TeamsIngestJob.perform_later(activity) if INGESTED.include?(activity["type"])
+      # Sealed: a file's pre-authorised download link is never stored with the job.
+      TeamsIngestJob.perform_later(AgentMessages::TeamsFiles.seal(activity)) if INGESTED.include?(activity["type"])
       head :ok
     rescue JSON::ParserError
       head :bad_request
@@ -46,5 +53,9 @@ module Webhooks
       ErrorLog.capture!(e)
       raise
     end
+
+    private
+
+    def log_body_keys = /\A(?:text|content)\z/
   end
 end
