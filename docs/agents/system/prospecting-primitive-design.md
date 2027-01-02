@@ -61,7 +61,7 @@ The page has two parts, in Alex's words: **Clients** ("Company or Company + Pers
 ### Rules
 
 - `docs/agents/modules/testing.md` applies: a model or migration test for every copy step, and a Playwright check for each touched admin page.
-- Alex McRitchie's ruling of 2026-11-06 (the refactor review) gives a deprecated alias, local or partial 14 days or 2 engine releases, whichever is longer. The written convention elsewhere is one release (`api/v1/base_controller.rb`, the engine README). This design applies the 14-day / 2-release window to columns and tables too; decision 11 records it as his to confirm.
+- A deprecated alias, local, partial, column or table has no minimum life. Remove it when no caller is left in any consuming app's `accepted` branch and CI is green, with no waiting period; the ledger row's `expires_on` is the deadline that forces the cleanup (Alex McRitchie's ruling, 2027-01-02, replacing the 14-day / 2-release minimum of 2026-11-06; the rule is written in `config/deprecations.yml`). This design first applied the old 14-day / 2-release window to columns and tables; that window is no longer required. Decision 11 records the change.
 
 ---
 
@@ -352,7 +352,7 @@ Each step is one card, done in order. Each ships through the normal release flow
 - Do this only after `20261206020000` is in production and verified.
 - A migration removes `person_name`, `person_title` and `email` from `outreach_leads`, and the line in `ignored_columns` goes away.
 - Before the drop, check in production that every non-null person_name has a matching contact.
-- Under the 14-day / 2-release rule this card waits for the release after the contacts release. The ignore has served as the deprecation.
+- The ignore has served as the deprecation. The 14-day / 2-release wait is no longer required (decision 11): the card goes once nothing reads the three columns in CW's `accepted` branch and CI is green.
 
 **Step 2. Create the final tables and copy the data, in one migration.**
 - Create the four `studio_prospect_*` tables exactly as in section 2.
@@ -371,7 +371,7 @@ Each step is one card, done in order. Each ships through the normal release flow
 - **Redirects:** `GET /admin/outreach/:id` with an all-digits id gives a 301 to `/admin/outreach/<slug>`. That works because the ids were kept.
 - Old tables become read-only. The old models stay, marked `readonly?` true. Nothing writes them.
 
-**Step 4. Dual-read window (14 days / 2 releases).**
+**Step 4. Dual-read window.** The old 14-day / 2-release length is no longer required (decision 11). The window ends when nothing reads the old tables in CW's `accepted` branch and CI is green.
 - Every write goes to the new tables. The old tables stay as a backup.
 - A daily check compares counts and lists organizations created in the new tables, so drift is visible.
 - If Alex finds a problem in the window, rolling back means redeploying the release before Step 3. The old tables still hold the data from before the switch. Anything written during the window has to be copied back by hand, so keep the window short.
@@ -411,7 +411,7 @@ Each step is one card, done in order. Each ships through the normal release flow
 | 5 | `prospect-news-worker` | mcritchie-studio | Hub tables, `config/prospect_news.yml`, Fetch, Process and Push jobs, recurring.yml entry, cost guard, the tool's row in `config/tools.yml` |
 | 6 | `prospect-news-unmatched-flow` | commercial-welding | News tab filters, dismiss, attach, and "Add as client" from an item |
 | 7 | `outreach-convert-to-client` | commercial-welding | "Make client" → `Client` (prospect) plus contacts, `client_ref` |
-| 8 | `outreach-drop-old-tables` | commercial-welding | After 14 days / 2 releases: drop the outreach_* tables and models |
+| 8 | `outreach-drop-old-tables` | commercial-welding | After the Step 4 window: drop the outreach_* tables and models |
 | 9 | `prospecting-engine-extraction` | studio-engine, then CW | Move the code to `Studio::Prospecting`, add the ensure migration and `draw_prospecting_routes`, release, and swap in CW. Starts when colorado-commercial-cooling asks |
 | 10 | `cooling-prospecting-adopt` | colorado-commercial-cooling | Install migrations, config, ICP file, hub yml entry. Needs a production URL first |
 
@@ -434,7 +434,7 @@ The remaining defaults stand until he says otherwise:
 8. Slug URLs, with a permanent 301 from the old ids.
 9. "Make client" makes a provisional `Client` only, never a project.
 10. Statuses stay in code config; revisit `Studio::Enumeral` when a second app wants its own.
-11. **The deprecation window for columns and tables** is 14 days or 2 releases, whichever is longer (his 2026-11-06 ruling, extended from aliases and partials to data). It gates section 5 steps 1, 4 and 6. Alex McRitchie owns this one: say so if one release is enough.
+11. **The deprecation window for columns and tables** has no minimum life (Alex McRitchie's ruling, 2027-01-02, replacing the 14 days or 2 releases of 2026-11-06 that this design first extended from aliases and partials to data). A column or table goes when nothing reads it in CW's `accepted` branch and CI is green; the ledger row's `expires_on` forces the cleanup. It gates section 5 steps 1, 4 and 6.
 
 **Build order.** Card 1 (`outreach-drop-person-columns`) is first, after the Clients/News release is live. The others are cut one at a time as each lands, so the board holds only the next card.
 

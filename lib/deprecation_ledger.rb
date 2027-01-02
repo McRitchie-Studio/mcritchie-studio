@@ -13,9 +13,10 @@ require "yaml"
 # failure: test/lib/deprecation_ledger_test.rb turns the hub's CI red until the
 # callers move to the replacement and the shim is deleted.
 #
-# The life of a deprecation is 14 days or 2 engine releases, whichever is longer
-# (Alex McRitchie's ruling, 2026-11-06). The ledger checks the 14 days; the author
-# sets a later date when 2 engine releases take longer.
+# A shim has no minimum life. Remove it when no caller is left in any consuming
+# app's `accepted` branch and the engine's consumer CI is green; there is no
+# waiting period. `expires_on` is the deadline that forces the cleanup (Alex
+# McRitchie's ruling, 2027-01-02, replacing the one of 2026-11-06).
 #
 # A retired row stays with its past date, so its pattern guards against the old
 # way coming back. The scan skips history: db/migrate, CHANGELOG files,
@@ -26,7 +27,6 @@ require "yaml"
 class DeprecationLedger
   PATH = "config/deprecations.yml"
   ZONE = "America/Denver"
-  MIN_LIFE_DAYS = 14
   REQUIRED = %w[name owner replacement since expires_on callers].freeze
   SKIP = [%r{\Adb/migrate/}, %r{(?:\A|/)CHANGELOG[^/]*\z}, %r{\Adocs/agents/archive/}, %r{\Aconfig/deprecations\.yml\z}].freeze
   BINARY = /\.(?:png|jpe?g|gif|webp|ico|svg|pdf|mp[34]|mov|woff2?|ttf|otf|zip|gz|bundle|sqlite3?)\z/i
@@ -54,8 +54,8 @@ class DeprecationLedger
     @entries = rows.map { |row| build(row) }
   end
 
-  # Rows that break the ledger's own rules: a missing field, a pattern that does
-  # not compile, or a life shorter than MIN_LIFE_DAYS.
+  # Rows that break the ledger's own rules: a missing field, a date that is not a
+  # date, or a pattern that does not compile.
   def problems
     @problems ||= []
   end
@@ -101,12 +101,9 @@ class DeprecationLedger
   end
 
   def check_dates(entry)
-    unless entry.since.is_a?(Date) && entry.expires_on.is_a?(Date)
-      return problems << "#{entry.name}: since and expires_on must be dates (YYYY-MM-DD)"
-    end
-    return if (entry.expires_on - entry.since) >= MIN_LIFE_DAYS
+    return if entry.since.is_a?(Date) && entry.expires_on.is_a?(Date)
 
-    problems << "#{entry.name}: lives #{(entry.expires_on - entry.since).to_i} days; the floor is #{MIN_LIFE_DAYS}"
+    problems << "#{entry.name}: since and expires_on must be dates (YYYY-MM-DD)"
   end
 
   def check_pattern(entry)
