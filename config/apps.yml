@@ -121,7 +121,7 @@ apps:
     workspace: industries
     database: true
     backups: true
-    restore_drilled: null
+    restore_drilled: "2027-01-02"
     description: Central business knowledge base for acquisitions, companies, financials and clients
 
   - slug: commercial-welding
@@ -140,7 +140,7 @@ apps:
     workspace: commercial-welding
     database: true
     backups: true
-    restore_drilled: null
+    restore_drilled: "2027-01-02"
     description: Commercial Welding LLC's company site on studio-engine; a Google Workspace client, on Heroku with a QA copy
 
   - slug: moms-app

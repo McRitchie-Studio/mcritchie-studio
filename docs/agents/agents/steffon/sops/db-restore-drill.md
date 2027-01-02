@@ -188,6 +188,8 @@ bin/release status        # do not drill on a QA app while a release is mid-QA
    PLAN=$(heroku addons -a "$PROD" --json | ruby -rjson -e 'puts JSON.parse(STDIN.read).find { |a| a["config_vars"].include?("DATABASE_URL") }.dig("plan", "name")')
    echo "$PLAN"     # e.g. heroku-postgresql:essential-1
    heroku addons:create "$PLAN" --as DRILL -a "$HOST"
+   # pg:wait can return before DRILL_URL exists, so wait for the variable itself first
+   for i in $(seq 30); do heroku config -a "$HOST" --json | jq -e 'has("DRILL_URL")' && break; sleep 10; done
    heroku pg:wait -a "$HOST"
    ```
 
@@ -198,8 +200,10 @@ bin/release status        # do not drill on a QA app while a release is mid-QA
    ```
 
 5. **Verify three tables against production.** Pick `users` and the app's two
-   busiest tables
-   (`heroku pg:psql -a "$PROD" -c "SELECT relname FROM pg_stat_user_tables ORDER BY n_live_tup DESC LIMIT 5"`).
+   busiest tables. List candidates by size
+   (`heroku pg:psql -a "$PROD" -c "SELECT relname FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 8"`),
+   run `SELECT count(*)` on each, and take the two highest. Do not trust
+   `n_live_tup`: it can read 0 on a full table, and a 0 = 0 match proves nothing.
    For each, count the scratch copy, then count production as of the backup's
    **start** time: `pg_dump` takes its snapshot when it starts, so a row written
    while it ran is not in the backup. Read the start from

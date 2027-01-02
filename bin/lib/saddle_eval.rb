@@ -164,8 +164,14 @@ module SaddleEval
       line.empty? ? fallback : line[0, 200]
     end
 
+    # A cold model is its own session. Left in place, the caller's ids reach its
+    # hooks: its Stop hook then closes the CALLER's activities, runs past its limit
+    # on that long session, and reads as "Stop hook failed".
+    PARENT_SESSION = %w[CLAUDE_CODE_SESSION_ID CLAUDE_CODE_CHILD_SESSION CLAUDE_CODE_SESSION_ATTENDED
+                        CLAUDECODE CODEX_THREAD_ID].to_h { |name| [ name, nil ] }.freeze
+
     def capture(argv, stdin, cwd)
-      out, err, status = Open3.popen3(*argv, chdir: cwd, pgroup: true) do |i, o, e, wait|
+      out, err, status = Open3.popen3(PARENT_SESSION, *argv, chdir: cwd, pgroup: true) do |i, o, e, wait|
         (i.write(stdin) rescue nil)
         i.close
         readers = [ o, e ].map { |io| Thread.new { io.read.to_s rescue "" } }
