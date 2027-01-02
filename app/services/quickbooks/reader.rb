@@ -6,7 +6,7 @@ module Quickbooks
   # Reads a connected QuickBooks Online company: its CompanyInfo and its
   # ProfitAndLoss report for a date range. Every call is a GET with a bearer
   # access token; the Reader holds no write path, so nothing here can change a
-  # company's books. Intuit's error is said plainly ("Intuit answered 403: ...").
+  # company's books (the one write is Quickbooks::InvoiceWriter's). Intuit's error is said plainly ("Intuit answered 403: ...").
   #
   # The API host follows the connection's environment (sandbox or production).
   # Every request names minorversion=75: Intuit retired minor versions 1-74 in

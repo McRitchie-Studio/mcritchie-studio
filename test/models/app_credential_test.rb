@@ -63,4 +63,15 @@ class AppCredentialTest < ActiveSupport::TestCase
     assert_equal row, AppCredential.authenticate(secret, purpose: "qbo-read")
     assert_nil AppCredential.authenticate(secret, purpose: "agent-chat")
   end
+
+  test "a read credential never writes: qbo-read and qbo-invoice each authenticate for themselves only" do
+    _row, read = AppCredential.issue!(app_slug: "commercial-welding", purpose: "qbo-read")
+    row, invoice = AppCredential.issue!(app_slug: "commercial-welding", purpose: "qbo-invoice")
+    assert invoice.start_with?("hubqbi_")
+    assert_equal row, AppCredential.authenticate(invoice, purpose: "qbo-invoice")
+    assert_nil AppCredential.authenticate(read, purpose: "qbo-invoice")
+    assert_nil AppCredential.authenticate(invoice, purpose: "qbo-read")
+    assert_equal AppCredential::PURPOSES, AppCredential::PREFIX.keys
+    assert_equal AppCredential::PURPOSES, AppCredential::ENV_NAME.keys
+  end
 end

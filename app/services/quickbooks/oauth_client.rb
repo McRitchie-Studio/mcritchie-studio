@@ -11,7 +11,7 @@ module Quickbooks
   #
   #   1. /admin/quickbooks/connect redirects to Intuit's sign-in, asking for
   #      com.intuit.quickbooks.accounting (the only scope that reads a company's
-  #      books; the hub uses it read only).
+  #      books; the hub reads with it, and creates a satellite's invoices).
   #   2. Intuit redirects to /admin/quickbooks/callback with ?code=, ?state= and
   #      ?realmId= (the company the person picked). The callback path is the
   #      redirect URI registered on the Intuit app: keep it exactly.

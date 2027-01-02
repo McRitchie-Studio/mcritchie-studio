@@ -1,0 +1,15 @@
+# The satellite apps that may CREATE INVOICES in a hub QuickBooks company
+# through Api::V1::QuickbooksInvoicesController, under their own AppCredential
+# (purpose qbo-invoice, 1Password `qbo-invoice.<slug>.applications`, the app's
+# HUB_QBO_INVOICE_TOKEN). Its own list: an app in config/quickbooks_reads.yml
+# may read and nothing more. Alex McRitchie, 2026-12-31: the app may create
+# invoices, "but dont send them".
+#   company     the QuickbooksConnection's company_name
+#   item, term  the QuickBooks item and terms each invoice uses, by NAME; a
+#               missing one refuses the invoice
+#   max_amount  the most one invoice may be for, in dollars
+commercial-welding:
+  company: Commercial Welding LLC
+  item: Welding Services (Fixed Bid)
+  term: Due on receipt
+  max_amount: 1000000

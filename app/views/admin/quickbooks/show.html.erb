@@ -11,7 +11,7 @@
   <%= render "studio/page_header", title: "QuickBooks connection", crumbs: studio_crumbs(:admin_quickbooks),
         action: ({ label: "Connect QuickBooks", href: admin_quickbooks_connect_path, data: { test: "quickbooks-connect", turbo: false } } if can_connect) %>
   <p class="text-secondary">
-    The QuickBooks Online companies this server reads, each connected by signing in with Intuit. It reads company info and reports and never writes to the books. No token is shown here.
+    The QuickBooks Online companies this server reads, each connected by signing in with Intuit. This page reads company info and reports and changes nothing. The one thing this server writes is an invoice one of our own apps asks for, which it creates and never sends. No token is shown here.
   </p>
   <%= intuit_disclosure %>
   <% unless can_connect %>
