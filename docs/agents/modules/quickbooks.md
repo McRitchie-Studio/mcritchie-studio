@@ -20,8 +20,7 @@ and nowhere else; `mcritchie-industries` holds no Intuit keys.
 | Keys | 1Password `intuit.industries.applications` (`studio-applications`); detail in [credential-inventory.md](credential-inventory.md) |
 | Connected companies (2026-12-11) | **Commercial Welding LLC** (legal name McRitchie Industries LLC), production |
 
-The connector's design history is [workspace-provision.md](../agents/steffon/sops/workspace-provision.md),
-section 11. This page is the operating standard.
+The connector's design: [workspace-provision.md](../agents/steffon/sops/workspace-provision.md), section 11.
 
 ## Connect another QuickBooks company
 
@@ -43,13 +42,8 @@ its Intuit `realm_id` (unique).
    row; it never duplicates.
 5. An agent proves it with the [read check](#recipes) and reports the company
    name, legal name and the read's `intuit_tid` (`Reader#last_intuit_tid`).
-6. Update the "Connected companies" row above in the same task, and the
-   privacy page's section 16, which names our companies, once that section is on
-   production (`hub-privacy-covers-quickbooks`: reviewed 2026-12-11, not yet
-   shipped).
-
-Disconnect is per company, on the same page. It asks Intuit to revoke the token
-and deletes our row even if Intuit does not confirm.
+6. Update the "Connected companies" row above in the same task, and the privacy
+   page's section 16, which names our companies.
 
 ## The keys
 
@@ -87,19 +81,9 @@ to two minutes before you act on it. Then prove the pair at Intuit with the
 [read check](#recipes); every read refreshes the token, and a refresh needs the
 secret.
 
-**Rotations.** The production secret was rotated on 2026-12-12 by Alex McRitchie
-(after it had passed through a command line on 2026-12-11), set on the hub by
-stdin, matched by fingerprint, and proven by a live read.
-
-Two traps, both met on 2026-12-11:
-
-- **`heroku config:get` read back empty** for a minute after a `config:set` that
-  had landed (the release was listed). Read with `heroku config --json` instead,
-  and check `heroku releases -n 1` before you conclude anything.
-- **The client ID leaks URL-encoded.** Intuit's sign-in redirect carries it as
-  `client_id%3D…`, which a `client_id=` filter misses. The ID is not a secret
-  (every sign-in URL shows it), but filter both forms anyway. The secret never
-  appears in a URL.
+**`heroku config:get` can read back empty** for a minute after a `config:set` that
+landed. Read with `heroku config --json`, and check `heroku releases -n 1`, before
+you conclude anything.
 
 ## The Intuit app's settings (production)
 
@@ -112,13 +96,9 @@ Two traps, both met on 2026-12-11:
 
 ## The app assessment questionnaire
 
-Intuit rejected the first submission (2026-12-05) for two reasons, both prefixed
-"If your app uses the Intuit platform as a payment processor": marketing and
-product material must say the service is "provided by Intuit Payments Inc."
-The cause was the Payments tab's answer "Our app uses the Intuit platform as a
-payment processor". The app takes no payments. The fix is the regulated
-industries setting above, not the disclosure, though the hub shows it as well
-([The disclosure](#the-intuit-disclosure)).
+Intuit rejected the first submission (2026-12-05) because the Payments tab said the
+app is a payment processor. It takes no payments. The fix is the regulated
+industries setting above.
 
 Answers as resubmitted 2026-12-11, read against the code:
 
@@ -132,11 +112,6 @@ Answers as resubmitted 2026-12-11, read against the code:
 | Accounting API | 1 No webhooks · 2 No CDC |
 | Error Handling | 1 Yes, `intuit_tid` captured · 2 Yes, support contact |
 | Security | 1 No breach · 2 No security team · 3 Yes, secrets stored securely · 4 No MFA (magic-link sign-in) · 5 No Captcha · 6 No WebSocket · 7 "No, only for the benefit of the original customer" |
-
-Error Handling 1 is true of the code: the engine's provider
-(`studio-engine/lib/studio/integrations/quickbooks.rb`) keeps the `intuit_tid` of
-every token, refresh and revoke call, and `Quickbooks::Reader` keeps it on data
-calls (`#last_intuit_tid`, and in its error message).
 
 General question 6 text (no AI feature reads QuickBooks yet, so it says "plan"):
 
@@ -155,12 +130,10 @@ creates invoices, it does not charge them.
 ## The Intuit disclosure
 
 `IntuitBrandingHelper` renders "QuickBooks services provided by Intuit Payments
-Inc." on `/admin/quickbooks` under the intro and on the `/integrations`
-QuickBooks card above its action row. **`INTUIT_BRANDING=false` hides every
-copy** (read per request; `heroku config:set` restarts, no deploy). It is unset,
-so it shows. The disclosure answers Intuit support's 2026-12-05 reply; it applies
-to payment processors, which we are not, so it may be turned off once Intuit
-approves without it.
+Inc." on `/admin/quickbooks` and on the `/integrations` QuickBooks card.
+**`INTUIT_BRANDING=false` hides every copy** (read per request; no deploy). It is
+unset, so it shows. It answers Intuit support's 2026-12-05 reply, and may be turned
+off once Intuit approves without it.
 
 ## What the API does (tested on production, 2026-12-11)
 
@@ -171,10 +144,8 @@ approves without it.
 | **Projects** | ❌ makes a **sub-customer** (`Job=true`, `IsProject=false`): Intuit ignores `IsProject` on create | ✅ (a sparse rename) | ✅ as make inactive |
 | **Invoices** | ✅ | ✅ amount, lines, notes | ✅ truly deleted (`operation=delete`) |
 
-The app's code still only reads (`Quickbooks::Reader` holds GETs only, and a
-unit test pins it). Every write above was a one-time test run on the server,
-read back, and recorded with its `intuit_tid` on the task
-`quickbooks-api-standard-doc`.
+The app's code still only reads (`Quickbooks::Reader` holds GETs only, and a unit
+test pins it). Every write above was a one-time test on the server, read back.
 
 What the tests taught:
 
@@ -187,9 +158,8 @@ What the tests taught:
 - **"Delete" for customers and projects is make inactive.** QuickBooks keeps the
   row and appends "(deleted)" to its name; it shows under Customers, filter
   Inactive.
-- **Invoice numbers.** Custom transaction numbers are on for Commercial Welding,
-  so a `DocNumber` we send is used as given. A test invoice named `API-TEST-1`
-  left the real sequence (#1021 on 2026-12-11) untouched.
+- **Invoice numbers.** Commercial Welding uses custom transaction numbers, so a
+  `DocNumber` we send is used as given.
 - **An expense matched to a bank line cannot be deleted** (error 6480, "Matched
   Transaction Delete Error"), and no API call undoes the match. A person does it:
   Bank transactions, Categorized, Undo, then Match (never Add).
@@ -205,11 +175,6 @@ What the tests taught:
   the first item a query returns.
 - Every change shows in QuickBooks' audit log as the app:
   https://qbo.intuit.com/app/auditlog
-
-Leftovers from the tests, both inactive with no transactions: customer 124
-"[API test] Customer 0601 (edited) (deleted)", and sub-customer 123
-"[API test] Project create-edit-delete 0557 (edited) (deleted)" under
-WLK - Walk-In.
 
 ## Recipes
 

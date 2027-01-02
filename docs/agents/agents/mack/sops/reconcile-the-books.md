@@ -2,21 +2,13 @@
 <!-- registry: tie every QuickBooks account to its bank statement, then look for duplicates, double payments and one-sided money between the companies -->
 <!-- kind: sop -->
 
-Alex McRitchie asked for it on 2026-12-31: a standard process he starts by name
-("reconcile the books") that hands an agent the whole run, with an audit of every
-connected company that is only for him. It is Mack's, the CFO. Any agent may run it.
+Alex McRitchie says "reconcile the books" and an agent does the whole run: an audit
+of every connected company, for him alone (asked 2026-12-31). It is Mack's, the CFO;
+any agent may run it. The command finds; you open each finding and say which are real.
 
-**It never changes QuickBooks.** The command only reads. Each fix is a proposal, and
-Alex McRitchie says yes to it first. **This repo is public:** no balance, payee or
-finding goes into a task, a PR, a commit, a test or this page.
-
-## The split
-
-| Deterministic: the hub (`bin/books reconcile`) | Agentic: you |
-|---|---|
-| Each account's month-end balance against the filed statement that ends that day | Getting the missing statements, and comparing by hand those the hub cannot file |
-| Payments in the books twice, bank lines with no bill behind them, one-sided money between companies, old undeposited funds, accounts below zero | Opening each finding, and saying which ones are real |
-| | The report, and the list of fixes for his yes |
+**It never changes QuickBooks.** Each fix is a proposal that waits for his yes.
+**This repo is public:** no balance, payee or finding goes into a task, a PR, a
+commit, a test or this page.
 
 ## Run it
 
@@ -27,8 +19,7 @@ bin/books status studio
 bin/books status industries
 ```
 
-An account whose statements stop before the month has nothing to tie to. Ask for all
-the missing ones in one line, with the Inbox link, then file them with
+Ask for every missing statement in one line, with the Inbox link, then file them with
 `bin/books intake <entity> --by mack` ([`close-the-month`](close-the-month.md), step 2).
 `industries` holds the Commercial Welding accounts.
 
@@ -59,21 +50,13 @@ The hub files Huntington bank statements for the accounts in `config/books.yml`.
 any other account, and every card, read the statement and compare its ending balance
 on its closing date. Say in the report that a person's eye tied it, not the command.
 
-### 4. Write the report
+### 4. Write the report, and hand it back
 
-Write one Google Doc from the kit (dream `build-documents-from-the-kit`), in Alex
-McRitchie's private Drive, shared with nobody else. In this order:
-
-1. The answer: which accounts tie, which do not, and which are not proven.
-2. A table: company, account, books, bank, verdict.
-3. The real findings, each with its amount, date and QuickBooks number.
-4. The fixes, numbered, so he can answer "yes to 1 and 3".
-5. What you could not check, and why.
-
-### 5. Hand back
-
-Give him the link, the count of accounts that tie, and the numbered fixes. Make no fix
-before his yes. Commercial Welding's fixes go to the person who keeps its books.
+Write one Google Doc from the kit in Alex McRitchie's private Drive, shared with
+nobody else: which accounts tie, which do not, and which are not proven; a table of
+company, account, books, bank and verdict; the real findings with amount, date and
+QuickBooks number; the fixes, numbered, so he can answer "yes to 1 and 3"; and what
+you could not check. Commercial Welding's fixes go to the person who keeps its books.
 
 ## Traps
 
@@ -81,5 +64,4 @@ before his yes. Commercial Welding's fixes go to the person who keeps its books.
   prove that nothing is waiting. The statement balance is the proof.
 - **A matched expense cannot be deleted by the API** (Intuit error 6480). A person
   does it: Bank transactions, Categorized, Undo, then Match. Never Add.
-- **A finding is a question.** Two real purchases can share a payee, a week and an amount.
 - **The same total can hide two errors.** Read the findings even when an account ties.

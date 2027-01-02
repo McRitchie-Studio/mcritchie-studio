@@ -2,18 +2,13 @@
 <!-- registry: file last month's bank statements, answer the lines no rule could classify, write the close to Drive -->
 <!-- kind: sop -->
 
-Alex McRitchie asked for it on 2026-10-27: "a close the month SOP we can run with
-generates fresh artifacts to Google Drive for book keeping." He chose the shape the
-same day. Statements arrive through a Drive Inbox folder. Each close writes a live
-Google Sheet plus its PDF. Two entities are configured, each with its own books
-folder in its own domain's Drive: `studio` (McRitchie Studio LLC, in
-`team@mcritchie.studio`'s Drive) and `industries` (McRitchie Industries LLC, in
-`team@mcritchie.industries`'s Drive, added 2026-10-28). The command runs on demand,
-with a reminder on the 5th.
-
-This SOP stands alone; every command is inline. It is Mack's, the CFO (moved from the shared modules on 2026-10-28 by the accountability chart), and his heartbeat runs it on the 5th; any agent may still run it. Alex McRitchie
-answers what the bank statement cannot: what a wire was for, or whether a deposit
-was revenue. **The agent never guesses a classification.**
+Alex McRitchie asked for it on 2026-10-27. Statements arrive through a Drive Inbox
+folder; each close writes a live Google Sheet plus its PDF. Two entities are
+configured: `studio` (McRitchie Studio LLC) and `industries` (McRitchie Industries
+LLC). It is Mack's, the CFO, and his heartbeat runs it on the 5th; any agent may run
+it. Alex McRitchie answers what the bank statement cannot: what a wire was for, or
+whether a deposit was revenue. **The agent never guesses a classification.** To check
+the books in QuickBooks against these statements, run [`reconcile-the-books`](reconcile-the-books.md).
 
 ## The split
 
@@ -31,15 +26,9 @@ was revenue. **The agent never guesses a classification.**
   - `Statements/<year>/`: the hub's filed copies;
   - `Closes/<YYYY-MM>/`: a Sheet and a PDF.
 
-  The folder lives in `team@mcritchie.studio`'s Drive. That is the domain's workspace
-  subject, the only address the hub may act as in Drive. The root is shared with
-  `alex@mcritchie.studio` as a writer, so it appears in his Drive under "Shared with
-  me". `bin/books setup studio` creates the tree, shares it, and prints the links.
-  It is safe to re-run.
-
-  Each entity has its own folder of the same shape. McRitchie Industries' is
-  `McRitchie Industries Books/`, in `team@mcritchie.industries`'s Drive, shared with
-  the same `alex@mcritchie.studio`; `bin/books setup industries` creates it.
+  Each entity has its own folder in its own domain's `team@` Drive, the only address
+  the hub may act as there. `bin/books setup <entity>` creates the tree, shares it
+  with `alex@mcritchie.studio` as a writer, and prints the links. It is safe to re-run.
 
   **Never create these folders by hand.** Under the `drive.file` scope, the hub can
   write only into folders it made itself. **Never point `drive_subject` at a

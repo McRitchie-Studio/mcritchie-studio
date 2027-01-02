@@ -617,18 +617,11 @@ nothing reaches Egnyte.
 > [`quickbooks.md`](../../../modules/quickbooks.md), `bin/sop quickbooks`. This
 > section keeps the connector's design.
 
-The same `sign_in` method for QuickBooks Online (`QuickbooksConnection`,
-`Quickbooks::OAuthClient`, `Quickbooks::Reader`): an Intuit sign-in per company,
-one ability (read the company's info and its reports). Intuit's only scope that
-reads a company's books is `com.intuit.quickbooks.accounting`, and it also allows
-writes; the hub uses it read only, because `Quickbooks::Reader` holds no write
-path (a unit test pins that). The hub dogfoods it at **`/admin/quickbooks`**
-(admin only): each connected company, its Intuit environment, and a live read
-(the company's name from CompanyInfo, and this year's profit and loss to date:
-its period, basis, sections and net income) or Intuit's error said plainly.
-Connect adds a company; each company has its own Disconnect. The QuickBooks card
-on `/integrations` carries the same buttons for an admin; `?return_to=` is
-honoured only for `/integrations` and `/admin/quickbooks`.
+The same `sign_in` method for QuickBooks Online: an Intuit sign-in per company,
+read only, because `Quickbooks::Reader` holds no write path (a unit test pins it).
+The hub dogfoods it at **`/admin/quickbooks`** (admin only). The QuickBooks card on
+`/integrations` carries the same buttons for an admin; `?return_to=` is honoured
+only for those two pages.
 
 **Built dark.** The card is `dark` in `config/integrations.yml`: a visitor and a
 client never see it, and an admin sees it with Connect disabled until the Intuit
@@ -659,32 +652,14 @@ refresh token, then deletes the row either way, and says whether Intuit
 confirmed. When it did not, remove the app's access in QuickBooks (Settings,
 Manage apps).
 
-**The Intuit app.** One Intuit developer app has two key sets. Its Development
-keys reach sandbox companies only: set them on QA (`mcritchie-studio-qa`) as
-`INTUIT_CLIENT_ID` and `INTUIT_CLIENT_SECRET`, with `INTUIT_ENVIRONMENT` unset or
-`sandbox`, and register `https://qa.mcritchie.studio/admin/quickbooks/callback`
-as a Development redirect URI. Its Production keys reach real companies: set them
-on production (`mcritchie-studio`) with `INTUIT_ENVIRONMENT=production`, and
-register `https://mcritchie.studio/admin/quickbooks/callback` as a Production
-redirect URI. Any value of `INTUIT_ENVIRONMENT` other than `production` means the
-sandbox, so a typo never points sandbox keys at live books. Each connection
-stores the environment it was made in, and its reads go to the matching API
-host. The pairs live in `intuit.industries.applications` (`studio-applications`):
-the Development pair is filed (2026-11-08); the Production pair is filed and set
-on production (`mcritchie-studio`, 2026-12-11), the hub being the QuickBooks agent
-integration hub. `mcritchie-industries` holds no Intuit keys. Rotate either through
-[`credential-filing`](credential-filing.md). Locally,
+**The Intuit app.** One app, two key sets: Development keys reach sandbox companies
+only, Production keys reach real ones. QA's Development redirect URI is
+`https://qa.mcritchie.studio/admin/quickbooks/callback`. Each connection stores the
+environment it was made in, and its reads go to the matching API host. Locally,
 `QUICKBOOKS_STAND_IN=1` walks the whole flow against a stand-in
-(`config/initializers/quickbooks_connect_stand_in.rb`) whose token endpoint
-honours only the last refresh token it issued; nothing reaches Intuit.
-
-**The Intuit disclosure.** Intuit's Developer Group (2026-12-05) requires the
-words "provided by Intuit Payments Inc." on marketing and product material. The
-hub shows "QuickBooks services provided by Intuit Payments Inc." on the
-QuickBooks card on `/integrations` and on `/admin/quickbooks`
-(`IntuitBrandingHelper`). `INTUIT_BRANDING` is its switch: unset or `true` shows
-it; `false` hides every copy. Set it with `heroku config:set INTUIT_BRANDING=false`:
-the config change restarts the dynos, and no deploy is needed.
+(`config/initializers/quickbooks_connect_stand_in.rb`) whose token endpoint honours
+only the last refresh token it issued. Keys, production settings and the Intuit
+disclosure: [`quickbooks.md`](../../../modules/quickbooks.md).
 
 ## 12. Microsoft 365 by admin approval — users, Teams and SharePoint (dark)
 
@@ -891,15 +866,7 @@ Stop, and say so plainly, when:
 
 ## Background — not needed to execute
 
-`gcloud` (585.0.0, installed 2026-09-20) covers the Google-side half that *is*
-scriptable: creating and rotating the service-account key, and listing which
-keys exist. The delegation grant itself stays manual because Google publishes no
-API for it — verified across every Google source, which documents it as a
-console action only. So the ceiling on automating this act is one click, taken
-by someone who does not work for us.
-
-Architecture of the allow-list, and why a compile-time constant became a table:
-`app/services/workspace/credentials.rb` carries it at the allow-list comments, and `app/models/workspace_account.rb` carries the allow-list rationale
-and the three-state lifecycle. Both are on disk. (The `workspace-accounts-registry`
-task record held the original write-up and is ARCHIVED, so it is history rather
-than a place to read.)
+`gcloud` can create, rotate and list the service-account keys. The delegation grant
+stays manual: Google publishes no API for it.
+The allow-list's rationale: `app/services/workspace/credentials.rb` and
+`app/models/workspace_account.rb`.
