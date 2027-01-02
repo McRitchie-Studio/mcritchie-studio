@@ -33,6 +33,15 @@ tools:
       - "GET /_studio/outreach_sweep"
       - "POST /_studio/outreach_sweep"
     ttl: 1h
+  # The work queue's lead-note kind (bin/lib/work_handlers/lead_note.rb).
+  lead-notes:
+    soul: hank
+    scope: "cw:prospecting"
+    app: commercial-welding
+    endpoints:
+      - "GET /_studio/lead_notes/:id/proposal"
+      - "POST /_studio/lead_notes/:id/proposal"
+    ttl: 1h
 
 # PLANNED (the owner map of 2026-12-30). Not registered: no session can be minted
 # for one until its row moves above with an app that checks it.

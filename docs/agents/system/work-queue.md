@@ -6,7 +6,12 @@
 dies or sleeps, another takes the job over. Solid Queue is a different thing: it
 runs jobs on the hub's own dynos.
 
-It ships with one harmless kind, `runner-check`, and no live schedule.
+Two kinds are live, and no schedule:
+
+| Kind | What it does | Queued by |
+|---|---|---|
+| `runner-check` | Proves the path. Touches nothing | an operator |
+| `lead-note` | Reads one note on a Commercial Welding lead, proposes changes to it, and posts them back there. An admin saves them | Commercial Welding, 150 a day at most |
 
 | Piece | Where |
 |---|---|
@@ -113,10 +118,7 @@ It answers 201 for a new item, 200 for a known one, and 422 with a code
 | The primary Mac | answers them all | takes the next one |
 | A standby Mac | none while the primary pings; after that, only its registered domains | takes the next one |
 
-To add a second Mac, follow
-[`agent-dispatcher`](../agents/steffon/sops/agent-dispatcher.md#standby-on-a-second-machine)
-and register it with `DOMAINS=none`, so that it takes jobs and never a chat. Two
-primaries would split the chats.
+To add a second Mac, follow [`agent-dispatcher`](../agents/steffon/sops/agent-dispatcher.md#standby-on-a-second-machine) and register it with `DOMAINS=none`, so that it takes jobs and never a chat. Two primaries would split the chats.
 
 Check it: `heroku run -a mcritchie-studio --no-tty -- bin/rails work_items:check` queues
 one harmless job, and `work_items:list` shows it `done` within seconds, with
@@ -141,6 +143,10 @@ item per slot, and the slot is in the key, so two Macs cannot make it twice.
 
 Choose an hour outside 1 to 3 AM. When the clocks go back, a slot in the repeated
 hour comes twice.
+
+## The lead-note kind
+
+The whole path is in the Commercial Welding README ("The notes agent") and in `bin/lib/work_handlers/lead_note.rb`. An asking that Claude cannot answer is reported there as failed and the item is **done** (`failed: true`), so one bad note never rests the kind. The item fails only when Commercial Welding or the hub cannot be reached. To point the handler at a desk, set `LEAD_NOTES_BASE_URL` and `TOOL_SESSION_HUB_URL` in its own process.
 
 ## Adding a kind
 
