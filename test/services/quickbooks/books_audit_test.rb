@@ -107,6 +107,13 @@ class Quickbooks::BooksAuditTest < ActiveSupport::TestCase
     assert_equal [ "Birch Farm LLC", -90_00, false ], one_sided.values_at("other", "cents", "in_transit")
   end
 
+  test "[unit] one receipt answers for one payment, so the second of two equal payments is one-sided" do
+    sent = ->(date, id) { line(date, "Expense", -90_00, id:, name: "Birch Farm LLC") }
+    got = company("Birch Farm LLC", bank(0, line("2026-01-08", "Deposit", 90_00, name: "Acme LLC")))
+    found = audit(company("Acme LLC", bank(0, sent.("2026-01-05", "1"), sent.("2026-01-08", "2"))), got)["companies"].map { |c| c["intercompany"] }
+    assert_equal [ [ "2" ], [] ], found.map { |list| list.map { |i| i["line"]["id"] } }
+  end
+
   test "[unit] a payment through Undeposited Funds counts once, and stays flagged while it sits there" do
     holding = { id: "30", name: "Undeposited funds", type: "Other Current Asset", sub: "UndepositedFunds", balance: 20_00, lines: [
       line("2026-01-05", "Payment", 90_00, name: "Acme LLC"), line("2026-01-08", "Deposit", -90_00), line("2026-01-10", "Payment", 20_00)

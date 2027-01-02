@@ -151,11 +151,15 @@ module Quickbooks
         "added" => describe(added), "recorded" => describe(recorded) }
     end
 
+    # Each line in the other books answers for one line here, earliest first: two
+    # equal payments against one receipt leave one of them one-sided.
     def intercompany(company)
       others = @companies.reject { |c| c.name == company.name || c.error }
-      outside(company).filter_map do |account, line|
+      unused = Hash.new { |h, c| h[c] = outside(c).map(&:last).sort_by(&:date) }.compare_by_identity
+      outside(company).sort_by { |_, l| l.date }.filter_map do |account, line|
         other = others.find { |c| same_party?(line.name, c.name) } or next
-        next if matched?(line, other)
+        at = unused[other].index { |l| l.cash == -line.cash && near?(l, line, INTERCOMPANY_DAYS) }
+        next if at && unused[other].delete_at(at)
 
         { "account" => account.name, "cents" => line.cash, "other" => other.name, "line" => describe(line),
           "in_transit" => (@end - line.date) < INTERCOMPANY_DAYS }
@@ -169,10 +173,6 @@ module Quickbooks
       company.accounts.flat_map do |a|
         a.lines.reject { |l| a.kind == "Undeposited" ? l.cash.negative? : holding.include?(l.split.to_s.squish) }.map { |l| [ a, l ] }
       end
-    end
-
-    def matched?(line, other)
-      outside(other).any? { |_, l| l.cash == -line.cash && near?(l, line, INTERCOMPANY_DAYS) }
     end
 
     # "Commercial Welding LLC" and "Commercial Welding LLC (Client)" are one party.
