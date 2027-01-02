@@ -89,6 +89,7 @@ module FormFill
       @clipped = {}
       @tokens = {}
       @around = {}
+      @row_headings = {}
       @paragraphs = doc.xpath("//w:body//w:p", NS).to_a
       @para_at = @paragraphs.each_with_index.to_h { |p, i| [ p.pointer_id, i ] }
       @controls = doc.xpath("//w:body//w:sdt", NS).reject { |sdt| sdt.at_xpath("w:sdtPr", NS)&.at_xpath(NOT_A_FIELD, NS) }
@@ -215,7 +216,7 @@ module FormFill
       said = [ named, printed, tag ].reject { |text| text.strip.empty? }
       label = said.first
       kind = kind_of(sdt)
-      verdict = Classify.verdict(said + [ words_after(sdt) ], caption: caption_under(sdt))
+      verdict = Classify.verdict(said + [ words_after(sdt), heading_over_control(sdt) ], caption: caption_under(sdt))
       if kind == "text"
         kind = verdict.first ? "signature" : said.filter_map { |text| Classify.kind(text) }.first || kind
       end
@@ -310,7 +311,7 @@ module FormFill
             next if label.nil?
 
             below = rows[r + 1]&.[](c) ? cell_text(rows[r + 1][c]).strip : ""
-            verdict = Classify.verdict([ label ], caption: below)
+            verdict = Classify.verdict([ label, heading_row(tc) ], caption: below)
             build("cell:#{t + 1}.#{r + 1}.#{c + 1}", label, verdict.first ? "signature" : Classify.kind(label) || "text", tc, verdict.last,
                   "left" => left, "above" => above)
           end
@@ -339,7 +340,8 @@ module FormFill
 
           # Words after a blank are its own when no other blank follows, or when bracketed: "____ (signature)".
           own = k == last ? after : after[/\A\([^)]*\)/]
-          heading = before.empty? && after.empty? ? heading_over(p) : nil
+          bare = before.empty? && after.empty?
+          heading = (heading_over(p, bare: bare) || heading_row(para)) if k.zero? || bare
           verdict = Classify.verdict([ label, own, heading ], caption: under)
           build("blank:#{p + 1}.#{k + 1}", label, verdict.first ? "signature" : Classify.kind(label) || "text", para, verdict.last,
                 "line" => para_clip(p))
@@ -353,14 +355,78 @@ module FormFill
       text.length <= 40 && !BLANK.match?(text) ? text : ""
     end
 
-    # A signature heading over a bare blank ("SIGNATURE" over "________", empty
-    # lines between them or not), unless it is the caption of the blank above it.
-    def heading_over(index)
-      at = (1..CAPTION_REACH).map { |step| index - step }.find { |i| i >= 0 && !para_text(i).strip.empty? }
-      return nil if at.nil? || (at.positive? && BLANK.match?(para_text(at - 1)))
+    # A signature heading over a blank ("SIGNATURE" over "________" or over
+    # "Name: ________", empty lines between them or not), unless the line is the
+    # caption of a field above it. Over a BARE blank only a printed blank right
+    # above it makes it one, and only when that blank has no label of its own or
+    # is a signature: nothing else says what the bare one is for. Over a labelled
+    # blank, a field right above it does, or a signature further up.
+    def heading_over(index, bare: false)
+      at = words_over(index)
+      return nil if at.nil? || holds_field?(at) || !Classify.signature_caption?(para_text(at))
 
-      text = previous_caption(at + 1)
-      text if text.length <= Classify::MAX_CAPTION && Classify::SIGNATURE.match?(text)
+      above = words_over(at)
+      used = if bare
+               above == at - 1 && BLANK.match?(para_text(above)) && (bare_line?(para_text(above)) || signature_words?(para_text(above)))
+             else
+               above && holds_field?(above) && (above == at - 1 || signature_words?(para_text(above)))
+             end
+      para_text(at).strip unless used
+    end
+
+    # The same heading, over a line whose first field is a control.
+    def heading_over_control(sdt)
+      para = up(sdt, "p")
+      return heading_row(sdt) if para.nil?
+
+      heading_over(position(para)) || heading_row(para) if around(para).keys.first == sdt.pointer_id
+    end
+
+    # The same heading over a table row: a row of its own ("SIGNATURE" over
+    # "Name | "), or the line over the table for its first row. It binds every
+    # blank of the row, for a row can hold two signers. Under a signature field,
+    # or a bare "____", it is that field's caption. Kept per row.
+    def heading_row(node)
+      cell = node.name == "tc" ? node : up(node, "tc")
+      row = cell && up(cell, "tr")
+      return nil if row.nil? # not in a table
+
+      @row_headings.fetch(row.pointer_id) { @row_headings[row.pointer_id] = read_heading_row(row) }
+    end
+
+    def read_heading_row(row)
+      head = prior(row, "tr")
+      if head.nil?
+        first = row.at_xpath(".//w:p", NS)
+        return first && heading_over(position(first))
+      end
+
+      cells = head.xpath("w:tc", NS)
+      text = cell_text(cells.first).strip if cells.size == 1
+      return nil if text.nil? || BLANK.match?(text) || !Classify.signature_caption?(text)
+
+      above = prior(head, "tr")&.xpath("w:tc", NS).to_a.map { |tc| cell_text(tc).strip }
+      text unless above.any? { |words| signature_words?(words) || bare_line?(words) }
+    end
+
+    # Printed blanks and nothing else.
+    def bare_line?(text) = BLANK.match?(text) && text.gsub(BLANK, "").strip.empty?
+
+    def signature_words?(text) = text.split(BLANK).any? { |words| Classify::SIGNATURE.match?(words.strip) }
+
+    # The nearest earlier sibling element of that name.
+    def prior(node, name)
+      node = node&.previous_element
+      node = node.previous_element while node && node.name != name
+      node
+    end
+
+    # Whether a line has a blank or a control of its own: it is a field, not a heading.
+    def holds_field?(index) = BLANK.match?(para_text(index)) || !@paragraphs[index].at_xpath(".//w:sdt", NS).nil?
+
+    # The nearest line of words above a line, within reach, or nil.
+    def words_over(index)
+      (1..CAPTION_REACH).map { |step| index - step }.find { |i| i >= 0 && !para_text(i).strip.empty? }
     end
 
     def previous_caption(index)

@@ -157,15 +157,26 @@ module FormFill
         (slot.col..slot.last_col).filter_map { |c| text(slot.last_row + 1, c) unless @at[[ slot.last_row + 1, c ]] }.first
       end
 
-      # The line under the LABEL of a blank ("Vendor rep ____" over "(Authorized
-      # Signature)" in the label's column), unless that line has a blank of its own.
-      def under_label(slot)
+      # The lines that may caption a blank without sitting right under it: under
+      # its LABEL ("Vendor rep ____" over "(Authorized Signature)" in the label's
+      # column), and either place one empty row lower. A row with a blank of its
+      # own holds other fields' labels, not a caption; and a line an empty row
+      # away with an unlabelled blank right under it heads THAT blank.
+      def captions(slot, left)
         row = slot.last_row + 1
-        return nil if slot_rows[row]
+        gap = !slot_rows[row] && row_text(row).empty?
+        row += 1 if gap
+        return [] if slot_rows[row] || (gap && bare_row?(row + 1))
 
-        col = (slot.col - 1).downto(0).find { |c| text(slot.row, c) }
-        under = text(row, col) if col
-        under unless under.to_s.strip.end_with?(".") # a sentence is not a caption
+        label = (slot.col - 1).downto(0).find { |c| text(slot.row, c) } if left
+        under = (slot.col..slot.last_col).filter_map { |c| text(row, c) }.first if gap
+        [ (text(row, label) if label), under ].compact
+      end
+
+      # Whether a row holds a blank with no words to its left.
+      def bare_row?(row)
+        @bare_rows ||= {}
+        @bare_rows.fetch(row) { @bare_rows[row] = slot_rows[row].to_a.any? { |s| left_text(s.row, s.col).nil? } }
       end
 
       def row_text(row)
@@ -187,8 +198,7 @@ module FormFill
           label = left || caption_above(slot) || below
           next if label.nil? # the same line carried on, or a blank no words point at
 
-          verdict = Classify.verdict([ label ], caption: below)
-          verdict = Classify.verdict([ label ], caption: under_label(slot)) if left && verdict.last.nil?
+          verdict = Classify.verdict([ label ], caption: [ below, *captions(slot, left) ])
           field(slot, Classify.clip(label), verdict.first ? "signature" : Classify.kind(label) || "text",
                 { "left" => left, "above" => headings(slot), "below" => below }, verdict.last)
         end
@@ -222,7 +232,7 @@ module FormFill
         nil
       end
 
-      def slot_rows = @slot_rows ||= @slots.each_with_object({}) { |s, rows| (s.row..s.last_row).each { |r| rows[r] = true } }
+      def slot_rows = @slot_rows ||= @slots.each_with_object({}) { |s, rows| (s.row..s.last_row).each { |r| (rows[r] ||= []) << s } }
 
       # The boxes of one question. A row may hold two questions, each with its
       # own Yes and No: words between one option's label and the next box start
