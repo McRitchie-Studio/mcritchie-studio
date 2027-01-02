@@ -24,7 +24,9 @@ class Quickbooks::BooksAuditTest < ActiveSupport::TestCase
 
     def query(_) = @conn.accounts.map { |a| { "Id" => a[:id], "Name" => a[:name], "AccountType" => a[:type], "AccountSubType" => a[:sub] } }
 
-    def ledger(account_id:, **) = @conn.accounts.find { |a| a[:id] == account_id }[:lines] || []
+    def ledger(account_id:, start_date:, end_date:)
+      (@conn.accounts.find { |a| a[:id] == account_id }[:lines] || []).select { |l| l[:date].between?(start_date, end_date) }
+    end
   end
 
   def line(date, type, cents, id: "1", name: "", split: "", cleared: "C") = { date: Date.parse(date), type:, id:, name:, split:, cleared:, cents: }
@@ -65,6 +67,12 @@ class Quickbooks::BooksAuditTest < ActiveSupport::TestCase
       line("2026-01-13", "Expense", -75_00, id: "3")))).dig("companies", 0, "duplicates")
 
     assert_equal [ [ "2", "1", "Pipe Co" ] ], found.map { |d| [ d["added"]["id"], d["recorded"]["id"], d["name"] ] }
+  end
+
+  test "[unit] January still sees December: the audit reads a full year back" do
+    found = audit(company("Acme LLC", bank(0,
+      line("2025-12-10", "Bill Payment (Check)", -75_00, id: "1"), line("2025-12-12", "Expense", -75_00, id: "2")))).dig("companies", 0, "duplicates")
+    assert_equal [ "2" ], found.map { |d| d["added"]["id"] }
   end
 
   test "[unit] the closest expense pairs with the payment, not the first one listed" do

@@ -24,6 +24,8 @@ module Quickbooks
     DUPLICATE_DAYS = 7
     INTERCOMPANY_DAYS = 10
     UNDEPOSITED_DAYS = 7
+    # A full year back from the month, so January still sees December's findings.
+    LOOK_BACK_MONTHS = 11
     ALREADY_RECORDED = /\A(Bill Payment|Credit Card Payment|Transfer)/
     ADDED = /\A(Expense|Check)\z/
 
@@ -69,7 +71,7 @@ module Quickbooks
       accounts = reader.query("select * from Account").filter_map do |row|
         kind = kind_of(row) or next
         sign = kind == "Credit Card" ? -1 : 1
-        lines = reader.ledger(account_id: row["Id"], start_date: @start.beginning_of_year, end_date: @end).map do |l|
+        lines = reader.ledger(account_id: row["Id"], start_date: @start.months_ago(LOOK_BACK_MONTHS), end_date: @end).map do |l|
           Line.new(**l.slice(:date, :type, :id, :name, :split, :cleared), cash: l[:cents] * sign)
         end
         Account.new(id: row["Id"], name: row["Name"].to_s.squish, kind:, balance: balances.fetch(row["Id"], 0), lines:)
