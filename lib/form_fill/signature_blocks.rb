@@ -15,22 +15,25 @@ module FormFill
     REACH = 12
     # A heading that names a paper or a list, not a place to sign, binds only
     # what is right under it ("Vendor Signature Form" over "Company: ____").
-    TITLE = /\b(?:forms?|applications?|packets?|instructions?|orders?|sheets?|lists?|items?|delivery|deliveries)\b/i
+    # So does a sentence ("Must be completed and signed by an officer.").
+    TITLE = /\b(?:forms?|applications?|packets?|instructions?|orders?|sheets?|lists?|items?|delivery|deliveries|contacts?|information)\b|\.\s*\z/i
 
     # words: [[first column, last column, text], ...]. field: holds a place to
-    # write. lined: that place is drawn with a line. table: which table, if any.
-    Unit = Struct.new(:words, :field, :lined, :table, keyword_init: true) do
+    # write, in these columns. lined: that place is drawn with a line. table:
+    # which table, if any.
+    Unit = Struct.new(:words, :field, :lined, :table, :columns, keyword_init: true) do
       def empty? = words.empty? && !field
       def signing? = field && words.empty?
       def names? = !field && words.any?
-      def signature? = words.any? { |_, _, text| Classify::SIGNATURE.match?(text) }
+      def signature? = words.any? { |_, _, text| Classify::SIGNED.match?(text) }
       # One signature heading, or several side by side ("Vendor signature | Buyer signature").
       def heading = (words.first.last if words.any? && words.all? { |_, _, text| Classify.signature_caption?(text) })
     end
 
     module_function
 
-    # For each unit, a lookup: column => the heading that binds it, or nil.
+    # For each unit: { column => the heading that binds it }, or nil. A heading
+    # of the whole unit is the hash's default.
     # brackets: "(Authorized Signature)" is a caption of a blank above it.
     def call(units, brackets: false) = Reader.new(units, brackets).call
 
@@ -41,6 +44,7 @@ module FormFill
         @following = following
         @open = 0
         @columns = {}
+        @fields = units.flat_map { |unit| unit.columns.to_a }.uniq.sort
       end
 
       def call
@@ -65,8 +69,7 @@ module FormFill
       def after(index) = index && @following[index]
 
       def new_table(unit)
-        @columns = {} if unit.table != @last&.table || (unit.empty? && @used)
-        @used = false if @columns.empty?
+        @columns = {} if unit.table != @last&.table
       end
 
       def read(unit, index)
@@ -76,7 +79,7 @@ module FormFill
         open_block(heading) if heading
         words_between(index) if unit.names? && !heading
         bound = bind(unit) if unit.field
-        head_columns(unit) if unit.table && !heading
+        head_columns(unit) if unit.table && !(heading && unit.words.one?)
         @gap = false
         bound
       end
@@ -109,29 +112,47 @@ module FormFill
       end
 
       def words_between(index)
-        @open = 0 if (@seen && @gap) || (@title && !signing_after?(index))
+        # "Buyer" over its blank, or a company over "By: ____": the next signer.
+        return if signing_after?(index) || (!@title && (at = after(index)) && @units[at].field && @units[at].signature?)
+
+        @open = 0 if (@seen && @gap) || @title
       end
 
       def bind(unit)
-        @used = true
-        columns = @columns.dup
-        return ->(column) { columns[column] } unless @open.positive?
+        return unit.columns.to_a.to_h { |c| [ c, @columns[c] ] }.compact unless @open.positive?
 
         @open -= 1
         @seen = true
-        heading = @heading
-        ->(_column) { heading }
+        Hash.new(@heading)
       end
 
       # "Role | Signature | Date": the column under "Signature" is signed, past a
-      # row of names too, until another row of headings.
+      # row of names, an empty row or a section's own row, until another row of
+      # headings or a line of words after an empty row.
       def head_columns(unit)
+        lone = unit.names? && unit.words.one?
+        @columns = {} if lone && @gap && !Classify.signature_caption?(unit.words.first.last)
+        fresh = unit.names? && !lone && !(@last&.names? && @last.table == unit.table)
         unit.words.each do |first, last, text|
-          if Classify.signature_caption?(text) && !caption?(unit, text)
-            (first..last).each { |c| @columns[c] = text }
-          elsif unit.names? && !(@last&.names? && @last.table == unit.table)
-            (first..last).each { |c| @columns.delete(c) }
+          Limits.tick!
+          if Classify.signature_caption?(text)
+            written(first, last) { |c| @columns[c] = text } unless caption?(unit, text) || label?(unit, last)
+          elsif fresh && @columns.any?
+            written(first, last) { |c| @columns.delete(c) }
           end
+        end
+      end
+
+      # "Signature | (empty)" is a label beside its blank, not a column's heading.
+      def label?(unit, last) = unit.field && unit.words.none? { |first, _, _| first == last + 1 }
+
+      # The columns of a span that hold a place to write anywhere in the form.
+      def written(first, last)
+        from = @fields.bsearch_index { |c| c >= first } || return
+        from.upto(@fields.size - 1) do |i|
+          break if @fields[i] > last
+
+          yield @fields[i]
         end
       end
     end

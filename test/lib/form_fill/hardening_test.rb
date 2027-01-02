@@ -356,6 +356,12 @@ class FormFillHardeningTest < ActiveSupport::TestCase
       table([ "Role", "Signature", "Phone" ], [ "Manager", "", "" ]) => [ true, false ],
       table([ "Vendor signature", "Buyer signature" ], [ "Name", "Name" ], [ "____", "" ]) => [ true, true ],
       para("Please sign") + para("Vendor: ____") => [ true ],
+      table([ "Please sign below", "" ], [ "Signature" ], [ "Name", "" ]) => [ true, true ],
+      para("SIGNATURES") + para("Vendor") + para("____") + gap + para("Buyer") + para("____") => [ true, true ],
+      para("SIGNATURES") + para("By: ____") + gap + para("Zeta Co") + para("By: ____") + para("Name: ____") => [ true, true, true ],
+      table([ "Signature", "" ], [ "CONTACTS" ], [ "Name", "Phone" ], [ "", "" ]) => [ true, false, false ],
+      table([ "Role", "Signature" ], [ "Manager", "" ], [ "SAFETY" ], [ "Lead", "" ]) => [ true, true ],
+      para("Must be completed and signed by an authorized officer.") + para("Company: ____") + para("Phone: ____") => [ true, false ],
       para("SIGNATURE") + para("Name: ____") + gap + para("SHIPPING") + para("Dock: ____") => [ true, false ],
       para("SIGNATURE") + para("Name: ____") * 12 + para("Dock: ____") => [ true ] * 12 + [ false ],
       para("Vendor Signature Form") + para("Please fill in every line.") + para("Company: ____") => [ false ] }.each do |body, expected|
@@ -366,10 +372,34 @@ class FormFillHardeningTest < ActiveSupport::TestCase
       [ [ "Role", "Signature", "Phone" ], [ "Manager", :l, :l ], [ "Owner", :l, :l ] ] => [ true, false, true, false ],
       [ [ "VENDOR SIGNATURE", nil, "BUYER SIGNATURE" ], [ "Name", :l, "Name", :l ] ] => [ true, true ],
       [ [ "Sign below" ], [ "Vendor", :l ] ] => [ true ],
+      [ [ "SIGNATURES" ], [ "Vendor" ], [ :l ], [], [ "Buyer" ], [ :l ] ] => [ true, true ],
+      [ [ "Role", "Signature" ], [ "Manager", :l ], [], [ "Owner", :l ] ] => [ true, true ],
       [ [ "SIGNATURES" ], [ "The parties agree." ], [ "Vendor", :l ] ] => [ true ],
       [ [ "SIGNATURE" ], [ "Name", :l ], [], [ "SHIPPING" ], [ "Dock", :l ] ] => [ true, false ] }.each do |rows, expected|
       assert_equal expected, signed.(sheet_fields(rows)), rows.inspect
     end
+  end
+
+  test "[unit] a control around a line or a cell, a header cell over two columns, and two signers in one cell are bound" do
+    signed = ->(body) { fields_by_address(docx_bytes(body)).values.map { |f| f["owner_only"] == SIGNED } }
+    around = ->(inner) { "<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>#{inner}</w:sdtContent></w:sdt>" }
+    cell = ->(text, span = 1) { "<w:tc><w:tcPr><w:gridSpan w:val=\"#{span}\"/></w:tcPr>#{text.empty? ? '<w:p/>' : para(text)}</w:tc>" }
+    rows = ->(*list) { "<w:tbl>#{list.map { |cells| "<w:tr>#{cells}</w:tr>" }.join}</w:tbl>" }
+
+    assert_equal [ true, true ], signed.(para("SIGNATURES") + para("Vendor") + around.(para("Click")) + para("Buyer") + around.(para("Click")))
+    assert_equal [ false, true ], signed.(rows.(cell.("Role") + cell.("Name") + cell.("Signature"), cell.("Manager") + around.(cell.("Click")) * 2))
+    assert_equal [ true ], signed.(rows.(cell.("Role", 2) + cell.("Signature"), cell.("Manager") + cell.("Dept") + cell.("")))
+    assert_equal [ true, true ], signed.("<w:tbl><w:tr><w:tc>#{para('SIGNATURES')}#{para('Vendor: ____')}#{para('Buyer: ____')}</w:tc></w:tr></w:tbl>")
+  end
+
+  test "[unit] a wide header row costs no memory per row under it" do
+    header = "<w:tr>#{"<w:tc>#{para('Signature')}</w:tc>" * 400}</w:tr>"
+    body = "<w:tbl>#{header}#{"<w:tr><w:tc>#{para('Manager')}</w:tc><w:tc><w:p/></w:tc></w:tr>" * 200}</w:tbl>"
+    units = [ FormFill::SignatureBlocks::Unit.new(words: [ [ 0, 0, "Role" ] ] + (1..4_000).map { |c| [ c, c, "Signature" ] }, table: 1, columns: []) ] +
+            Array.new(2_000) { FormFill::SignatureBlocks::Unit.new(words: [ [ 0, 0, "Manager" ] ], field: true, table: 1, columns: [ 1 ]) }
+    bound = FormFill::SignatureBlocks.call(units)
+    assert_equal [ 1 ], bound.drop(1).map(&:size).uniq, "a row keeps its own columns, not the header's"
+    assert_equal 200, FormFill::Document.new(docx_bytes(body)).fields.size
   end
 
   test "[unit] a field keeps its own answerer: the question above, and the signature line below, do not spread" do

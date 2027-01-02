@@ -193,7 +193,8 @@ module FormFill
 
       def row_unit(row)
         words = row_anchors(row).filter_map { |r, c| (said = text(r, c)) && [ c, unit(r, c)[3], said ] }
-        SignatureBlocks::Unit.new(words: words, field: !slot_rows[row].nil?, lined: !slot_rows[row].nil?, table: 0)
+        SignatureBlocks::Unit.new(words: words, field: !slot_rows[row].nil?, lined: !slot_rows[row].nil?, table: 0,
+                                 columns: slot_rows[row].to_a.map(&:col))
       end
 
       def row_text(row) = row_texts(row).join(" | ")
@@ -213,7 +214,7 @@ module FormFill
           label = left || caption_above(slot) || below
           next if label.nil? # the same line carried on, or a blank no words point at
 
-          verdict = Classify.verdict([ label, blocks[slot.row]&.call(slot.col) ], caption: [ below, *captions(slot, left) ])
+          verdict = Classify.verdict([ label, blocks[slot.row]&.[](slot.col) ], caption: [ below, *captions(slot, left) ])
           field(slot, Classify.clip(label), verdict.first ? "signature" : Classify.kind(label) || "text",
                 { "left" => left, "above" => headings(slot), "below" => below }, verdict.last)
         end

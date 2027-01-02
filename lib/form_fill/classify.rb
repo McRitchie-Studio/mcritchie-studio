@@ -12,7 +12,10 @@ module FormFill
   # owner-only; it can never list fewer (FormFill::Plan::Validator).
   module Classify
     # A lone "X" before a line is where a person signs.
-    SIGNATURE = /\bsignatures?\b|\bsigned\b|\bsign (?:here|below)\b|\bplease sign\b|\binitials?\b|\bautograph\b|\bsignator(?:y|ies)\b|\A\s*(?:x|by|sign(?:\s+name)?)\s*:?\s*\z|\b(?:accepted|approved|authorized|agreed)(?:\s+(?:and|&)\s+\w+)?(?:\s+by)?\s*:?\s*\z/i
+    SIGNED = /\bsignatures?\b|\bsigned\b|\bsign here\b|\binitials?\b|\bautograph\b|\bsignator(?:y|ies)\b|\A\s*(?:x|by|sign(?:\s+name)?)\s*:?\s*\z|\b(?:accepted|approved|authorized|agreed)(?:\s+(?:and|&)\s+\w+)?(?:\s+by)?\s*:?\s*\z/i
+    # The same and the requests to sign. SIGNED alone says whether a field above
+    # a heading is a signature already.
+    SIGNATURE = Regexp.union(SIGNED, /\bsign below\b|\bplease sign\b/i)
     DATE = /\bdated?\b/i
     # "Certification" alone heads a sworn block; "ISO certification number" asks for a record.
     SWORN = Regexp.union(
