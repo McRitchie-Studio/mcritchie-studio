@@ -81,8 +81,10 @@ again at `fill`:
   label is read whole, not as it is clipped to show. A caption under a blank
   ("By: ____" over "Authorized Signature") makes it a signature. So does one
   under its label or, in a spreadsheet, one empty row lower; and so does a
-  signature heading over a blank, control or table row, in Word or Excel ("SIGNATURE" over
-  "Name: ____"), past a row of names ("Vendor | Buyer") too. "The signed form" is an instruction, not a caption. A statement
+  signature heading, in Word or Excel: EVERYTHING to fill in under it is the
+  owner's (the name, the title, the second signer), for 12 lines or rows or until
+  words that follow an empty line. So is a table column headed "Signature".
+  "The signed form" is an instruction, not a caption. A statement
   over a row of boxes binds the boxes.
   The model may add to that list. It cannot remove from it.
 - A value is at most 500 characters. A checkbox value is one of its options.
