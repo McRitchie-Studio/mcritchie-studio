@@ -48,10 +48,16 @@ module FormFill
       @runner = runner || self.class.method(:run_claude)
     end
 
+    # Bytes of one prompt. A 55-blank vendor form takes about 40 KB.
+    MAX_PROMPT = 400_000
+
     def prompt
       form = { "fields" => @extraction["fields"], "text" => @extraction["text"] }
-      [ RULES, "APPLICANT\n#{@facts.applicant}", "FACTS\n#{JSON.pretty_generate(@facts.to_a)}",
-        "FORM\n#{JSON.pretty_generate(form)}" ].join("\n\n")
+      text = [ RULES, "APPLICANT\n#{@facts.applicant}", "FACTS\n#{JSON.pretty_generate(@facts.to_a)}",
+               "FORM\n#{JSON.pretty_generate(form)}" ].join("\n\n")
+      raise Unsupported, "the form holds more than one run can read" if text.bytesize > MAX_PROMPT
+
+      text
     end
 
     def call
@@ -77,20 +83,25 @@ module FormFill
 
     # The Responder's own command: `claude -p --safe-mode --tools "" --output-format json`.
     # One definition, so the chat's no-tools rule and this one cannot drift apart.
+    # Plus --no-session-persistence: the prompt holds the facts pack, and a
+    # session saved under ~/.claude would keep it on disk.
     def self.claude_cmd
       require MAILBOX
-      AgentMailbox::Responder::DEFAULT_CLAUDE_CMD
+      AgentMailbox::Responder::DEFAULT_CLAUDE_CMD + [ AgentMailbox::Transcript::NO_PERSISTENCE ]
     end
 
     # Runs the no-tools command the way the Responder does (clean environment,
     # timeout, its own process group) with the prompt on stdin, and returns the
     # answer's text. The envelope's status fields are the CLI's, not the model's.
-    def self.run_claude(prompt, cmd: claude_cmd, timeout: TIMEOUT)
+    # No transcript is left: the command asks for none, and one a CLI wrote
+    # anyway is deleted by its session id before this returns or raises.
+    def self.run_claude(prompt, cmd: claude_cmd, timeout: TIMEOUT, claude_home: File.join(Dir.home, ".claude"))
       require MAILBOX
       stdout, status, stderr = AgentMailbox.run_command(cmd, stdin: prompt, timeout: timeout, chdir: Dir.tmpdir)
       raise RunFailed, "the model run took longer than #{timeout} seconds" if status.nil?
 
       parsed = AgentMailbox::ClaudeRun.parse(stdout, status, stderr)
+      AgentMailbox::Transcript.forget(parsed.session_id, claude_home: claude_home)
       raise RunFailed, "the model run failed (exit #{status}): #{parsed.error_text.to_s[0, 300]}" if parsed.reply.nil?
 
       parsed.reply

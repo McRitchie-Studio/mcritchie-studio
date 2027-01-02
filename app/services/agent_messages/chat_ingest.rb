@@ -22,7 +22,12 @@ module AgentMessages
   #   display_name(event)          the author's name
   #   row_attributes(event, ctx)   the medium's own columns (guild_id,
   #                                channel_ref, mentions, sent_at, envelope)
-  # and may override files_for(event, results, name), the message's stored files.
+  # and may override files_for(event, results, name), the message's stored files;
+  # sender_answered?(event, person), a medium's own way to be answered beside the
+  # roles (Teams: a form turn); before_rows(event, ctx), work done before the
+  # rows exist, outside the transaction, whose Hash joins `ctx`; and
+  # after_rows(event, rows, person, ctx), run inside the transaction once the
+  # rows are written.
   module ChatIngest
     # The routing decision alone (pure but for the thread lookup), for tests and
     # for the timeline's `routed` event.
@@ -85,11 +90,13 @@ module AgentMessages
       # Fetched before the rows exist, so a dispatcher can never claim a row
       # whose files are still on their way.
       ctx = ctx.merge(files: files_for(event, results, name))
+      ctx = ctx.merge(before_rows(event, ctx))
       AgentMessage.transaction(requires_new: true) do
         person = AgentPerson.resolve!(platform: self.class::CHANNEL, external_id: author_ref, display_name: name)
         rows = results.each_with_index.map do |result, index|
           store_one(event, index.zero? ? external_id : sibling_id(event, result.soul), result, person, name, fan, ctx)
         end
+        after_rows(event, rows, person, ctx)
         rows.first
       end
     end
@@ -145,17 +152,25 @@ module AgentMessages
     # The message's files, or nil. A medium with no files keeps this default.
     def files_for(_event, _results, _name) = nil
 
+    # The default hooks: nothing before the rows, nothing after them.
+    def before_rows(_event, _ctx) = {}
+    def after_rows(_event, _rows, _person, _ctx) = nil
+
+    # Whether the SENDER is answered: by role (AgentMessages::Answerers), unless
+    # the medium knows another way (TeamsIngest: a form turn).
+    def sender_answered?(_event, person) = @answerers.allowed?(person)
+
     # Whether this soul's row will be answered: the same three causes #store_one
     # holds a row for.
     def answered?(event, result, person)
       result.routed? && @routes.answers?(result.soul) && @routes.cleared?(event["channel"], result.soul) &&
-        @answerers.allowed?(person)
+        sender_answered?(event, person)
     end
 
     def store_one(event, external_id, result, person, name, fan, ctx)
       unserved = result.routed? && !@routes.answers?(result.soul)
       uncleared = result.routed? && !@routes.cleared?(event["channel"], result.soul)
-      unanswered = result.routed? && !@answerers.allowed?(person)
+      unanswered = result.routed? && !sender_answered?(event, person)
       held = unserved || uncleared || unanswered
       message = AgentMessage.create!(
         {

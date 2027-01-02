@@ -94,17 +94,22 @@ module AgentMessages
       @logger = logger
     end
 
+    FLOOR_READS = %i[dispatcher_check waiting_check harness_check].freeze
+    SUBJECT_READS = { "submitted_unclaimed" => :unclaimed_checks, "change_build_refused" => :refused_checks,
+                      "work_item_dead" => :dead_item_checks }.freeze
+
     # Returns the checks it ran, for the job's log and the tests.
     def call(now: Time.current)
-      AgentDispatcher.prune!(now: now)
-      checks = [ dispatcher_check(now), waiting_check(now), harness_check(now) ]
-      checks.each { |check| reconcile(check, now) }
-      per_card = { "submitted_unclaimed" => unclaimed_checks(now), "change_build_refused" => refused_checks(now),
-                   "work_item_dead" => dead_item_checks }
-      per_card.each { |kind, failing| reconcile_subjects(kind, failing, now) }
+      guarded(:prune) { AgentDispatcher.prune!(now: now) }
+      checks = FLOOR_READS.filter_map do |read|
+        guarded(read) { public_send(read, now).tap { |check| reconcile(check, now) } }
+      end
+      checks += SUBJECT_READS.flat_map do |kind, read|
+        guarded(read) { public_send(read, now).tap { |failing| reconcile_subjects(kind, failing, now) } } || []
+      end
       announce(now)
       escalate(now)
-      checks + per_card.values.flatten
+      checks
     end
 
     # One failing Check per submitted card nobody has started reviewing.
@@ -149,7 +154,7 @@ module AgentMessages
     end
 
     # One failing Check per dead work item. Ids and codes only.
-    def dead_item_checks
+    def dead_item_checks(_now = nil)
       WorkItem.where(status: "dead").order(:id).includes(:events).map do |item|
         code = item.events.reverse.find { |event| event.kind == "dead" }&.detail&.dig("code")
         Check.new(kind: "work_item_dead", failing: true, subject: item.id.to_s,
@@ -296,6 +301,16 @@ module AgentMessages
     private_class_method :builder_next_step
 
     private
+
+    # One read and what it opens or resolves. A fault in it is reported, changes no
+    # incident of its kind, and stops no other alert. nil then.
+    def guarded(name)
+      yield
+    rescue StandardError => e
+      @logger.error("#{LOG} floor check #{name} failed (#{e.class})")
+      ErrorLog.capture!(e) rescue nil # rubocop:disable Style/RescueModifier
+      nil
+    end
 
     def reconcile(check, now)
       open = AgentMailboxIncident.open_for(check.kind)

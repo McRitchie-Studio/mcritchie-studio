@@ -367,6 +367,11 @@ module AgentMailbox
         work_beat(now)
         @sleeper.call(1) unless @runs.empty? && @chores.empty?
       end
+      # The jobs first: terminate_all below reaches every child, and a job it ended
+      # would read as failed. Within WorkLane::STOP_WAIT, and no board call.
+      guard_work { @work&.halt }
+      # A chat that finished meanwhile is answered, not given back and run again.
+      reap
       unless @runs.empty? && @chores.empty?
         Children.terminate_all
         @runs.each do |run|
@@ -377,8 +382,8 @@ module AgentMailbox
         @chores.each { |chore| chore.thread.join(5) }
         @chores.clear
       end
-      # After the chats, and bounded: a job never lengthens the stop by more than
-      # WorkLane::SHUTDOWN_WAIT.
+      # The jobs' give-backs, under way since halt. The lane never lengthens the stop
+      # by more than WorkLane::SHUTDOWN_WAIT.
       guard_work { @work&.shutdown }
       # Every warm lease goes back, so a restart (a new worker id) or the
       # standby takes the session at once instead of after the lease lapses.
@@ -498,6 +503,11 @@ module AgentMailbox
         return
       end
       responder = responder_for(message["soul_slug"])
+      # A form row (the board's AgentMessages::FormFlow) is no soul's to answer:
+      # its context is a plan prompt, and its one run has no tools, no scope and
+      # no warm session, whoever sent it. The board writes the reply.
+      return start_form(message, context["form"], responder, now) if context.is_a?(Hash) && context["form"].is_a?(Hash)
+
       # A scoped run (the owner on Slack, config/agent_scopes.yml) answers with
       # read-only tools and is never warm; anything else is decided as before.
       scope = scope_for(message, context)
@@ -515,6 +525,15 @@ module AgentMailbox
                     typing: TYPING_CHANNELS.include?(message["channel"]), warm: warm, phase: phase)
       @runs << run
       pulse_typing(run, now)
+    end
+
+    def start_form(message, form, responder, now)
+      log "form ##{message['id']}: #{form['run'] == true ? 'one no-tools plan run' : 'no run needed'}"
+      thread = Thread.new do
+        Thread.current.report_on_exception = false
+        responder.form_plan(form)
+      end
+      @runs << Run.new(message: message, thread: thread, started_at: now, renewed_at: now, typing: false, warm: nil, phase: nil)
     end
 
     # The scope decision for this message (Scopes.grant), or nil when the

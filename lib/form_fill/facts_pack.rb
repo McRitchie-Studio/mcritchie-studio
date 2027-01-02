@@ -26,13 +26,17 @@ module FormFill
       def to_h = { "key" => key, "value" => value, "as_of" => as_of, "source" => source, "note" => note }.compact
     end
 
+    # Who reads a pack when nobody says: the office admin, the engine's usual
+    # reader. A fact that names no audience (and whose pack names none) is hers;
+    # a fact marked for the owner alone needs `--audience owner` to be read.
+    DEFAULT_AUDIENCE = "office_admin"
     KEY = /\A[a-z0-9][a-z0-9_.-]{0,79}\z/
     MAX_FACTS = 500
     MAX_VALUE = 2_000
 
-    attr_reader :applicant, :facts
+    attr_reader :applicant, :facts, :audience
 
-    def self.load(path, audience: nil)
+    def self.load(path, audience: DEFAULT_AUDIENCE)
       text = File.read(path, encoding: "UTF-8")
       data = File.extname(path).casecmp?(".json") ? JSON.parse(text) : YAML.safe_load(text, permitted_classes: [ Date, Time ])
       new(data, audience: audience)
@@ -40,14 +44,17 @@ module FormFill
       raise Error, "the facts pack does not parse: #{e.message}"
     end
 
-    # audience: when given, only facts that name this audience are kept.
-    def initialize(data, audience: nil)
+    # audience: only facts that name this audience are kept. There is always
+    # one: nil or blank means DEFAULT_AUDIENCE, never "every fact".
+    def initialize(data, audience: DEFAULT_AUDIENCE)
       raise Error, "a facts pack is a mapping with applicant and facts" unless data.is_a?(Hash)
 
       @applicant = data["applicant"].to_s.strip
       raise Error, "the facts pack names no applicant (form-fill.md §2: pin the applicant first)" if @applicant.empty?
 
+      audience = audience.to_s.strip.empty? ? DEFAULT_AUDIENCE : audience.to_s.strip
       default = Array(data["audience"]).map(&:to_s)
+      default = [ DEFAULT_AUDIENCE ] if default.empty?
       rows = data["facts"]
       raise Error, "the facts pack holds no facts list" unless rows.is_a?(Array)
       raise Error, "a facts pack holds at most #{MAX_FACTS} facts" if rows.size > MAX_FACTS
@@ -56,7 +63,8 @@ module FormFill
       keys = @facts.map(&:key)
       raise Error, "the facts pack repeats a key: #{keys.detect { |k| keys.count(k) > 1 }}" if keys.uniq.size != keys.size
 
-      @facts.select! { |f| f.audience.include?(audience.to_s) } if audience
+      @audience = audience
+      @facts.select! { |f| f.audience.include?(audience) }
     end
 
     def [](key) = facts.find { |f| f.key == key }

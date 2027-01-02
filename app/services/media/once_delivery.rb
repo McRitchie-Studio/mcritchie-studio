@@ -134,11 +134,15 @@ module Media
       raise self.class::Ambiguous.new("#{key} is being posted by another attempt; not posted again", code: "in_flight")
     end
 
+    # A form turn's reply (AgentMessages::FormFlow) is counted but never
+    # suppressed by the hourly cap, as an answer to the owner is: the person
+    # sent the bot a form one-to-one and waits on it, and a suppressed reply
+    # would lose their questions or the filed link without a word.
     def reply_cap_refusal(message)
       owner = limits.owner_user_id
       limits.refusal(channel_id: message.channel_ref, soul: message.soul_slug, kind: "reply",
                      thread_ts: reply_thread(message),
-                     owner_reply: owner.present? && message.author_ref.to_s == owner)
+                     owner_reply: (owner.present? && message.author_ref.to_s == owner) || AgentMessages::FormFlow.row?(message))
     end
 
     # Over a cap: the row is marked (skipped, a reply_suppressed event naming the

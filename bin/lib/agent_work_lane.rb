@@ -11,9 +11,9 @@ require_relative "../../lib/work_queue_config"
 # primary or standby.
 #
 # CHAT COMES FIRST, by construction:
-#   - None of the methods the dispatcher's loop calls waits, #shutdown apart. Every
-#     board call for a job is made on the lane's own thread, with the lane's own
-#     client, so a slow or broken queue never holds up a chat.
+#   - None of the methods the dispatcher's loop calls waits, #halt and #shutdown
+#     apart. Every board call for a job is made on the lane's own threads, with the
+#     lane's own client, so a slow or broken queue never holds up a chat.
 #   - A job is a child process (bin/work-handler), so a handler that crashes,
 #     exits or hangs takes nothing with it.
 #   - At most JOB_CAP jobs run at once, and one is claimed only while a slot stays
@@ -43,9 +43,12 @@ module AgentMailbox
     RETRY_EVERY = 30
     # How long a finished job's report is retried. The lease outlives it.
     REPORT_FOR = 8 * 60
-    # After a failed job this Mac leaves its kind alone this long. The other Mac
-    # may still take it.
+    # How long this Mac leaves a kind alone once it, and not one item, looks broken
+    # (#pause_after). The other Mac may still take it.
     FAILURE_PAUSE = 5 * 60
+    # This many different items failing with no success between them is the kind's
+    # fault, whatever each failure said.
+    KIND_FAILURES = 2
     # After a Claude limit that names no reset, or a signed-out CLI.
     LIMIT_PAUSE = 15 * 60
     # After this many claims in a row that found nothing, no hint is asked for
@@ -55,15 +58,27 @@ module AgentMailbox
     # Past the time limit, run_command stops the child itself. This is the margin
     # after which the lane stops waiting for that.
     OVERDUE = (2 * KILL_GRACE) + 60
-    # The whole of a shutdown's board calls.
+    # A stopped job gets this long to end before it is killed. bin/work-handler
+    # needs up to WorkHandler::CHILD_GRACE of it to end its own children.
+    STOP_WAIT = 4
+    # On a stop, a board call already in flight gets this long before the jobs are
+    # given back beside it.
+    STEP_WAIT = 3
+    # How much of the dispatcher's stop the lane may take, from #halt on: the chats'
+    # grace and this fit under the plist's ExitTimeOut.
     SHUTDOWN_WAIT = 20
     HANDLER = File.join(REPO_ROOT, "bin/work-handler")
 
     # outcome: done, or a release code. error: an exception's class, never its text.
-    Outcome = Struct.new(:code, :result, :error, :reset_at, keyword_init: true) do
+    # fault: "item" when the handler ran and this item made it fail (WorkHandler.run).
+    Outcome = Struct.new(:code, :result, :error, :reset_at, :fault, keyword_init: true) do
       def done? = code == "done"
+      # Anything else is the kind's or this Mac's: no answer, a crash, a handler
+      # that will not load.
+      def item_fault? = code == "timed_out" || fault == "item"
     end
-    Job = Struct.new(:id, :kind, :token, :thread, :pid, :started_at, :renewed_at, :outcome, :finished_at, :tried_at,
+    # stopped: this lane is ending it because the dispatcher stops.
+    Job = Struct.new(:id, :kind, :token, :thread, :pid, :started_at, :renewed_at, :outcome, :finished_at, :tried_at, :stopped,
                      keyword_init: true)
 
     # The lane, or nil with one log line when it cannot be built: the dispatcher
@@ -88,6 +103,11 @@ module AgentMailbox
       @claiming = false
       @paused_until = nil
       @kind_paused = {}
+      # The items of a kind that failed here since its last success.
+      @failed = Hash.new { |failed, kind| failed[kind] = [] }
+      # Held to start a job and to begin a stop, so that no job starts unseen by it.
+      @gate = Mutex.new
+      @stopping = false
       @misses = 0
       @rest_until = nil
     end
@@ -136,16 +156,40 @@ module AgentMailbox
       @step = @threader.call { step(claim) }
     end
 
-    # Stop the jobs in flight and give them back, within SHUTDOWN_WAIT.
-    def shutdown
+    # Stop every job process, and start giving the jobs back. No board call is
+    # waited for here, so a hub that hangs cannot keep a process alive. Called
+    # before the dispatcher stops its chats, which would take the jobs with them.
+    def halt
       hold
-      return if @jobs.empty? && !@step&.alive?
+      @stop_by = monotonic + SHUTDOWN_WAIT
+      jobs = @gate.synchronize do
+        @stopping = true
+        @jobs.dup
+      end
+      now = @clock.call
+      jobs.each { |job| collect(job, now) }
+      running = jobs.reject(&:outcome)
+      running.each do |job|
+        job.stopped = true
+        signal(job, "TERM")
+      end
+      deadline = monotonic + STOP_WAIT
+      running.each { |job| job.thread.join([ deadline - monotonic, 0 ].max) || signal(job, "KILL") }
+      running.each { |job| job.thread.join(1) }
+      @closer = @threader.call { give_back }
+    end
 
-      closer = @threader.call { close }
-      closer.join(SHUTDOWN_WAIT) if closer.respond_to?(:join)
+    # Wait for the jobs to be given back, one whose claim is not answered yet included.
+    def shutdown
+      halt unless @stopping
+      wait_for(@closer, @stop_by - monotonic)
+      wait_for(@step, @stop_by - monotonic) if @claiming
     end
 
     private
+
+    def monotonic = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    def wait_for(thread, seconds) = thread.respond_to?(:join) && thread.join([ seconds, 0 ].max)
 
     def step(claim)
       now = @clock.call
@@ -172,9 +216,11 @@ module AgentMailbox
       return if job.outcome
 
       if !job.thread.alive?
-        job.outcome = job.thread.value
+        ended = job.thread.value
+        # Whatever a job we stopped says, short of done, the stop made it say.
+        job.outcome = job.stopped && !ended.done? ? Outcome.new(code: "worker_stopping") : ended
       elsif now - job.started_at > @kinds.fetch(job.kind).time_limit + OVERDUE
-        stop(job, "KILL")
+        signal(job, "KILL")
         job.outcome = Outcome.new(code: "timed_out")
       else
         return
@@ -191,6 +237,7 @@ module AgentMailbox
       if outcome.done?
         @client.complete_work(job.id, token: job.token, result: outcome.result)
         @log.call("work ##{job.id} done")
+        @failed.delete(job.kind)
       else
         @client.release_work(job.id, token: job.token, code: outcome.code, error: outcome.error)
         @log.call("work ##{job.id} given back (#{[ outcome.code, outcome.error ].compact.join(' ')})")
@@ -230,8 +277,20 @@ module AgentMailbox
         @paused_until = [ job.outcome.reset_at, now + LIMIT_PAUSE ].compact.first
         @log.call("work paused until #{@paused_until.utc.iso8601} (#{job.outcome.code})")
       when "worker_stopping" then nil
-      else @kind_paused[job.kind] = now + FAILURE_PAUSE
+      else rest_kind(job, now)
       end
+    end
+
+    # One item's own failure rests that item, which the board does (run_after), and
+    # the next of its kind runs at once. The kind rests when the failure is its own,
+    # or when items fail one after another. The count outlives the rest, so a broken
+    # kind spends one attempt per rest, not each waiting item's.
+    def rest_kind(job, now)
+      failed = @failed[job.kind] |= [ job.id ]
+      return if job.outcome.item_fault? && failed.size < KIND_FAILURES
+
+      @kind_paused[job.kind] = now + FAILURE_PAUSE
+      @log.call("work kind #{job.kind} rests #{FAILURE_PAUSE}s here (#{job.outcome.item_fault? ? 'items keep failing' : 'the kind failed'})")
     end
 
     def paused? = !@paused_until.nil? && @clock.call < @paused_until
@@ -261,17 +320,34 @@ module AgentMailbox
     def start(item, token, now)
       kind = @kinds.fetch(item["kind"])
       job = Job.new(id: item["id"], kind: kind.name, token: token, started_at: now, renewed_at: now)
-      payload = JSON.generate(item.slice("id", "kind", "app", "pointer", "unique_key", "attempts").merge("tools" => kind.tools))
-      job.thread = Thread.new do
-        Thread.current.report_on_exception = false
-        output, status, = @runner.call(@command + [ kind.handler ], stdin: payload, timeout: kind.time_limit,
-                                                                    chdir: REPO_ROOT, on_pid: ->(pid) { job.pid = pid })
-        self.class.read_outcome(output, status)
-      rescue StandardError => e
-        Outcome.new(code: "handler_failed", error: e.class.name)
+      payload = JSON.generate(item.slice("id", "kind", "app", "pointer", "unique_key", "attempts")
+                                  .merge("tools" => kind.tools, "dispatcher_pid" => Process.pid))
+      @gate.synchronize do
+        @jobs << job
+        # The claim was answered after the stop began: no process, straight back.
+        if @stopping
+          job.outcome = Outcome.new(code: "worker_stopping")
+          job.finished_at = now
+        else
+          job.thread = Thread.new { run(job, kind, payload) }
+        end
       end
-      @jobs << job
       @log.call("work ##{job.id} claimed (#{kind.name}, attempt #{item['attempts']})")
+      report(job, now) if job.outcome
+    end
+
+    def run(job, kind, payload)
+      Thread.current.report_on_exception = false
+      started = lambda do |pid|
+        job.pid = pid
+        # A stop that came before the pid was known could not signal it.
+        signal(job, "KILL") if job.stopped
+      end
+      output, status, = @runner.call(@command + [ kind.handler ], stdin: payload, timeout: kind.time_limit,
+                                                                  chdir: REPO_ROOT, on_pid: started)
+      self.class.read_outcome(output, status)
+    rescue StandardError => e
+      Outcome.new(code: "handler_failed", error: e.class.name)
     end
 
     # What bin/work-handler wrote: one JSON object. Its other output is dropped,
@@ -285,29 +361,39 @@ module AgentMailbox
       return Outcome.new(code: "bad_answer") unless %w[done handler_failed usage_limit signed_out].include?(code)
 
       reset = data["reset_at"] && Time.iso8601(data["reset_at"])
-      Outcome.new(code: code, result: data["result"] || {}, error: data["error"], reset_at: reset)
+      Outcome.new(code: code, result: data["result"] || {}, error: data["error"], reset_at: reset, fault: data["fault"])
     rescue JSON::ParserError, KeyError, ArgumentError, TypeError, NoMethodError
       Outcome.new(code: "bad_answer")
     end
 
-    def stop(job, signal = "TERM")
+    def signal(job, signal)
       AgentMailbox.signal_group(job.pid, signal) if job.pid && job.thread.alive?
     end
 
-    def close
-      @step.join(SHUTDOWN_WAIT) if @step.respond_to?(:join) && @step != Thread.current
+    # End a job whose claim is lost. Killed if it will not go, because nothing
+    # watches it once it is dropped.
+    def stop(job)
+      signal(job, "TERM")
+      signal(job, "KILL") unless job.pid.nil? || job.thread.join(STOP_WAIT)
+    end
+
+    # A call hung in the lane's one step would hold every report behind it, so after
+    # a short wait each job is reported on a thread of its own. Reporting a job twice
+    # is harmless: the claim's token is good for one end.
+    def give_back
+      wait_for(@step, STEP_WAIT)
       now = @clock.call
-      @jobs.each { |job| collect(job, now) }
-      running = @jobs.reject(&:outcome)
-      running.each { |job| stop(job) }
-      running.each { |job| job.thread.join(3) || stop(job, "KILL") }
-      running.each { |job| job.outcome = Outcome.new(code: "worker_stopping") }
-      @jobs.dup.each do |job|
-        job.finished_at ||= now
-        report(job, now)
+      reports = @jobs.dup.map do |job|
+        @threader.call do
+          collect(job, now)
+          job.outcome ||= Outcome.new(code: "worker_stopping")
+          job.finished_at ||= now
+          report(job, now)
+        rescue StandardError => e
+          @log.call("work ##{job.id} not given back (#{e.class}); its lease lapses on its own")
+        end
       end
-    rescue StandardError => e
-      @log.call("work lane shutdown failed (#{e.class}); its leases lapse on their own")
+      reports.each { |thread| wait_for(thread, SHUTDOWN_WAIT) }
     end
   end
 end

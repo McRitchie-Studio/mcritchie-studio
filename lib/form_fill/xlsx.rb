@@ -84,14 +84,14 @@ module FormFill
         first, last = merge["ref"].to_s.split(":")
         r1, c1 = cell_ref(first)
         r2, c2 = cell_ref(last || first)
-        sheet.merges << [ r1, c1, r2, c2 ] if r1 && r2
+        sheet.add_merge(r1, c1, r2, c2) if r1 && r2
       end
       doc.xpath("//m:sheetData/m:row/m:c", NS).each do |cell|
         row, col = cell_ref(cell["r"])
         next if row.nil?
 
         format = @formats[cell["s"].to_i] || {}
-        sheet.cells[[ row, col ]] = Grid::Cell.new(text: cell_text(cell), bottom: format[:bottom], boxed: format[:boxed], unlocked: format[:unlocked])
+        sheet.put(row, col, Grid::Cell.new(text: cell_text(cell), bottom: format[:bottom], boxed: format[:boxed], unlocked: format[:unlocked]))
       end
       sheet
     end

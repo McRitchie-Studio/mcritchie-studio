@@ -24,9 +24,14 @@ bin/form-fill file "FORM - FILLED.xls" --drive-folder <folder id> --subject <wor
 | `fill` | Writes the plan's values into the copy and reads each one back. The original is never opened for writing | `FormFill::Fill.call(source:, plan:, out:)` |
 | `file` | Uploads the copy as a new file to a Drive folder (shared drives included) and prints the link | `FormFill::Filer.call(path:, folder_id:, subject:)` |
 
-The library is this folder. Only `file` boots the app. A chat flow drives
-the same services turn by turn: a person's answer is added to the pack as one
-more fact, with that person as its source, and `plan` runs again.
+The library is this folder. Only `file` boots the app. The forms chat (below)
+drives the same services turn by turn: a person's answer is added to the pack as
+one more fact, with that person as its source, and `plan` runs again.
+
+`--out` never names a file the step reads: `extract`, `plan` and `fill` refuse
+it (exit 1), so the form, the pack or the plan is never overwritten. The plan
+run saves no session (`--no-session-persistence`), and a transcript the CLI
+writes anyway is deleted: the facts pack does not stay on the disk.
 
 ## Formats
 
@@ -39,6 +44,13 @@ more fact, with that person as its source, and `plan` runs again.
 | PDF | **Not read.** Fill it by [`form-fill` §5](../../docs/agents/modules/form-fill.md) |
 
 A value is always written as text. A formula cell is never overwritten.
+
+**Limits** (`FormFill::Limits`). A file is read inside one 15-second deadline
+and fixed counts: streams, records, cells, merged ranges, fields. A file past
+one is refused with a plain line, never read slowly: two streams that share a
+sector chain, a stream padded with empty records, a merged range the size of a
+sheet, an XML part of millions of tags (counted before it is parsed). One
+form's prompt is at most `Plan::MAX_PROMPT` bytes.
 
 ## How a field is found
 
@@ -63,7 +75,13 @@ again at `fill`:
 
 - An address the extractor did not find is refused.
 - A field marked owner-only is never filled: a signature or initials, a date
-  beside a signature, a sworn or certified statement, an ownership statement.
+  beside a signature, a sworn or certified statement, an ownership statement,
+  an agreement or acknowledgement ("I agree", "I accept the terms"). A Word
+  content control is read by its alias, its tag AND its printed words. Every
+  label is read whole, not as it is clipped to show. A caption under a blank
+  ("By: ____" over "Authorized Signature"), or under its label, or a signature
+  heading over a bare blank, makes it a signature, and a statement
+  over a row of boxes binds the boxes.
   The model may add to that list. It cannot remove from it.
 - A value is at most 500 characters. A checkbox value is one of its options.
 - A fill cites a fact in the pack. When the cited fact does not hold the value's
@@ -86,4 +104,48 @@ facts:
 ```
 
 `--audience NAME` keeps only the facts that name that audience, so a fact the
-reader may not see never reaches the model.
+reader may not see never reaches the model. With no `--audience` the reader is
+`office_admin` (`FactsPack::DEFAULT_AUDIENCE`): a fact for the owner alone is
+left out unless the owner is named.
+
+## The forms chat
+
+In a one-to-one Microsoft Teams chat with the bot, a listed sender (or Alex
+McRitchie) uploads a form. `AgentMessages::FormFlow` runs the steps above, one
+turn a message, and keeps the state on a `FormThread` (encrypted at rest).
+
+| Turn | What happens |
+|------|--------------|
+| Upload | Code reads the fields and opens the thread. `bin/dispatcher` makes ONE no-tools run on the prompt the hub wrote (`Responder#form_plan`). The hub checks the reply and WRITES the answer: what it filled, one numbered list of questions, one list "For Alex McRitchie" |
+| Answers | "1. ..." lines are split in code and stored on the thread with the sender as source. The plan runs again with them as facts. The reply asks only what is still open |
+| Filed | With no question open, code fills the copy, uploads it to the Drive folder, and replies with the link. The stored original is only read |
+| Not filed | Drive refused it (403, 404), or a fault came before the upload: the form stays open, and `file it` tries again. An upload that did not confirm, or a process that died during one, closes the form and says to look in the folder: it is never uploaded twice |
+
+- **The model proposes; it never speaks.** Its text is never posted. A reply
+  that is not a plan becomes one code-written line; after two the thread stops.
+- **The sender has the form and nothing else.** No tool, no soul, no memory, no
+  board read. With no form open, the same sender's message is held like any
+  other non-owner's. Channels, group chats and other media stay held.
+- **Words to the bot:** a numbered answer, `file it` (file the copy as it is),
+  `cancel`. A new upload replaces the open form. After five rounds the copy is
+  filed with what it has. A `.doc` or a PDF is answered "not read".
+- **Facts** are the hub's `Fact` records for one subject, at the sensitivity
+  levels the yml lists. A sensitive value is written into the copy; the chat
+  reply names the field and the fact's key and does not show the value, and a question that quotes
+  one is replaced (`FormFlow::Redaction`). Answers are NOT written
+  to fact records.
+
+**Switch it on** (`forms:` in `config/agent_answerers.yml`; ids live in the
+environment, never in this repository). The flow is off until the last three
+are set, and a sender is nobody until listed:
+
+| Variable | Value |
+|----------|-------|
+| `FORMS_CHAT_SENDERS` | Entra object ids of the senders, comma separated. Empty: only the owner |
+| `FORMS_CHAT_FACTS_SUBJECT` | `company/<slug>`: whose `Fact` records fill the form. It needs a `legal-name` fact |
+| `FORMS_CHAT_DRIVE_FOLDER` | The Drive folder id the copy is filed in |
+| `FORMS_CHAT_DRIVE_SUBJECT` | The Workspace address the upload is made as |
+
+Teams itself must be on too (`teams.enabled`, the bot's credentials, the
+private chat bucket). Tests: `test/services/agent_messages/form_flow_test.rb`,
+`form_sender_rule_test.rb`, `test/integration/teams_forms_chat_test.rb`.

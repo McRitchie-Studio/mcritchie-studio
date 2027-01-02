@@ -43,6 +43,16 @@ module AgentMessages
   # object id (from.aadObjectId, AgentPerson.resolve!, platform "teams");
   # Alex McRitchie's is teams.owner_aad_object_id (AgentPerson.seed_owner!).
   #
+  # FORMS (AgentMessages::FormFlow; "Forms in a one-to-one chat"). In a personal
+  # chat, a form file from Alex McRitchie or a listed forms sender, and a reply
+  # while that person's form is open, are FORM TURNS. A form turn is decided
+  # BEFORE routing, so an answer that opens with a soul's name or "everyone" is
+  # not rerouted or fanned out (the owner alone may still address a soul by
+  # name). Its one row goes to the personal chat's soul, the sender is answered
+  # for that row whatever their role, the file is fetched, and FormFlow opens or
+  # advances the FormThread and marks the row (envelope "form_thread"). A reply
+  # code can write alone (the file cannot be read, "cancel") is queued here.
+  #
   # CONVERSATION REFERENCES. A conversationUpdate that adds the bot (the install
   # into a team or chat), an installationUpdate, a channelCreated event, and
   # every message the bot reads record where it may post (TeamsConversation).
@@ -53,10 +63,12 @@ module AgentMessages
 
     include ChatIngest
 
-    def initialize(routes: TeamsRoutes.current, answerers: Answerers.current, logger: Rails.logger, files: TeamsFiles.new)
+    def initialize(routes: TeamsRoutes.current, answerers: Answerers.current, logger: Rails.logger, files: TeamsFiles.new,
+                   forms: nil)
       @routes = routes
       @answerers = answerers
       @files = files
+      @forms = forms || FormFlow.new(answerers: answerers)
       @logger = logger
     end
 
@@ -77,7 +89,10 @@ module AgentMessages
       existing = AgentMessage.find_by(channel: CHANNEL, external_id: external_id)
       return existing if existing
 
-      store(event, external_id, { activity: activity })
+      event[FORM_TURN] = form_turn(event)
+      row = store(event, external_id, { activity: activity })
+      AgentMessageReplyJob.perform_later(row.id) if row && FormFlow.code_replied?(row)
+      row
     rescue ActiveRecord::RecordNotUnique
       AgentMessage.find_by(channel: CHANNEL, external_id: external_id)
     rescue ActiveRecord::RecordInvalid => e
@@ -103,7 +118,43 @@ module AgentMessages
       }
     end
 
+    # A form turn takes the message before routing: one row, for the personal
+    # chat's soul, whatever the text opens with.
+    def routes_for(event)
+      return super unless event[FORM_TURN] && @routes.mention_soul
+
+      [ Router::Result.new(soul: @routes.mention_soul, routed_by: "mention", detail: { "matched" => "form turn" }) ]
+    end
+
     private
+
+    FORM_TURN = "form_turn".freeze
+
+    # The message's part in the forms flow (FormFlow::Turn), or nil. Only a
+    # personal chat is looked at, so no person is made for a channel's chatter.
+    def form_turn(event)
+      return nil unless @forms.forms&.ready? && event["conversation_type"] == "personal" && event["user"].present?
+
+      person = AgentPerson.resolve!(platform: CHANNEL, external_id: event["user"].to_s, display_name: display_name(event))
+      text = event["text"].to_s
+      @forms.turn(event, person, named: @routes.everyone?(text) || @routes.addressed(text).any?)
+    end
+
+    # ChatIngest's hooks. A form turn's sender is answered for that row.
+    def sender_answered?(event, person) = super || event[FORM_TURN].present?
+
+    # The uploaded form's fields, read by code before the rows exist.
+    def before_rows(event, ctx) = { form: @forms.prepare(event[FORM_TURN], ctx[:files]) }
+
+    # The thread is opened or advanced only for a row that will be answered: a
+    # soul no dispatcher serves here, or one not cleared, leaves it held as ever.
+    def after_rows(event, rows, person, ctx)
+      turn = event[FORM_TURN]
+      row = rows.first
+      return if turn.nil? || row.nil? || row.status != "received"
+
+      @forms.receive!(row, person, turn, ctx[:form])
+    end
 
     def inbound?(activity)
       return false unless activity["type"] == "message"

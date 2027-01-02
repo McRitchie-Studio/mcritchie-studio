@@ -214,4 +214,30 @@ class AgentMessages::FloorAlertPerCardTest < ActiveSupport::TestCase
     @floor.call(now: @t0)
     assert_empty AgentMailboxIncident.where(kind: "change_build_refused")
   end
+
+  test "a fault in any other read is reported, clears nothing, and leaves the dispatcher alert working" do
+    submitted!("still-waits")
+    @floor.call(now: @t0)
+    AgentDispatcher.ping!({ "worker" => "mac-1", "host" => "mac" })
+    AgentDispatcher.update_all(last_seen_at: @t0 - 1.hour)
+
+    %i[waiting_check harness_check unclaimed_checks refused_checks dead_item_checks].each do |read|
+      AgentMailboxIncident.where(kind: "dispatcher_silent").delete_all
+      @recorder.posts.clear
+      floor = @floor.clone
+      floor.define_singleton_method(read) { |*| raise ActiveRecord::StatementInvalid, "broken read" }
+      assert_difference("ErrorLog.count", 1, read) { floor.call(now: @t0 + 1.minute) }
+      assert(@recorder.posts.any? { |text| text.start_with?("Agent dispatcher silent") }, read)
+      assert unclaimed.sole.open?, read
+    end
+  end
+
+  test "a fault pruning old dispatchers, or reading the dispatcher, stops no other alert" do
+    submitted!("waits-too")
+    AgentDispatcher.stub(:prune!, ->(**) { raise "prune" }) do
+      @floor.define_singleton_method(:dispatcher_check) { |*| raise "read" }
+      assert_difference("ErrorLog.count", 2) { @floor.call(now: @t0) }
+    end
+    assert unclaimed.sole.open?
+  end
 end

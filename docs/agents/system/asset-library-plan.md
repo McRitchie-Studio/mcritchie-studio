@@ -227,7 +227,7 @@ A grep proves a binding, not completeness; re-grep each app for `Aws::S3`,
 | all engine apps | `Studio::S3` (`ImageCache`, `KnowledgeDoc`, email banners and logos) | step 7; `url` raises on R2 without `s3_public_url`, which is why the switch sets both |
 | `mcritchie-studio` | `Broadcasts::Assets.publish` | expects `upload` to return a URL; on R2 it needs `s3_public_url`, which step 7 sets in the same deploy |
 | `mcritchie-studio` | `Content::GenerateLineupAssets`, `Appearances::ReferenceImages` | via `Studio::S3` |
-| `mcritchie-studio` | `lib/tasks/pokemon.rake` | ported to `Studio::S3` (client and URL base); the `pokemons` URL columns it wrote before the port still need the rewrite above |
+| `mcritchie-studio` | `lib/tasks/pokemon.rake` | ported to `Studio::S3` (client and URL base); the `pokemons` URL columns it wrote before the port were rewritten on 2026-09-30 ([`r2-cutover-record.md`](r2-cutover-record.md)) |
 | `mcritchie-studio` | `Appearances::StoreGeneratedImage` | uploads via `Studio::S3` and **stores the returned URL** |
 | `mcritchie-studio` | `Athletes::DescribeFromHeadshot` | downloads via `Studio::S3` |
 | `mcritchie-studio` | `Athletes::RekeyHeadshots` | copies then deletes keys via `Studio::S3`; do not run it between step 4 and step 7 |
@@ -243,14 +243,10 @@ A grep proves a binding, not completeness; re-grep each app for `Aws::S3`,
 account. On 2026-09-26 `mcritchie.studio` was served by Google's nameservers
 and `turfmonster.media` by Squarespace's; since 2026-09-30 both zones are
 Active on Cloudflare with every app record DNS only, and both `assets.` domains
-serve their production buckets. `turfmonster.media` is the domain Turf
-Monster serves from: it is the production `smoke_url` in
-`config/release_repos.yml` (app `turf-monster-mainnet`). Moving each domain's DNS to Cloudflare is the CDN rollout
-([`cdn-rollout.md`](cdn-rollout.md)) and Steffon's `domain-dns` SOP; it must
-carry the Google Workspace mail records across. The three private-object apps
-do not need it; `mcritchie-studio` and `turf-monster` go last partly for this
-reason. The provisioning token attached both `assets.` domains itself by API
-(2026-09-30), so no dashboard step remains.
+serve their production buckets. Moving a domain's DNS to Cloudflare is the CDN rollout
+([`cdn-rollout.md`](cdn-rollout.md)) and Steffon's `domain-dns` SOP; it must carry the
+Google Workspace mail records across. The provisioning token attached both `assets.`
+domains itself by API, so no dashboard step remains.
 
 **The move cost Turf Monster about an hour of outage (2026-09-29 23:17 →
 2026-09-30 00:23 MDT), and the lesson binds the next domain.**
