@@ -290,6 +290,19 @@ class FormFillHardeningTest < ActiveSupport::TestCase
       para("SIGNATURES") + para("________    ________") + para("Vendor    Buyer") => [ true, true ] }.each do |body, expected|
       assert_equal expected, signed.(fields_by_address(docx_bytes(body))), body.gsub(/<[^>]+>/, " ").squeeze(" ")
     end
+    names = [ "Vendor", "Buyer" ]
+    { table([ "SIGNATURES" ], names, [ "", "" ]) => [ true, true ],
+      para("SIGNATURES") + table(names, [ "", "" ]) => [ true, true ],
+      table([ "SIGNATURES" ], names, [ "______", "______" ]) => [ true ], # the second has no label, so it is no field
+      table([ "SIGNATURES" ], [ "Vendor", "Buyer", "Agent" ], [ "", "", "" ], [ "Phone", "", "" ]) => [ true, true, true, false ],
+      table([ "CONTACTS" ], names, [ "", "" ]) => [ false, false ],
+      para("CONTACTS") + table(names, [ "", "" ]) => [ false, false ],
+      table([ "SIGNATURE" ], [ "Name", "" ], [ "Title", "" ]) => [ true, false ] }.each do |body, expected|
+      assert_equal expected, signed.(fields_by_address(docx_bytes(body))), body.gsub(/<[^>]+>/, " ").squeeze(" ")
+    end
+    boxes = "<w:tr>#{"<w:tc><w:p>#{control}</w:p></w:tc>" * 2}</w:tr></w:tbl>"
+    assert_equal [ true, true ], signed.(fields_by_address(docx_bytes(table([ "SIGNATURES" ], names).sub("</w:tbl>", boxes))))
+
     wide = table([ "SIGNATURES" ], [ "" ] * 1_200, [ "Name", "" ] * 600)
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     FormFill::Document.new(docx_bytes(wide)).fields

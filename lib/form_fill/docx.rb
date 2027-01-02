@@ -403,10 +403,23 @@ module FormFill
 
       cells = head.xpath("w:tc", NS)
       text = cell_text(cells.first).strip if cells.size == 1
-      return nil if text.nil? || BLANK.match?(text) || !Classify.signature_caption?(text)
+      if text.nil? || !Classify.signature_caption?(text)
+        return signing_row?(row) && names_row?(head) ? heading_row(cells.first) : nil
+      end
+      return nil if BLANK.match?(text)
 
       above = prior(head, "tr")&.xpath("w:tc", NS).to_a.map { |tc| cell_text(tc).strip }
       text unless above.any? { |words| signature_words?(words) || bare_line?(words) }
+    end
+
+    # "Vendor | Buyer" over a row to sign in: the names take the heading above
+    # them, and hand it down. A names row is never a signing row, so the heading
+    # is at most one row further up.
+    def names_row?(row) = !signing_row?(row) && !BLANK.match?(cell_text(row)) && row.at_xpath(".//w:sdt", NS).nil?
+
+    # A row of empty cells, printed blanks or controls, with no words of its own.
+    def signing_row?(row)
+      row.xpath(".//w:t[not(ancestor::w:sdt)]", NS).map(&:text).join.gsub(BLANK, "").strip.empty?
     end
 
     # Printed blanks and nothing else.

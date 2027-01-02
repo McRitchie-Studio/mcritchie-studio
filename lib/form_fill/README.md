@@ -82,7 +82,7 @@ again at `fill`:
   ("By: ____" over "Authorized Signature") makes it a signature. So does one
   under its label or, in a spreadsheet, one empty row lower; and so does a
   signature heading over a Word blank, control or table row ("SIGNATURE" over
-  "Name: ____"). "The signed form" is an instruction, not a caption. A statement
+  "Name: ____"), past a row of names ("Vendor | Buyer") too. "The signed form" is an instruction, not a caption. A statement
   over a row of boxes binds the boxes.
   The model may add to that list. It cannot remove from it.
 - A value is at most 500 characters. A checkbox value is one of its options.
