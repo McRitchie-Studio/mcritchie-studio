@@ -621,8 +621,8 @@ The same `sign_in` method for QuickBooks Online (`QuickbooksConnection`,
 `Quickbooks::OAuthClient`, `Quickbooks::Reader`): an Intuit sign-in per company,
 one ability (read the company's info and its reports). Intuit's only scope that
 reads a company's books is `com.intuit.quickbooks.accounting`, and it also allows
-writes; the hub uses it read only, because `Quickbooks::Reader` holds no write
-path (a unit test pins that). The hub dogfoods it at **`/admin/quickbooks`**
+writes. `Quickbooks::Reader` holds no write path (a unit test pins that); the one
+write, a satellite's invoice, is `Quickbooks::InvoiceWriter` (`quickbooks.md`). The hub dogfoods it at **`/admin/quickbooks`**
 (admin only): each connected company, its Intuit environment, and a live read
 (the company's name from CompanyInfo, and this year's profit and loss to date:
 its period, basis, sections and net income) or Intuit's error said plainly.

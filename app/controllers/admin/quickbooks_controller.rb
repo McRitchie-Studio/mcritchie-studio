@@ -2,7 +2,7 @@ module Admin
   # The hub's QuickBooks Online connections (the `sign_in` method of
   # config/integrations.yml, dogfooded here before clients get it): one Intuit
   # sign-in per company, one ability, reading the company's info and its
-  # reports. Read only: Quickbooks::Reader holds no write path.
+  # reports. This page reads only: Quickbooks::Reader holds no write path.
   #
   # /admin/quickbooks (show) is the standing page: each connected company, its
   # environment, and a live read proving it (the company's name from

@@ -2,7 +2,7 @@ require "test_helper"
 require "support/quickbooks_connect_fakes"
 
 # [component] /privacy covers the QuickBooks connection Intuit's review reads:
-# read only, admins only, tokens encrypted, the AI provider gets only what a
+# reads, creates invoices and never sends or charges, admins only, tokens encrypted, the AI provider gets only what a
 # staff request needs, and the data is never sold or used to train. And the
 # Intuit disclosure sits above the QuickBooks card's action row.
 class PrivacyQuickbooksTest < ActionDispatch::IntegrationTest
@@ -15,7 +15,9 @@ class PrivacyQuickbooksTest < ActionDispatch::IntegrationTest
     assert section, "the QuickBooks section renders"
     text = section.text.squish
     assert_includes text, "16. QuickBooks Online (Intuit)"
-    assert_includes text, "We only read"
+    assert_includes text, "What we write: invoices, and nothing else"
+    assert_includes text, "never emails or prints an invoice, never charges anyone"
+    refute_includes text, "We only read"
     assert_includes text, "only to our administrators"
     assert_includes text, "stored encrypted"
     assert_includes text, "use it to train any AI model"

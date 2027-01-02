@@ -1,9 +1,11 @@
 # A satellite app's own bearer credential to a hub API: today the agent chat
 # (Api::V1::AgentChatsController; docs/agents/system/agent-message-loop.md,
-# "Satellite chat") and the read-only QuickBooks window
-# (Api::V1::QuickbooksReadsController). It names an APP, never a user or a soul:
+# "Satellite chat"), the read-only QuickBooks window
+# (Api::V1::QuickbooksReadsController) and the invoice endpoint beside it
+# (Api::V1::QuickbooksInvoicesController). It names an APP, never a user or a soul:
 # what the app may reach is config/agent_routes.yml's `web: apps:` allow-list for
-# agent-chat, config/quickbooks_reads.yml for qbo-read.
+# agent-chat, config/quickbooks_reads.yml for qbo-read, config/quickbooks_writes.yml for
+# qbo-invoice. A credential works for its one purpose only.
 #
 # THE SECRET IS NEVER STORED. issue! returns it once, with the row; the row keeps
 # its SHA-256 digest. A secret is 256 random bits, so the digest is looked up by
@@ -13,9 +15,12 @@
 class AppCredential < ApplicationRecord
   # agent-chat: Api::V1::AgentChatsController. qbo-read: Api::V1::QuickbooksReadsController,
   # a satellite's read-only window on the hub's QuickBooks companies (config/quickbooks_reads.yml).
-  PURPOSES = %w[agent-chat qbo-read].freeze
+  # qbo-invoice: Api::V1::QuickbooksInvoicesController, which creates an invoice and never sends one (config/quickbooks_writes.yml).
+  PURPOSES = %w[agent-chat qbo-read qbo-invoice].freeze
   # The prefix every secret carries, so a leaked one is recognisable in a scan.
-  PREFIX = { "agent-chat" => "hubchat_", "qbo-read" => "hubqbo_" }.freeze
+  PREFIX = { "agent-chat" => "hubchat_", "qbo-read" => "hubqbo_", "qbo-invoice" => "hubqbi_" }.freeze
+  # The config var the app keeps its secret in, by purpose (app_credentials:mint names it).
+  ENV_NAME = { "agent-chat" => "AGENT_CHAT_TOKEN", "qbo-read" => "HUB_QBO_TOKEN", "qbo-invoice" => "HUB_QBO_INVOICE_TOKEN" }.freeze
   SLUG = /\A[a-z0-9][a-z0-9-]{0,62}\z/
   # last_used_at is written at most this often, so a polling app is not a write
   # per poll.

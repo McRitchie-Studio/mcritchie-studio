@@ -6,7 +6,8 @@
 #   bin/rails app_credentials:revoke APP=alex-build
 #
 # mint prints the secret ONCE: file it in 1Password as `<purpose>.<slug>.applications`
-# (`agent-chat.alex-build.applications`, vault studio-applications; the credential-filing SOP) and set it as the app's AGENT_CHAT_TOKEN. The hub
+# (`agent-chat.alex-build.applications`, vault studio-applications; the credential-filing SOP) and set it as the app's
+# AGENT_CHAT_TOKEN (HUB_QBO_TOKEN for PURPOSE=qbo-read, HUB_QBO_INVOICE_TOKEN for qbo-invoice). The hub
 # keeps only its digest, so a lost secret is re-minted, never recovered; minting
 # again revokes the old one. Never paste the printed secret into a chat, a card
 # or a commit. SECRET_ONLY=1 writes the secret alone to stdout (everything else
@@ -14,7 +15,7 @@
 # config without a terminal ever showing it: the recipe is in
 # docs/agents/system/agent-message-loop.md, "Satellite chat".
 namespace :app_credentials do
-  desc "Mint an app's agent-chat credential (APP=<slug>, PURPOSE=agent-chat); prints the secret once"
+  desc "Mint an app's credential (APP=<slug>, PURPOSE=agent-chat|qbo-read|qbo-invoice); prints the secret once"
   task mint: :environment do
     app = ENV.fetch("APP").to_s.strip
     purpose = ENV.fetch("PURPOSE", "agent-chat")
@@ -28,7 +29,7 @@ namespace :app_credentials do
                                        issued_by: ENV["BY"].presence || ENV["USER"].presence || "rake")
     note = ENV["SECRET_ONLY"] == "1" ? $stderr : $stdout
     note.puts "Minted #{purpose} credential ##{row.id} for #{app} (older live ones revoked)."
-    note.puts "File it in 1Password as #{purpose}.#{app}.applications and set the app's AGENT_CHAT_TOKEN. It is not shown again:"
+    note.puts "File it in 1Password as #{purpose}.#{app}.applications and set the app's #{AppCredential::ENV_NAME.fetch(purpose)}. It is not shown again:"
     puts secret
   end
 

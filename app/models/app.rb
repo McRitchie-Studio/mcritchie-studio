@@ -12,6 +12,8 @@ class App < ApplicationRecord
   # A satellite's hub API credential (AppCredential) has no key to apps (SlugCensus::UNCONSTRAINED),
   # so a rename rewrites it here.
   has_slug_children "app_credentials" => :app_slug
+  # The invoices it asked for in QuickBooks (QuickbooksInvoiceRequest).
+  has_slug_children "quickbooks_invoice_requests" => :app_slug
   # An app's error alerts (ErrorAlert) have no key to apps either (SlugCensus::UNCONSTRAINED).
   has_slug_children "error_alerts" => :app_slug
 
