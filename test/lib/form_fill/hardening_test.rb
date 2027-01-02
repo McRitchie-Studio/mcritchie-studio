@@ -150,7 +150,9 @@ class FormFillHardeningTest < ActiveSupport::TestCase
   SWORN = "sworn or certified statement".freeze
 
   # Rows of a sheet: :l is a lined cell, :b a boxed one, nil an empty one.
-  def sheet_fields(rows)
+  def sheet_fields(rows) = fields_by_address(sheet_bytes(rows))
+
+  def sheet_bytes(rows)
     package = Axlsx::Package.new
     styles = package.workbook.styles
     line = styles.add_style(border: { style: :thin, color: "000000", edges: [ :bottom ] })
@@ -158,7 +160,7 @@ class FormFillHardeningTest < ActiveSupport::TestCase
     package.workbook.add_worksheet(name: "F") do |sheet|
       rows.each { |row| sheet.add_row(row.map { |c| c unless c.is_a?(Symbol) }, style: row.map { |c| { l: line, b: box }[c] }) }
     end
-    fields_by_address(package.to_stream.read)
+    package.to_stream.read
   end
 
   def fields_by_address(bytes) = FormFill::Document.new(bytes).fields.to_h { |f| [ f["address"], f ] }
@@ -390,6 +392,14 @@ class FormFillHardeningTest < ActiveSupport::TestCase
     assert_equal [ false, true ], signed.(rows.(cell.("Role") + cell.("Name") + cell.("Signature"), cell.("Manager") + around.(cell.("Click")) * 2))
     assert_equal [ true ], signed.(rows.(cell.("Role", 2) + cell.("Signature"), cell.("Manager") + cell.("Dept") + cell.("")))
     assert_equal [ true, true ], signed.("<w:tbl><w:tr><w:tc>#{para('SIGNATURES')}#{para('Vendor: ____')}#{para('Buyer: ____')}</w:tc></w:tr></w:tbl>")
+  end
+
+  test "[unit] a sheet as wide as Excel allows stops at the deadline, however many rows it has" do
+    rows = [ [ "Top", *Array.new(16_382), "x" ] ] + [ [ "Vendor" ], [ :l ] ] * 600
+    document = FormFill::Document.new(sheet_bytes(rows))
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    assert_raises(FormFill::Unsupported) { FormFill::Limits.guard(1) { document.fields } }
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, SECONDS
   end
 
   test "[unit] a wide header row costs no memory per row under it" do

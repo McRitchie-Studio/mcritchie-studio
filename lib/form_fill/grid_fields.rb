@@ -192,6 +192,7 @@ module FormFill
       end
 
       def row_unit(row)
+        Limits.tick! # a row costs its sheet's width
         words = row_anchors(row).filter_map { |r, c| (said = text(r, c)) && [ c, unit(r, c)[3], said ] }
         SignatureBlocks::Unit.new(words: words, field: !slot_rows[row].nil?, lined: !slot_rows[row].nil?, table: 0,
                                  columns: slot_rows[row].to_a.map(&:col))

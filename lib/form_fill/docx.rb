@@ -387,7 +387,13 @@ module FormFill
       end
     end
 
-    def blocks_of(nodes) = nodes.map(&:pointer_id).zip(SignatureBlocks.call(nodes.map { |node| yield node })).to_h
+    def blocks_of(nodes)
+      units = nodes.map do |node|
+        Limits.tick!
+        yield node
+      end
+      nodes.map(&:pointer_id).zip(SignatureBlocks.call(units)).to_h
+    end
 
     def line_unit(para)
       control = !para.at_xpath(".//w:sdt", NS).nil? || para.parent&.name == "sdtContent"
