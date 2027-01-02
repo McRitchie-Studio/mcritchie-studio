@@ -150,7 +150,9 @@ class FormFillHardeningTest < ActiveSupport::TestCase
   SWORN = "sworn or certified statement".freeze
 
   # Rows of a sheet: :l is a lined cell, :b a boxed one, nil an empty one.
-  def sheet_fields(rows)
+  def sheet_fields(rows) = fields_by_address(sheet_bytes(rows))
+
+  def sheet_bytes(rows)
     package = Axlsx::Package.new
     styles = package.workbook.styles
     line = styles.add_style(border: { style: :thin, color: "000000", edges: [ :bottom ] })
@@ -158,7 +160,7 @@ class FormFillHardeningTest < ActiveSupport::TestCase
     package.workbook.add_worksheet(name: "F") do |sheet|
       rows.each { |row| sheet.add_row(row.map { |c| c unless c.is_a?(Symbol) }, style: row.map { |c| { l: line, b: box }[c] }) }
     end
-    fields_by_address(package.to_stream.read)
+    package.to_stream.read
   end
 
   def fields_by_address(bytes) = FormFill::Document.new(bytes).fields.to_h { |f| [ f["address"], f ] }
@@ -263,11 +265,11 @@ class FormFillHardeningTest < ActiveSupport::TestCase
   test "[unit] a signature heading over a Name line, and an Excel caption two rows down or ending in a full stop, keep the blank for the owner" do
     signed = ->(fields) { fields.values.map { |f| f["owner_only"] == SIGNED } }
 
-    assert_equal [ true, false ], signed.(fields_by_address(docx_bytes(para("AUTHORIZED SIGNATURE") + para("Name: ______") + para("Title: ______"))))
+    assert_equal [ true, true ], signed.(fields_by_address(docx_bytes(para("AUTHORIZED SIGNATURE") + para("Name: ______") + para("Title: ______"))))
     assert_equal [ true ], signed.(fields_by_address(docx_bytes(para("Signature") + "<w:p/>" + para("Name: ______"))))
-    [ "", "<w:p/>" ].each do |gap|
+    { "" => false, "<w:p/>" => true }.each do |gap, name| # right under a blank it is that blank's caption; a gap away it may head the next
       block = fields_by_address(docx_bytes(para("By: ______") + gap + para("Authorized Signature") + para("Name: ______")))
-      assert_equal [ true, false ], signed.(block), "the caption of the blank above does not head the Name line"
+      assert_equal [ true, name ], signed.(block)
     end
     assert_equal [ false ], signed.(fields_by_address(docx_bytes(para("The signed form goes to purchasing.") + para("Name: ______"))))
 
@@ -281,15 +283,43 @@ class FormFillHardeningTest < ActiveSupport::TestCase
       named.("Phone: ") + para("SIGNATURE") + para("________") + para("Vendor") => [ true, true ],
       para("Phone: ____") + gap + para("AUTHORIZED SIGNATURE") + gap + para("Name: ______") => [ true, true ],
       para("Phone: ____") + para("SIGNATURE") + para("________") + para("Vendor") => [ true, true ],
-      para("SIGNATURE") + table([ "Name", "" ], [ "Title", "" ]) => [ true, false ],
+      para("SIGNATURE") + table([ "Name", "" ], [ "Title", "" ]) => [ true, true ],
       para("VENDOR") + table([ "Name", "" ], [ "Title", "" ]) => [ false, false ],
-      table([ "SIGNATURES" ], [ "Vendor", "", "Buyer", "" ], [ "Phone", "", "Phone", "" ]) => [ true, true, false, false ],
-      table([ "Phone", "" ], [ "SIGNATURE" ], [ "Name", "" ], [ "Title", "" ]) => [ false, true, false ],
+      table([ "SIGNATURES" ], [ "Vendor", "", "Buyer", "" ], [ "Phone", "", "Phone", "" ]) => [ true, true, true, true ],
+      table([ "Phone", "" ], [ "SIGNATURE" ], [ "Name", "" ], [ "Title", "" ]) => [ false, true, true ],
       table([ "By", "" ], [ "Authorized Signature" ], [ "Name", "" ]) => [ true, false ],
       table([ "SIGNATURE" ], [ "Name", "______" ]) => [ true ],
       para("SIGNATURES") + para("________    ________") + para("Vendor    Buyer") => [ true, true ] }.each do |body, expected|
       assert_equal expected, signed.(fields_by_address(docx_bytes(body))), body.gsub(/<[^>]+>/, " ").squeeze(" ")
     end
+    names = [ "Vendor", "Buyer" ]
+    { table([ "SIGNATURES" ], names, [ "", "" ]) => [ true, true ],
+      para("SIGNATURES") + table(names, [ "", "" ]) => [ true, true ],
+      table([ "SIGNATURES" ], names, [ "______", "______" ]) => [ true ], # the second has no label, so it is no field
+      table([ "SIGNATURES" ], [ "Vendor", "Buyer", "Agent" ], [ "", "", "" ], [ "Phone", "", "" ]) => [ true, true, true, true ],
+      para("Phone: ____") + para("SIGNATURES") + table(names, [ "", "" ]) => [ true, true, true ],
+      para("By: ____") + para("Authorized Signature") + table([ "Name", "" ]) => [ true, false ],
+      table([ "Item", "Qty", "Price" ], [ "", "", "" ]) => [ false, false, false ],
+      para("Return the signed form to purchasing.") + table([ "Item", "Qty", "Price" ], [ "", "", "" ]) => [ false, false, false ],
+      table([ "CONTACTS" ], names, [ "", "" ]) => [ false, false ],
+      para("CONTACTS") + table(names, [ "", "" ]) => [ false, false ],
+      table([ "SIGNATURE" ], [ "Name", "" ], [ "Title", "" ]) => [ true, true ] }.each do |body, expected|
+      assert_equal expected, signed.(fields_by_address(docx_bytes(body))), body.gsub(/<[^>]+>/, " ").squeeze(" ")
+    end
+    { [ [ "SIGNATURES" ], names, [ :l, :l ] ] => [ true, true ],
+      [ [ "SIGNATURES" ], [], names, [], [ :l, :l ] ] => [ true, true ],
+      [ [ "Phone", :l ], [ "SIGNATURES" ], names, [ :l, :l ] ] => [ true, true, true ],
+      [ [ "SIGNATURE" ], [ "Name", :l ], [ "Title", :l ] ] => [ true, true ],
+      [ [ "SIGNATURE" ], [], [ "Vendor", :l, "Buyer", :l ], [ "Phone", :l ] ] => [ true, true, true ],
+      [ [ "Email", :l ], [], [ "SIGNATURE" ], [ "Name", :l ] ] => [ true, true ],
+      [ [ "By", :l ], [ "Authorized Signature" ], [ "Name", :l ] ] => [ true, false ],
+      [ [ "CONTACTS" ], names, [ :l, :l ] ] => [ false, false ],
+      [ [ "Return the signed form to purchasing." ], [ "Item", "Qty" ], [ :l, :l ] ] => [ false, false ] }.each do |rows, expected|
+      assert_equal expected, signed.(sheet_fields(rows)), rows.inspect
+    end
+    boxes = "<w:tr>#{"<w:tc><w:p>#{control}</w:p></w:tc>" * 2}</w:tr></w:tbl>"
+    assert_equal [ true, true ], signed.(fields_by_address(docx_bytes(table([ "SIGNATURES" ], names).sub("</w:tbl>", boxes))))
+
     wide = table([ "SIGNATURES" ], [ "" ] * 1_200, [ "Name", "" ] * 600)
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     FormFill::Document.new(docx_bytes(wide)).fields
@@ -300,9 +330,9 @@ class FormFillHardeningTest < ActiveSupport::TestCase
       assert_equal [ true, false ], signed.(sheet_fields([ [ "Vendor rep", :l ], [], caption, [ "Title", :l ] ]))
     end
 
-    assert_equal [ true, false ], signed.(fields_by_address(docx_bytes(para("SIGNATURE") + named.("Name: ") + named.("Title: "))))
+    assert_equal [ true, true ], signed.(fields_by_address(docx_bytes(para("SIGNATURE") + named.("Name: ") + named.("Title: "))))
     assert_equal [ true, false ], signed.(fields_by_address(docx_bytes(named.("By: ") + para("Authorized Signature") + named.("Name: "))))
-    assert_equal [ true, false ], signed.(fields_by_address(docx_bytes(table([ "SIGNATURE" ], [ "Name", "" ], [ "Title", "" ]))))
+    assert_equal [ true, true ], signed.(fields_by_address(docx_bytes(table([ "SIGNATURE" ], [ "Name", "" ], [ "Title", "" ]))))
     assert_equal [ false, false ], signed.(fields_by_address(docx_bytes(table([ "VENDOR" ], [ "Name", "" ], [ "Title", "" ]))))
 
     [ "Signature of Authorized Representative.", "To be signed by an officer", "Signed by" ].each { |t| assert FormFill::Classify.signature_caption?(t), t }
@@ -314,6 +344,72 @@ class FormFillHardeningTest < ActiveSupport::TestCase
     assert_equal [ true ], signed.(sheet_fields([ [ "Vendor rep", :l ], [ "Authorized Signature." ] ]))
     assert_equal [ false, true ], signed.(sheet_fields([ [ "Title:", :l ], [], [ "Signature:", :l ] ])), "the next field's label is not a caption"
     assert_equal [ false ], signed.(sheet_fields([ [ "Email", :l ], [], [ "Return the signed form to purchasing." ] ]))
+  end
+
+  test "[unit] everything to fill in under a signature heading, or in a Signature column, is the owner's, until the block ends" do
+    signed = ->(fields) { fields.values.map { |f| f["owner_only"] == SIGNED } }
+    names = [ "Vendor", "Buyer" ]
+    gap = "<w:p/>"
+    { para("SIGNATURES") + para("Vendor: ____") + para("Buyer: ____") => [ true, true ],
+      para("SIGNATURES") + para("The parties agree as follows.") + table(names, [ "", "" ]) => [ true, true ],
+      table([ "SIGNATURES", "" ], names, [ "", "" ]) => [ true, true, true ],
+      table([ "SIGNATURES" ], names, [ "", "" ], [ "Agent", "Witness" ], [ "", "" ]) => [ true, true, true, true ],
+      table([ "Vendor signature", "Buyer signature" ], [ "Acme", "Zeta" ], [ "", "" ]) => [ true, true ],
+      table([ "Role", "Signature", "Phone" ], [ "Manager", "", "" ]) => [ true, false ],
+      table([ "Vendor signature", "Buyer signature" ], [ "Name", "Name" ], [ "____", "" ]) => [ true, true ],
+      para("Please sign") + para("Vendor: ____") => [ true ],
+      table([ "Please sign below", "" ], [ "Signature" ], [ "Name", "" ]) => [ true, true ],
+      para("SIGNATURES") + para("Vendor") + para("____") + gap + para("Buyer") + para("____") => [ true, true ],
+      para("SIGNATURES") + para("By: ____") + gap + para("Zeta Co") + para("By: ____") + para("Name: ____") => [ true, true, true ],
+      table([ "Signature", "" ], [ "CONTACTS" ], [ "Name", "Phone" ], [ "", "" ]) => [ true, false, false ],
+      table([ "Role", "Signature" ], [ "Manager", "" ], [ "SAFETY" ], [ "Lead", "" ]) => [ true, true ],
+      para("Must be completed and signed by an authorized officer.") + para("Company: ____") + para("Phone: ____") => [ true, false ],
+      para("SIGNATURE") + para("Name: ____") + gap + para("SHIPPING") + para("Dock: ____") => [ true, false ],
+      para("SIGNATURE") + para("Name: ____") * 12 + para("Dock: ____") => [ true ] * 12 + [ false ],
+      para("Vendor Signature Form") + para("Please fill in every line.") + para("Company: ____") => [ false ] }.each do |body, expected|
+      assert_equal expected, signed.(fields_by_address(docx_bytes(body))), body.gsub(/<[^>]+>/, " ").squeeze(" ")
+    end
+    { [ [ "SIGNATURES", :l ], names, [ :l, :l ] ] => [ true, true, true ],
+      [ [ "SIGNATURES" ], [ "Vendor", :l ], [ "Buyer", :l ] ] => [ true, true ],
+      [ [ "Role", "Signature", "Phone" ], [ "Manager", :l, :l ], [ "Owner", :l, :l ] ] => [ true, false, true, false ],
+      [ [ "VENDOR SIGNATURE", nil, "BUYER SIGNATURE" ], [ "Name", :l, "Name", :l ] ] => [ true, true ],
+      [ [ "Sign below" ], [ "Vendor", :l ] ] => [ true ],
+      [ [ "SIGNATURES" ], [ "Vendor" ], [ :l ], [], [ "Buyer" ], [ :l ] ] => [ true, true ],
+      [ [ "Role", "Signature" ], [ "Manager", :l ], [], [ "Owner", :l ] ] => [ true, true ],
+      [ [ "SIGNATURES" ], [ "The parties agree." ], [ "Vendor", :l ] ] => [ true ],
+      [ [ "SIGNATURE" ], [ "Name", :l ], [], [ "SHIPPING" ], [ "Dock", :l ] ] => [ true, false ] }.each do |rows, expected|
+      assert_equal expected, signed.(sheet_fields(rows)), rows.inspect
+    end
+  end
+
+  test "[unit] a control around a line or a cell, a header cell over two columns, and two signers in one cell are bound" do
+    signed = ->(body) { fields_by_address(docx_bytes(body)).values.map { |f| f["owner_only"] == SIGNED } }
+    around = ->(inner) { "<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>#{inner}</w:sdtContent></w:sdt>" }
+    cell = ->(text, span = 1) { "<w:tc><w:tcPr><w:gridSpan w:val=\"#{span}\"/></w:tcPr>#{text.empty? ? '<w:p/>' : para(text)}</w:tc>" }
+    rows = ->(*list) { "<w:tbl>#{list.map { |cells| "<w:tr>#{cells}</w:tr>" }.join}</w:tbl>" }
+
+    assert_equal [ true, true ], signed.(para("SIGNATURES") + para("Vendor") + around.(para("Click")) + para("Buyer") + around.(para("Click")))
+    assert_equal [ false, true ], signed.(rows.(cell.("Role") + cell.("Name") + cell.("Signature"), cell.("Manager") + around.(cell.("Click")) * 2))
+    assert_equal [ true ], signed.(rows.(cell.("Role", 2) + cell.("Signature"), cell.("Manager") + cell.("Dept") + cell.("")))
+    assert_equal [ true, true ], signed.("<w:tbl><w:tr><w:tc>#{para('SIGNATURES')}#{para('Vendor: ____')}#{para('Buyer: ____')}</w:tc></w:tr></w:tbl>")
+  end
+
+  test "[unit] a sheet as wide as Excel allows stops at the deadline, however many rows it has" do
+    rows = [ [ "Top", *Array.new(16_382), "x" ] ] + [ [ "Vendor" ], [ :l ] ] * 600
+    document = FormFill::Document.new(sheet_bytes(rows))
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    assert_raises(FormFill::Unsupported) { FormFill::Limits.guard(1) { document.fields } }
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, SECONDS
+  end
+
+  test "[unit] a wide header row costs no memory per row under it" do
+    header = "<w:tr>#{"<w:tc>#{para('Signature')}</w:tc>" * 400}</w:tr>"
+    body = "<w:tbl>#{header}#{"<w:tr><w:tc>#{para('Manager')}</w:tc><w:tc><w:p/></w:tc></w:tr>" * 200}</w:tbl>"
+    units = [ FormFill::SignatureBlocks::Unit.new(words: [ [ 0, 0, "Role" ] ] + (1..4_000).map { |c| [ c, c, "Signature" ] }, table: 1, columns: []) ] +
+            Array.new(2_000) { FormFill::SignatureBlocks::Unit.new(words: [ [ 0, 0, "Manager" ] ], field: true, table: 1, columns: [ 1 ]) }
+    bound = FormFill::SignatureBlocks.call(units)
+    assert_equal [ 1 ], bound.drop(1).map(&:size).uniq, "a row keeps its own columns, not the header's"
+    assert_equal 200, FormFill::Document.new(docx_bytes(body)).fields.size
   end
 
   test "[unit] a field keeps its own answerer: the question above, and the signature line below, do not spread" do

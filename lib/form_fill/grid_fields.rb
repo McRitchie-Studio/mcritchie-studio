@@ -179,16 +179,33 @@ module FormFill
         @bare_rows.fetch(row) { @bare_rows[row] = slot_rows[row].to_a.any? { |s| left_text(s.row, s.col).nil? } }
       end
 
-      def row_text(row)
-        seen = {}
-        (0..@sheet.max_col).filter_map do |c|
-          anchor = @sheet.anchor(row, c)
-          next if seen[anchor]
-
-          seen[anchor] = true
-          text(row, c)
-        end.join(" | ")
+      # Each row => its signature block. Rows with nothing in them are one gap.
+      def blocks
+        @blocks ||= begin
+          rows = (@sheet.cells.keys.map(&:first) + slot_rows.keys).uniq.sort
+          units = rows.each_with_index.flat_map do |row, i|
+            gap = i.positive? && rows[i - 1] < row - 1
+            [ ([ nil, SignatureBlocks::Unit.new(words: [], table: 0) ] if gap), [ row, row_unit(row) ] ].compact
+          end
+          units.map(&:first).zip(SignatureBlocks.call(units.map(&:last), brackets: true)).to_h
+        end
       end
+
+      def row_unit(row)
+        Limits.tick! # a row costs its sheet's width
+        words = row_anchors(row).filter_map { |r, c| (said = text(r, c)) && [ c, unit(r, c)[3], said ] }
+        SignatureBlocks::Unit.new(words: words, field: !slot_rows[row].nil?, lined: !slot_rows[row].nil?, table: 0,
+                                 columns: slot_rows[row].to_a.map(&:col))
+      end
+
+      def row_text(row) = row_texts(row).join(" | ")
+
+      def row_texts(row)
+        @row_texts ||= {}
+        @row_texts[row] ||= row_anchors(row).filter_map { |r, c| text(r, c) }
+      end
+
+      def row_anchors(row) = (0..@sheet.max_col).map { |c| @sheet.anchor(row, c) }.uniq
 
       def text_fields(blanks)
         blanks.filter_map do |slot|
@@ -198,7 +215,7 @@ module FormFill
           label = left || caption_above(slot) || below
           next if label.nil? # the same line carried on, or a blank no words point at
 
-          verdict = Classify.verdict([ label ], caption: [ below, *captions(slot, left) ])
+          verdict = Classify.verdict([ label, blocks[slot.row]&.[](slot.col) ], caption: [ below, *captions(slot, left) ])
           field(slot, Classify.clip(label), verdict.first ? "signature" : Classify.kind(label) || "text",
                 { "left" => left, "above" => headings(slot), "below" => below }, verdict.last)
         end

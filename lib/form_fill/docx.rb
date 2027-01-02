@@ -90,6 +90,7 @@ module FormFill
       @tokens = {}
       @around = {}
       @row_headings = {}
+      @blocks = nil
       @paragraphs = doc.xpath("//w:body//w:p", NS).to_a
       @para_at = @paragraphs.each_with_index.to_h { |p, i| [ p.pointer_id, i ] }
       @controls = doc.xpath("//w:body//w:sdt", NS).reject { |sdt| sdt.at_xpath("w:sdtPr", NS)&.at_xpath(NOT_A_FIELD, NS) }
@@ -216,7 +217,7 @@ module FormFill
       said = [ named, printed, tag ].reject { |text| text.strip.empty? }
       label = said.first
       kind = kind_of(sdt)
-      verdict = Classify.verdict(said + [ words_after(sdt), heading_over_control(sdt) ], caption: caption_under(sdt))
+      verdict = Classify.verdict(said + [ words_after(sdt), heading_over_control(sdt), block_heading(sdt) ], caption: caption_under(sdt))
       if kind == "text"
         kind = verdict.first ? "signature" : said.filter_map { |text| Classify.kind(text) }.first || kind
       end
@@ -311,7 +312,7 @@ module FormFill
             next if label.nil?
 
             below = rows[r + 1]&.[](c) ? cell_text(rows[r + 1][c]).strip : ""
-            verdict = Classify.verdict([ label, heading_row(tc) ], caption: below)
+            verdict = Classify.verdict([ label, heading_row(tc), block_heading(tc) ], caption: below)
             build("cell:#{t + 1}.#{r + 1}.#{c + 1}", label, verdict.first ? "signature" : Classify.kind(label) || "text", tc, verdict.last,
                   "left" => left, "above" => above)
           end
@@ -342,7 +343,7 @@ module FormFill
           own = k == last ? after : after[/\A\([^)]*\)/]
           bare = before.empty? && after.empty?
           heading = (heading_over(p, bare: bare) || heading_row(para)) if k.zero? || bare
-          verdict = Classify.verdict([ label, own, heading ], caption: under)
+          verdict = Classify.verdict([ label, own, heading, block_heading(para) ], caption: under)
           build("blank:#{p + 1}.#{k + 1}", label, verdict.first ? "signature" : Classify.kind(label) || "text", para, verdict.last,
                 "line" => para_clip(p))
         end
@@ -354,6 +355,72 @@ module FormFill
       text = @paragraphs[index + 1] ? para_text(index + 1).strip : ""
       text.length <= 40 && !BLANK.match?(text) ? text : ""
     end
+
+    # The heading of the signature block a place to write sits in, or nil. The
+    # heading right above a blank (heading_over, heading_row) is read as well: it
+    # crosses from a table to the line after it, which a block does not.
+    # A control may stand around a line, a cell or whole rows: the first line in
+    # it tells where it is, and around a whole row any heading of the row binds it.
+    def block_heading(node)
+      para = node.name == "p" ? node : (up(node, "p") || node.at_xpath(".//w:p", NS))
+      cell = node.name == "tc" ? node : up(para || node, "tc")
+      row = cell && up(cell, "tr")
+      inside = blocks[para&.pointer_id]
+      return inside&.[](0) if row.nil?
+
+      bound = blocks[row.pointer_id]
+      whole = bound&.values&.first if node.at_xpath("w:sdtContent/w:tr", NS)
+      inside&.[](0) || bound&.[](@cell_columns[cell.pointer_id]) || whole
+    end
+
+    # Each line outside a table, each table row, and each line of a cell that
+    # holds several, => the headings that bind it.
+    def blocks
+      @blocks ||= begin
+        @cell_columns = {}
+        nodes = @paragraphs.map { |para| up(para, "tr") || para }.uniq(&:pointer_id)
+        read = blocks_of(nodes) { |node| node.name == "tr" ? row_unit(node) : line_unit(node) }
+        @doc.xpath("//w:tc[count(w:p) > 2]", NS).each do |cell|
+          read.update(blocks_of(cell.xpath("w:p", NS).to_a) { |para| line_unit(para) })
+        end
+        read
+      end
+    end
+
+    def blocks_of(nodes)
+      units = nodes.map do |node|
+        Limits.tick!
+        yield node
+      end
+      nodes.map(&:pointer_id).zip(SignatureBlocks.call(units)).to_h
+    end
+
+    def line_unit(para)
+      control = !para.at_xpath(".//w:sdt", NS).nil? || para.parent&.name == "sdtContent"
+      text = para_text(@para_at[para.pointer_id])
+      lined = BLANK.match?(text)
+      said = (control ? words(tokens(para)) : text).gsub(BLANK, " ").strip
+      SignatureBlocks::Unit.new(words: said.empty? ? [] : [ [ 0, 0, said ] ], field: control || lined, lined: lined, columns: [ 0 ])
+    end
+
+    def row_unit(row)
+      cells = row.xpath("w:tc | w:sdt/w:sdtContent/w:tc", NS)
+      said = cells.map { |cell| cell_text(cell) }
+      lined = said.any? { |text| BLANK.match?(text) }
+      control = !row.at_xpath(".//w:sdt", NS).nil?
+      column = 0
+      words = cells.zip(said).filter_map do |cell, text|
+        first = @cell_columns[cell.pointer_id] = column
+        column += span(cell)
+        inside = control ? cell.xpath(".//w:sdt//w:t", NS).map(&:text).join : ""
+        own = (inside.empty? ? text : text.sub(inside, " ")).gsub(BLANK, " ").strip
+        [ first, column - 1, own ] unless own.empty?
+      end
+      SignatureBlocks::Unit.new(words: words, field: control || lined || said.any? { |t| t.strip.empty? }, lined: lined,
+                                table: up(row, "tbl")&.pointer_id, columns: cells.map { |cell| @cell_columns[cell.pointer_id] })
+    end
+
+    def span(cell) = cell.at_xpath("w:tcPr/w:gridSpan", NS)&.attribute_with_ns("val", W)&.value.to_i.clamp(1, 63)
 
     # A signature heading over a blank ("SIGNATURE" over "________" or over
     # "Name: ________", empty lines between them or not), unless the line is the
@@ -412,7 +479,7 @@ module FormFill
     # Printed blanks and nothing else.
     def bare_line?(text) = BLANK.match?(text) && text.gsub(BLANK, "").strip.empty?
 
-    def signature_words?(text) = text.split(BLANK).any? { |words| Classify::SIGNATURE.match?(words.strip) }
+    def signature_words?(text) = text.split(BLANK).any? { |words| Classify::SIGNED.match?(words.strip) }
 
     # The nearest earlier sibling element of that name.
     def prior(node, name)
